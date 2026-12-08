@@ -1,68 +1,79 @@
 # LI Heat
 
-A live map of Waze police reports, traffic, and predicted police hotspots for Long Island and NYC.
+A live map and navigation app for Long Island and NYC that shows:
+- **Police reports** from Waze (with a "likely still there" confidence score)
+- **Accidents, road hazards and closures**
+- **Speed and red-light cameras** (OpenStreetMap)
+- **Predicted police hotspots** by hour and day, learned from your own logged history
+- **Traffic jams**
+- **Navigation** that scores routes by time, traffic, cops, cameras, hotspots and closures, with a 3D drive view, a turn banner with lanes, live speed limits, alerts, and a trip summary
 
 How it works:
-- **An old phone (or any computer) at home** runs `logger/run.py`. Every 3 minutes it grabs Waze data and pushes it to the `data` branch of this repo. (Waze blocks GitHub's servers, so the fetching has to happen on a home internet connection.)
+- **An old phone (or any computer) at home** runs `logger/run.py`. Every 3 minutes (6 overnight) it grabs Waze data and pushes it to the `data` branch of this repo. Waze blocks GitHub's servers, so this has to run on a home internet connection.
 - **GitHub Pages** hosts `index.html`, which reads the data straight from the `data` branch.
 - The repo has to stay **public** so the map can read the data.
 
 ---
 
-## 1. Update the repo (once)
+## 1. Repo files
 
-Upload/replace these files on GitHub:
-- `index.html`
-- `.gitignore`
-- `.github/workflows/fetch.yml`
-- `logger/fetch.py`
-- `logger/run.py`
+```
+index.html               the app
+manifest.webmanifest     makes "Add to Home Screen" look like a real app
+icon-180.png, icon-512.png
+.github/workflows/fetch.yml   publishes the app to GitHub Pages
+.gitignore
+logger/fetch.py          talks to Waze, builds live.json / history.json / hotspots.json
+logger/run.py            the loop: fetch, publish, retry, self-update
+logger/termux-autostart.sh    starts the logger automatically when the phone boots
+```
 
-Then delete the old `scripts/` folder if it's there.
+## 2. GitHub token (once)
 
-## 2. Make a GitHub token (once)
+1. GitHub → profile picture → **Settings** → **Developer settings** → **Personal access tokens** → **Fine-grained tokens** → **Generate new token**.
+2. Name `li-heat-logger`, expiration 1 year, **Only select repositories** → `Cop-tracker`.
+3. Repository permissions → **Contents: Read and write**. Generate it and copy the token.
 
-1. GitHub → your profile picture → **Settings** → **Developer settings** → **Personal access tokens** → **Fine-grained tokens** → **Generate new token**.
-2. Name: `li-heat-logger`. Expiration: 1 year.
-3. Repository access: **Only select repositories** → `Cop-tracker`.
-4. Permissions → Repository permissions → **Contents: Read and write**.
-5. Generate it and copy the token (starts with `github_pat_`). Keep it private.
+## 3. Old Samsung setup (once)
 
-## 3. Set up the old Samsung
-
-1. Install **Termux** from **F-Droid** (f-droid.org). Don't use the Play Store version; it's outdated and breaks.
-2. Open Termux and run:
+1. Install **Termux** and **Termux:Boot** from **F-Droid** (not the Play Store). Open Termux:Boot once.
+2. In Termux:
    ```
    pkg update -y && pkg install -y python git
-   ```
-3. Download the logger:
-   ```
    git clone https://github.com/sebas2007/Cop-tracker
    cd Cop-tracker/logger
-   ```
-4. Save your token (paste it between the quotes):
-   ```
    echo "github_pat_PASTE_HERE" > token.txt
-   ```
-5. Start it:
-   ```
+   sh termux-autostart.sh install
    termux-wake-lock
    python run.py
    ```
-   Every 3 minutes you should see a line like `[02:51] ok · tiles 9/9 · police 41 · jams 63 · history 41`.
+   Every few minutes you'll see a line like `ok · tiles 9/9 · police 41 · hazards 23 · jams 63 · history 1200 (+3)`.
+3. Android Settings → Apps → Termux → Battery → **Unrestricted**. Keep the phone plugged in and on Wi-Fi.
 
-## 4. Keep it running 24/7
+From then on:
+- **It starts on its own after a reboot** (Termux:Boot) and restarts itself if it ever crashes.
+- **It updates itself:** every 12 hours it pulls the newest logger code from this repo, so improvements reach the phone automatically.
+- **It backs off** (waits longer between tries) if Waze or the internet has problems, and logs to `logger/logger.log`.
+- **New phone?** Your history is restored from GitHub automatically on first run.
 
-- Keep the phone **plugged in** and on **home Wi-Fi**.
-- Android Settings → Apps → Termux → Battery → **Unrestricted**. This stops Samsung from killing it.
-- Leave Termux running (the notification stays in your status bar). You can turn the screen off.
-- If the phone restarts, open Termux and run `cd Cop-tracker/logger && termux-wake-lock && python run.py` again.
+## 4. Data files (on the `data` branch)
 
-**Using a laptop instead?** Same thing: install Python + Git, then do steps 3–5 in a terminal (use `python3` on Mac).
+| File | What | Updated |
+|---|---|---|
+| `live.json` | current police (duplicates merged), hazards, jams | every run |
+| `hotspots.json` | compact hotspot grid by hour/weekday (what the app's Predict tab uses) | every 30 min |
+| `history.json` | raw log of every police sighting, 90 days | every 6 hours |
 
-## Troubleshooting
+## Using the app
 
-- **`ERROR · All tiles failed … 403`** means Waze is blocking that connection too. Tell Claude.
-- **`git push failed`** means the token is wrong, expired, or missing Contents: Read and write.
-- **Map still says DEMO** means the logger hasn't pushed yet, or the repo is private.
-- Map data can lag up to ~5 minutes behind the phone (GitHub caches files briefly).
+- **🔍 Search:** addresses and places, plus one-tap nearby chips (Gas, Food, Coffee, Parking, Groceries, Pharmacy, EV charging) sorted by distance. **Long-press the map** to drop a pin and get directions.
+- **Directions:** up to 4 routes with cops, cameras, hotspots, accidents, closures and traffic. Route style is Fastest, Smart or Avoid cops; you can also avoid highways or tolls and add stops.
+- **Drive mode:** 3D map that turns with you, a speed gauge, the speed-limit sign, cop/camera/hazard alerts for things **ahead** of you, voice callouts, and an automatic pull-back when a cop is near. The ☰ menu has Overview, Add stop, the turn list and End route.
+- **Predict:** a 24-hour clock of when reports happen, a heatmap with Play 24h, and the top likely spots (filter to spots with 3+ or 5+ sightings).
+- **⚙️ Settings:** layers, alert distances, sounds, voice, 3D buildings and terrain, route style, and an optional TomTom key for live traffic (capped at 200 requests a day).
+
+## Notes
+
+- This uses the unofficial endpoint behind the Waze Live Map. Waze can change or block it at any time, and scraping it is against their terms.
+- Reports come from Waze users and can be wrong or out of date. Camera data is community-mapped and can be incomplete.
+- Free services used: Photon (search), OSRM (routing), Overpass/OpenStreetMap (cameras, places, speed limits), OpenFreeMap (3D buildings), AWS elevation tiles (terrain), CARTO (map, free key), Esri (satellite).
