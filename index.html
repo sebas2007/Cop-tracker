@@ -2060,8 +2060,8 @@ try { navigator.permissions?.query({ name: "geolocation" }).then(r => { if (r.st
 /* ================= FRIENDS (Supabase) =================
    Paste your project URL + anon key here (README: "Friends setup"). Both are safe to be public:
    the database only answers through locked-down functions (supabase/setup.sql). */
-const SB_URL = "";          // e.g. "https://abcdefghijk.supabase.co"
-const SB_KEY = "";          // the "anon public" key
+const SB_URL = "https://gmzdyqtwllghmoflohyt.supabase.co";          // e.g. "https://abcdefghijk.supabase.co"
+const SB_KEY = "sb_publishable_2OOY8MwcwwYeWeKVyBCXsQ_jNKGOW4n";          // the "anon public" key
 const FR = { sess: store.get("sb.sess", null), me: store.get("fr.me", null), groups: [], live: [], board: [], metric: "miles", busy: false, err: "", markers: {}, lastPush: 0, lastStats: 0, wasDriving: false };
 const frOn = () => !!(SB_URL && SB_KEY);
 async function sbAuth(force) {
