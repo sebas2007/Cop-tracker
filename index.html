@@ -135,6 +135,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 /* map markers */
 .cop{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #111;position:relative;box-shadow:0 2px 8px rgba(0,0,0,.6)}
 .cop::before{content:"";position:absolute;inset:-9px;border-radius:50%;animation:siren 1.2s infinite}
+.cop{transition:transform .25s}
+.zf .cop{transform:scale(.5)}.zf .cop::before{inset:-5px}
+.zm .cop{transform:scale(.75)}
 .cop.old{opacity:.55}.cop.old::before{animation:none}
 @keyframes siren{0%,100%{box-shadow:0 0 0 3px rgba(255,59,69,.7),0 0 18px 4px rgba(255,59,69,.35)}50%{box-shadow:0 0 0 3px rgba(61,123,255,.7),0 0 18px 4px rgba(61,123,255,.35)}}
 .me{width:20px;height:20px;border-radius:50%;background:#fff;border:4px solid var(--blue);box-shadow:0 0 0 6px rgba(61,123,255,.2),0 2px 8px rgba(0,0,0,.6)}
@@ -176,6 +179,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 
   <div class="pane" id="p-predict">
     <div class="chips" id="days"><button class="chip on" data-d="all">All days</button><button class="chip" data-d="wk">Weekdays</button><button class="chip" data-d="we">Weekends</button></div>
+    <div class="chips" id="minS"><button class="chip on" data-m="1">Any</button><button class="chip" data-m="3">3+ sightings</button><button class="chip" data-m="5">5+ sightings</button></div>
     <div class="clockwrap">
       <svg id="clock" viewBox="-114 -114 228 228"></svg>
       <div class="side">
@@ -198,13 +202,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 <script>
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 const LI = [[40.56, -73.75], [41.17, -71.85]];
-const S = { live: null, hist: [], demo: false, me: null, heading: null, watch: null, pane: "live", hour: -1, day: "all", sat: false, playing: null };
+const S = { live: null, hist: [], demo: false, me: null, heading: null, watch: null, pane: "live", hour: -1, day: "all", minN: 1, sat: false, playing: null };
 
 /* ---------- map ---------- */
-const map = L.map("map", { zoomControl: false, preferCanvas: true }).fitBounds(LI, { paddingTopLeft: [0, 70], paddingBottomRight: [0, 200] });
+const map = L.map("map", { zoomControl: false, preferCanvas: true, maxZoom: 19, minZoom: 5 }).fitBounds(LI, { paddingTopLeft: [0, 70], paddingBottomRight: [0, 200] });
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
 const CARTO_KEY = "cb1_5mu5_1_ac224bca8f30ed6ccdca75e3";
-const darkT = L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png?key=" + CARTO_KEY, { maxZoom: 20,
+const darkT = L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png?key=" + CARTO_KEY, { maxZoom: 19, maxNativeZoom: 18,
   attribution: "&copy; OSM &copy; CARTO · Waze" }).addTo(map);
 const satT = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 18, attribution: "Imagery &copy; Esri · Waze" });
 const satLabels = L.layerGroup([
@@ -261,14 +265,17 @@ const dayOK = r => S.day === "all" || (S.day === "we") === nyWE(r.first);
 const weight = r => .5 + Math.min(120, Math.max(5, (r.seen - r.first) / 6e4)) / 60 + (r.thumbs || 0) * .3;
 function hourCounts() { const c = Array(24).fill(0); for (const r of S.hist) if (dayOK(r)) c[nyHour(r.first)]++; return c; }
 function filtered() { return S.hist.filter(r => dayOK(r) && (S.hour < 0 || nyHour(r.first) === S.hour)); }
-function drawHeat() { heatL.setLatLngs(filtered().map(r => [r.lat, r.lon, weight(r)])); }
+const cellKey = r => Math.round(r.lat / .005) + ":" + Math.round(r.lon / .005);
+function drawHeat() {
+  const f = filtered(), n = {}; for (const r of f) { const k = cellKey(r); n[k] = (n[k] || 0) + 1; }
+  heatL.setLatLngs(f.filter(r => n[cellKey(r)] >= S.minN).map(r => [r.lat, r.lon, weight(r)])); }
 function spots() {
   if (cache) return cache;
   const m = new Map(), G = .005;
   for (const r of filtered()) { const k = Math.round(r.lat / G) + ":" + Math.round(r.lon / G);
     const c = m.get(k) || { n: 0, w: 0, lat: 0, lon: 0, s: {} }; c.n++; c.w += weight(r); c.lat += r.lat; c.lon += r.lon;
     const nm = (r.street || "Unnamed road") + "|" + (r.city || ""); c.s[nm] = (c.s[nm] || 0) + 1; m.set(k, c); }
-  return cache = [...m.values()].sort((a, b) => b.w - a.w).slice(0, 12).map(c => { const [st, ct] = Object.entries(c.s).sort((a, b) => b[1] - a[1])[0][0].split("|");
+  return cache = [...m.values()].filter(c => c.n >= S.minN).sort((a, b) => b.w - a.w).slice(0, 12).map(c => { const [st, ct] = Object.entries(c.s).sort((a, b) => b[1] - a[1])[0][0].split("|");
     return { n: c.n, w: c.w, lat: c.lat / c.n, lon: c.lon / c.n, street: st, city: ct }; });
 }
 function drawClock() {
@@ -331,7 +338,7 @@ function render() {
   $("#logN").textContent = S.hist.length ? S.hist.length.toLocaleString() + " logged" : "";
   $("#spotList").innerHTML = sp.map((s, i) => `<div class="row" data-ll="${s.lat},${s.lon}"><div class="badge rank g">${i + 1}</div>
     <div class="mid"><div class="a">${esc(s.street)}</div><div class="b">${esc(s.city || "Long Island")} · ${s.n} report${s.n > 1 ? "s" : ""}</div><div class="bar"><i style="width:${Math.round(s.w / top * 100)}%"></i></div></div></div>`).join("")
-    || `<div class="empty"><b>Still learning</b>The logger needs a few weeks of reports before it can predict spots.</div>`;
+    || `<div class="empty"><b>Still learning</b>Not enough repeat sightings yet. Try a lower filter, or give the logger a few weeks.</div>`;
   // traffic
   const jams = [...(S.live?.jams || [])].sort((a, b) => (b.delay || 0) - (a.delay || 0));
   const tot = jams.reduce((s, j) => s + Math.max(0, j.delay || 0), 0);
@@ -361,6 +368,10 @@ $("#clock").onclick = e => { const p = e.target.closest("path"); stopPlay(); set
 function setHour(h) { S.hour = h; cache = null; drawHeat(); render(); }
 $("#days").onclick = e => { const b = e.target.closest("button"); if (!b) return; S.day = b.dataset.d;
   $$("#days .chip").forEach(x => x.classList.toggle("on", x === b)); cache = null; drawHeat(); render(); };
+$("#minS").onclick = e => { const b = e.target.closest("button"); if (!b) return; S.minN = +b.dataset.m;
+  $$("#minS .chip").forEach(x => x.classList.toggle("on", x === b)); cache = null; drawHeat(); render(); };
+function zoomClass() { const z = map.getZoom(), el = map.getContainer(); el.classList.toggle("zf", z < 11); el.classList.toggle("zm", z >= 11 && z < 13); }
+map.on("zoomend", zoomClass); zoomClass();
 function stopPlay() { if (!S.playing) return; clearInterval(S.playing); S.playing = null; $("#playT").textContent = "Play 24h"; $("#playI").innerHTML = '<path d="M7 4l13 8-13 8z"/>'; }
 $("#play").onclick = () => { if (S.playing) return stopPlay();
   $("#playT").textContent = "Pause"; $("#playI").innerHTML = '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>';
