@@ -1,56 +1,31 @@
-name: Fetch Waze data + deploy map
+name: Deploy map
 
 on:
-  schedule:
-    - cron: "*/5 * * * *"   # every 5 min (GitHub may run it late when busy)
-  workflow_dispatch:         # "Run workflow" button for testing
   push:
     branches: [main]
-    paths: ["index.html"]    # redeploy right away when you edit the page
+    paths: ["index.html"]
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 
 concurrency:
-  group: fetch
-  cancel-in-progress: false
+  group: pages
+  cancel-in-progress: true
 
 jobs:
-  run:
+  deploy:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: Fetch Waze
-        run: python3 scripts/fetch.py
-
-      - name: Save data to repo (keeps your history)
-        run: |
-          git config user.name "li-heat-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          mkdir -p data
-          if [ -z "$(ls -A data)" ]; then echo "No data yet - Waze fetch failed, see the step above"; exit 0; fi
-          git add data/
-          if ! git diff --cached --quiet; then
-            git commit -m "data $(date -u +%Y-%m-%dT%H:%MZ)"
-            git pull --rebase
-            git push
-          fi
-
-      - name: Build site
-        run: |
-          mkdir -p _site/data
-          cp index.html _site/
-          cp -r data/. _site/data/ 2>/dev/null || true
-
+      - run: mkdir -p _site && cp index.html _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
-
       - id: deploy
         uses: actions/deploy-pages@v4
