@@ -564,7 +564,7 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
-const APP_VERSION = "v12";
+const APP_VERSION = "v13";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -626,7 +626,7 @@ function addData() {
     const before = map.getStyle().layers.find(l => l.type === "symbol")?.id;
     const src = id => { if (!map.getSource(id)) map.addSource(id, { type: "geojson", data: D[id] || FC() }); };
     const lay = (def, top) => { if (!map.getLayer(def.id)) map.addLayer(def, top ? undefined : before); };
-    ["heat", "jams", "plan", "planpts", "cams", "alpr"].forEach(src);
+    ["heat", "jams", "plan", "planpts", "cams", "alpr", "alprcone"].forEach(src);
     lay({ id: "heat", type: "heatmap", source: "heat", maxzoom: 17, paint: { "heatmap-weight": ["get", "w"],
       "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 8, .5, 15, 1.6], "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 8, 12, 12, 24, 15, 40],
       "heatmap-opacity": .85, "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(0,0,0,0)", .2, "#5b21b6", .45, "#db2777", .7, "#ff5a36", 1, "#ffd166"] } });
@@ -636,6 +636,7 @@ function addData() {
     lay({ id: "plan-case", type: "line", source: "plan", filter: ["==", ["get", "k"], "sel"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#0b2a6b", "line-width": 13 } });
     lay({ id: "plan-line", type: "line", source: "plan", filter: ["==", ["get", "k"], "sel"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#3d7bff", "line-width": 8 } });
     lay({ id: "planpts", type: "circle", source: "planpts", paint: { "circle-radius": 13, "circle-color": ["get", "c"], "circle-opacity": .15, "circle-stroke-width": 3, "circle-stroke-color": ["get", "c"] } }, true);
+    lay({ id: "alprcone", type: "fill", source: "alprcone", minzoom: 13.5, paint: { "fill-color": "#a78bfa", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13.5, 0, 14.5, .28], "fill-outline-color": "rgba(167,139,250,.9)" } });
     lay({ id: "alpr", type: "circle", source: "alpr", minzoom: 10, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 2, 13, 4, 17, 7.5],
       "circle-color": "#a78bfa", "circle-stroke-color": "#0d0e12", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 10, .8, 15, 2] } }, true);
     lay({ id: "cams", type: "circle", source: "cams", minzoom: 9, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 2.5, 13, 5, 17, 9],
@@ -645,7 +646,7 @@ function addData() {
 }
 const popup = new maplibregl.Popup({ closeButton: false, offset: 14, maxWidth: "260px" });
 map.on("click", "jams", e => { const f = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>${esc(f.n)}</b><br>${f.t}`).addTo(map); });
-map.on("click", "alpr", e => { const f = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>License plate reader</b><br><span style="color:var(--dim)">${f.who ? esc(f.who) + " · " : ""}logs plates, doesn't ticket</span>`).addTo(map); });
+map.on("click", "alpr", e => { const f = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>License plate reader</b>${f.who ? "<br>" + esc(f.who) : ""}${f.by ? " · run by " + esc(f.by) : ""}<br>${f.dir ? "Faces " + esc(f.dir) : "<span style='color:var(--dim)'>Facing direction not mapped yet</span>"}<br><span style="color:var(--dim)">Logs plates, doesn't ticket · data © OpenStreetMap</span>`).addTo(map); });
 map.on("click", "cams", e => { const f = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>${f.red ? "Red light camera" : "Speed camera"}</b>${f.max ? "<br>Limit " + esc(f.max) : ""}`).addTo(map); });
 map.on("click", "plan-alt", e => selRoute(+e.features[0].properties.i));
 ["jams", "cams", "alpr", "plan-alt"].forEach(l => { map.on("mouseenter", l, () => map.getCanvas().style.cursor = "pointer"); map.on("mouseleave", l, () => map.getCanvas().style.cursor = ""); });
@@ -754,8 +755,19 @@ async function overpass(q, signal, ms = 9000, tries = OVERPASS.length) {
 }
 
 /* ---------- cameras (OpenStreetMap via Overpass) ---------- */
+/* camera facing from OSM tags: "90", "45;270", "NE", "0-90" (range), "SSW" */
+const CARD = { N: 0, NNE: 22.5, NE: 45, ENE: 67.5, E: 90, ESE: 112.5, SE: 135, SSE: 157.5, S: 180, SSW: 202.5, SW: 225, WSW: 247.5, W: 270, WNW: 292.5, NW: 315, NNW: 337.5 };
+function parseDirs(v) {
+  if (!v) return [];
+  return String(v).split(/[;,]/).map(x => x.trim().toUpperCase()).map(x => {
+    const m = x.match(/^(-?\d+(?:\.\d+)?)\s*-\s*(-?\d+(?:\.\d+)?)$/);
+    if (m) { const a = +m[1], b = +m[2], w = ((b - a + 360) % 360) || 360; return [(a + w / 2 + 360) % 360, Math.min(w, 180)]; }
+    const n = CARD[x] ?? (isFinite(+x) && x !== "" ? +x : null);
+    return n == null ? null : [(n + 360) % 360, 0];
+  }).filter(Boolean);
+}
 async function loadCams(bounds, force) {
-  const b = bounds || AREA, key = "cams3:" + b.flat().map(x => x.toFixed(2)).join(",");
+  const b = bounds || AREA, key = "cams4:" + b.flat().map(x => x.toFixed(2)).join(",");
   const cached = store.get(key, null);
   if (cached && !force && Date.now() - cached.t < 5 * 864e5) { mergeCams(cached.list, cached.alpr || []); return cached.list.length + (cached.alpr || []).length; }
   const bb = `${b[0][0]},${b[0][1]},${b[1][0]},${b[1][1]}`;
@@ -765,7 +777,7 @@ async function loadCams(bounds, force) {
   for (const e of els) if (e.type === "node") nodes[e.id] = e;
   for (const e of els) {
     const t = e.tags || {};
-    if (e.type === "node" && /^(alpr|anpr)$/i.test(t["surveillance:type"] || "")) { alpr.push({ lat: e.lat, lon: e.lon, who: t.manufacturer || t.brand || t.operator || "", dir: t["camera:direction"] || t.direction || "" }); continue; }
+    if (e.type === "node" && /^(alpr|anpr)$/i.test(t["surveillance:type"] || "")) { alpr.push({ lat: e.lat, lon: e.lon, who: t.manufacturer || t.brand || t.operator || "", by: t.operator && t.operator !== (t.manufacturer || t.brand) ? t.operator : "", dirs: parseDirs(t["camera:direction"] || t.direction || "") }); continue; }
     if (e.type === "node" && (t.highway === "speed_camera" || t.enforcement || /red|speed/i.test(t["camera:type"] || "")))
       list.push({ lat: e.lat, lon: e.lon, kind: /traffic_signals|red/i.test((t.enforcement || "") + (t["camera:type"] || "")) ? "red" : "speed", max: t.maxspeed || "" });
     if (e.type === "relation") {
@@ -782,8 +794,17 @@ function mergeCams(list, alpr = []) {
   add(S.cams, list); add(S.alpr, alpr);
   drawCams(); render();
 }
+const FOV = 50, REACH = 45;            // ~50° wide view, plates readable out to roughly 45 m (150 ft)
+const dirWord = d => ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(d / 45) % 8];
+function cone(c, [hd, w]) {
+  const half = (w || FOV) / 2, k = 111320 * Math.cos(rad(c.lat)), ring = [[c.lon, c.lat]];
+  for (let a = hd - half; a <= hd + half + .01; a += Math.max(2, (half * 2) / 12))
+    ring.push([c.lon + Math.sin(rad(a)) * REACH / k, c.lat + Math.cos(rad(a)) * REACH / 110540]);
+  ring.push([c.lon, c.lat]); return { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ring] } };
+}
 function drawCams() {
-  setSrc("alpr", FC(S.alpr.map(c => pt(c.lat, c.lon, { who: c.who || "" }))));
+  setSrc("alpr", FC(S.alpr.map(c => pt(c.lat, c.lon, { who: c.who || "", by: c.by || "", dir: (c.dirs || []).map(d => dirWord(d[0]) + " (" + Math.round(d[0]) + "°)").join(", "), hasDir: c.dirs?.length ? 1 : 0 }))));
+  setSrc("alprcone", FC(S.alpr.flatMap(c => (c.dirs || []).map(d => cone(c, d)))));
   setSrc("cams", FC(S.cams.map(c => pt(c.lat, c.lon, { c: c.kind === "red" ? "#f43f5e" : "#fbbf24", red: c.kind === "red" ? 1 : 0, max: c.max || "" }))));
 }
 
@@ -831,7 +852,7 @@ function isAhead(pt) {
 }
 function syncLayers() {
   const planning = document.body.classList.contains("planning"), pred = S.pane === "predict" && !S.drive && !planning, vis = (id, on) => { try { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none"); } catch {} };
-  vis("heat", pred || (C.heatLive && !S.drive && !planning)); vis("jams", C.traffic && !pred); vis("cams", C.cams && !pred); vis("alpr", C.alpr && !pred);
+  vis("heat", pred || (C.heatLive && !S.drive && !planning)); vis("jams", C.traffic && !pred); vis("cams", C.cams && !pred); vis("alpr", C.alpr && !pred); vis("alprcone", C.alpr && !pred);
   for (const id in markers) markers[id].getElement().style.display = C.cops && !pred ? "" : "none";
   for (const id in hzMarkers) hzMarkers[id].getElement().style.display = C.hazards && !pred ? "" : "none";
 }
@@ -977,7 +998,8 @@ function checkAlerts() {
   if (C.alertAlpr && C.alpr) for (const c of S.alpr) {
     const d = miles(S.me, [c.lat, c.lon]), k = "a" + c.lat.toFixed(4) + c.lon.toFixed(4);
     if (d <= .15 && Date.now() - (S.camAlerted[k] || 0) > 10 * 6e4 && isAhead([c.lat, c.lon])) { S.camAlerted[k] = Date.now();
-      toast("cam", "Plate reader ahead", `${Math.round(d * 5280 / 50) * 50} ft${c.who ? " · " + esc(c.who) : ""}`, 3500); }
+      const sees = (c.dirs || []).some(([hd, w]) => Math.abs(((bearing([c.lat, c.lon], S.me) - hd + 540) % 360) - 180) <= (w || FOV) / 2 + 15);
+      toast("cam", sees ? "Plate reader facing you" : "Plate reader ahead", `${Math.round(d * 5280 / 50) * 50} ft${c.who ? " · " + esc(c.who) : ""}`, 3500); }
   }
   if (C.alertHaz && C.hazards) for (const h of liveHaz()) {
     const d = miles(S.me, [h.lat, h.lon]);
