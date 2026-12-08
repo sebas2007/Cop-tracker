@@ -15,6 +15,7 @@ import sys
 import time
 import traceback
 
+import cams
 import fetch
 
 # ---- settings ----
@@ -22,6 +23,7 @@ REPO = "sebas2007/Cop-tracker"   # your-username/your-repo
 EVERY_MIN = 3                    # how often to fetch (daytime)
 NIGHT_EVERY_MIN = 6              # 1am-5am New York time: fewer reports, save battery
 HOTSPOTS_EVERY_MIN = 30          # rebuild the Predict summary
+CAMS_EVERY_H = 24               # refresh Long Island + NYC cameras for the app
 HISTORY_EVERY_MIN = 360          # upload the full raw log (big file) every 6 hours
 UPDATE_EVERY_H = 12              # check GitHub for a newer version of this logger
 # ------------------
@@ -102,7 +104,7 @@ def self_update():
 def main():
     setup()
     log(f"LI Heat logger started - every {EVERY_MIN} min ({NIGHT_EVERY_MIN} overnight). Ctrl+C to stop.")
-    last_hot = last_hist = last_upd = 0
+    last_hot = last_hist = last_upd = last_cams = 0
     fails = 0
     while True:
         now = time.time()
@@ -116,6 +118,11 @@ def main():
             if now - last_hist > HISTORY_EVERY_MIN * 60:
                 files.append("history.json")
                 last_hist = now
+            if now - last_cams > CAMS_EVERY_H * 3600:
+                try:
+                    log(cams.build()); files.append("cams.json"); last_cams = now
+                except Exception as e:      # cameras are a bonus: never block the police data
+                    log(f"cams skipped · {e}"); last_cams = now - CAMS_EVERY_H * 3600 + 1800   # retry in 30 min
             publish(files)
             if hot:
                 last_hot = now
