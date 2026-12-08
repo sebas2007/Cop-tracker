@@ -33,6 +33,8 @@ jobs:
         run: |
           git config user.name "li-heat-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p data
+          if [ -z "$(ls -A data)" ]; then echo "No data yet - Waze fetch failed, see the step above"; exit 0; fi
           git add data/
           if ! git diff --cached --quiet; then
             git commit -m "data $(date -u +%Y-%m-%dT%H:%MZ)"
@@ -42,9 +44,9 @@ jobs:
 
       - name: Build site
         run: |
-          mkdir -p _site
+          mkdir -p _site/data
           cp index.html _site/
-          cp -r data _site/
+          cp -r data/. _site/data/ 2>/dev/null || true
 
       - uses: actions/upload-pages-artifact@v3
         with:
