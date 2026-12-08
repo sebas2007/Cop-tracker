@@ -327,6 +327,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .rc .radio{width:26px;height:26px;border-radius:50%;border:2.5px solid var(--faint);flex:none;position:relative}
 .rc.on .radio{border-color:var(--blue)} .rc.on .radio::after{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--blue)}
 .rload{padding:26px;text-align:center;color:var(--dim)}
+.rsrc{padding:10px 12px 18px;text-align:center;color:var(--dim);font-size:12px;opacity:.75}
 .rmore{padding:12px;text-align:center;color:var(--dim);font-size:13px}.rmore i{display:inline-block;width:14px;height:14px;border:2px solid var(--card3);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite;vertical-align:middle;margin-right:6px}
 .rload i{display:inline-block;width:22px;height:22px;border:3px solid var(--card3);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite;vertical-align:middle;margin-right:8px}
 .gobar{padding:10px 14px calc(12px + var(--sb));flex:none}
@@ -701,7 +702,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
-const APP_VERSION = "v30";
+const APP_VERSION = "v31";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1901,7 +1902,7 @@ async function getJ(url, sig, ms, opt = {}) {          // fetch JSON, but give u
    Results show up as soon as ANY server answers; later answers get merged in. */
 function multiSearch(sig, me, srcs, { empty, slowMsg, max = 30, merge = false }) {
   let all = [], left = srcs.length, shown = false;
-  const timers = [];
+  const timers = [], stats = srcs.map(() => "skip");
   const norm = t => (t || "").toLowerCase().replace(/[^a-z0-9]/g, "");
   // same place from two sources? close together and similar names (or one has no real name)
   const same = (a, b, generic) => { const d = meters([a.lat, a.lon], [b.lat, b.lon]); if (d < 20) return true; if (d > 90) return false;
@@ -1911,7 +1912,8 @@ function multiSearch(sig, me, srcs, { empty, slowMsg, max = 30, merge = false })
     for (const f of all.filter(f => f.lat != null).sort((a, b) => (b.rich || 0) - (a.rich || 0)))      // richer entries (address, plugs) win
       if (!keep.some(k => same(k, f, generic))) keep.push(f);
     sList = sortNear(me, keep).slice(0, max);
-    $("#sres").innerHTML = sList.map((f, i) => resRow(f, i)).join("") + (left > 0 && merge ? `<div class="rmore"><i></i>Checking more sources…</div>` : "");
+    const stat = srcs.some(x => x[3]) && left <= 0 ? `<div class="rsrc">${srcs.map((x, i) => x[3] && stats[i] !== "skip" ? `${x[3]} ${stats[i] === "ok" ? "✓" : stats[i] === "none" ? "· none" : "✗"}` : "").filter(Boolean).join(" &nbsp;·&nbsp; ")}</div>` : "";
+    $("#sres").innerHTML = sList.map((f, i) => resRow(f, i)).join("") + (left > 0 && merge ? `<div class="rmore"><i></i>Checking more sources…</div>` : "") + stat;
     shown = sList.length > 0; };
   if (slowMsg) timers.push(setTimeout(() => { if (!shown && !sig.aborted) { const l = $("#sres .rload"); if (l) l.lastChild.textContent = slowMsg; } }, 6000));
   return new Promise(done => {
@@ -1924,7 +1926,7 @@ function multiSearch(sig, me, srcs, { empty, slowMsg, max = 30, merge = false })
       const [, fn, skipIfShown] = srcs[i];
       if (skipIfShown && (merge ? sList.length >= skipIfShown : shown)) return fin();   // merge mode: skip only if we already have plenty
       running.add(i);
-      try { const r = await fn(); if (!sig.aborted && r?.length) { all = all.concat(r); draw(); } } catch {}
+      try { const r = await fn(); stats[i] = r?.length ? "ok" : "none"; if (!sig.aborted && r?.length) { all = all.concat(r); draw(); } } catch { stats[i] = "fail"; }
       running.delete(i);
       if (!shown && !running.size) { const nx = started.indexOf(false); if (nx >= 0) start(nx); }   // all failed so far: next backup now
       fin();
@@ -1933,10 +1935,13 @@ function multiSearch(sig, me, srcs, { empty, slowMsg, max = 30, merge = false })
   });
 }
 const box = (me, dLat, dLon) => [(me[1] - dLon).toFixed(3), (me[0] - dLat).toFixed(3), (me[1] + dLon).toFixed(3), (me[0] + dLat).toFixed(3)];
-const fromPhoton = (j, label) => (j.features || []).map(f => { const p = f.properties, [lon, lat] = f.geometry.coordinates;
-  const name = p.name || [p.housenumber, p.street].filter(Boolean).join(" ") || p.city || label || "Place";
+const fromPhoton = (j, label, cat) => (j.features || []).map(f => { const p = f.properties, [lon, lat] = f.geometry.coordinates;
+  const name = p.name || (cat && label) || [p.housenumber, p.street].filter(Boolean).join(" ") || p.city || label || "Place";
   return { name, addr: placeLine(p).replace(name + ", ", ""), lat, lon }; });
-const fromNomi = j => (j || []).map(x => ({ name: x.name || x.display_name.split(",")[0], addr: x.display_name.split(",").slice(1, 4).join(",").trim(), lat: +x.lat, lon: +x.lon }));
+// category searches: an unnamed result is "Charging station" on that street, not a place called "Monument Circle"
+const fromNomi = (j, label) => (j || []).map(x => { const parts = x.display_name.split(",").map(t => t.trim()), named = x.name;
+  const name = named || (label || parts[0]), addr = (named || !label ? parts.slice(1, 4) : parts.slice(0, 3)).join(", ");
+  return { name, addr, lat: +x.lat, lon: +x.lon }; });
 const fromOP = (j, label) => (j.elements || []).map(e => { const t = e.tags || {};
   const addr = [[t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" "), t["addr:city"]].filter(Boolean).join(", ");
   const extra = t.amenity === "charging_station" ? [t.network || t.operator, t.capacity ? t.capacity + " plugs" : ""].filter(Boolean).join(" · ") : "";
@@ -1979,15 +1984,15 @@ async function nearby(tag, label) {           // real places around you, closest
   const srcs = [
     // 1. OpenStreetMap (most complete): 10 miles, then 25 miles if that finds only a few
     [0, async () => { let l = fromOP(await op(16000), label); opOK = true;
-      if (l.length < 10) l = l.concat(fromOP(await op(40000).catch(() => ({})), label)); return l; }],
+      if (l.length < 10) l = l.concat(fromOP(await op(40000).catch(() => ({})), label)); return l; }, false, "Map data"],
     // 2. at the same time: the Photon search engine (different servers, same map data)
     [0, async () => { const u = `${PHOTON}?q=${encodeURIComponent(words)}&osm_tag=${k}:${v}&limit=50&${ll}`;
-      let l = fromPhoton(await getJ(u + `&bbox=${box(me, .25, .33)}`, sig, 7000), label);
-      if (l.length < 5) l = l.concat(fromPhoton(await getJ(u, sig, 7000).catch(() => ({})), label)); return l; }],
+      let l = fromPhoton(await getJ(u + `&bbox=${box(me, .25, .33)}`, sig, 7000), label, 1);
+      if (l.length < 5) l = l.concat(fromPhoton(await getJ(u, sig, 7000).catch(() => ({})), label, 1)); return l; }, false, "Photon"],
     // 3. EV chargers: the US Dept. of Energy station list (every public charger, with network and plug counts)
-    ...(tag === "amenity=charging_station" ? [[0, async () => fromNREL(await getJ(`https://developer.nrel.gov/api/alt-fuel-stations/v1/nearest.json?api_key=${NREL_KEY}&fuel_type=ELEC&status=E&access=public&radius=25&limit=60&latitude=${me[0].toFixed(4)}&longitude=${me[1].toFixed(4)}`, sig, 8000))]] : []),
+    ...(tag === "amenity=charging_station" ? [[0, async () => fromNREL(await getJ(`https://developer.nlr.gov/api/alt-fuel-stations/v1/nearest.json?api_key=${NREL_KEY}&fuel_type=ELEC&status=E&access=public&radius=25&limit=60&latitude=${me[0].toFixed(4)}&longitude=${me[1].toFixed(4)}`, sig, 8000)), false, "US charger list"]] : []),
     // 4. last backup if we still have fewer than 8
-    [2500, async () => fromNomi(await getJ(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=40&bounded=1&q=${encodeURIComponent(words)}&viewbox=${box(me, .3, .4).join(",")}`, sig, 7000)), 8],
+    [2500, async () => fromNomi(await getJ(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=40&bounded=1&q=${encodeURIComponent(words)}&viewbox=${box(me, .3, .4).join(",")}`, sig, 7000), label), 8, "Nominatim"],
   ];
   srcs.label = label;
   await multiSearch(sig, me, srcs, { max: 50, merge: true, empty: () => `No ${esc(label.toLowerCase())} found within about 25 miles. The map servers may be busy: try again in a minute.`, slowMsg: "Still searching…" });
@@ -1995,7 +2000,7 @@ async function nearby(tag, label) {           // real places around you, closest
   // remember only complete answers (main map data came back), so a weak backup-only result isn't repeated for 10 min
   if (!sig.aborted && opOK && sList.length) NEARC.set(ck, { t: Date.now(), list: [...sList] });
 }
-/* US Dept. of Energy (NREL) charger list. Free. "DEMO_KEY" works for light use; a free personal key (developer.nrel.gov/signup) allows much more. */
+/* US Dept. of Energy (NREL) charger list. Free. "DEMO_KEY" works for light use; a free personal key (developer.nlr.gov/signup) allows much more. */
 const NREL_KEY = "DEMO_KEY";
 const fromNREL = j => (j?.fuel_stations || []).map(x => {
   const plugs = [x.ev_dc_fast_num ? x.ev_dc_fast_num + " fast" : "", x.ev_level2_evse_num ? x.ev_level2_evse_num + " L2" : ""].filter(Boolean).join(", ");
