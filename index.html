@@ -446,6 +446,23 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 .copm{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #111;position:relative;box-shadow:0 2px 8px rgba(0,0,0,.6)}
 .copm::before{content:"";position:absolute;inset:-9px;border-radius:50%;animation:siren 1.2s infinite}
 .copm.old{opacity:.55}.copm.old::before{animation:none}
+.copm.friend{border-color:#a855f7;background:#f5edff}
+.copm.friend::after{content:"👥";position:absolute;right:-9px;top:-10px;font-size:11px}
+.votes{display:flex;gap:6px;margin-top:8px}.votes button{flex:1;height:32px;border-radius:9px;background:var(--card3);font-weight:700;font-size:13px}
+.votes button.on{background:var(--accent);color:#fff}
+.hchip.rep{background:rgba(255,59,69,.22);color:#ff8a90}
+.mtm{font-size:26px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.7));cursor:pointer}
+.mtrow{display:flex;align-items:center;gap:10px;padding:7px 0}
+.mtrow .st{margin-left:auto;font-size:13px;font-weight:700}
+.mtrow .st.arrived{color:#4ade80}.mtrow .st.going{color:#fbbf24}.mtrow .st.not{color:var(--dim)}
+.drv{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}
+.drv:first-of-type{border-top:0}.drv .lb{flex:1;min-width:0}.drv b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.drv span{font-size:12px;color:var(--dim)}
+.drv .mi{font-family:"Space Grotesk";font-weight:700}
+.tot{display:flex;gap:8px;margin:6px 0 4px}.tot div{flex:1;background:var(--card3);border-radius:12px;padding:8px 10px}.tot b{display:block;font-family:"Space Grotesk";font-size:18px}.tot span{font-size:11px;color:var(--dim)}
+#etaCard{display:none}
+body.etaview > :not(#map):not(#etaCard):not(script){display:none!important}
+body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:50;padding:16px 18px;border-radius:22px}
+#etaCard h2{margin:0;font-size:22px}#etaCard p{margin:4px 0 0;color:var(--dim);font-size:14px}#etaCard .big{font-size:34px;font-weight:700;margin-top:6px}
 @keyframes siren{0%,100%{box-shadow:0 0 0 3px rgba(255,59,69,.7),0 0 18px 4px rgba(255,59,69,.35)}50%{box-shadow:0 0 0 3px rgba(61,123,255,.7),0 0 18px 4px rgba(61,123,255,.35)}}
 .hzm{width:26px;height:26px;border-radius:9px;background:#15171e;border:2px solid #fbbf24;display:grid;place-items:center;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.6)}
 .zf .hzm{width:18px;height:18px;font-size:10px;border-radius:6px} .zm .hzm{width:22px;height:22px;font-size:12px}
@@ -485,6 +502,7 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 
 <button class="drivebtn glass" id="driveBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-4"/><path d="M7 16h10"/></svg>Drive</button>
 
+<div class="glass" id="etaCard"><h2 class="g" id="etaName">Loading…</h2><p id="etaTo"></p><div class="big g num" id="etaBig"></div><p id="etaFoot" style="font-size:12px;margin-top:8px">Live from LI Heat · updates every few seconds</p></div>
 <div class="sharepill" id="sharePill">● Sharing with friends</div>
 <section class="sheet glass" id="sheet">
   <div class="handle" id="handle"><span></span></div>
@@ -578,7 +596,7 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
   <button class="hb" id="hudMore" title="Route"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <button class="hb x" id="hudExit" title="End">✕</button>
   <div class="hchips"><span class="ftag cop" id="hCop">🚨 –</span><span class="ftag cam" id="hCam" style="display:none">📷</span>
-    <button class="hchip sim" id="simBtn">▶ Demo drive</button><button class="hchip" id="hudVoice">🔈</button></div>
+    <button class="hchip rep" id="repBtn" style="display:none">🚨 Report cop</button><button class="hchip sim" id="simBtn">▶ Demo drive</button><button class="hchip" id="hudVoice">🔈</button></div>
 </div>
 
 <!-- trip summary -->
@@ -593,7 +611,7 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 <!-- route menu -->
 <section class="nmenu glass" id="nmenu">
   <div class="phead"><div style="min-width:0"><h2 class="g" id="mTitle" style="font-size:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Route</h2><div id="mSub" style="color:var(--dim);font-size:14px;margin-top:2px"></div></div><button class="xbtn" id="menuX">✕</button></div>
-  <div class="mbtns"><button id="mOverview"><span>🗺️</span>Overview</button><button id="mAdd"><span>➕</span>Add stop</button><button id="mEnd" class="red"><span>⏹</span>End route</button></div>
+  <div class="mbtns"><button id="mOverview"><span>🗺️</span>Overview</button><button id="mAdd"><span>➕</span>Add stop</button><button id="mShare"><span>📤</span>Share ETA</button><button id="mEnd" class="red"><span>⏹</span>End route</button></div>
   <div id="mStops"></div>
   <div class="h3"><span>Turn by turn</span></div>
   <div class="msteps" id="mSteps"></div>
@@ -601,7 +619,7 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
-const APP_VERSION = "v15";
+const APP_VERSION = "v16";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -664,7 +682,7 @@ function addData() {
     const before = map.getStyle().layers.find(l => l.type === "symbol")?.id;
     const src = id => { if (!map.getSource(id)) map.addSource(id, { type: "geojson", data: D[id] || FC() }); };
     const lay = (def, top) => { if (!map.getLayer(def.id)) map.addLayer(def, top ? undefined : before); };
-    ["heat", "jams", "plan", "planpts", "cams", "alpr", "alprcone", "frroutes"].forEach(src);
+    ["heat", "jams", "plan", "planpts", "cams", "alpr", "alprcone", "frroutes", "drivepath"].forEach(src);
     lay({ id: "heat", type: "heatmap", source: "heat", maxzoom: 17, paint: { "heatmap-weight": ["get", "w"],
       "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 8, .5, 15, 1.6], "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 8, 12, 12, 24, 15, 40],
       "heatmap-opacity": .85, "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(0,0,0,0)", .2, "#5b21b6", .45, "#db2777", .7, "#ff5a36", 1, "#ffd166"] } });
@@ -674,6 +692,7 @@ function addData() {
     lay({ id: "plan-case", type: "line", source: "plan", filter: ["==", ["get", "k"], "sel"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#0b2a6b", "line-width": 13 } });
     lay({ id: "plan-line", type: "line", source: "plan", filter: ["==", ["get", "k"], "sel"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#3d7bff", "line-width": 8 } });
     lay({ id: "planpts", type: "circle", source: "planpts", paint: { "circle-radius": 13, "circle-color": ["get", "c"], "circle-opacity": .15, "circle-stroke-width": 3, "circle-stroke-color": ["get", "c"] } }, true);
+    lay({ id: "drivepath", type: "line", source: "drivepath", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ff5a36", "line-width": 5, "line-opacity": .9 } });
     lay({ id: "frroutes", type: "line", source: "frroutes", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "c"], "line-width": 4, "line-opacity": .75, "line-dasharray": [1.5, 1.5] } });
     lay({ id: "alprcone", type: "fill", source: "alprcone", minzoom: 13.5, paint: { "fill-color": "#a78bfa", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13.5, 0, 14.5, .28], "fill-outline-color": "rgba(167,139,250,.9)" } });
     lay({ id: "alpr", type: "circle", source: "alpr", minzoom: 10, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 2, 13, 4, 17, 7.5],
@@ -739,7 +758,8 @@ const CAMSVG = '<svg viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1
 /* how likely a cop report is still there: fresh + confirmed + reported by several people = high */
 const conf = p => Math.max(.05, Math.min(1, 1 - (Date.now() - p.pub) / (100 * 6e4) + (p.thumbs || 0) * .12 + ((p.reports || 1) - 1) * .15));
 const confWord = p => { const c = conf(p); return c > .66 ? "likely there" : c > .33 ? "maybe there" : "may be gone"; };
-const livePolice = () => (S.live?.police || []).filter(p => C.maxAge >= 9999 || Date.now() - p.pub <= C.maxAge * 6e4);
+let FRREP = [];   // friends' own cop reports (Supabase), same shape as Waze reports
+const livePolice = () => [...(S.live?.police || []).filter(p => C.maxAge >= 9999 || Date.now() - p.pub <= C.maxAge * 6e4), ...FRREP];
 
 /* ---------- data ---------- */
 function parseHist(h) {
@@ -770,7 +790,7 @@ async function loadHist() {
     catch { try { const rows = parseHist(await getJSON(GH + "history.json")); S.cells = cellsFromHist(rows); S.histTotal = rows.length; S.histSince = rows[0]?.first; }
       catch { if (!S.cells?.length) demo(); } }
   }
-  cache = null; hotCache.t = 0; drawHeat(); render();
+  S.cellsBase = S.cells; cache = null; hotCache.t = 0; drawHeat(); render(); if (typeof mergeCells === "function") mergeCells();
 }
 
 
@@ -926,9 +946,12 @@ function drawMap() {
     keep.add(p.id); const old = Date.now() - p.pub > 45 * 6e4;
     const html = `<b>${where(p)}</b><br>${town(p) ? town(p) + " · " : ""}${isHid(p) ? "hidden" : "visible"} · ${ago(p.pub)} ago`;
     if (!markers[p.id]) { const e = document.createElement("div"); e.className = "copm";
+      if (p.friend) e.classList.add("friend");
       markers[p.id] = new maplibregl.Marker({ element: e, subpixelPositioning: true }).setLngLat([p.lon, p.lat]).setPopup(new maplibregl.Popup({ closeButton: false, offset: 16 })).addTo(map); }
+    else markers[p.id].setLngLat([p.lon, p.lat]);
     markers[p.id].getElement().classList.toggle("old", old); markers[p.id].getElement().style.opacity = (.35 + conf(p) * .65).toFixed(2);
-    markers[p.id].getPopup().setHTML(html + `<br><span style="color:var(--dim)">${confWord(p)}${p.reports > 1 ? " · " + p.reports + " reports" : ""}</span>`);
+    markers[p.id].getPopup().setHTML(p.friend ? `<b>👥 ${esc(p.by)} reported police</b><br>${p.street ? esc(p.street) + " · " : ""}${ago(p.pub) === "now" ? "just now" : ago(p.pub) + " ago"}${p.thumbs ? " · " + p.thumbs + " confirmed" : ""}${p.mine ? "" : `<div class="votes"><button data-vote="${p.rid}" data-still="1" class="${p.myVote === true ? "on" : ""}">Still there</button><button data-vote="${p.rid}" data-still="0" class="${p.myVote === false ? "on" : ""}">Gone</button></div>`}`
+      : html + `<br><span style="color:var(--dim)">${confWord(p)}${p.reports > 1 ? " · " + p.reports + " reports" : ""}</span>`);
   }
   for (const id in markers) if (!keep.has(id)) { markers[id].remove(); delete markers[id]; }
   drawHaz(); syncLayers();
@@ -1177,6 +1200,7 @@ function renderHud() {
   else { $("#hTop").innerHTML = fmtMi(nc.d); $("#hSub").textContent = `Nearest police · ${nc.x.street || "nearby"}`; }
 }
 function setDrive(on) {
+  if (!on && S.drive) { finishTrip(); if (FR.shareOn) stopShare(); }
   S.drive = on; document.body.classList.toggle("drive", on); document.body.classList.remove("paused"); closeMenu();
   POSE.cur = null; POSE.t0 = 0; focusing = false; lastFocus = null; focusUntil = 0; overviewUntil = 0;
   if (on) { unlockAudio(); if (S.watch === null && !S.sim) startLocate(); if (C.wake) setWake(true); renderHud();
@@ -1567,7 +1591,8 @@ function setPane(p) {
   btns.forEach(x => x.classList.toggle("on", x === b));
   $$(".pane").forEach(x => x.classList.toggle("on", x.id === "p-" + p));
   if (p !== "predict") stopPlay();
-  if (p === "settings") renderSettings(); else if (p === "friends") renderFriends(); else render();
+  if (p === "settings") renderSettings(); else if (p === "friends") { renderFriends(); loadMeetups(); } else render();
+  if (p === "predict" && frOn()) { const c = S.me || ref(); loadAreaHotspots(c); }
   syncLayers(); if (!open) setOpen(true);
 }
 $("#seg").onclick = e => { const b = e.target.closest("button"); if (b) setPane(b.dataset.p); };
@@ -1790,6 +1815,9 @@ $("#schips").onclick = e => { const b = e.target.closest("[data-t]"); if (!b) re
 $("#sres").onclick = e => { const r = e.target.closest(".sr"); if (!r) return; const f = sList[+r.dataset.i];
   const rec = [f, ...store.get("recent", []).filter(x => x.name !== f.name || x.lat !== f.lat)].slice(0, 8); store.set("recent", rec);
   closeSearch();
+  if (typeof N.pick === "string" && N.pick.startsWith("meetup:")) { const code = N.pick.slice(7); N.pick = null;
+    rpc("create_meetup", { p_group: code, p_name: f.name, p_lat: f.lat, p_lon: f.lon }).then(() => { toast("info", "Meetup set", esc(f.name) + " · tap Go to navigate", 3500); loadMeetups().then(() => setPane("friends")); })
+      .catch(e => toast("warn", "Couldn't set meetup", esc(e.message), 4000)); return; }
   if (N.pick === "stop") { N.pick = null; N.stops.push(f); if (N.nav) reroute(true); else if (N.dest) planTo(N.dest); return; }
   N.stops = []; planTo(f); };
 $("#searchBtn").onclick = () => { unlockAudio(); openSearch(); };
@@ -1976,7 +2004,7 @@ function navUpdate() {
     for (const c of S.cams) if (passed([c.lat, c.lon], 120)) tr.cams.add(c.lat.toFixed(4) + c.lon.toFixed(4));
     for (const h of liveHaz()) if (passed([h.lat, h.lon], 240)) tr.haz.add(h.id);
     tr.prev = S.me; }
-  if (rem < 30 && n && n.d < 60) { say("You have arrived"); beep("info"); stopSim(); const name = N.dest.name; endNav(); showTrip(tr, name); return; }
+  if (rem < 30 && n && n.d < 60) { say("You have arrived"); beep("info"); if (N.dest?.meetup && !S.sim) rpc("meetup_status_set", { p_id: N.dest.meetup, p_state: "arrived", p_eta: 0 }).catch(() => {}); stopSim(); const name = N.dest.name; endNav(); showTrip(tr, name); return; }
   const cur = curStep(nv);
   if (cur !== N.step) { N.step = cur; renderBanner(cur); }
   $$("#bscroll [data-s]").forEach(el => el.innerHTML = fmtNav(nv.r.steps[+el.dataset.s].start - nv.trav));
@@ -2056,13 +2084,13 @@ function demo() {
 /* ---------- go ---------- */
 applyTheme(); zoomClass(); setPane("live"); setOpen(false);
 loadLive(); loadHist();
-try { navigator.permissions?.query({ name: "geolocation" }).then(r => { if (r.state === "granted" && S.watch === null) startLocate(); }).catch(() => {}); } catch {}
+try { if (!/[?&]eta=/.test(location.search)) navigator.permissions?.query({ name: "geolocation" }).then(r => { if (r.state === "granted" && S.watch === null) startLocate(); }).catch(() => {}); } catch {}
 /* ================= FRIENDS (Supabase) =================
    Paste your project URL + anon key here (README: "Friends setup"). Both are safe to be public:
    the database only answers through locked-down functions (supabase/setup.sql). */
 const SB_URL = "https://gmzdyqtwllghmoflohyt.supabase.co";          // e.g. "https://abcdefghijk.supabase.co"
 const SB_KEY = "sb_publishable_2OOY8MwcwwYeWeKVyBCXsQ_jNKGOW4n";          // the "anon public" key
-const FR = { sess: store.get("sb.sess", null), me: store.get("fr.me", null), groups: [], live: [], board: [], metric: "miles", busy: false, err: "", markers: {}, lastPush: 0, lastStats: 0, wasDriving: false };
+const FR = { asked: {}, shareOn: false, sess: store.get("sb.sess", null), me: store.get("fr.me", null), groups: [], live: [], board: [], metric: "miles", busy: false, err: "", markers: {}, lastPush: 0, lastStats: 0, wasDriving: false };
 const frOn = () => !!(SB_URL && SB_KEY);
 async function sbAuth(force) {
   const s = FR.sess;
@@ -2100,10 +2128,16 @@ function trackDrive() {
     const decel = (L.sp - sp) / Math.max(dt, .5);
     if (L.sp > 6 && decel > 3.8 && now - lastHard > 4000) { day.hard++; lastHard = now; }      // hard brake
   }
+  // trip log (stays on this phone)
+  const T = DRV.cur ||= { t0: now, t1: now, mi: 0, cops: [], hard: 0, path: [], to: "" };
+  if (L && now - L.t < 15000) { const dm = meters([L.lat, L.lon], S.me); if (dm < 400 && sp > 1.5) T.mi += dm / 1609.34; if (day.hard > (T._h ?? day.hard)) T.hard++; }
+  T._h = day.hard; T.t1 = now; if (N.dest?.name) T.to = N.dest.name;
+  const lp = T.path[T.path.length - 1];
+  if (!lp || meters(lp, S.me) > 60) { T.path.push([r5(S.me[0]), r5(S.me[1])]); if (T.path.length > 400) T.path = T.path.filter((_, i) => i % 2 === 0 || i === T.path.length - 1); }
   DRV.last = { lat: S.me[0], lon: S.me[1], sp, t: now };
   const lim = S.limit, mph = sp * 2.237;
   if (lim && mph > lim + 10) { if (!overSince) overSince = now; else if (now - overSince > 6000) day.clean = false; } else overSince = 0;
-  for (const p of livePolice()) if (meters(S.me, [p.lat, p.lon]) < 200 && !day.cops.includes(p.id)) day.cops.push(p.id);   // cops you drove past
+  for (const p of livePolice()) if (meters(S.me, [p.lat, p.lon]) < 200) { if (!day.cops.includes(p.id)) day.cops.push(p.id); if (!T.cops.includes(p.id)) T.cops.push(p.id); }   // cops you drove past
   const keys = Object.keys(DRV.days).sort(); while (keys.length > 70) delete DRV.days[keys.shift()];
   store.set("drv", DRV);
 }
@@ -2125,16 +2159,22 @@ function myNav() {
   return { dest: N.dest.name, eta: Math.round(N.info?.left || 0), route: rest.filter((_, i) => i % step === 0 || i === rest.length - 1).map(p => [r5(p[0]), r5(p[1])]) };
 }
 async function frTick() {
-  if (!frOn() || !FR.me || !FR.groups.length) { document.body.classList.remove("sharing"); return; }
-  const driving = S.drive && !S.sim && !!S.me && C.share, now = Date.now();
+  $("#repBtn").style.display = frOn() && FR.groups.length && S.drive && !S.sim ? "" : "none";
+  if (!frOn() || ((!FR.me || !FR.groups.length) && !FR.shareOn)) { document.body.classList.remove("sharing"); return; }
+  const driving = S.drive && !S.sim && !!S.me && (C.share || FR.shareOn), now = Date.now();
   document.body.classList.toggle("sharing", driving);
   try {
     if (driving && now - FR.lastPush > 4500) { FR.lastPush = now; FR.wasDriving = true;
       await rpc("push_presence", { p_driving: true, p_lat: r5(S.me[0]), p_lon: r5(S.me[1]), p_heading: Math.round(POSE.cur?.h ?? S.heading ?? 0), p_speed: Math.round((S.speed || 0) * 10) / 10, p_nav: myNav() }); }
     else if (!driving && FR.wasDriving) { FR.wasDriving = false; await rpc("push_presence", { p_driving: false, p_lat: null, p_lon: null, p_heading: null, p_speed: null, p_nav: null }); pushStats(); }
     if (driving && now - FR.lastStats > 60000) { FR.lastStats = now; pushStats(); }
+    if (driving && N.dest?.meetup && now - (FR.lastMeet || 0) > 15000) { FR.lastMeet = now; rpc("meetup_status_set", { p_id: N.dest.meetup, p_state: "going", p_eta: Math.round(N.info?.left || 0) }).catch(() => {}); }
+    pushArea();
+    if (!FR.groups.length) return;
     FR.live = await rpc("friends_live") || []; drawFriends();
     if (S.pane === "friends") renderFriendsLive();
+    if (now - (FR.lastRep || 0) > (S.drive ? 10000 : 30000)) { FR.lastRep = now; loadFriendReports(); }
+    if (now - (FR.lastMt || 0) > 30000) { FR.lastMt = now; loadMeetups(); }
   } catch (e) { FR.err = e.message; }
 }
 const ARROW = `<svg viewBox="0 0 24 24"><path d="M12 2l7 19-7-4-7 4z"/></svg>`;
@@ -2175,7 +2215,7 @@ async function loadBoard() { if (!FR.groups.length) return; await pushStats(); F
 async function loadGroups() { FR.groups = await rpc("my_groups") || []; }
 function renderFriends() {
   const B = $("#friendsBody");
-  if (!frOn()) { B.innerHTML = `<div class="fr-card"><h4>👥 Friends isn't set up yet</h4><p>Live friends map + weekly leaderboards need a free Supabase database. It's a one-time, 10-minute setup: see <b>Friends setup</b> in the README.</p></div>`; return; }
+  if (!frOn()) { B.innerHTML = `<div class="fr-card"><h4>👥 Friends isn't set up yet</h4><p>Live friends map + weekly leaderboards need a free Supabase database. It's a one-time, 10-minute setup: see <b>Friends setup</b> in the README.</p></div>` + drivesHTML(); return; }
   if (!FR.me) {
     const col = FR.pick || COLORS[0];
     B.innerHTML = `<div class="fr-card"><h4>Pick a name</h4><p>This is what friends see next to your car.</p>
@@ -2183,18 +2223,23 @@ function renderFriends() {
       <div class="swatches">${COLORS.map(c => `<button data-col="${c}" class="${c === col ? "on" : ""}" style="background:${c}"></button>`).join("")}</div></div>
       ${FR.err ? `<p style="color:#ff8a90">${esc(FR.err)}</p>` : ""}`; return; }
   const inviteFor = c => location.origin + location.pathname + "?join=" + c;
-  B.innerHTML = `
+  const pushCard = `<div class="fr-card"><h4>🔔 Alerts with the app closed</h4>
+      <p>${C.push ? `On: you'll get a notification when a friend reports a cop within ${C.pushMi || 15} mi of where you last opened the app (rough area only, never shown to anyone).` : pushOK() || !isIOS ? "Get a phone notification when a friend reports a cop near you, even with LI Heat closed." : "On iPhone: tap Share → <b>Add to Home Screen</b>, open LI Heat from your Home Screen, then turn this on."}</p>
+      ${C.push ? `<div class="setchips" id="pushMi">${[5, 15, 30].map(v => `<button class="chip${(C.pushMi || 15) === v ? " on" : ""}" data-pmi="${v}">${v} mi</button>`).join("")}</div>
+        <div class="fr-in"><button class="btn" id="pushOff" style="flex:1">Turn off</button></div>` : `<div class="fr-in"><button class="btn pri" id="pushOn" style="flex:1">Turn on alerts</button></div>`}</div>`;
+  B.innerHTML = meetHTML() + `
     <div class="fr-card"><h4>Driving now</h4><div id="frLive"></div></div>
     <div class="fr-card"><h4>This week</h4>
       <div class="setchips" id="frMet" style="margin:8px 0 6px">${Object.entries(METRICS).map(([k, [l]]) => `<button class="chip${FR.metric === k ? " on" : ""}" data-m="${k}" style="font-size:12px">${l}</button>`).join("")}</div>
       <div id="frBoard"></div></div>
     <div class="fr-card"><h4>Your groups</h4>
       ${FR.groups.length ? FR.groups.map(g => `<div class="grp"><div class="lb"><b>${esc(g.name)}</b><span><span class="code">${g.code}</span> · ${g.members} ${g.members == 1 ? "member" : "members"}</span></div>
-        <button class="btn" data-inv="${g.code}">Invite</button><button class="btn" data-leave="${g.code}">Leave</button></div>`).join("") : `<p>Make a group and send the invite link to friends, or join one with a code.</p>`}
+        <button class="btn" data-meet="${g.code}" title="Set a meetup">📍</button><button class="btn" data-inv="${g.code}">Invite</button><button class="btn" data-leave="${g.code}">Leave</button></div>`).join("") : `<p>Make a group and send the invite link to friends, or join one with a code.</p>`}
       <div class="fr-in"><input id="frNew" maxlength="32" placeholder="New group name"><button class="btn pri" id="frCreate">Create</button></div>
       <div class="fr-in"><input id="frCode" maxlength="6" placeholder="Join with code" style="text-transform:uppercase"><button class="btn" id="frJoin">Join</button></div></div>
     <div class="group">${TOG("share", "📡", "rgba(34,197,94,.18)", "Share my drives", "Friends see your car + route ONLY while you're in Drive mode")}
       <div class="set"><div class="ic" style="background:${FR.me.color}">🙂</div><div class="lb"><b>${esc(FR.me.name)}</b><span>Your name on friends' maps</span></div><button class="btn" id="frRename" style="height:34px;padding:0 12px">Edit</button></div></div>
+    ${pushCard}${drivesHTML()}
     ${FR.err ? `<p style="color:#ff8a90;font-size:13px">${esc(FR.err)}</p>` : ""}`;
   renderFriendsLive(); renderBoard();
   B.dataset.inv = ""; B._inviteFor = inviteFor;
@@ -2217,8 +2262,180 @@ $("#friendsBody").addEventListener("click", async e => {
   if (t.dataset.m) { FR.metric = t.dataset.m; $$("#frMet .chip").forEach(b => b.classList.toggle("on", b === t)); renderBoard(); return; }
   if (t.dataset.t === "share") { C.share = !C.share; saveC(); t.classList.toggle("on", C.share); if (!C.share) FR.lastPush = 0; frTick(); return; }
   const fd = t.closest("[data-f]"); if (fd) flyFriend(fd.dataset.f);
+  if (t.dataset.meet) { N.pick = "meetup:" + t.dataset.meet; openSearch(); toast("info", "Pick the meetup spot", "Search for a place", 2500); return; }
+  if (t.dataset.mgo) { const m = FR.meetups.find(x => x.id == t.dataset.mgo); if (m) { N.stops = []; planTo({ name: m.name, addr: "Meetup · " + m.group_name, lat: m.lat, lon: m.lon, meetup: m.id }); } return; }
+  if (t.dataset.mend) { if (!confirmLeave(t)) return; return busy(async () => { await rpc("end_meetup", { p_id: +t.dataset.mend }); await loadMeetups(); }); }
+  if (t.id === "pushOn") return busy(pushOn);
+  if (t.id === "pushOff") return busy(pushOff);
+  if (t.dataset.pmi) { C.pushMi = +t.dataset.pmi; saveC(); store.set("push.at", null); pushArea(); renderFriends(); return; }
+  const dv = t.closest("[data-trip]"); if (dv) { showTripPath(+dv.dataset.trip); return; }
+  if (t.id === "drvHide") { setSrc("drivepath", FC([])); return; }
+  if (t.id === "drvClear") { if (!confirmLeave(t)) return; DRV.trips = []; store.set("drv", DRV); setSrc("drivepath", FC([])); renderFriends(); return; }
 });
-function confirmLeave(btn) { if (btn.dataset.sure) return true; btn.dataset.sure = 1; btn.textContent = "Sure?"; setTimeout(() => { if (btn.isConnected) { btn.textContent = "Leave"; delete btn.dataset.sure; } }, 3000); return false; }
+
+/* ===== 1. friend cop reports ===== */
+async function reportCop() {
+  if (!S.me) return toast("warn", "No location yet", "Turn on location first", 3000);
+  const here = [...S.me], btn = $("#repBtn"); btn.disabled = true; setTimeout(() => btn.disabled = false, 4000);
+  let street = N.nav ? (N.nav.r.steps.find(st => st.start <= N.nav.trav && st.start + st.dist > N.nav.trav)?.name || "") : "";
+  if (!street) try { const ac = new AbortController(); setTimeout(() => ac.abort(), 2500);
+    const j = await (await fetch(`https://photon.komoot.io/reverse?lat=${here[0]}&lon=${here[1]}&lang=en`, { signal: ac.signal })).json(); street = j.features?.[0]?.properties?.street || ""; } catch {}
+  try {
+    const id = await rpc("report_cop", { p_lat: r5(here[0]), p_lon: r5(here[1]), p_street: street });
+    if (id < 0) toast("cop", "Confirmed", "A friend already reported this one", 3000);
+    else { toast("cop", "Cop reported", "Your groups can see it" + (street ? " · " + esc(street) : ""), 3000);
+      fetch(`${SB_URL}/functions/v1/notify`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + await sbAuth(), "Content-Type": "application/json" }, body: JSON.stringify({ report_id: id }) }).catch(() => {}); }
+    beep("cop"); loadFriendReports();
+  } catch (e) { toast("warn", "Couldn't report", esc(e.message), 3500); }
+}
+$("#repBtn").onclick = () => { unlockAudio(); reportCop(); };
+async function loadFriendReports() {
+  if (!frOn() || !FR.groups.length) { if (FRREP.length) { FRREP = []; drawMap(); } return; }
+  const rows = await rpc("friend_reports").catch(() => null); if (!rows) return;
+  FRREP = rows.map(r => ({ id: "f" + r.id, rid: r.id, friend: true, lat: r.lat, lon: r.lon, street: r.street, city: "", sub: "", by: r.mine ? "You" : r.name,
+    mine: r.mine, pub: Date.parse(r.last_seen), thumbs: r.confirms, reports: 1 + r.confirms, myVote: r.my_vote }));
+  drawMap(); render();
+  // drove past a friend's report? ask if it's still there (once)
+  if (S.drive && S.me) for (const p of FRREP) if (!p.mine && p.myVote == null && !FR.asked[p.rid] && meters(S.me, [p.lat, p.lon]) < 150) { FR.asked[p.rid] = 1; askVote(p); break; }
+}
+function askVote(p) {
+  const t = document.createElement("div"); t.className = "toast glass cop";
+  t.innerHTML = `<div class="ti">👥</div><div style="flex:1"><b>Is ${esc(p.by)}'s cop still there?</b><div class="votes"><button data-vote="${p.rid}" data-still="1">Still there</button><button data-vote="${p.rid}" data-still="0">Gone</button></div></div>`;
+  $("#toasts").prepend(t); setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 300); }, 12000);
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-vote]"); if (!b) return; e.stopPropagation();
+  const still = b.dataset.still === "1";
+  b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  try { await rpc("vote_report", { p_id: +b.dataset.vote, p_still: still }); toast("info", still ? "Thanks, confirmed" : "Thanks, marked gone", "", 1800); b.closest(".toast")?.remove(); loadFriendReports(); }
+  catch (x) { toast("warn", "Couldn't vote", esc(x.message), 3000); }
+}, true);
+
+/* ===== 2. phone alerts with the app closed (Web Push) ===== */
+const VAPID_PUB = "BDyje9T1UDPj0UfYeFcKAxuo1XqSZhzRHEkQfBE7LniEMo-gaDMZMLVVXxyZMX-KLxwjogi9wq7AJLGPMPNCqT4";
+const pushOK = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+let swReg = null;
+if (pushOK() && location.protocol === "https:") navigator.serviceWorker.register("sw.js").then(r => swReg = r).catch(() => {});
+const b64u = s => { const p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function pushSave(sub) {
+  const j = sub.toJSON(), at = S.me || ref(); store.set("push.at", { lat: at[0], lon: at[1], t: Date.now() });
+  await rpc("save_push", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_lat: at[0], p_lon: at[1], p_radius: C.pushMi || 15 });
+}
+async function pushOn() {
+  if (!pushOK()) throw new Error(isIOS ? "Add LI Heat to your Home Screen first (Share → Add to Home Screen), then open it from there" : "This browser can't do notifications");
+  if (await Notification.requestPermission() !== "granted") throw new Error("Notifications were blocked. Allow them in Settings → Notifications");
+  const reg = swReg || await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUB) });
+  await pushSave(sub); C.push = true; saveC();
+}
+async function pushOff() {
+  const reg = swReg || await navigator.serviceWorker?.ready, sub = await reg?.pushManager.getSubscription();
+  if (sub) { await rpc("delete_push", { p_endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe().catch(() => {}); }
+  C.push = false; saveC();
+}
+async function pushArea() {        // keep your rough alert area current (only when it changed a lot)
+  if (!C.push || !S.me || !pushOK()) return; const a = store.get("push.at", null);
+  if (a && miles([a.lat, a.lon], S.me) < 3 && Date.now() - a.t < 6 * 36e5) return;
+  const reg = swReg || await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) pushSave(sub).catch(() => {});
+}
+
+/* ===== 3. live ETA link ===== */
+async function shareETA() {
+  if (!frOn()) return toast("warn", "Friends isn't set up", "See README → Friends setup", 3500);
+  try {
+    if (!FR.me) { const n = prompt("Your name (shown to whoever opens the link):"); if (!n) return; FR.me = { name: n.slice(0, 24), color: COLORS[1] }; store.set("fr.me", FR.me); await rpc("set_profile", { p_name: FR.me.name, p_color: FR.me.color }); }
+    const tok = await rpc("create_share", { p_hours: 4 }); FR.shareOn = true; FR.lastPush = 0; frTick();
+    const url = location.origin + location.pathname + "?eta=" + tok, text = N.dest ? `I'm on my way to ${N.dest.name}. Follow my drive live:` : "Follow my drive live:";
+    try { if (navigator.share) { await navigator.share({ title: "My ETA", text, url }); } else throw 0; }
+    catch (x) { if (x && x.name === "AbortError") return; try { await navigator.clipboard.writeText(text + " " + url); toast("info", "ETA link copied", "Paste it to anyone · stops when you end the drive", 4000); } catch { toast("info", "ETA link", url, 8000); } }
+  } catch (e) { toast("warn", "Couldn't share", esc(e.message), 3500); }
+}
+async function stopShare() { FR.shareOn = false; rpc("stop_shares").catch(() => {}); }
+$("#mShare").onclick = () => { closeMenu(); shareETA(); };
+/* someone opened an ETA link: show just the map + that driver */
+async function anonRpc(fn, args) {
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify(args) });
+  if (!r.ok) throw new Error("Server error " + r.status); return r.json();
+}
+async function etaViewer(tok) {
+  document.body.classList.add("etaview"); let first = true, m = null;
+  const tick = async () => {
+    let d; try { d = (await anonRpc("get_share", { p_token: tok }))?.[0]; } catch { $("#etaFoot").textContent = "Can't reach the server, retrying…"; return; }
+    if (!d) { $("#etaName").textContent = "Link not found"; $("#etaTo").textContent = "It may have expired."; $("#etaBig").textContent = ""; return; }
+    $("#etaName").textContent = d.state === "ended" ? `${d.name}'s trip ended` : `${d.name} is ${d.state === "driving" ? "driving" : "paused"}`;
+    $("#etaName").style.color = d.color;
+    const eta = d.nav?.eta;
+    $("#etaTo").textContent = d.nav?.dest ? "Heading to " + d.nav.dest : d.state === "ended" ? "" : "No destination set";
+    $("#etaBig").textContent = d.state === "driving" && eta != null ? `${fmtArr(eta)} · ${fmtDur(eta)}` : d.state === "driving" ? Math.round((d.speed || 0) * 2.237) + " mph" : "";
+    FR.live = d.state === "driving" && d.lat != null ? [{ id: "eta", name: d.name, color: d.color, lat: d.lat, lon: d.lon, heading: d.heading, speed: d.speed, nav: d.nav }] : [];
+    drawFriends();
+    if (FR.live.length && (first || !map.getBounds().contains([d.lon, d.lat]))) { first = false; map.easeTo({ center: [d.lon, d.lat], zoom: Math.max(map.getZoom(), 13), duration: 1200 }); }
+  };
+  tick(); setInterval(tick, 5000);
+}
+
+/* ===== 4. meetups ===== */
+FR.meetups = []; const mtMarkers = {};
+async function loadMeetups() {
+  if (!frOn() || !FR.groups.length) { FR.meetups = []; drawMeetups(); return; }
+  FR.meetups = await rpc("my_meetups").catch(() => FR.meetups) || []; drawMeetups();
+  if (S.pane === "friends") { const el = $("#frMeet"); if (el) el.outerHTML = meetHTML(); }
+}
+function drawMeetups() {
+  const keep = new Set();
+  for (const m of FR.meetups) { keep.add(m.id);
+    if (!mtMarkers[m.id]) { const e = document.createElement("div"); e.className = "mtm"; e.textContent = "📍"; e.title = m.name;
+      e.onclick = ev => { ev.stopPropagation(); setPane("friends"); };
+      mtMarkers[m.id] = new maplibregl.Marker({ element: e, anchor: "bottom" }).setLngLat([m.lon, m.lat]).addTo(map); } }
+  for (const id in mtMarkers) if (!keep.has(+id)) { mtMarkers[id].remove(); delete mtMarkers[id]; }
+}
+const meetHTML = () => `<div id="frMeet">${FR.meetups.map(m => `<div class="fr-card"><h4>📍 ${esc(m.name)}</h4><p>Meetup · ${esc(m.group_name)}</p>
+  ${(m.members || []).map(x => `<div class="mtrow"><div class="lbdot" style="width:12px;height:12px;border-radius:50%;background:${x.color}"></div><b>${esc(x.name)}${x.me ? " (you)" : ""}</b>
+    <span class="st ${x.state}">${x.state === "arrived" ? "Arrived ✓" : x.state === "going" ? (x.eta != null ? fmtDur(x.eta) + " away" : "On the way") : "Not on the way"}</span></div>`).join("")}
+  <div class="fr-in"><button class="btn pri" data-mgo="${m.id}" style="flex:1">Go</button><button class="btn" data-mend="${m.id}">End</button></div></div>`).join("")}</div>`;
+
+/* ===== 5. drive history (kept on this phone only) ===== */
+DRV.trips ||= [];
+function finishTrip() {
+  const T = DRV.cur; DRV.cur = null; DRV.last = null;
+  if (T && T.mi >= .2) { DRV.trips.unshift({ t0: T.t0, t1: T.t1, mi: Math.round(T.mi * 10) / 10, cops: T.cops.length, hard: T.hard, to: T.to, path: T.path }); DRV.trips.length = Math.min(DRV.trips.length, 80); }
+  store.set("drv", DRV);
+}
+if (DRV.cur && Date.now() - DRV.cur.t1 > 20 * 6e4) finishTrip();          // app was closed mid-drive
+function drivesHTML() {
+  const now = new Date(), mon = DRV.trips.filter(t => new Date(t.t0).getMonth() === now.getMonth() && new Date(t.t0).getFullYear() === now.getFullYear());
+  const sum = (a, k) => a.reduce((x, t) => x + t[k], 0);
+  return `<div class="fr-card"><h4>Your drives</h4><p>Saved only on this phone.</p>
+    <div class="tot"><div><b>${sum(mon, "mi").toFixed(0)}</b><span>miles this month</span></div><div><b>${mon.length}</b><span>drives</span></div><div><b>${sum(mon, "cops")}</b><span>cops passed</span></div></div>
+    ${DRV.trips.slice(0, 15).map((t, i) => `<div class="drv" data-trip="${i}"><div class="lb"><b>${esc(t.to || "Drive")}</b><span>${new Date(t.t0).toLocaleDateString([], { month: "short", day: "numeric" })} · ${new Date(t.t0).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · ${fmtDur((t.t1 - t.t0) / 1000)}${t.cops ? " · " + t.cops + " 🚨" : ""}</span></div><div class="mi">${t.mi} mi</div></div>`).join("") || `<p style="margin:0">Your drives show up here after you use Drive mode.</p>`}
+    ${DRV.trips.length ? `<div class="fr-in"><button class="btn" id="drvHide" style="flex:1">Hide route</button><button class="btn" id="drvClear">Clear</button></div>` : ""}</div>`;
+}
+function showTripPath(i) {
+  const t = DRV.trips[i]; if (!t?.path?.length) return;
+  setSrc("drivepath", FC([{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: t.path.map(p => [p[1], p[0]]) } }]));
+  const b = new maplibregl.LngLatBounds(); t.path.forEach(p => b.extend([p[1], p[0]]));
+  map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 }); setOpen(false); map.fitBounds(b, { padding: safePad({ top: 120, bottom: 160, left: 40, right: 40 }), duration: 900 });
+}
+
+/* ===== 6. predictions anywhere: hotspots for the area you're looking at ===== */
+const areaCells = new Map(), areaDone = {};
+async function loadAreaHotspots(c) {
+  if (!frOn() || !c) return; const k = Math.round(c[0] / .25) + ":" + Math.round(c[1] / .25);
+  if (areaDone[k] && Date.now() - areaDone[k] < 30 * 6e4) return; areaDone[k] = Date.now();
+  const rows = await rpc("hotspots_near", { p_lat: c[0], p_lon: c[1], p_km: 25 }).catch(() => null); if (!rows) { delete areaDone[k]; return; }
+  for (const r of rows) areaCells.set(Math.round(r[0] / .004) + ":" + Math.round(r[1] / .004), { lat: r[0], lon: r[1], street: r[2], city: r[3], wk: r[4], we: r[5], aw: r[6] });
+  mergeCells();
+}
+function mergeCells() {
+  if (!areaCells.size || S.demo) return; const m = new Map();
+  for (const c of S.cellsBase || []) m.set(Math.round(c.lat / .004) + ":" + Math.round(c.lon / .004), c);
+  for (const [k, c] of areaCells) m.set(k, c);
+  S.cells = [...m.values()]; cache = null; hotCache.t = 0; drawHeat(); render();
+}
+map.on("moveend", () => { if (S.pane === "predict" && map.getZoom() >= 9) { const c = map.getCenter(); loadAreaHotspots([c.lat, c.lng]); } });
+
+function confirmLeave(btn) { if (btn.dataset.sure) return true; const old = btn.textContent; btn.dataset.sure = 1; btn.textContent = "Sure?"; setTimeout(() => { if (btn.isConnected) { btn.textContent = old; delete btn.dataset.sure; } }, 3000); return false; }
 async function shareInvite(code, name) {
   const url = location.origin + location.pathname + "?join=" + code, text = `Join my LI Heat group "${name}" — code ${code}`;
   try { if (navigator.share) { await navigator.share({ title: "LI Heat", text, url }); return; } } catch { return; }
@@ -2226,6 +2443,8 @@ async function shareInvite(code, name) {
   catch { toast("info", "Invite code: " + code, url, 6000); }
 }
 async function frInit() {
+  const eta = new URLSearchParams(location.search).get("eta");
+  if (eta && frOn()) { etaViewer(eta); return; }
   const join = new URLSearchParams(location.search).get("join");
   if (join) { history.replaceState(null, "", location.pathname); FR.pendingJoin = join.toUpperCase(); }
   if (!frOn()) { if (join) { setPane("friends"); } return; }

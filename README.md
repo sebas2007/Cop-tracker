@@ -26,6 +26,9 @@ icon-180.png, icon-512.png
 logger/fetch.py          talks to Waze, builds live.json / history.json / hotspots.json
 logger/cams.py           daily: every camera + plate reader on Long Island / NYC -> cams.json
 supabase/setup.sql       the Friends database (run once in Supabase)
+supabase/setup2.sql      part 2: friend cop reports, alerts, ETA links, meetups, predictions anywhere
+supabase/functions/notify/index.ts   sends phone notifications (Supabase Edge Function)
+sw.js                    lets the phone show notifications with the app closed
 logger/run.py            the loop: fetch, publish, retry, self-update
 logger/termux-autostart.sh    starts the logger automatically when the phone boots
 ```
@@ -87,6 +90,25 @@ Only you do this. Friends just open your invite link.
 **Privacy:** your location is sent only while you're in **Drive mode** (never from demo drives) and is wiped the moment you leave it. Friends only see drives updated in the last 2 minutes. You can turn **Share my drives** off any time in the Friends tab.
 
 **Leaderboards (weekly, reset every Monday):** Miles · Cops passed (cops you drove within ~650 ft of) · Smoothest (fewer hard brakes = higher score) · Clean streak (driving days in a row without going 10+ mph over the limit). There's deliberately no top-speed board.
+
+## 6. Part 2 setup (friend reports, alerts, ETA links, meetups, predictions anywhere)
+
+1. **Database:** Supabase → **SQL Editor → New query** → paste all of `supabase/setup2.sql` → **Run**.
+2. **Notification sender:** Supabase → **Edge Functions → Deploy a new function → Via editor**. Name it `notify`, paste `supabase/functions/notify/index.ts`, click **Deploy**. Open the function's **Details/Settings** and turn **Verify JWT** OFF (the code checks sign-in itself).
+3. **Notification keys:** Edge Functions → **Secrets** → add `VAPID_PUBLIC` (the key in `index.html` after `VAPID_PUB =`) and `VAPID_PRIVATE` (kept private, never put it in this repo).
+4. **Logger → Supabase (predictions anywhere + keeps the free project awake):** in SQL Editor run `select secret from logger_config;` and copy the result. On the Samsung, create `logger/supabase.json`:
+   ```
+   {"url": "https://YOUR-PROJECT.supabase.co", "key": "sb_publishable_...", "secret": "PASTE_SECRET"}
+   ```
+   It's in `.gitignore`, so it never gets uploaded.
+5. **iPhone alerts:** in Safari tap **Share → Add to Home Screen**, open LI Heat from the Home Screen, then **Friends → Turn on alerts**.
+
+**What each piece does**
+- **Report cop** (Drive mode, red chip): your groups see it right away, and friends with alerts on get a notification if it's within their radius. Friends driving past get asked "still there / gone"; enough "gone" votes hide it.
+- **Share ETA** (route menu): a link anyone can open, no app needed, showing your car and arrival time. It stops when you leave Drive mode (or after 4 hours).
+- **Meetups**: 📍 next to a group → search a place. Everyone sees who's on the way, how far, and who has arrived.
+- **Your drives**: kept only on your phone (Friends tab). Tap one to see the route.
+- **Predictions anywhere**: the Predict tab pulls hotspots for wherever the map is, from the logger's uploads plus friend reports. The logger now also covers Indianapolis.
 
 ## Using the app
 
