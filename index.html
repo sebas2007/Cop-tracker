@@ -205,6 +205,19 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .hudX .btn{flex:1;height:42px}
 .drive .top .ib:not(#exitTop),.drive .top .status .live span{display:none}
 
+/* ---------- 3D drive map ---------- */
+#dmap{position:fixed;inset:0;z-index:455;display:none;background:#0d0e12}
+.drive #dmap{display:block}
+.drive .shade{z-index:460}
+.car{width:46px;height:46px;display:grid;place-items:center;filter:drop-shadow(0 6px 10px rgba(0,0,0,.6))}
+.car svg{width:34px;height:46px}
+.car::before{content:"";position:absolute;width:70px;height:70px;border-radius:50%;background:radial-gradient(circle,rgba(61,123,255,.35),transparent 65%);z-index:-1}
+.recenter{position:fixed;z-index:820;right:14px;bottom:calc(var(--hudh,210px) + 22px);height:44px;padding:0 16px;border-radius:14px;font-weight:700;font-size:14px;display:none;align-items:center;gap:6px}
+.drive.paused .recenter{display:flex}
+.maplibregl-ctrl-attrib{display:none}
+.hudX .btn.sim{flex:0 0 auto;padding:0 14px}
+body:not(.demo) .hudX .btn.sim{display:none}
+
 /* ---------- markers ---------- */
 .copm{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #111;position:relative;box-shadow:0 2px 8px rgba(0,0,0,.6);transition:transform .25s}
 .copm::before{content:"";position:absolute;inset:-9px;border-radius:50%;animation:siren 1.2s infinite}
@@ -225,6 +238,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 </head>
 <body>
 <div id="map"></div>
+<div id="dmap"></div>
 <div class="shade"></div>
 <div class="toasts" id="toasts"></div>
 
@@ -279,6 +293,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
   </div>
 </section>
 
+<button class="recenter glass" id="recenter">◎ Re-center</button>
 <!-- drive mode HUD -->
 <div class="hud glass" id="hud">
   <div class="speedo"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="8" stroke-dasharray="245 400" transform="rotate(135 60 60)" stroke-linecap="round"/>
@@ -288,7 +303,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
     <div class="hc cop" id="hCop"><div class="ar"><svg viewBox="0 0 24 24" id="hCopA"><path d="M12 2l7 18-7-4-7 4z"/></svg></div><div style="min-width:0"><div class="k g num" id="hCopD">–</div><div class="l" id="hCopL">Nearest police</div></div></div>
     <div class="hc cam" id="hCam"><div class="ar"><svg viewBox="0 0 24 24" id="hCamA"><path d="M12 2l7 18-7-4-7 4z"/></svg></div><div style="min-width:0"><div class="k g num" id="hCamD">–</div><div class="l" id="hCamL">Nearest camera</div></div></div>
   </div>
-  <div class="hudX"><button class="btn" id="hudVoice">🔈 Voice</button><button class="btn pri" id="hudExit">End drive</button></div>
+  <div class="hudX"><button class="btn sim" id="simBtn">▶ Demo drive</button><button class="btn" id="hudVoice">🔈 Voice</button><button class="btn pri" id="hudExit">End drive</button></div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -313,7 +328,7 @@ const S = { live: null, hist: [], cams: [], demo: false, me: null, heading: null
   pane: "live", hour: -1, day: "all", minN: 1, playing: null, drive: false, alerted: {}, camAlerted: {}, wakeLock: null };
 
 /* ---------- map ---------- */
-const map = L.map("map", { zoomControl: false, preferCanvas: true, maxZoom: 19, minZoom: 5 }).fitBounds(AREA, { paddingTopLeft: [0, 70], paddingBottomRight: [0, 200] });
+const map = L.map("map", { zoomControl: false, preferCanvas: true, maxZoom: 19, minZoom: 5, zoomSnap: .25, zoomDelta: .5, wheelPxPerZoomLevel: 70, bounceAtZoomLimits: false }).fitBounds(AREA, { paddingTopLeft: [0, 70], paddingBottomRight: [0, 200] });
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
 const darkT = L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png?key=" + CARTO_KEY, { maxZoom: 19, maxNativeZoom: 18, attribution: "&copy; OSM &copy; CARTO · Waze" });
 const satT = L.layerGroup([
@@ -356,7 +371,7 @@ function parseHist(h) {
   return (h.rows || []).map(r => { const o = {}; F.forEach((f, i) => o[f] = r[i]); o.sub = o.sub === "H" ? "POLICE_HIDING" : ""; return o; });
 }
 const getJSON = async p => { const r = await fetch(`${p}?t=${Date.now()}`, { cache: "no-store" }); if (!r.ok) throw 0; return r.json(); };
-async function loadLive() { try { if (!S.demo) S.live = await getJSON(GH + "live.json"); } catch { if (!S.live) demo(); } drawMap(); render(); checkAlerts(); }
+async function loadLive() { try { if (!S.demo) S.live = await getJSON(GH + "live.json"); } catch { if (!S.live) demo(); } drawMap(); render(); checkAlerts(); syncDM(); }
 async function loadHist() { try { if (!S.demo) S.hist = parseHist(await getJSON(GH + "history.json")); } catch { if (!S.hist.length) demo(); } cache = null; drawHeat(); render(); }
 
 /* ---------- cameras (OpenStreetMap via Overpass) ---------- */
@@ -556,12 +571,106 @@ function renderHud() {
   $("#hCam").classList.toggle("hot", !!nm && nm.d <= C.camDist);
 }
 function setDrive(on) {
-  S.drive = on; document.body.classList.toggle("drive", on);
-  if (on) { unlockAudio(); if (S.watch === null) startLocate(); if (C.wake) setWake(true); if (S.me) map.flyTo(S.me, 15); renderHud();
+  S.drive = on; document.body.classList.toggle("drive", on); document.body.classList.remove("paused");
+  if (on) { unlockAudio(); if (S.watch === null && !S.sim) startLocate(); if (C.wake) setWake(true); renderHud();
+    ensureDM().then(() => { DM.resize(); follow3d = C.follow; document.body.classList.toggle("paused", !C.follow); syncDM(); driveCam(true); }).catch(() => toast("info", "3D map failed to load", "Check your connection.", 3500));
     toast("info", "Drive mode on", "Alerts are armed. Mount your phone and keep your eyes on the road.", 4000); }
-  else { setWake(false); }
+  else { setWake(false); stopSim(); }
   $("#hudVoice").textContent = C.voice ? "🔊 Voice on" : "🔈 Voice off";
+  requestAnimationFrame(() => document.documentElement.style.setProperty("--hudh", $("#hud").offsetHeight + "px"));
 }
+
+/* ---------- 3D drive map (MapLibre, loaded the first time you drive) ---------- */
+let DM = null, carM = null, follow3d = true, focusUntil = 0, lastFocus = null;
+const dmCops = {}, dmCams = new Map();
+const loadScript = src => new Promise((ok, no) => { const e = document.createElement("script"); e.src = src; e.onload = ok; e.onerror = no; document.head.appendChild(e); });
+const ML = "https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/";
+const CAR = `<svg viewBox="0 0 34 46"><defs><linearGradient id="cg" x1="0" x2="1"><stop offset="0" stop-color="#2f6bff"/><stop offset=".5" stop-color="#5b8cff"/><stop offset="1" stop-color="#2f6bff"/></linearGradient></defs>
+  <rect x="3" y="2" width="28" height="42" rx="11" fill="url(#cg)" stroke="#fff" stroke-width="2.5"/>
+  <path d="M8 15c3-3 15-3 18 0l-2 6H10z" fill="#0b1630" opacity=".85"/><path d="M10 32h14l2 5c-4 2.5-14 2.5-18 0z" fill="#0b1630" opacity=".7"/>
+  <rect x="6" y="3.5" width="5" height="3" rx="1.5" fill="#fff8d0"/><rect x="23" y="3.5" width="5" height="3" rx="1.5" fill="#fff8d0"/></svg>`;
+const rasterStyle = () => ({ version: 8, sources: { c: { type: "raster", tileSize: 256, maxzoom: 18,
+  tiles: [`https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}@2x.png?key=${CARTO_KEY}`] } },
+  layers: [{ id: "bg", type: "background", paint: { "background-color": "#0d0e12" } }, { id: "c", type: "raster", source: "c" }] });
+async function ensureDM() {
+  if (DM) return;
+  if (!window.maplibregl) {
+    const l = document.createElement("link"); l.rel = "stylesheet"; l.href = ML + "maplibre-gl.css"; document.head.appendChild(l);
+    await loadScript(ML + "maplibre-gl.js");
+  }
+  const st = S.me || ref();
+  DM = new maplibregl.Map({ container: "dmap", center: [st[1], st[0]], zoom: 16, pitch: 60, bearing: S.heading || 0, maxPitch: 72, attributionControl: false,
+    style: `https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json?key=${CARTO_KEY}`,
+    transformRequest: url => ({ url: url.includes("cartocdn.com") && !url.includes("key=") ? url + (url.includes("?") ? "&" : "?") + "key=" + CARTO_KEY : url }) });
+  let fell = false;
+  DM.on("error", () => { if (!fell && !DM.isStyleLoaded()) { fell = true; DM.setStyle(rasterStyle()); } });
+  DM.on("style.load", () => {
+    const b = DM.getStyle().layers.find(l => l["source-layer"] === "building");
+    if (b && !DM.getLayer("bld3d")) DM.addLayer({ id: "bld3d", type: "fill-extrusion", source: b.source, "source-layer": "building", minzoom: 14.5,
+      paint: { "fill-extrusion-color": "#1e2230", "fill-extrusion-opacity": .85,
+        "fill-extrusion-height": ["to-number", ["coalesce", ["get", "render_height"], ["get", "height"], 9]],
+        "fill-extrusion-base": ["to-number", ["coalesce", ["get", "render_min_height"], 0]] } });
+  });
+  const el = document.createElement("div"); el.className = "car"; el.innerHTML = CAR;
+  carM = new maplibregl.Marker({ element: el, rotationAlignment: "map", pitchAlignment: "viewport" }).setLngLat([st[1], st[0]]).addTo(DM);
+  const pause = e => { if (e.originalEvent && S.drive) { follow3d = false; document.body.classList.add("paused"); } };
+  ["dragstart", "zoomstart", "rotatestart", "pitchstart"].forEach(ev => DM.on(ev, pause));
+}
+$("#recenter").onclick = () => { follow3d = true; focusUntil = 0; document.body.classList.remove("paused"); driveCam(true); };
+
+function syncDM() {
+  if (!DM) return;
+  const live = C.cops ? livePolice() : [], keep = new Set();
+  for (const p of live) { keep.add(p.id);
+    if (!dmCops[p.id]) { const e = document.createElement("div"); e.className = "copm";
+      dmCops[p.id] = new maplibregl.Marker({ element: e }).setLngLat([p.lon, p.lat]).addTo(DM); } }
+  for (const id in dmCops) if (!keep.has(id)) { dmCops[id].remove(); delete dmCops[id]; }
+  const me = S.me || ref(), want = C.cams ? S.cams.filter(c => miles(me, [c.lat, c.lon]) < 12) : [], wk = new Set();
+  for (const c of want) { const k = c.lat.toFixed(5) + c.lon.toFixed(5); wk.add(k);
+    if (!dmCams.has(k)) { const e = document.createElement("div"); e.className = "camm" + (c.kind === "red" ? " rl" : ""); e.innerHTML = CAMSVG;
+      dmCams.set(k, new maplibregl.Marker({ element: e }).setLngLat([c.lon, c.lat]).addTo(DM)); } }
+  for (const [k, m] of dmCams) if (!wk.has(k)) { m.remove(); dmCams.delete(k); }
+}
+
+/* camera: follow + turn with you, zoom by speed, pull back to show a nearby cop */
+function driveCam(instant) {
+  if (!DM || !S.drive) return;
+  const me = S.me || ref(), hb = $("#hud").offsetHeight;
+  carM.setLngLat([me[1], me[0]]); carM.setRotation((S.heading ?? 0) - 0);
+  syncDM();
+  const nc = C.alertCops ? nearest(livePolice(), me) : null;
+  if (nc && nc.d <= C.radius && nc.x.id !== lastFocus && follow3d) {
+    lastFocus = nc.x.id; focusUntil = Date.now() + 7000;
+    const b = new maplibregl.LngLatBounds([me[1], me[0]], [me[1], me[0]]).extend([nc.x.lon, nc.x.lat]);
+    const cam = DM.cameraForBounds(b, { padding: { top: 150, bottom: hb + 70, left: 70, right: 70 }, bearing: S.heading ?? DM.getBearing(), pitch: 35, maxZoom: 16 });
+    DM.easeTo({ ...cam, pitch: 35, duration: 1800 });
+    return;
+  }
+  if (!follow3d || Date.now() < focusUntil) return;
+  const mph = (S.speed || 0) * 2.237, z = mph < 12 ? 17 : mph < 30 ? 16.3 : mph < 50 ? 15.6 : 15;
+  DM.easeTo({ center: [me[1], me[0]], bearing: S.heading ?? DM.getBearing(), pitch: 62, zoom: z,
+    padding: { top: Math.round(innerHeight * .38), bottom: hb + 10, left: 0, right: 0 }, duration: instant ? 900 : 1050, easing: t => t });
+}
+
+/* demo drive: fake a trip west on Sunrise Hwy past a demo report */
+const SIM = [[40.7768, -72.9640], [40.7760, -72.9780], [40.7748, -72.9935], [40.7728, -73.0150], [40.7694, -73.0400], [40.7645, -73.0650], [40.7592, -73.0890], [40.7548, -73.1150]];
+function stopSim() { if (!S.sim) return; clearInterval(S.sim); S.sim = null; $("#simBtn").textContent = "▶ Demo drive"; }
+$("#simBtn").onclick = () => {
+  if (S.sim) return stopSim();
+  if (S.watch !== null) { navigator.geolocation.clearWatch(S.watch); S.watch = null; }
+  S.alerted = {}; lastFocus = null; follow3d = true; document.body.classList.remove("paused");
+  let seg = 0, t = 0; const v = 22, fast = 3; // shows ~50 mph, moves 3x faster so the demo is short
+  $("#simBtn").textContent = "■ Stop";
+  S.sim = setInterval(() => {
+    const a = SIM[seg], b = SIM[seg + 1]; if (!b) return stopSim();
+    const len = miles(a, b) * 1609; t += v * fast / len;
+    if (t >= 1) { t = 0; seg++; return; }
+    S.me = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; S.heading = bearing(a, b); S.speed = v + Math.sin(Date.now() / 3000) * 2;
+    if (!meM) meM = L.marker(S.me, { icon: L.divIcon({ className: "", html: '<div class="me"></div>', iconSize: [20, 20], iconAnchor: [10, 10] }), zIndexOffset: 1e3 }).addTo(map); else meM.setLatLng(S.me);
+    render(); checkAlerts(); driveCam();
+  }, 1000);
+};
+
 $("#driveBtn").onclick = () => setDrive(true);
 $("#hudExit").onclick = () => setDrive(false);
 $("#hudVoice").onclick = () => { C.voice = !C.voice; saveC(); $("#hudVoice").textContent = C.voice ? "🔊 Voice on" : "🔈 Voice off"; if (C.voice) say("Voice alerts on"); renderSettings(); };
@@ -578,8 +687,7 @@ function startLocate() {
     else meM.setLatLng(S.me);
     if (first) { map.flyTo(S.me, S.drive ? 15 : 12); first = false; camsNearMe(); }
     else if (S.camAt && miles(S.camAt, S.me) > 8) camsNearMe();
-    else if (S.drive && C.follow) map.panTo(S.me, { animate: true, duration: .8 });
-    render(); checkAlerts();
+    render(); checkAlerts(); driveCam();
   }, () => { stopLocate(); toast("info", "Location blocked", "Allow location for this site in Safari settings."); }, { enableHighAccuracy: true, maximumAge: 2000 });
 }
 /* load cameras in a ~10 mile box around you (cached a week per area), wherever you are */
@@ -590,7 +698,7 @@ function camsNearMe() {
 }
 function stopLocate() { if (S.watch !== null) navigator.geolocation.clearWatch(S.watch); S.watch = null; S.me = S.heading = S.speed = null;
   $("#locBtn").classList.remove("on"); meM && map.removeLayer(meM); meM = null; render(); }
-$("#locBtn").onclick = () => { unlockAudio(); S.watch !== null ? (S.drive || stopLocate()) : startLocate(); };
+$("#locBtn").onclick = () => { unlockAudio(); stopSim(); S.watch !== null ? (S.drive || stopLocate()) : startLocate(); };
 
 /* ---------- settings UI ---------- */
 const TOG = (k, ic, bg, title, sub) => `<div class="set"><div class="ic" style="background:${bg}">${ic}</div><div class="lb"><b>${title}</b><span>${sub}</span></div><button class="tg${C[k] ? " on" : ""}" data-t="${k}"></button></div>`;
@@ -618,7 +726,7 @@ function renderSettings() {
   </div>
   <div class="h3"><span>Drive mode</span></div>
   <div class="group">
-    ${TOG("follow", "🎯", "rgba(61,123,255,.18)", "Follow me", "Map stays centered on you")}
+    ${TOG("follow", "🎯", "rgba(61,123,255,.18)", "Auto camera", "Map follows and turns with you")}
     ${TOG("wake", "☀️", "rgba(251,191,36,.16)", "Keep screen on", "Stops your phone from sleeping")}
   </div>
   <div class="btnrow"><button class="btn pri" id="testA">Test alert</button><button class="btn" id="scanC">Find cameras here</button>
@@ -633,6 +741,7 @@ $("#settingsBody").addEventListener("click", async e => {
   if (t) { const k = t.dataset.t; C[k] = !C[k]; saveC(); t.classList.toggle("on", C[k]);
     if (k === "voice" && C.voice) say("Voice alerts on");
     if (k === "wake" && S.drive) setWake(C.wake);
+    if (k === "follow") { follow3d = C.follow; document.body.classList.toggle("paused", S.drive && !C.follow); }
     syncLayers(); render(); return; }
   if (ch) { const k = ch.dataset.c, v = isNaN(+ch.dataset.v) ? ch.dataset.v : +ch.dataset.v; C[k] = v; saveC();
     ch.parentNode.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === ch));
@@ -686,7 +795,6 @@ $("#play").onclick = () => { if (S.playing) return stopPlay();
 function zoomClass() { const z = map.getZoom(), el = map.getContainer(); el.classList.toggle("zf", z < 11); el.classList.toggle("zm", z >= 11 && z < 13); }
 map.on("zoomend", zoomClass);
 map.on("moveend", () => { if (!S.me) render(); });
-map.on("dragstart", () => { if (S.drive && C.follow) { C.follow = false; saveC(); toast("info", "Follow paused", "Turn 'Follow me' back on in Settings.", 2500); } });
 
 /* sheet: tap or drag the handle */
 let open = false;
