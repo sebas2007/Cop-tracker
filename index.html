@@ -78,6 +78,38 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 .seg{display:flex;background:var(--card2);border-radius:13px;padding:3px;position:relative;flex:none;margin-bottom:14px}
 .seg button{flex:1;height:36px;border-radius:10px;font-size:14px;font-weight:600;color:var(--dim);position:relative;z-index:1;transition:color .25s;display:grid;place-items:center}
 .seg button.gear{flex:0 0 46px}
+.seg button{font-size:13.5px}
+.fr-card{background:var(--card2);border-radius:16px;padding:14px;margin-bottom:14px}
+.fr-card h4{font-size:15px;font-weight:700;margin:0 0 4px}
+.fr-card p{font-size:13px;color:var(--dim);margin:0 0 10px;line-height:1.4}
+.fr-in{display:flex;gap:8px;margin-top:8px}
+.fr-in input{flex:1;min-width:0;height:44px;border-radius:12px;background:var(--card3);border:0;color:#fff;font:inherit;font-size:15px;padding:0 12px;outline:none}
+.fr-in .btn{padding:0 16px;flex:none}
+.swatches{display:flex;gap:8px;margin-top:10px}
+.swatches button{width:30px;height:30px;border-radius:50%;border:3px solid transparent}
+.swatches button.on{border-color:#fff}
+.grp{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.grp:first-of-type{border-top:0}
+.grp .lb{flex:1;min-width:0}.grp b{display:block;font-size:15px}.grp span{font-size:12px;color:var(--dim)}
+.grp .code{font-family:"Space Grotesk",monospace;letter-spacing:1px;color:#fff;font-weight:700}
+.grp .btn{height:34px;padding:0 12px;font-size:13px;flex:none}
+.lbrow{display:flex;align-items:center;gap:10px;padding:9px 4px;border-radius:12px}
+.lbrow.mine{background:rgba(61,123,255,.14)}
+.lbrow .rk{width:22px;text-align:center;font-weight:800;color:var(--dim)}
+.lbrow .lbdot{width:12px;height:12px;border-radius:50%;flex:none}
+.lbrow .nm{flex:1;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbrow .v{font-family:"Space Grotesk";font-weight:700}
+.lbrow:nth-child(1) .rk{color:#fbbf24}
+.frm{display:flex;flex-direction:column;align-items:center;pointer-events:auto}
+.frm .ar{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.5)}
+.frm .ar svg{width:14px;height:14px;fill:#fff}
+.frm .tag{margin-top:3px;font-size:11px;font-weight:700;background:rgba(13,14,18,.85);padding:2px 7px;border-radius:8px;white-space:nowrap}
+.frdrv .lbdot{width:12px;height:12px;border-radius:50%;flex:none}
+.frdrv{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.frdrv:first-of-type{border-top:0}
+.frdrv .lb{flex:1;min-width:0}.frdrv b{display:block}.frdrv span{font-size:12px;color:var(--dim)}
+.sharepill{display:none;position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 8px);z-index:40;font-size:11px;font-weight:700;background:rgba(34,197,94,.18);color:#4ade80;padding:3px 9px;border-radius:9px;pointer-events:none}
+body.drive.sharing .sharepill{display:block}
 .seg button svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .seg button.on{color:#fff}
 .seg .pill{position:absolute;top:3px;bottom:3px;left:3px;border-radius:10px;background:rgba(255,255,255,.12);transition:transform .35s var(--ease),width .35s var(--ease)}
@@ -453,10 +485,11 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 
 <button class="drivebtn glass" id="driveBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-4"/><path d="M7 16h10"/></svg>Drive</button>
 
+<div class="sharepill" id="sharePill">● Sharing with friends</div>
 <section class="sheet glass" id="sheet">
   <div class="handle" id="handle"><span></span></div>
   <div class="seg" id="seg"><div class="pill" id="segPill"></div>
-    <button class="on" data-p="live">Live</button><button data-p="predict">Predict</button><button data-p="traffic">Traffic</button>
+    <button class="on" data-p="live">Live</button><button data-p="predict">Predict</button><button data-p="traffic">Traffic</button><button data-p="friends">Friends</button>
     <button class="gear" data-p="settings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
 
   <div class="pane on" id="p-live">
@@ -482,6 +515,10 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
   <div class="pane" id="p-traffic">
     <div class="tsum"><div><b class="num" id="tDelay">–</b><span>total delay</span></div><div><b class="num" id="tJams">–</b><span>slowdowns</span></div></div>
     <div class="scroll"><div class="h3"><span>Worst first</span></div><div id="jamList"></div></div>
+  </div>
+
+  <div class="pane" id="p-friends">
+    <div class="scroll" id="friendsBody"></div>
   </div>
 
   <div class="pane" id="p-settings">
@@ -564,7 +601,7 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
-const APP_VERSION = "v14";
+const APP_VERSION = "v15";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -574,7 +611,7 @@ const GH = location.hostname.endsWith("github.io")
 const CARTO_KEY = "cb1_5mu5_1_ac224bca8f30ed6ccdca75e3";
 
 /* ---------- settings (saved on this device) ---------- */
-const DEF = { theme: "dark", cops: true, traffic: true, cams: true, alpr: true, alertAlpr: false, heatLive: false, maxAge: 120,
+const DEF = { theme: "dark", cops: true, traffic: true, cams: true, alpr: true, alertAlpr: false, share: true, heatLive: false, maxAge: 120,
   alertCops: true, radius: 2, alertCams: true, camDist: .3, sound: true, voice: false, follow: true, wake: true, b3d: true, terrain: false,
   routePref: "bal", noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, ttKey: "", ttCap: 200 };
 const store = { get(k, d) { try { const v = localStorage.getItem("liheat." + k); return v ? JSON.parse(v) : d; } catch { return d; } },
@@ -627,7 +664,7 @@ function addData() {
     const before = map.getStyle().layers.find(l => l.type === "symbol")?.id;
     const src = id => { if (!map.getSource(id)) map.addSource(id, { type: "geojson", data: D[id] || FC() }); };
     const lay = (def, top) => { if (!map.getLayer(def.id)) map.addLayer(def, top ? undefined : before); };
-    ["heat", "jams", "plan", "planpts", "cams", "alpr", "alprcone"].forEach(src);
+    ["heat", "jams", "plan", "planpts", "cams", "alpr", "alprcone", "frroutes"].forEach(src);
     lay({ id: "heat", type: "heatmap", source: "heat", maxzoom: 17, paint: { "heatmap-weight": ["get", "w"],
       "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 8, .5, 15, 1.6], "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 8, 12, 12, 24, 15, 40],
       "heatmap-opacity": .85, "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(0,0,0,0)", .2, "#5b21b6", .45, "#db2777", .7, "#ff5a36", 1, "#ffd166"] } });
@@ -637,6 +674,7 @@ function addData() {
     lay({ id: "plan-case", type: "line", source: "plan", filter: ["==", ["get", "k"], "sel"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#0b2a6b", "line-width": 13 } });
     lay({ id: "plan-line", type: "line", source: "plan", filter: ["==", ["get", "k"], "sel"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#3d7bff", "line-width": 8 } });
     lay({ id: "planpts", type: "circle", source: "planpts", paint: { "circle-radius": 13, "circle-color": ["get", "c"], "circle-opacity": .15, "circle-stroke-width": 3, "circle-stroke-color": ["get", "c"] } }, true);
+    lay({ id: "frroutes", type: "line", source: "frroutes", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "c"], "line-width": 4, "line-opacity": .75, "line-dasharray": [1.5, 1.5] } });
     lay({ id: "alprcone", type: "fill", source: "alprcone", minzoom: 13.5, paint: { "fill-color": "#a78bfa", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13.5, 0, 14.5, .28], "fill-outline-color": "rgba(167,139,250,.9)" } });
     lay({ id: "alpr", type: "circle", source: "alpr", minzoom: 10, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 2, 13, 4, 17, 7.5],
       "circle-color": "#a78bfa", "circle-stroke-color": "#0d0e12", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 10, .8, 15, 2] } }, true);
@@ -796,36 +834,64 @@ async function fetchCamsBox(b) {
 const unpack = c => ({ list: (c.c || []).map(a => ({ lat: a[0], lon: a[1], kind: a[2], max: a[3] })), alpr: (c.a || []).map(a => ({ lat: a[0], lon: a[1], who: a[2], by: a[3], dirs: parseDirs(a[4]) })) });
 const r5 = v => Math.round(v * 1e5) / 1e5;
 let camRetry = null;
-async function loadCams(bounds, force) {
-  const tiles = tilesIn(bounds || [[ref()[0] - .15, ref()[1] - .2], [ref()[0] + .15, ref()[1] + .2]]);
-  if (tiles.length > 16) return -1;                                   // zoomed out too far: wait until you zoom in
+const CAM_DAYS = 14;
+function cachedTile(k) { const c = store.get("ct:" + k, null); return c && Date.now() - c.t < CAM_DAYS * 864e5 ? c : null; }
+/* load a set of squares: saved ones instantly, missing ones from Overpass in small blocks (≤3x3 squares each) */
+async function loadTiles(tiles, force) {
   const need = [];
   for (const [x, y] of tiles) {
     const k = tKey(x, y), st = camTile[k];
     if (!force && st && (st.st === "ok" || st.st === "load" || (st.st === "fail" && Date.now() - st.t < 20000))) continue;
-    const c = !force && store.get("ct:" + k, null);
-    if (c && Date.now() - c.t < 5 * 864e5) { const u = unpack(c); mergeCams(u.list, u.alpr); camTile[k] = { st: "ok" }; continue; }
-    need.push([x, y]);
+    const c = !force && cachedTile(k);
+    if (c) { const u = unpack(c); mergeCams(u.list, u.alpr); camTile[k] = { st: "ok" }; continue; }
+    need.push([x, y]); camTile[k] = { st: "load", t: Date.now() };
   }
   if (!need.length) return 0;
-  need.forEach(([x, y]) => camTile[tKey(x, y)] = { st: "load", t: Date.now() });
-  // one request for the box around all missing squares (they're next to each other)
-  const xs = need.map(t => t[0]), ys = need.map(t => t[1]);
-  const box = [[Math.min(...xs) * CT, Math.min(...ys) * CT], [(Math.max(...xs) + 1) * CT, (Math.max(...ys) + 1) * CT]];
-  try {
-    const { list, alpr } = await fetchCamsBox(box);
-    for (const [x, y] of need) {
-      const inT = c => Math.floor(c.lat / CT) === x && Math.floor(c.lon / CT) === y;
-      store.set("ct:" + tKey(x, y), { t: Date.now(), c: list.filter(inT).map(c => [r5(c.lat), r5(c.lon), c.kind, c.max]), a: alpr.filter(inT).map(c => [r5(c.lat), r5(c.lon), c.who, c.by, c.d]) });
-      camTile[tKey(x, y)] = { st: "ok" };
-    }
-    mergeCams(list, alpr.map(c => ({ lat: c.lat, lon: c.lon, who: c.who, by: c.by, dirs: parseDirs(c.d) })));
-    return list.length + alpr.length;
-  } catch (e) {
-    need.forEach(([x, y]) => camTile[tKey(x, y)] = { st: "fail", t: Date.now() });
-    clearTimeout(camRetry); camRetry = setTimeout(() => camsInView(), 25000);   // server busy: try again shortly
-    throw e;
+  const blocks = {};
+  for (const t of need) (blocks[Math.floor(t[0] / 3) + ":" + Math.floor(t[1] / 3)] ||= []).push(t);
+  let n = 0, failed = false;
+  for (const blk of Object.values(blocks)) {
+    const xs = blk.map(t => t[0]), ys = blk.map(t => t[1]);
+    const box = [[Math.min(...xs) * CT, Math.min(...ys) * CT], [(Math.max(...xs) + 1) * CT, (Math.max(...ys) + 1) * CT]];
+    try {
+      const { list, alpr } = await fetchCamsBox(box);
+      for (const [x, y] of blk) {
+        const inT = c => Math.floor(c.lat / CT) === x && Math.floor(c.lon / CT) === y;
+        store.set("ct:" + tKey(x, y), { t: Date.now(), c: list.filter(inT).map(c => [r5(c.lat), r5(c.lon), c.kind, c.max]), a: alpr.filter(inT).map(c => [r5(c.lat), r5(c.lon), c.who, c.by, c.d]) });
+        camTile[tKey(x, y)] = { st: "ok" };
+      }
+      mergeCams(list, alpr.map(c => ({ lat: c.lat, lon: c.lon, who: c.who, by: c.by, dirs: parseDirs(c.d) })));
+      n += list.length + alpr.length;
+    } catch (e) { failed = true; blk.forEach(([x, y]) => camTile[tKey(x, y)] = { st: "fail", t: Date.now() }); }
   }
+  if (failed) { clearTimeout(camRetry); camRetry = setTimeout(() => camsInView(), 25000); if (!n) throw new Error("camera servers busy"); }
+  return n;
+}
+async function loadCams(bounds, force) {
+  const tiles = tilesIn(bounds || [[ref()[0] - .15, ref()[1] - .2], [ref()[0] + .15, ref()[1] + .2]]);
+  if (tiles.length > 16) return -1;                                   // zoomed out too far: wait until you zoom in
+  return loadTiles(tiles, force);
+}
+/* load ahead: squares around you, and along a route before you drive it */
+function tilesAround(p, r = 1) { const x0 = Math.floor(p[0] / CT), y0 = Math.floor(p[1] / CT), out = [];
+  for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) out.push([x0 + dx, y0 + dy]); return out; }
+function prefetchRoute(geom) {
+  if (!geom?.length) return; const seen = new Set(), tiles = [];
+  for (let i = 0; i < geom.length; i += 3) { const k = tKey(Math.floor(geom[i][0] / CT), Math.floor(geom[i][1] / CT));
+    if (!seen.has(k)) { seen.add(k); tiles.push(k.split(":").map(Number)); } }
+  loadTiles(tiles.slice(0, 80)).catch(() => {});
+}
+/* ready-made cameras for Long Island + NYC, built daily by the logger phone (one fast file instead of Overpass) */
+async function loadCamPack() {
+  try {
+    const j = await getJ(GH + "cams.json?h=" + Math.floor(Date.now() / 36e5), null, 15000);
+    if (!j?.tiles || (j.ct && j.ct !== CT)) return;
+    for (const [k, v] of Object.entries(j.tiles)) {
+      const old = store.get("ct:" + k, null);
+      if (!old || old.t < j.t) store.set("ct:" + k, { t: j.t, c: v.c, a: v.a });
+      if (camTile[k]?.st !== "ok") { const u = unpack(v); mergeCams(u.list, u.alpr); camTile[k] = { st: "ok" }; }
+    }
+  } catch {}
 }
 function camsInView() {
   if (map.getZoom() < 9.5) return;
@@ -837,7 +903,7 @@ function mergeCams(list, alpr = []) {
   add(S.cams, list); add(S.alpr, alpr);
   drawCams(); render();
 }
-const FOV = 50, REACH = 45;            // ~50° wide view, plates readable out to roughly 45 m (150 ft)
+const FOV = 50, REACH = 30;            // ~50° wide view, Flock reads plates out to ~100 ft (30 m)
 const dirWord = d => ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(d / 45) % 8];
 function cone(c, [hd, w]) {
   const half = (w || FOV) / 2, k = 111320 * Math.cos(rad(c.lat)), ring = [[c.lon, c.lat]];
@@ -1394,12 +1460,12 @@ function startLocate() {
     setMe();
     if (first) { if (!S.drive) map.flyTo({ center: [S.me[1], S.me[0]], zoom: 13, duration: 1200 }); first = false; camsNearMe(); }
     else if (S.camAt && miles(S.camAt, S.me) > 3) camsNearMe();
-    navUpdate(); newFix(); render(); checkAlerts(); driveCam(); updateLimit();
+    navUpdate(); newFix(); render(); checkAlerts(); driveCam(); updateLimit(); trackDrive();
   }, () => { stopLocate(); toast("warn", "Location blocked", "Allow location for this site in Safari settings."); }, { enableHighAccuracy: true, maximumAge: 2000 });
 }
 /* load cameras in a ~10 mile box around you (cached a week per area), wherever you are */
 function camsNearMe() {
-  if (!S.me) return; S.camAt = S.me;
+  if (!S.me) return; S.camAt = S.me; loadTiles(tilesAround(S.me, 1)).catch(() => {});
   const la = Math.round(S.me[0] * 10) / 10, lo = Math.round(S.me[1] * 10) / 10;
   loadCams([[la - .15, lo - .2], [la + .15, lo + .2]]).catch(() => {});
 }
@@ -1494,14 +1560,14 @@ $("#settingsBody").addEventListener("input", e => {
 });
 
 /* ---------- interactions ---------- */
-const PANES = ["live", "predict", "traffic", "settings"];
+const PANES = ["live", "predict", "traffic", "friends", "settings"];
 function setPane(p) {
   S.pane = p; const i = PANES.indexOf(p), btns = [...$$("#seg button")], b = btns[i], pill = $("#segPill");
   pill.style.width = b.offsetWidth + "px"; pill.style.transform = `translateX(${b.offsetLeft - 3}px)`;
   btns.forEach(x => x.classList.toggle("on", x === b));
   $$(".pane").forEach(x => x.classList.toggle("on", x.id === "p-" + p));
   if (p !== "predict") stopPlay();
-  if (p === "settings") renderSettings(); else render();
+  if (p === "settings") renderSettings(); else if (p === "friends") renderFriends(); else render();
   syncLayers(); if (!open) setOpen(true);
 }
 $("#seg").onclick = e => { const b = e.target.closest("button"); if (b) setPane(b.dataset.p); };
@@ -1806,6 +1872,9 @@ async function planTo(f) {
     const from = S.me || ref(), rs = await osrm(from, tripPts(), S.speed > 4 && !S.sim ? S.heading : null);
     rs.forEach(scoreRoute); rs.sort((a, b) => a.score - b.score);
     N.routes = rs; renderRoutes();
+    // load cameras along every option, then re-rank so camera counts are right
+    Promise.all(rs.map(r => { const seen = new Set(), t = []; for (let i = 0; i < r.geom.length; i += 3) { const k = tKey(Math.floor(r.geom[i][0] / CT), Math.floor(r.geom[i][1] / CT)); if (!seen.has(k)) { seen.add(k); t.push(k.split(":").map(Number)); } } return t; }))
+      .then(all => loadTiles([...new Map(all.flat().map(t => [tKey(...t), t])).values()].slice(0, 120))).then(n => { if (n > 0 && N.routes === rs && !N.nav) { rs.forEach(scoreRoute); rs.sort((a, b) => a.score - b.score); renderRoutes(); } }).catch(() => {});
     if (C.ttKey) { await Promise.all(rs.slice(0, 2).map(ttTraffic)); rs.forEach(scoreRoute); rs.sort((a, b) => a.score - b.score); N.routes = rs; renderRoutes(); }
   } catch (e) { $("#routeList").innerHTML = `<div class="rload">Couldn't find a route. ${esc(e.message || "")}</div>`; }
 }
@@ -1855,6 +1924,7 @@ $("#goBtn").onclick = () => { const r = N.routes[N.sel]; if (!r) return; closePl
 
 /* ---- turn-by-turn ---- */
 function startNav(r, quiet) {
+  prefetchRoute(r.geom);
   N.nav = { r, trav: 0 }; N.step = -1; N.off = 0; N.lastCheck = Date.now(); N.lastReroute = Date.now();
   if (!quiet || !N.trip) N.trip = { t0: Date.now(), dist: 0, top: 0, last: null, cops: new Set(), cams: new Set(), haz: new Set(), reroutes: 0 };
   else N.trip.reroutes++;
@@ -1987,7 +2057,190 @@ function demo() {
 applyTheme(); zoomClass(); setPane("live"); setOpen(false);
 loadLive(); loadHist();
 try { navigator.permissions?.query({ name: "geolocation" }).then(r => { if (r.state === "granted" && S.watch === null) startLocate(); }).catch(() => {}); } catch {}
-loadCams().catch(() => {});        // area around your last spot; the rest loads as you move the map
+/* ================= FRIENDS (Supabase) =================
+   Paste your project URL + anon key here (README: "Friends setup"). Both are safe to be public:
+   the database only answers through locked-down functions (supabase/setup.sql). */
+const SB_URL = "";          // e.g. "https://abcdefghijk.supabase.co"
+const SB_KEY = "";          // the "anon public" key
+const FR = { sess: store.get("sb.sess", null), me: store.get("fr.me", null), groups: [], live: [], board: [], metric: "miles", busy: false, err: "", markers: {}, lastPush: 0, lastStats: 0, wasDriving: false };
+const frOn = () => !!(SB_URL && SB_KEY);
+async function sbAuth(force) {
+  const s = FR.sess;
+  if (s && !force && s.exp > Date.now() + 60000) return s.tok;
+  const H = { apikey: SB_KEY, "Content-Type": "application/json" };
+  let r = null;
+  if (s?.ref) r = await fetch(`${SB_URL}/auth/v1/token?grant_type=refresh_token`, { method: "POST", headers: H, body: JSON.stringify({ refresh_token: s.ref }) }).catch(() => null);
+  if (!r || !r.ok) r = await fetch(`${SB_URL}/auth/v1/signup`, { method: "POST", headers: H, body: JSON.stringify({ data: {} }) });   // anonymous account, no email
+  const j = await r.json(); if (!r.ok || !j.access_token) throw new Error(j.msg || j.error_description || "Sign-in failed (is anonymous sign-in turned on?)");
+  FR.sess = { tok: j.access_token, ref: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000, uid: j.user?.id };
+  store.set("sb.sess", FR.sess); return FR.sess.tok;
+}
+async function rpc(fn, args = {}, retry = true) {
+  const tok = await sbAuth();
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(args) });
+  if (r.status === 401 && retry) { await sbAuth(true); return rpc(fn, args, false); }
+  const t = await r.text(), j = t ? JSON.parse(t) : null;
+  if (!r.ok) throw new Error(j?.message || "Server error " + r.status);
+  return j;
+}
+const weekKey = (d = new Date()) => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), dn = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - dn);
+  const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return t.getUTCFullYear() + "-W" + String(Math.ceil(((t - y0) / 864e5 + 1) / 7)).padStart(2, "0"); };
+const dayKey = (d = new Date()) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+
+/* ---- your own driving stats (kept on the phone; totals shared with your groups) ---- */
+const DRV = store.get("drv", { days: {}, last: null });
+let overSince = 0, lastHard = 0;
+function trackDrive() {
+  if (!S.drive || S.sim || !S.me) return;
+  const now = Date.now(), dk = dayKey(), day = DRV.days[dk] ||= { mi: 0, hard: 0, clean: true, cops: [] }, L = DRV.last;
+  const sp = S.speed || 0;
+  if (L && now - L.t < 15000) {
+    const dm = meters([L.lat, L.lon], S.me), dt = (now - L.t) / 1000;
+    if (dm < 400 && sp > 1.5) day.mi += dm / 1609.34;
+    const decel = (L.sp - sp) / Math.max(dt, .5);
+    if (L.sp > 6 && decel > 3.8 && now - lastHard > 4000) { day.hard++; lastHard = now; }      // hard brake
+  }
+  DRV.last = { lat: S.me[0], lon: S.me[1], sp, t: now };
+  const lim = S.limit, mph = sp * 2.237;
+  if (lim && mph > lim + 10) { if (!overSince) overSince = now; else if (now - overSince > 6000) day.clean = false; } else overSince = 0;
+  for (const p of livePolice()) if (meters(S.me, [p.lat, p.lon]) < 200 && !day.cops.includes(p.id)) day.cops.push(p.id);   // cops you drove past
+  const keys = Object.keys(DRV.days).sort(); while (keys.length > 70) delete DRV.days[keys.shift()];
+  store.set("drv", DRV);
+}
+function myStats() {
+  const wk = weekKey(), days = Object.entries(DRV.days);
+  let mi = 0, cops = 0, hard = 0;
+  for (const [k, d] of days) if (weekKey(new Date(k + "T12:00")) === wk) { mi += d.mi; cops += d.cops.length; hard += d.hard; }
+  const smooth = mi < 1 ? 100 : Math.max(0, Math.round(100 - hard / mi * 10 * 12));
+  let streak = 0; for (const [, d] of days.sort((a, b) => b[0].localeCompare(a[0]))) { if (d.mi < .5) continue; if (!d.clean) break; streak++; }
+  return { wk, miles: Math.round(mi * 10) / 10, cops, smooth, streak };
+}
+async function pushStats() { if (!frOn() || !FR.groups.length) return; const m = myStats();
+  await rpc("push_stats", { p_week: m.wk, p_miles: m.miles, p_cops: m.cops, p_smooth: m.smooth, p_streak: m.streak }).catch(() => {}); }
+
+/* ---- live sharing: ONLY while you're in Drive mode (never from demo drives) ---- */
+function myNav() {
+  if (!N.nav || !N.dest) return null;
+  const g = N.nav.r.geom, i0 = N.nav.r.idx?.near(S.me)?.i || 0, rest = g.slice(i0), step = Math.max(1, Math.ceil(rest.length / 80));
+  return { dest: N.dest.name, eta: Math.round(N.info?.left || 0), route: rest.filter((_, i) => i % step === 0 || i === rest.length - 1).map(p => [r5(p[0]), r5(p[1])]) };
+}
+async function frTick() {
+  if (!frOn() || !FR.me || !FR.groups.length) { document.body.classList.remove("sharing"); return; }
+  const driving = S.drive && !S.sim && !!S.me && C.share, now = Date.now();
+  document.body.classList.toggle("sharing", driving);
+  try {
+    if (driving && now - FR.lastPush > 4500) { FR.lastPush = now; FR.wasDriving = true;
+      await rpc("push_presence", { p_driving: true, p_lat: r5(S.me[0]), p_lon: r5(S.me[1]), p_heading: Math.round(POSE.cur?.h ?? S.heading ?? 0), p_speed: Math.round((S.speed || 0) * 10) / 10, p_nav: myNav() }); }
+    else if (!driving && FR.wasDriving) { FR.wasDriving = false; await rpc("push_presence", { p_driving: false, p_lat: null, p_lon: null, p_heading: null, p_speed: null, p_nav: null }); pushStats(); }
+    if (driving && now - FR.lastStats > 60000) { FR.lastStats = now; pushStats(); }
+    FR.live = await rpc("friends_live") || []; drawFriends();
+    if (S.pane === "friends") renderFriendsLive();
+  } catch (e) { FR.err = e.message; }
+}
+const ARROW = `<svg viewBox="0 0 24 24"><path d="M12 2l7 19-7-4-7 4z"/></svg>`;
+function drawFriends() {
+  const keep = new Set();
+  for (const f of FR.live) {
+    keep.add(f.id); let m = FR.markers[f.id];
+    if (!m) { const e = document.createElement("div"); e.className = "frm"; e.innerHTML = `<div class="ar">${ARROW}</div><div class="tag"></div>`;
+      e.onclick = ev => { ev.stopPropagation(); flyFriend(f.id); };
+      m = FR.markers[f.id] = new maplibregl.Marker({ element: e, subpixelPositioning: true }).setLngLat([f.lon, f.lat]).addTo(map); }
+    const e = m.getElement(); e.querySelector(".ar").style.background = f.color; e.querySelector(".ar svg").style.transform = `rotate(${(f.heading || 0) - map.getBearing()}deg)`;
+    e.querySelector(".tag").textContent = f.name + (f.speed > 1 ? " · " + Math.round(f.speed * 2.237) + " mph" : "");
+    m.setLngLat([f.lon, f.lat]);
+  }
+  for (const id in FR.markers) if (!keep.has(id)) { FR.markers[id].remove(); delete FR.markers[id]; }
+  setSrc("frroutes", FC(FR.live.filter(f => f.nav?.route?.length > 1).map(f => ({ type: "Feature", properties: { c: f.color }, geometry: { type: "LineString", coordinates: f.nav.route.map(p => [p[1], p[0]]) } }))));
+}
+map.on("rotate", () => { for (const f of FR.live) { const m = FR.markers[f.id]; if (m) m.getElement().querySelector(".ar svg").style.transform = `rotate(${(f.heading || 0) - map.getBearing()}deg)`; } });
+function flyFriend(id) { const f = FR.live.find(x => x.id === id); if (!f) return;
+  if (S.drive) { follow3d = false; document.body.classList.add("paused"); userAt = Date.now(); }
+  map.flyTo({ center: [f.lon, f.lat], zoom: 14, duration: 1200 });
+  toast("info", esc(f.name), f.nav?.dest ? `Heading to ${esc(f.nav.dest)} · ${fmtDur(f.nav.eta)} left` : `Driving · ${Math.round((f.speed || 0) * 2.237)} mph`, 3500); }
+
+/* ---- Friends tab ---- */
+const COLORS = ["#ff5a36", "#3d7bff", "#22c55e", "#a855f7", "#f59e0b", "#ec4899", "#14b8a6", "#ef4444"];
+const METRICS = { miles: ["Miles", v => v.toFixed(1) + " mi"], cops: ["Cops passed", v => v], smooth: ["Smoothest", v => v + "/100"], streak: ["Clean streak", v => v + (v === 1 ? " day" : " days")] };
+function renderFriendsLive() {
+  const el = $("#frLive"); if (!el) return;
+  el.innerHTML = FR.live.length ? FR.live.map(f => `<div class="frdrv" data-f="${f.id}"><div class="lbdot" style="background:${f.color}"></div><div class="lb"><b>${esc(f.name)}</b><span>${f.nav?.dest ? "→ " + esc(f.nav.dest) + " · " + fmtDur(f.nav.eta) : "Driving"} · ${Math.round((f.speed || 0) * 2.237)} mph</span></div><span style="color:var(--dim)">›</span></div>`).join("")
+    : `<p style="margin:0">Nobody's driving right now. Friends show up here (and on the map) only while they're in Drive mode.</p>`;
+}
+function renderBoard() {
+  const el = $("#frBoard"); if (!el) return; const [_, fmt] = METRICS[FR.metric];
+  const rows = [...FR.board].sort((a, b) => b[FR.metric] - a[FR.metric]);
+  el.innerHTML = rows.length ? rows.map((r, i) => `<div class="lbrow${r.me ? " mine" : ""}"><div class="rk">${i + 1}</div><div class="lbdot" style="background:${r.color}"></div><div class="nm">${esc(r.name)}${r.me ? " (you)" : ""}</div><div class="v">${fmt(r[FR.metric])}</div></div>`).join("") : `<p style="margin:0">Join or create a group to see the leaderboard.</p>`;
+}
+async function loadBoard() { if (!FR.groups.length) return; await pushStats(); FR.board = await rpc("leaderboard", { p_week: weekKey() }).catch(() => []) || []; renderBoard(); }
+async function loadGroups() { FR.groups = await rpc("my_groups") || []; }
+function renderFriends() {
+  const B = $("#friendsBody");
+  if (!frOn()) { B.innerHTML = `<div class="fr-card"><h4>👥 Friends isn't set up yet</h4><p>Live friends map + weekly leaderboards need a free Supabase database. It's a one-time, 10-minute setup: see <b>Friends setup</b> in the README.</p></div>`; return; }
+  if (!FR.me) {
+    const col = FR.pick || COLORS[0];
+    B.innerHTML = `<div class="fr-card"><h4>Pick a name</h4><p>This is what friends see next to your car.</p>
+      <div class="fr-in"><input id="frName" maxlength="24" placeholder="Your name" value="${esc(FR.draft || "")}"><button class="btn pri" id="frSave">Save</button></div>
+      <div class="swatches">${COLORS.map(c => `<button data-col="${c}" class="${c === col ? "on" : ""}" style="background:${c}"></button>`).join("")}</div></div>
+      ${FR.err ? `<p style="color:#ff8a90">${esc(FR.err)}</p>` : ""}`; return; }
+  const inviteFor = c => location.origin + location.pathname + "?join=" + c;
+  B.innerHTML = `
+    <div class="fr-card"><h4>Driving now</h4><div id="frLive"></div></div>
+    <div class="fr-card"><h4>This week</h4>
+      <div class="setchips" id="frMet" style="margin:8px 0 6px">${Object.entries(METRICS).map(([k, [l]]) => `<button class="chip${FR.metric === k ? " on" : ""}" data-m="${k}" style="font-size:12px">${l}</button>`).join("")}</div>
+      <div id="frBoard"></div></div>
+    <div class="fr-card"><h4>Your groups</h4>
+      ${FR.groups.length ? FR.groups.map(g => `<div class="grp"><div class="lb"><b>${esc(g.name)}</b><span><span class="code">${g.code}</span> · ${g.members} ${g.members == 1 ? "member" : "members"}</span></div>
+        <button class="btn" data-inv="${g.code}">Invite</button><button class="btn" data-leave="${g.code}">Leave</button></div>`).join("") : `<p>Make a group and send the invite link to friends, or join one with a code.</p>`}
+      <div class="fr-in"><input id="frNew" maxlength="32" placeholder="New group name"><button class="btn pri" id="frCreate">Create</button></div>
+      <div class="fr-in"><input id="frCode" maxlength="6" placeholder="Join with code" style="text-transform:uppercase"><button class="btn" id="frJoin">Join</button></div></div>
+    <div class="group">${TOG("share", "📡", "rgba(34,197,94,.18)", "Share my drives", "Friends see your car + route ONLY while you're in Drive mode")}
+      <div class="set"><div class="ic" style="background:${FR.me.color}">🙂</div><div class="lb"><b>${esc(FR.me.name)}</b><span>Your name on friends' maps</span></div><button class="btn" id="frRename" style="height:34px;padding:0 12px">Edit</button></div></div>
+    ${FR.err ? `<p style="color:#ff8a90;font-size:13px">${esc(FR.err)}</p>` : ""}`;
+  renderFriendsLive(); renderBoard();
+  B.dataset.inv = ""; B._inviteFor = inviteFor;
+}
+$("#friendsBody").addEventListener("click", async e => {
+  const B = $("#friendsBody"), t = e.target;
+  const busy = async fn => { if (FR.busy) return; FR.busy = true; FR.err = ""; try { await fn(); } catch (x) { FR.err = x.message; } FR.busy = false; renderFriends(); };
+  if (t.dataset.col) { FR.pick = t.dataset.col; FR.draft = $("#frName")?.value || ""; renderFriends(); return; }
+  if (t.id === "frSave") { const name = $("#frName").value.trim(); if (!name) return;
+    return busy(async () => { const me = { name, color: FR.pick || COLORS[0] }; await rpc("set_profile", { p_name: me.name, p_color: me.color }); FR.me = me; store.set("fr.me", me);
+      if (FR.pendingJoin) { const g = await rpc("join_group", { p_code: FR.pendingJoin }); toast("info", "Joined " + esc(g), "Your friends will see you when you drive", 3500); FR.pendingJoin = null; }
+      await loadGroups(); loadBoard(); }); }
+  if (t.id === "frRename") { FR.me = null; FR.draft = store.get("fr.me", {}).name; FR.pick = store.get("fr.me", {}).color; store.set("fr.me", null); renderFriends(); return; }
+  if (t.id === "frCreate") { const n = $("#frNew").value.trim(); if (!n) return;
+    return busy(async () => { const code = await rpc("create_group", { p_name: n }); await loadGroups(); loadBoard(); shareInvite(code, n); }); }
+  if (t.id === "frJoin") { const c = $("#frCode").value.trim().toUpperCase(); if (c.length < 4) return;
+    return busy(async () => { const g = await rpc("join_group", { p_code: c }); toast("info", "Joined " + esc(g), "", 2500); await loadGroups(); loadBoard(); }); }
+  if (t.dataset.inv) { const g = FR.groups.find(x => x.code === t.dataset.inv); shareInvite(g.code, g.name); return; }
+  if (t.dataset.leave) { if (!confirmLeave(t)) return; return busy(async () => { await rpc("leave_group", { p_code: t.dataset.leave }); await loadGroups(); loadBoard(); }); }
+  if (t.dataset.m) { FR.metric = t.dataset.m; $$("#frMet .chip").forEach(b => b.classList.toggle("on", b === t)); renderBoard(); return; }
+  if (t.dataset.t === "share") { C.share = !C.share; saveC(); t.classList.toggle("on", C.share); if (!C.share) FR.lastPush = 0; frTick(); return; }
+  const fd = t.closest("[data-f]"); if (fd) flyFriend(fd.dataset.f);
+});
+function confirmLeave(btn) { if (btn.dataset.sure) return true; btn.dataset.sure = 1; btn.textContent = "Sure?"; setTimeout(() => { if (btn.isConnected) { btn.textContent = "Leave"; delete btn.dataset.sure; } }, 3000); return false; }
+async function shareInvite(code, name) {
+  const url = location.origin + location.pathname + "?join=" + code, text = `Join my LI Heat group "${name}" — code ${code}`;
+  try { if (navigator.share) { await navigator.share({ title: "LI Heat", text, url }); return; } } catch { return; }
+  try { await navigator.clipboard.writeText(text + "\n" + url); toast("info", "Invite link copied", "Paste it to your friends · code " + code, 3500); }
+  catch { toast("info", "Invite code: " + code, url, 6000); }
+}
+async function frInit() {
+  const join = new URLSearchParams(location.search).get("join");
+  if (join) { history.replaceState(null, "", location.pathname); FR.pendingJoin = join.toUpperCase(); }
+  if (!frOn()) { if (join) { setPane("friends"); } return; }
+  try {
+    if (FR.me) { await loadGroups();
+      if (FR.pendingJoin) { const g = await rpc("join_group", { p_code: FR.pendingJoin }); FR.pendingJoin = null; await loadGroups(); toast("info", "Joined " + esc(g), "Friends will see you when you drive", 3500); setPane("friends"); }
+      loadBoard(); }
+    else if (FR.pendingJoin) { setPane("friends"); toast("info", "You're invited!", "Pick a name to join the group", 3500); }
+  } catch (e) { FR.err = e.message; }
+  frTick(); setInterval(() => frTick(), 5000);
+  setInterval(() => { if (S.pane === "friends") loadBoard(); }, 60000);
+}
+
+frInit();
+loadCamPack().finally(() => loadCams().catch(() => {}));        // LI/NYC pack from the logger, then the area around your last spot; the rest loads as you move the map
 setInterval(loadLive, 6e4); setInterval(loadHist, 6e5); setInterval(render, 3e4);
 </script>
 </body>

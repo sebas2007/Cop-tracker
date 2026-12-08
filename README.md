@@ -24,6 +24,8 @@ icon-180.png, icon-512.png
 .github/workflows/fetch.yml   publishes the app to GitHub Pages
 .gitignore
 logger/fetch.py          talks to Waze, builds live.json / history.json / hotspots.json
+logger/cams.py           daily: every camera + plate reader on Long Island / NYC -> cams.json
+supabase/setup.sql       the Friends database (run once in Supabase)
 logger/run.py            the loop: fetch, publish, retry, self-update
 logger/termux-autostart.sh    starts the logger automatically when the phone boots
 ```
@@ -62,7 +64,29 @@ From then on:
 |---|---|---|
 | `live.json` | current police (duplicates merged), hazards, jams | every run |
 | `hotspots.json` | compact hotspot grid by hour/weekday (what the app's Predict tab uses) | every 30 min |
+| `cams.json` | speed / red light cameras + license plate readers for LI + NYC, so the app doesn't wait on busy map servers | daily |
 | `history.json` | raw log of every police sighting, 90 days | every 6 hours |
+
+## 5. Friends setup (once, about 10 minutes)
+
+The Friends tab (live friends map + weekly leaderboards) needs a free Supabase database.
+Only you do this. Friends just open your invite link.
+
+1. Go to **supabase.com**, sign up (free), and click **New project**. Pick any name and password, and the region closest to you. Wait about 2 minutes while it starts.
+2. Open **Authentication → Sign In / Providers** and turn on **Allow anonymous sign-ins**. Save. (This lets friends join without making an account.)
+3. Open **SQL Editor → New query**. Paste everything from `supabase/setup.sql`, then click **Run**. It should say "Success".
+4. Open **Project Settings → API** (may be called **API Keys** / **Data API**). Copy the **Project URL** and the **anon public** key (or the **publishable** key).
+5. In `index.html`, find these two lines near the bottom and paste your values between the quotes:
+   ```
+   const SB_URL = "";
+   const SB_KEY = "";
+   ```
+   Both are safe to be public. The database only answers through locked-down functions that return people in *your* groups.
+6. Upload `index.html` to GitHub as usual. Open the app → **Friends** → pick a name → **Create** a group → **Invite** sends your friends the link.
+
+**Privacy:** your location is sent only while you're in **Drive mode** (never from demo drives) and is wiped the moment you leave it. Friends only see drives updated in the last 2 minutes. You can turn **Share my drives** off any time in the Friends tab.
+
+**Leaderboards (weekly, reset every Monday):** Miles · Cops passed (cops you drove within ~650 ft of) · Smoothest (fewer hard brakes = higher score) · Clean streak (driving days in a row without going 10+ mph over the limit). There's deliberately no top-speed board.
 
 ## Using the app
 
