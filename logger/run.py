@@ -7,6 +7,7 @@ replaced each time, so the repo never grows. The map reads it from there.
 
 Setup: put your GitHub token in logger/token.txt, then:  python run.py
 """
+import os
 import pathlib
 import shutil
 import subprocess
@@ -18,16 +19,32 @@ import fetch
 
 # ---- settings ----
 REPO = "sebas2007/Cop-tracker"   # your-username/your-repo
-EVERY_MIN = 3                    # how often to fetch
+EVERY_MIN = 3                    # how often to fetch (daytime)
+NIGHT_EVERY_MIN = 6              # 1am-5am New York time: fewer reports, save battery
+HOTSPOTS_EVERY_MIN = 30          # rebuild the Predict summary
+HISTORY_EVERY_MIN = 360          # upload the full raw log (big file) every 6 hours
+UPDATE_EVERY_H = 12              # check GitHub for a newer version of this logger
 # ------------------
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = HERE / ".publish"          # local clone of the `data` branch
+LOG = HERE / "logger.log"
 
 
-def git(*args, check=True):
-    return subprocess.run(["git", "-C", str(OUT), *args], check=check,
-                          capture_output=True, text=True)
+def log(msg):
+    line = time.strftime("[%m-%d %H:%M] ") + msg
+    print(line, flush=True)
+    try:
+        if LOG.exists() and LOG.stat().st_size > 1_000_000:     # keep the log small
+            LOG.replace(HERE / "logger.old.log")
+        with LOG.open("a") as f:
+            f.write(line + "\n")
+    except OSError:
+        pass
+
+
+def git(*args, check=True, cwd=None):
+    return subprocess.run(["git", "-C", str(cwd or OUT), *args], check=check, capture_output=True, text=True)
 
 
 def setup():
@@ -41,41 +58,79 @@ def setup():
         git("checkout", "-q", "-b", "data")
         git("config", "user.name", "li-heat-logger")
         git("config", "user.email", "logger@users.noreply.github.com")
+        # keep what's already published (so a phone swap doesn't wipe your history)
+        git("remote", "add", "origin", f"https://x-access-token:{token}@github.com/{REPO}.git", check=False)
+        if git("fetch", "-q", "--depth", "1", "origin", "data", check=False).returncode == 0:
+            git("reset", "-q", "--hard", "origin/data", check=False)
+            fetch.DATA.mkdir(exist_ok=True)
+            for f in ("history.json",):
+                if (OUT / f).exists() and not (fetch.DATA / f).exists():
+                    shutil.copy2(OUT / f, fetch.DATA / f)
+                    log("restored history from GitHub")
     git("remote", "remove", "origin", check=False)
     git("remote", "add", "origin", f"https://x-access-token:{token}@github.com/{REPO}.git")
 
 
-def publish():
-    for f in ("live.json", "history.json"):
+def publish(files):
+    for f in files:
         src = fetch.DATA / f
         if src.exists():
             shutil.copy2(src, OUT / f)
     git("add", "-A")
     has_commit = git("rev-parse", "--verify", "HEAD", check=False).returncode == 0
     msg = time.strftime("data %Y-%m-%d %H:%M")
-    if has_commit:
-        git("commit", "-q", "--amend", "-m", msg)
-    else:
-        git("commit", "-q", "-m", msg)
+    git("commit", "-q", "--amend" if has_commit else "--allow-empty", "-m", msg, check=False)
     r = git("push", "-q", "-f", "origin", "data", check=False)
     if r.returncode != 0:
-        raise RuntimeError("git push failed: " + r.stderr.strip().replace(str(OUT), ""))
+        raise RuntimeError("git push failed: " + r.stderr.strip().replace(str(OUT), "")[:200])
+
+
+def self_update():
+    """Pull the latest logger code from GitHub; restart if it changed."""
+    repo = HERE.parent
+    if not (repo / ".git").exists():
+        return
+    before = git("rev-parse", "HEAD", cwd=repo, check=False).stdout.strip()
+    if git("pull", "-q", "--ff-only", cwd=repo, check=False).returncode != 0:
+        return
+    after = git("rev-parse", "HEAD", cwd=repo, check=False).stdout.strip()
+    if before and after and before != after:
+        log("updated logger code - restarting")
+        os.execv(sys.executable, [sys.executable, str(HERE / "run.py")])
 
 
 def main():
     setup()
-    print(f"LI Heat logger started - fetching every {EVERY_MIN} min. Ctrl+C to stop.")
+    log(f"LI Heat logger started - every {EVERY_MIN} min ({NIGHT_EVERY_MIN} overnight). Ctrl+C to stop.")
+    last_hot = last_hist = last_upd = 0
+    fails = 0
     while True:
-        stamp = time.strftime("%H:%M")
+        now = time.time()
         try:
-            status = fetch.run()
-            publish()
-            print(f"[{stamp}] ok · {status}")
+            if now - last_upd > UPDATE_EVERY_H * 3600:
+                last_upd = now
+                self_update()
+            hot = now - last_hot > HOTSPOTS_EVERY_MIN * 60
+            status = fetch.run(write_hotspots=hot)
+            files = ["live.json"] + (["hotspots.json"] if hot else [])
+            if now - last_hist > HISTORY_EVERY_MIN * 60:
+                files.append("history.json")
+                last_hist = now
+            publish(files)
+            if hot:
+                last_hot = now
+            fails = 0
+            log("ok · " + status)
         except Exception as e:
-            print(f"[{stamp}] ERROR · {e}")
+            fails += 1
+            log(f"ERROR ({fails} in a row) · {e}")
             if not isinstance(e, RuntimeError):
                 traceback.print_exc()
-        time.sleep(EVERY_MIN * 60)
+        hour = fetch.ny_time(time.time() * 1000).hour
+        wait = (NIGHT_EVERY_MIN if 1 <= hour < 5 else EVERY_MIN) * 60
+        if fails:                                    # back off when Waze or the network is unhappy
+            wait = min(30 * 60, wait * (2 ** min(fails - 1, 4)))
+        time.sleep(wait)
 
 
 if __name__ == "__main__":
