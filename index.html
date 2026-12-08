@@ -573,12 +573,12 @@ const CARTO_KEY = "cb1_5mu5_1_ac224bca8f30ed6ccdca75e3";
 
 /* ---------- settings (saved on this device) ---------- */
 const DEF = { theme: "dark", cops: true, traffic: true, cams: true, heatLive: false, maxAge: 120,
-  alertCops: true, radius: 2, alertCams: true, camDist: .3, sound: true, voice: false, follow: true, wake: true, b3d: true, terrain: true,
+  alertCops: true, radius: 2, alertCams: true, camDist: .3, sound: true, voice: false, follow: true, wake: true, b3d: true, terrain: false,
   routePref: "bal", noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, ttKey: "", ttCap: 200 };
 const store = { get(k, d) { try { const v = localStorage.getItem("liheat." + k); return v ? JSON.parse(v) : d; } catch { return d; } },
                 set(k, v) { try { localStorage.setItem("liheat." + k, JSON.stringify(v)); } catch {} } };
 const C = Object.assign({}, DEF, store.get("settings", {}));
-if (store.get("ver", 0) < 3) { C.follow = true; C.wake = true; store.set("settings", C); store.set("ver", 3); }
+if (store.get("ver", 0) < 4) { C.follow = true; C.wake = true; C.terrain = false; store.set("settings", C); store.set("ver", 4); }
 const saveC = () => store.set("settings", C);
 
 const S = { live: null, cells: [], histTotal: 0, histSince: 0, cams: [], demo: false, me: null, heading: null, speed: null, watch: null,
@@ -1000,24 +1000,25 @@ function renderHud() {
   $("#spArc").style.stroke = over ? "var(--red)" : near ? "var(--warn)" : lim ? "var(--good)" : "var(--accent)";
   $(".hspd").classList.toggle("over", !!over); $(".hspd").classList.toggle("near", !!near);
   document.body.classList.toggle("haslimit", !!lim); $("#slimV").textContent = lim || "–"; $("#slim").classList.toggle("over", !!over);
-  document.documentElement.style.setProperty("--hudh", $("#hud").offsetHeight + "px");
+  const hh = $("#hud").offsetHeight; if (hh) { hudH = hh; document.documentElement.style.setProperty("--hudh", hh + "px"); }
   const nc = me ? nearest(livePolice(), me) : null, nm = me && C.cams ? nearest(S.cams, me) : null;
   const cop = $("#hCop"), cam = $("#hCam");
-  cop.innerHTML = nc ? `🚨 ${fmtMi(nc.d).replace(/<\/?small>/g, " ")}` : "🚨 Clear"; cop.classList.toggle("hot", !!nc && nc.d <= C.radius);
+  cop.innerHTML = nc && nc.d < 50 ? `🚨 ${fmtMi(nc.d).replace(/<\/?small>/g, " ")}` : "🚨 Clear"; cop.classList.toggle("hot", !!nc && nc.d <= C.radius);
   cam.style.display = nm && nm.d < 5 ? "" : "none"; if (nm) cam.innerHTML = `📷 ${fmtMi(nm.d).replace(/<\/?small>/g, " ")}`;
   cam.classList.toggle("hot", !!nm && nm.d <= C.camDist);
   if (N.nav && N.info) { const i = N.info;
     $("#hTop").innerHTML = `${fmtArr(i.left)}<small>arrival</small>`;
     $("#hSub").innerHTML = `<b>${fmtDur(i.left)}</b> · ${(i.rem / 1609.34).toFixed(1)} mi${i.cops ? ` · <span style="color:#ff8a90">${i.cops} cop${i.cops > 1 ? "s" : ""} ahead</span>` : ""}${i.cams ? ` · <span style="color:var(--cam)">${i.cams} cam</span>` : ""}`; }
   else if (!me) { $("#hTop").textContent = "Finding GPS…"; $("#hSub").textContent = "Allow location to start"; }
-  else { $("#hTop").innerHTML = nc ? `${fmtMi(nc.d)}` : "All clear"; $("#hSub").textContent = nc ? `Nearest police · ${nc.x.street || "nearby"}` : "No police reported nearby"; }
+  else if (!nc || nc.d > 50) { $("#hTop").textContent = "All clear"; $("#hSub").textContent = S.live?.police?.length ? "No police reported near you" : "No police reported"; }
+  else { $("#hTop").innerHTML = fmtMi(nc.d); $("#hSub").textContent = `Nearest police · ${nc.x.street || "nearby"}`; }
 }
 function setDrive(on) {
   S.drive = on; document.body.classList.toggle("drive", on); document.body.classList.remove("paused"); closeMenu();
   POSE.cur = null; POSE.t0 = 0; focusing = false; lastFocus = null; focusUntil = 0; overviewUntil = 0;
   if (on) { unlockAudio(); if (S.watch === null && !S.sim) startLocate(); if (C.wake) setWake(true); renderHud();
     map.dragRotate.enable(); map.touchZoomRotate.enableRotation(); map.touchPitch.enable(); setOpen(false);
-    ensureDM().then(() => { carM.getElement().style.display = ""; setMe(); apply3D(); syncLayers(); follow3d = true; focusing = false; lastFocus = null; document.body.classList.toggle("paused", !C.follow); POSE.cur = null; newFix(); dmRoute(); navUpdate(); backToFollow(1300); startLoop(); })
+    ensureDM().then(() => { carM.getElement().style.display = ""; setMe(); apply3D(); syncLayers(); follow3d = true; focusing = false; lastFocus = null; document.body.classList.toggle("paused", !C.follow); map.stop(); POSE.cur = null; newFix(); dmRoute(); navUpdate(); if (!S.me) backToFollow(600); startLoop(); })
       .catch(() => toast("warn", "3D map failed to load", "Check your connection.", 3500));
     toast("info", "Drive mode on", "Alerts are armed. Mount your phone and keep your eyes on the road.", 3500); }
   else { setWake(false); stopSim(); endNav(); document.body.classList.remove("trip"); if (carM) carM.getElement().style.display = "none";
@@ -1050,7 +1051,16 @@ async function ensureDM() {
   if (carM) return;
   const st = S.me || ref(), el = document.createElement("div"); el.className = "car"; el.innerHTML = CAR;
   carM = new maplibregl.Marker({ element: el, rotationAlignment: "map", pitchAlignment: "map", anchor: "center" }).setLngLat([st[1], st[0]]).addTo(map);
-  const pause = e => { if (e.originalEvent && S.drive) { follow3d = false; document.body.classList.add("paused"); } };
+  const pause = e => { const o = e.originalEvent; if (!o || !S.drive || !/touch|mouse|wheel|pointer/.test(o.type || "")) return;
+    follow3d = false; userAt = Date.now(); document.body.classList.add("paused"); };
+  ["drag", "zoom", "rotate", "pitch"].forEach(ev => map.on(ev, e => { if (e.originalEvent && !follow3d) userAt = Date.now(); }));
+  // the follow camera moves the map every frame, which would cancel your gesture, so hand control over the moment your finger moves
+  const cc = map.getCanvasContainer(), grab = () => { if (!S.drive) return; userAt = Date.now();
+    if (follow3d || focusing) { follow3d = false; focusing = false; map.stop(); document.body.classList.add("paused"); } };
+  cc.addEventListener("touchmove", grab, { capture: true, passive: true });
+  cc.addEventListener("touchstart", e => { if (e.touches.length > 1) grab(); }, { capture: true, passive: true });   // pinch
+  cc.addEventListener("wheel", grab, { capture: true, passive: true });
+  cc.addEventListener("mousemove", e => { if (e.buttons) grab(); }, { capture: true, passive: true });
   ["dragstart", "zoomstart", "rotatestart", "pitchstart"].forEach(ev => map.on(ev, pause));
 }
 
@@ -1069,10 +1079,10 @@ function apply3D() {
     if (C.b3d) {
       if (!DM.getSource("ofm")) DM.addSource("ofm", { type: "vector", url: "https://tiles.openfreemap.org/planet" });
       const h = ["to-number", ["coalesce", ["get", "render_height"], ["get", "height"], 8]];
-      if (!DM.getLayer("bld3d")) DM.addLayer({ id: "bld3d", type: "fill-extrusion", source: "ofm", "source-layer": "building", minzoom: 13,
-        paint: { "fill-extrusion-color": ["interpolate", ["linear"], h, 0, "#1a1e29", 40, "#232838", 150, "#2e3550"],
+      if (!DM.getLayer("bld3d")) DM.addLayer({ id: "bld3d", type: "fill-extrusion", source: "ofm", "source-layer": "building", minzoom: 14,
+        paint: { "fill-extrusion-color": ["interpolate", ["linear"], h, 0, "#20242f", 40, "#2a3042", 150, "#353d5a"],
           "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], 13, 0, 14.5, h],
-          "fill-extrusion-base": ["to-number", ["coalesce", ["get", "render_min_height"], 0]], "fill-extrusion-opacity": .92 } }, before);
+          "fill-extrusion-base": ["to-number", ["coalesce", ["get", "render_min_height"], 0]], "fill-extrusion-opacity": .6 } }, before);
     } else if (DM.getLayer("bld3d")) DM.removeLayer("bld3d");
   } catch (e) { console.warn("3D", e); }
 }
@@ -1086,7 +1096,10 @@ const POSE = { from: null, to: null, cur: null, t0: 0, dur: 1000 };
 function newFix() {
   if (!S.me) return;
   const now = performance.now(), tgt = { lat: S.me[0], lon: S.me[1], h: S.heading ?? POSE.cur?.h ?? 0 };
-  if (!POSE.cur) { POSE.cur = { ...tgt }; POSE.from = { ...tgt }; POSE.to = tgt; POSE.t0 = now; return; }
+  if (!POSE.cur) { POSE.cur = { ...tgt }; POSE.from = { ...tgt }; POSE.to = tgt; POSE.t0 = now;
+    if (S.drive && carM) { carM.setLngLat([tgt.lon, tgt.lat]); carM.setRotation(tgt.h); const f = followCam(); camZ = f.zt; follow3d = true; focusing = false;
+      document.body.classList.remove("paused"); map.stop(); map.jumpTo({ center: f.center, bearing: f.bearing, pitch: f.pitch, zoom: f.zt, padding: f.padding }); }
+    return; }
   POSE.dur = POSE.t0 ? Math.min(1600, Math.max(350, now - POSE.t0)) : 1000;
   POSE.from = { ...POSE.cur }; POSE.to = tgt; POSE.t0 = now;
 }
@@ -1095,10 +1108,11 @@ const ease = k => k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
 function startLoop() { if (!rafId) rafId = requestAnimationFrame(frame); }
 const followCam = () => {
   const c = POSE.cur || { lat: (S.me || ref())[0], lon: (S.me || ref())[1], h: S.heading || 0 };
-  const mph = (S.speed || 0) * 2.237, zt = mph < 12 ? 17.2 : mph < 30 ? 16.4 : mph < 50 ? 15.8 : 15.2;
-  return { center: [c.lon, c.lat], bearing: c.h, pitch: 62, zt, padding: { top: Math.round(innerHeight * .42), bottom: $("#hud").offsetHeight + 16, left: 0, right: 0 } };
+  const mph = (S.speed || 0) * 2.237, zt = mph < 12 ? 16.4 : mph < 30 ? 16 : mph < 50 ? 15.5 : 15;
+  return { center: [c.lon, c.lat], bearing: c.h, pitch: 52, zt, padding: { top: Math.round(innerHeight * .42), bottom: hudH + 16, left: 0, right: 0 } };
 };
-let focusing = false, lastCamKey = "";
+let focusing = false, lastCamKey = "", userAt = 0, hudH = 130;
+addEventListener("resize", () => { hudH = $("#hud").offsetHeight || hudH; });
 function backToFollow(ms = 1200) {
   const f = followCam(); camZ = f.zt; follow3d = true; focusing = false; focusUntil = 0; overviewUntil = 0;
   document.body.classList.remove("paused");
@@ -1112,6 +1126,7 @@ function frame() {
     POSE.cur = { lat: POSE.from.lat + (POSE.to.lat - POSE.from.lat) * k, lon: POSE.from.lon + (POSE.to.lon - POSE.from.lon) * k, h: angLerp(POSE.from.h, POSE.to.h, kh) };
     const c = POSE.cur; carM.setLngLat([c.lon, c.lat]); carM.setRotation(c.h);
     if (focusing && Date.now() > focusUntil) backToFollow(1400);        // cop focus over: glide back
+    else if (!follow3d && !focusing && Date.now() > overviewUntil && Date.now() - userAt > 6000) backToFollow(900);   // you stopped looking around
     else if (follow3d && !focusing && Date.now() > overviewUntil && !map.isEasing()) {
       const f = followCam(); camZ += (f.zt - camZ) * .03;
       const key = f.center.map(x => x.toFixed(6)).join() + f.bearing.toFixed(1) + camZ.toFixed(3) + f.padding.bottom;
@@ -1706,12 +1721,16 @@ async function checkBetter() {                       // free OSRM check; TomTom 
 }
 
 /* ---- route line in the 3D map ---- */
+let dmRouteKey = null;
 function dmRoute() {
   try {
     if (!map.getStyle()) return;
     let coords = [];
-    if (N.nav) { const g = N.nav.r.geom, n = S.me && N.nav.r.idx.near(S.me), i = n && n.d < 60 ? n.i + 1 : 0;
-      coords = (n && n.d < 60 ? [[S.me[1], S.me[0]]] : []).concat(g.slice(i).map(p => [p[1], p[0]])); }
+    if (N.nav) { const g = N.nav.r.geom, n = S.me && N.nav.r.idx.near(S.me), i = n && n.d < 60 ? n.i : 0;
+      const key = N.nav.r.dist + ":" + i;                  // only rebuild when you pass a point on the route
+      if (key === dmRouteKey && DM.getSource("route")) return; dmRouteKey = key;
+      coords = g.slice(i).map(p => [p[1], p[0]]); }
+    else { if (dmRouteKey === "" && DM.getSource("route")) return; dmRouteKey = ""; }
     const data = coords.length > 1 ? { type: "Feature", geometry: { type: "LineString", coordinates: coords } } : { type: "FeatureCollection", features: [] };
     if (DM.getSource("route")) { DM.getSource("route").setData(data); return; }
     DM.addSource("route", { type: "geojson", data });
