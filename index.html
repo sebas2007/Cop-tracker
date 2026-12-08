@@ -202,10 +202,14 @@ const S = { live: null, hist: [], demo: false, me: null, heading: null, watch: n
 
 /* ---------- map ---------- */
 const map = L.map("map", { zoomControl: false, preferCanvas: true }).fitBounds(LI, { paddingTopLeft: [0, 70], paddingBottomRight: [0, 200] });
-const darkT = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxZoom: 19,
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+const CARTO_KEY = "cb1_5mu5_1_ac224bca8f30ed6ccdca75e3";
+const darkT = L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png?key=" + CARTO_KEY, { maxZoom: 20,
   attribution: "&copy; OSM &copy; CARTO · Waze" }).addTo(map);
 const satT = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 18, attribution: "Imagery &copy; Esri · Waze" });
-const satLabels = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxZoom: 19 });
+const satLabels = L.layerGroup([
+  L.tileLayer(ESRI + "Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 18, opacity: .7 }),
+  L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 18 })]);
 const copL = L.layerGroup(), jamL = L.layerGroup().addTo(map), heatL = L.heatLayer([], { radius: 24, blur: 22, maxZoom: 14, max: 4, minOpacity: .25,
   gradient: { .25: "#5b21b6", .5: "#db2777", .75: "#ff5a36", 1: "#ffd166" } });
 const markers = {}; let meM = null;
