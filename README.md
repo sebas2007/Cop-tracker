@@ -1,32 +1,68 @@
 # LI Heat
 
-A live map of Waze police reports, traffic jams, and predicted police hotspots on Long Island.
-GitHub Actions fetches Waze every 5 minutes, saves every police report to `data/history.json`, and deploys the map to GitHub Pages.
+A live map of Waze police reports, traffic, and predicted police hotspots for Long Island and NYC.
 
-## Setup (about 10 minutes)
+How it works:
+- **An old phone (or any computer) at home** runs `logger/run.py`. Every 3 minutes it grabs Waze data and pushes it to the `data` branch of this repo. (Waze blocks GitHub's servers, so the fetching has to happen on a home internet connection.)
+- **GitHub Pages** hosts `index.html`, which reads the data straight from the `data` branch.
+- The repo has to stay **public** so the map can read the data.
 
-1. **Make a repo.** On GitHub, create a new repository (e.g. `li-heat`). Public is free. Private needs GitHub Pro, which is free with the GitHub Student Developer Pack. Either way, the Pages site itself is public to anyone with the link.
-2. **Upload the files.** Upload everything in this folder, keeping the structure: `index.html`, `README.md`, `scripts/fetch.py`, `.github/workflows/fetch.yml`. (The `.github` folder is hidden on Mac. Press Cmd+Shift+. in Finder to see it.)
-3. **Turn on Pages.** Go to repo → Settings → Pages → Source and choose **GitHub Actions**.
-4. **Allow the bot to save data.** Go to Settings → Actions → General → Workflow permissions and choose **Read and write permissions**, then Save.
-5. **Run it once.** Go to Actions → "Fetch Waze data + deploy map" → **Run workflow**. After it goes green (about 1 minute), your map is at `https://<your-username>.github.io/li-heat/`.
-6. **Add it to your home screen.** Open the link in Safari → Share → Add to Home Screen. It opens full-screen like an app.
+---
 
-After that it runs on its own every 5 minutes.
+## 1. Update the repo (once)
 
-## Using the map
+Upload/replace these files on GitHub:
+- `index.html`
+- `.gitignore`
+- `.github/workflows/fetch.yml`
+- `logger/fetch.py`
+- `logger/run.py`
 
-- **🚨 Cops:** live Waze police reports. Flashing = reported in the last 45 min.
-- **🔥 Hotspots:** heatmap of every report logged. It's empty at first and fills in over a few weeks.
-- **🚗 Traffic:** live jams colored yellow → red by how slow they are.
-- **Prediction time + day:** filters hotspots to a time slot. **NOW** jumps to the current hour and weekday/weekend.
-- **Top Spots:** the most common police spots for that time. Tap one to fly there.
-- **◎:** shows your location with a 5-mile ring. The stars count reports within 5 miles of you (or in view if location is off).
+Then delete the old `scripts/` folder if it's there.
 
-If you open `index.html` directly from your computer, it shows **demo data** so you can see the layout.
+## 2. Make a GitHub token (once)
 
-## Notes
+1. GitHub → your profile picture → **Settings** → **Developer settings** → **Personal access tokens** → **Fine-grained tokens** → **Generate new token**.
+2. Name: `li-heat-logger`. Expiration: 1 year.
+3. Repository access: **Only select repositories** → `Cop-tracker`.
+4. Permissions → Repository permissions → **Contents: Read and write**.
+5. Generate it and copy the token (starts with `github_pat_`). Keep it private.
 
-- This uses the unofficial endpoint behind the Waze Live Map. Waze can change or block it at any time, and scraping it is against their terms. If the status pill says **FEED STALE**, check the Actions tab for errors.
-- GitHub's 5-minute schedule often runs late. Use the ESP32 for alerts while driving, and this map for planning and history.
-- The bot commits data every run. That's fine for months, but the repo will grow over time. History older than 120 days is pruned automatically.
+## 3. Set up the old Samsung
+
+1. Install **Termux** from **F-Droid** (f-droid.org). Don't use the Play Store version; it's outdated and breaks.
+2. Open Termux and run:
+   ```
+   pkg update -y && pkg install -y python git
+   ```
+3. Download the logger:
+   ```
+   git clone https://github.com/sebas2007/Cop-tracker
+   cd Cop-tracker/logger
+   ```
+4. Save your token (paste it between the quotes):
+   ```
+   echo "github_pat_PASTE_HERE" > token.txt
+   ```
+5. Start it:
+   ```
+   termux-wake-lock
+   python run.py
+   ```
+   Every 3 minutes you should see a line like `[02:51] ok · tiles 9/9 · police 41 · jams 63 · history 41`.
+
+## 4. Keep it running 24/7
+
+- Keep the phone **plugged in** and on **home Wi-Fi**.
+- Android Settings → Apps → Termux → Battery → **Unrestricted**. This stops Samsung from killing it.
+- Leave Termux running (the notification stays in your status bar). You can turn the screen off.
+- If the phone restarts, open Termux and run `cd Cop-tracker/logger && termux-wake-lock && python run.py` again.
+
+**Using a laptop instead?** Same thing: install Python + Git, then do steps 3–5 in a terminal (use `python3` on Mac).
+
+## Troubleshooting
+
+- **`ERROR · All tiles failed … 403`** means Waze is blocking that connection too. Tell Claude.
+- **`git push failed`** means the token is wrong, expired, or missing Contents: Read and write.
+- **Map still says DEMO** means the logger hasn't pushed yet, or the repo is private.
+- Map data can lag up to ~5 minutes behind the phone (GitHub caches files briefly).
