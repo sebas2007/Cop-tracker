@@ -678,7 +678,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
-const APP_VERSION = "v21";
+const APP_VERSION = "v22";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -2289,7 +2289,7 @@ const COLORS = ["#ff5a36", "#3d7bff", "#22c55e", "#a855f7", "#f59e0b", "#ec4899"
 const METRICS = { miles: ["Miles", v => v.toFixed(1) + " mi"], cops: ["Cops passed", v => v], smooth: ["Smoothest", v => v + "/100"], streak: ["Clean streak", v => v + (v === 1 ? " day" : " days")] };
 function renderFriendsLive() {
   const el = $("#frLive"); if (!el) return;
-  el.innerHTML = FR.live.length ? FR.live.map(f => `<div class="frdrv" data-f="${f.id}"><div class="lbdot" style="background:${f.color}"></div><div class="lb"><b>${esc(f.name)}${f.nav?.demo ? ' <span style="color:var(--dim);font-weight:500">· demo</span>' : ""}</b><span>${f.nav?.dest ? "→ " + esc(f.nav.dest) + " · " + fmtDur(f.nav.eta) : "Driving"} · ${Math.round((f.speed || 0) * 2.237)} mph</span></div><span style="color:var(--dim)">›</span></div>`).join("")
+  el.innerHTML = FR.live.length ? FR.live.map(f => `<div class="frdrv" data-f="${f.id}"><div class="lbdot" style="background:${f.color}"></div><div class="lb"><b>${esc(f.name)}${f.nav?.demo ? ' <span style="color:var(--dim);font-weight:500">· demo</span>' : ""}</b><span>${f.nav?.dest ? "→ " + esc(f.nav.dest) + " · " + fmtDur(f.nav.eta) : "Driving"} · ${Math.round((f.speed || 0) * 2.237)} mph${f.src === "ot" ? " · auto" : ""}</span></div><span style="color:var(--dim)">›</span></div>`).join("")
     + (FR.live.length ? `<p style="margin:8px 0 0;font-size:12px">Tap someone to follow their drive.</p>` : "")
     : `<p style="margin:0">Nobody's driving right now. Friends show up here (and on the map) only while they're in Drive mode.</p>`;
 }
@@ -2326,7 +2326,7 @@ function renderFriends() {
       <div class="fr-in"><input id="frCode" maxlength="6" placeholder="Join with code" style="text-transform:uppercase"><button class="btn" id="frJoin">Join</button></div></div>
     <div class="group">${TOG("share", "📡", "rgba(34,197,94,.18)", "Share my drives", "Friends see your car + route ONLY while you're in Drive mode")}
       <div class="set"><div class="ic" style="background:${FR.me.color}">🙂</div><div class="lb"><b>${esc(FR.me.name)}</b><span>Your name on friends' maps</span></div><button class="btn" id="frRename" style="height:34px;padding:0 12px">Edit</button></div></div>
-    ${pushCard}${drivesHTML()}
+    ${pushCard}${otCard()}${drivesHTML()}
     ${FR.err ? `<p style="color:#ff8a90;font-size:13px">${esc(FR.err)}</p>` : ""}`;
   renderFriendsLive(); renderBoard();
   B.dataset.inv = ""; B._inviteFor = inviteFor;
@@ -2352,6 +2352,7 @@ $("#friendsBody").addEventListener("click", async e => {
   if (t.dataset.meet) { N.pick = "meetup:" + t.dataset.meet; openSearch(); toast("info", "Pick the meetup spot", "Search for a place", 2500); return; }
   if (t.dataset.mgo) { const m = FR.meetups.find(x => x.id == t.dataset.mgo); if (m) { N.stops = []; planTo({ name: m.name, addr: "Meetup · " + m.group_name, lat: m.lat, lon: m.lon, meetup: m.id }); } return; }
   if (t.dataset.mend) { if (!confirmLeave(t)) return; return busy(async () => { await rpc("end_meetup", { p_id: +t.dataset.mend }); await loadMeetups(); }); }
+  if (t.id === "otLink") return busy(otConnect);
   if (t.id === "pushOn") return busy(pushOn);
   if (t.id === "pushOff") return busy(pushOff);
   if (t.dataset.pmi) { C.pushMi = +t.dataset.pmi; saveC(); store.set("push.at", null); pushArea(); renderFriends(); return; }
@@ -2558,6 +2559,40 @@ function mergeCells() {
 map.on("moveend", () => { if (S.pane === "predict" && map.getZoom() >= 9) { const c = map.getCenter(); loadAreaHotspots([c.lat, c.lng]); } });
 
 
+/* ===== OwnTracks friends: estimate where they are between updates =====
+   Right after an update the car glides smoothly along their route at their speed; as the next update gets
+   overdue it slows down and moves in steps (it's a guess), then snaps smoothly to the real spot when it arrives. */
+const RX = {};                                     // when we received each update (avoids phone clock differences)
+function rxTime(f) { const k = f.id + "|" + f.updated_at; return RX[k] ||= Date.now(); }
+function walkRoute(R, lat, lon, dist) {            // move `dist` meters along route R from the point nearest lat/lon
+  let bi = 0, bd = 1e9, bt = 0;
+  for (let i = 0; i < R.length - 1; i++) { const [d, t] = segDist([lat, lon], R[i], R[i + 1]); if (d < bd) { bd = d; bi = i; bt = t; } }
+  if (bd > 80) return null;
+  let a = R[bi], b = R[bi + 1], seg = meters(a, b), pos = seg * bt;
+  while (true) {
+    if (pos + dist <= seg || bi >= R.length - 2) { const k = seg ? Math.min(1, (pos + dist) / seg) : 1; return { lat: a[0] + (b[0] - a[0]) * k, lon: a[1] + (b[1] - a[1]) * k, h: bearing(a, b) }; }
+    dist -= seg - pos; pos = 0; bi++; a = R[bi]; b = R[bi + 1]; seg = meters(a, b);
+  }
+}
+function estFix(f) {
+  const base = { lat: f.lat, lon: f.lon, h: f.heading || 0 };
+  if (f.src !== "ot") return { ...base, est: false, age: 0 };
+  const age = (Date.now() - rxTime(f)) / 1000, v = f.speed || 0, T = f.ot_mode === "hwy" ? 180 : 60;
+  if (v < 1.5) return { ...base, est: age > 10, age };
+  const smooth = .6 * T, stop = 1.3 * T;
+  let t = Math.min(age, stop);
+  if (t > smooth) t = smooth + Math.floor((t - smooth) / 5) * 5;                     // overdue: steps instead of gliding
+  const late = Math.max(0, t - smooth), d = v * (Math.min(t, smooth) + late * (1 - late / (2 * (stop - smooth))));   // and slowing down
+  const R = f.nav?.route;
+  const p = R?.length > 1 ? walkRoute(R, f.lat, f.lon, d) : null;
+  if (p) return { ...p, est: age > 10, age };
+  const dd = Math.min(d, v * 30);                                                  // no route: only guess a short way straight ahead
+  return { lat: f.lat + Math.cos(rad(base.h)) * dd / 110540, lon: f.lon + Math.sin(rad(base.h)) * dd / mLon(f.lat), h: base.h, est: age > 10, age };
+}
+// keep OwnTracks friends' map markers moving between updates (follow mode has its own 60fps version)
+setInterval(() => { for (const f of FR.live) if (f.src === "ot" && FR.markers[f.id] && f.id !== FOL.id) {
+  const e = estFix(f); FR.markers[f.id].setLngLat([e.lon, e.lat]); FR.markers[f.id].getElement().style.opacity = e.est ? .7 : 1; } }, 1000);
+
 /* ===== follow a friend: same 3D car + smooth camera as Drive mode, with a simple speed / distance / arrival bar ===== */
 const FOL = { id: null, f: null, from: null, to: null, cur: null, t0: 0, dur: 4500, lastAt: 0, upd: "", camB: null, carH: null, camZ: 16, lastT: 0, raf: null, userAt: 0, missing: 0, tr: null, polling: false, timer: null };
 let folM = null;
@@ -2596,6 +2631,7 @@ function feedFollow(f, force) {
   if (!FOL.cur) { FOL.cur = { ...p }; FOL.from = { ...p }; FOL.t0 = now;
     const go = (f.speed || 0) * 4.5;                       // first fix: start rolling right away along their heading
     FOL.to = { lat: p.lat + Math.cos(rad(p.h)) * go / 110540, lon: p.lon + Math.sin(rad(p.h)) * go / mLon(p.lat), h: p.h }; FOL.dur = 4500; FOL.camB = p.h; FOL.carH = p.h; FOL.camZ = 16; FOL.lastAt = now; FOL.iv = 4600; FOL.real = false; FOL.upd = f.updated_at; }
+  else if (f.src === "ot" && f.updated_at !== FOL.upd) { FOL.upd = f.updated_at; FOL.otFrom = { ...FOL.cur }; FOL.otT0 = now; }
   else if (f.updated_at !== FOL.upd || force) {          // a new position from them: glide there over about one update interval
     FOL.upd = f.updated_at; FOL.from = { ...FOL.cur }; FOL.to = p;
     if (FOL.real) FOL.iv = FOL.iv * .6 + Math.min(9000, now - FOL.lastAt) * .4;     // smoothed time between their updates (phones send every ~4.5 s)
@@ -2647,9 +2683,19 @@ setInterval(() => { if (FOL.id) folClock(); }, 15000);
 function folFrame() {
   FOL.raf = null; if (!FOL.id) return;
   const now = performance.now(), dt = Math.min(100, FOL.lastT ? now - FOL.lastT : 16); FOL.lastT = now;
+  if (FOL.f?.src === "ot") {                                   // OwnTracks: estimate, and blend smoothly into each new update
+    const e = estFix(FOL.f), bk = FOL.otFrom ? smoothStep(Math.min(1, (now - FOL.otT0) / 1500)) : 1, F = FOL.otFrom || e;
+    FOL.cur = { lat: F.lat + (e.lat - F.lat) * bk, lon: F.lon + (e.lon - F.lon) * bk, h: angLerp(F.h, e.h, bk) };
+    if (bk >= 1) FOL.otFrom = null;
+    folM.getElement().style.opacity = e.est ? .62 : 1;
+    if (now - (FOL.estT || 0) > 1000) { FOL.estT = now; const a = Math.round(e.age);
+      $("#fDest").textContent = (FOL.f.nav?.dest ? "Heading to " + FOL.f.nav.dest + " · " : "") + (e.est ? `Estimated · updated ${a < 60 ? a + "s" : Math.round(a / 60) + " min"} ago` : "Live via OwnTracks"); }
+  } else {
+  folM.getElement().style.opacity = 1;
   const k = Math.min(2, (now - FOL.t0) / FOL.dur), A = FOL.from, B = FOL.to;   // past 1 = keep rolling at the same speed until their next update
   const moving = (FOL.f?.speed || 0) > 1.5, kk = moving ? k : Math.min(1, k);
   FOL.cur = { lat: A.lat + (B.lat - A.lat) * kk, lon: A.lon + (B.lon - A.lon) * kk, h: angLerp(A.h, B.h, Math.min(1, k * 1.4)) };
+  }
   let c = FOL.cur;
   // navigating: sit exactly on their blue line, facing along it, and trim the line so it starts at the car
   const R = FOL.f?.nav?.route;
@@ -2687,6 +2733,24 @@ function folFrame() {
   cc.addEventListener("mousedown", grab); cc.addEventListener("touchstart", e => { if (e.touches.length > 1) grab(); }, { passive: true }); })();
 $("#recenter").addEventListener("click", () => { if (FOL.id) { FOL.userAt = 0; FOL.tr = { t0: performance.now(), dur: 900, center: map.getCenter(), bearing: map.getBearing(), pitch: map.getPitch(), zoom: map.getZoom(), pad: { ...map.getPadding() } }; } });
 
+/* ===== OwnTracks setup (auto-share drives with the phone locked) ===== */
+const OT_STORE = "https://apps.apple.com/app/owntracks/id692424691";
+function otCard() {
+  return `<div class="fr-card"><h4>🛰️ Auto-share drives</h4>
+    <p>Friends see you driving even when LI Heat is closed and your phone is locked, using the free <b>OwnTracks</b> app.
+    It only shares while you're moving (7+ mph). Updates come about every minute on streets and every 3 minutes on highways. Uses some extra battery, and drops to a low-power mode below 25%.</p>
+    <div class="fr-in"><a class="btn" href="${OT_STORE}" target="_blank" rel="noopener" style="flex:1;display:grid;place-items:center;text-decoration:none;color:#fff">1 · Get OwnTracks</a></div>
+    <div class="fr-in"><button class="btn pri" id="otLink" style="flex:1">2 · Connect it to LI Heat</button></div></div>`;
+}
+async function otConnect() {
+  const tok = await rpc("my_ot_token");
+  const cfg = { _type: "configuration", mode: 3, url: `${SB_URL}/functions/v1/owntracks?t=${tok}`, auth: false,
+    monitoring: 2, locatorDisplacement: 200, locatorInterval: 60, downgrade: 25, cmd: true, remoteConfiguration: true,
+    tid: (FR.me?.name || "LI").slice(0, 2).toUpperCase() };
+  const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(cfg))));
+  location.href = "owntracks:///config?inline=" + encodeURIComponent(b64);
+  setTimeout(() => toast("info", "Opening OwnTracks…", "Tap Import, then allow location “Always”. If nothing opened, install OwnTracks first.", 7000), 600);
+}
 function confirmLeave(btn) { if (btn.dataset.sure) return true; const old = btn.textContent; btn.dataset.sure = 1; btn.textContent = "Sure?"; setTimeout(() => { if (btn.isConnected) { btn.textContent = old; delete btn.dataset.sure; } }, 3000); return false; }
 async function shareInvite(code, name) {
   const url = location.origin + location.pathname + "?join=" + code, text = `Join my LI Heat group "${name}" — code ${code}`;

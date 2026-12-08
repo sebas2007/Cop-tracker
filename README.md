@@ -29,6 +29,8 @@ supabase/setup.sql       the Friends database (run once in Supabase)
 supabase/setup2.sql      part 2: friend cop reports, alerts, ETA links, meetups, predictions anywhere
 supabase/functions/notify/index.ts   sends phone notifications (Supabase Edge Function)
 sw.js                    lets the phone show notifications with the app closed
+supabase/setup3.sql      part 3: auto-share drives through OwnTracks
+supabase/functions/owntracks/index.ts   receives OwnTracks locations (Supabase Edge Function)
 logger/run.py            the loop: fetch, publish, retry, self-update
 logger/termux-autostart.sh    starts the logger automatically when the phone boots
 ```
@@ -109,6 +111,19 @@ Only you do this. Friends just open your invite link.
 - **Meetups**: 📍 next to a group → search a place. Everyone sees who's on the way, how far, and who has arrived.
 - **Your drives**: kept only on your phone (Friends tab). Tap one to see the route.
 - **Predictions anywhere**: the Predict tab pulls hotspots for wherever the map is, from the logger's uploads plus friend reports. The logger now also covers Indianapolis.
+
+## 7. Auto-share drives with OwnTracks (phone locked, app closed)
+
+One-time server setup (you):
+1. Supabase → **SQL Editor → New query** → paste `supabase/setup3.sql` → **Run**.
+2. Supabase → **Edge Functions → Deploy a new function → Via editor**, name it `owntracks`, paste `supabase/functions/owntracks/index.ts`, **Deploy**, then turn **Verify JWT** OFF for it.
+
+Each person (takes a minute):
+1. LI Heat → **Friends → Auto-share drives → 1 · Get OwnTracks** (free, App Store).
+2. Back in LI Heat tap **2 · Connect it to LI Heat** → OwnTracks opens → **Import**.
+3. When OwnTracks asks for location, choose **Allow While Using**, then later **Change to Always Allow** (iPhone asks in two steps).
+
+How it behaves: shares only while moving 7+ mph; about every minute (or 200 m) on streets and every ~3 minutes at highway speed (50+ mph), switched automatically by the server; drops to a low-power mode below 25% battery. Parked for 4 minutes = drive over, location wiped. Between updates friends see an **estimated** position (slightly faded car) gliding along the route, slowing and stepping if an update is late. If LI Heat is open in Drive mode, its live data is used instead.
 
 ## Using the app
 
