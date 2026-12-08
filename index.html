@@ -564,7 +564,7 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
-const APP_VERSION = "v13";
+const APP_VERSION = "v14";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -582,6 +582,7 @@ const store = { get(k, d) { try { const v = localStorage.getItem("liheat." + k);
 const C = Object.assign({}, DEF, store.get("settings", {}));
 if (store.get("ver", 0) < 4) { C.follow = true; C.wake = true; C.terrain = false; store.set("settings", C); store.set("ver", 4); }
 const saveC = () => store.set("settings", C);
+try { Object.keys(localStorage).filter(k => /^liheat\.cams\d?:/.test(k)).forEach(k => localStorage.removeItem(k)); } catch {}   // old whole-area camera caches
 
 const S = { live: null, cells: [], histTotal: 0, histSince: 0, cams: [], alpr: [], demo: false, me: null, heading: null, speed: null, watch: null,
   pane: "live", hour: -1, day: "all", minN: 1, playing: null, drive: false, alerted: {}, camAlerted: {}, wakeLock: null };
@@ -766,18 +767,22 @@ function parseDirs(v) {
     return n == null ? null : [(n + 360) % 360, 0];
   }).filter(Boolean);
 }
-async function loadCams(bounds, force) {
-  const b = bounds || AREA, key = "cams4:" + b.flat().map(x => x.toFixed(2)).join(",");
-  const cached = store.get(key, null);
-  if (cached && !force && Date.now() - cached.t < 5 * 864e5) { mergeCams(cached.list, cached.alpr || []); return cached.list.length + (cached.alpr || []).length; }
-  const bb = `${b[0][0]},${b[0][1]},${b[1][0]},${b[1][1]}`;
+/* cameras load per map square (0.2° ≈ 14 x 10 mi) for WHEREVER the map is, cached 5 days per square, retried if a server is busy */
+const CT = .2, camTile = {};                 // square key -> { st: "ok"|"load"|"fail", t }
+const tKey = (x, y) => x + ":" + y;
+function tilesIn(b) { const out = [];
+  for (let x = Math.floor(b[0][0] / CT); x <= Math.floor(b[1][0] / CT); x++) for (let y = Math.floor(b[0][1] / CT); y <= Math.floor(b[1][1] / CT); y++) out.push([x, y]);
+  return out; }
+async function fetchCamsBox(b) {
+  const bb = `${b[0][0].toFixed(4)},${b[0][1].toFixed(4)},${b[1][0].toFixed(4)},${b[1][1].toFixed(4)}`;
   // speed cams, red light cams (tagged either way people map them), and license plate readers (Flock etc.)
-  const q = `[out:json][timeout:30];(node["highway"="speed_camera"](${bb});node["enforcement"~"maxspeed|traffic_signals|average_speed"](${bb});node["surveillance:type"="camera"]["surveillance:zone"="traffic"]["camera:type"~"red|speed",i](${bb});relation["type"="enforcement"](${bb});node["man_made"="surveillance"]["surveillance:type"~"^(ALPR|ANPR)$",i](${bb}););out body;>;out skel qt;`;
-  const els = (await overpass(q, null, 20000)).elements || [], nodes = {}, list = [], alpr = [];
+  const q = `[out:json][timeout:40];(node["highway"="speed_camera"](${bb});node["enforcement"~"maxspeed|traffic_signals|average_speed"](${bb});node["surveillance:type"="camera"]["surveillance:zone"="traffic"]["camera:type"~"red|speed",i](${bb});relation["type"="enforcement"](${bb});node["surveillance:type"~"^(ALPR|ANPR)$",i](${bb}););out body;>;out skel qt;`;
+  const els = (await overpass(q, null, 25000)).elements || [], nodes = {}, list = [], alpr = [];
   for (const e of els) if (e.type === "node") nodes[e.id] = e;
   for (const e of els) {
     const t = e.tags || {};
-    if (e.type === "node" && /^(alpr|anpr)$/i.test(t["surveillance:type"] || "")) { alpr.push({ lat: e.lat, lon: e.lon, who: t.manufacturer || t.brand || t.operator || "", by: t.operator && t.operator !== (t.manufacturer || t.brand) ? t.operator : "", dirs: parseDirs(t["camera:direction"] || t.direction || "") }); continue; }
+    if (e.type === "node" && /^(alpr|anpr)$/i.test(t["surveillance:type"] || "")) {
+      alpr.push({ lat: e.lat, lon: e.lon, who: t.manufacturer || t.brand || "", by: t.operator && t.operator !== (t.manufacturer || t.brand) ? t.operator : "", d: t["camera:direction"] || t.direction || "" }); continue; }
     if (e.type === "node" && (t.highway === "speed_camera" || t.enforcement || /red|speed/i.test(t["camera:type"] || "")))
       list.push({ lat: e.lat, lon: e.lon, kind: /traffic_signals|red/i.test((t.enforcement || "") + (t["camera:type"] || "")) ? "red" : "speed", max: t.maxspeed || "" });
     if (e.type === "relation") {
@@ -786,7 +791,45 @@ async function loadCams(bounds, force) {
       for (const m of e.members || []) if (m.role === "device" && m.type === "node" && nodes[m.ref]) list.push({ lat: nodes[m.ref].lat, lon: nodes[m.ref].lon, kind, max: t.maxspeed || "" });
     }
   }
-  store.set(key, { t: Date.now(), list, alpr }); mergeCams(list, alpr); return list.length + alpr.length;
+  return { list, alpr };
+}
+const unpack = c => ({ list: (c.c || []).map(a => ({ lat: a[0], lon: a[1], kind: a[2], max: a[3] })), alpr: (c.a || []).map(a => ({ lat: a[0], lon: a[1], who: a[2], by: a[3], dirs: parseDirs(a[4]) })) });
+const r5 = v => Math.round(v * 1e5) / 1e5;
+let camRetry = null;
+async function loadCams(bounds, force) {
+  const tiles = tilesIn(bounds || [[ref()[0] - .15, ref()[1] - .2], [ref()[0] + .15, ref()[1] + .2]]);
+  if (tiles.length > 16) return -1;                                   // zoomed out too far: wait until you zoom in
+  const need = [];
+  for (const [x, y] of tiles) {
+    const k = tKey(x, y), st = camTile[k];
+    if (!force && st && (st.st === "ok" || st.st === "load" || (st.st === "fail" && Date.now() - st.t < 20000))) continue;
+    const c = !force && store.get("ct:" + k, null);
+    if (c && Date.now() - c.t < 5 * 864e5) { const u = unpack(c); mergeCams(u.list, u.alpr); camTile[k] = { st: "ok" }; continue; }
+    need.push([x, y]);
+  }
+  if (!need.length) return 0;
+  need.forEach(([x, y]) => camTile[tKey(x, y)] = { st: "load", t: Date.now() });
+  // one request for the box around all missing squares (they're next to each other)
+  const xs = need.map(t => t[0]), ys = need.map(t => t[1]);
+  const box = [[Math.min(...xs) * CT, Math.min(...ys) * CT], [(Math.max(...xs) + 1) * CT, (Math.max(...ys) + 1) * CT]];
+  try {
+    const { list, alpr } = await fetchCamsBox(box);
+    for (const [x, y] of need) {
+      const inT = c => Math.floor(c.lat / CT) === x && Math.floor(c.lon / CT) === y;
+      store.set("ct:" + tKey(x, y), { t: Date.now(), c: list.filter(inT).map(c => [r5(c.lat), r5(c.lon), c.kind, c.max]), a: alpr.filter(inT).map(c => [r5(c.lat), r5(c.lon), c.who, c.by, c.d]) });
+      camTile[tKey(x, y)] = { st: "ok" };
+    }
+    mergeCams(list, alpr.map(c => ({ lat: c.lat, lon: c.lon, who: c.who, by: c.by, dirs: parseDirs(c.d) })));
+    return list.length + alpr.length;
+  } catch (e) {
+    need.forEach(([x, y]) => camTile[tKey(x, y)] = { st: "fail", t: Date.now() });
+    clearTimeout(camRetry); camRetry = setTimeout(() => camsInView(), 25000);   // server busy: try again shortly
+    throw e;
+  }
+}
+function camsInView() {
+  if (map.getZoom() < 9.5) return;
+  const b = map.getBounds(); loadCams([[b.getSouth(), b.getWest()], [b.getNorth(), b.getEast()]]).catch(() => {});
 }
 function mergeCams(list, alpr = []) {
   const add = (arr, l) => { const seen = new Set(arr.map(c => c.lat.toFixed(4) + c.lon.toFixed(4)));
@@ -1350,7 +1393,7 @@ function startLocate() {
     if (Number.isFinite(pos.coords.heading) && pos.coords.speed > 2) S.heading = pos.coords.heading;
     setMe();
     if (first) { if (!S.drive) map.flyTo({ center: [S.me[1], S.me[0]], zoom: 13, duration: 1200 }); first = false; camsNearMe(); }
-    else if (S.camAt && miles(S.camAt, S.me) > 8) camsNearMe();
+    else if (S.camAt && miles(S.camAt, S.me) > 3) camsNearMe();
     navUpdate(); newFix(); render(); checkAlerts(); driveCam(); updateLimit();
   }, () => { stopLocate(); toast("warn", "Location blocked", "Allow location for this site in Safari settings."); }, { enableHighAccuracy: true, maximumAge: 2000 });
 }
@@ -1436,7 +1479,10 @@ $("#settingsBody").addEventListener("click", async e => {
   if (id === "scanC") {
     if (map.getZoom() < 9) return toast("info", "Zoom in first", "Zoom in to a town or city, then try again.", 3500);
     const b = map.getBounds(); e.target.textContent = "Searching…";
-    try { const n = await loadCams([[b.getSouth(), b.getWest()], [b.getNorth(), b.getEast()]], true); toast("cam", `${n} camera${n === 1 ? "" : "s"} found`, `${S.cams.length} speed/red light · ${S.alpr.length} plate readers loaded`, 3500); }
+    try { const n = await loadCams([[b.getSouth(), b.getWest()], [b.getNorth(), b.getEast()]], true);
+      if (n < 0) toast("info", "Zoom in a bit more", "Too big an area at once.", 3000);
+      else { const inV = a => a.filter(c => b.contains([c.lon, c.lat])).length;
+        toast("cam", `${inV(S.alpr)} plate readers · ${inV(S.cams)} speed/red light`, "On screen now", 3500); } }
     catch { toast("warn", "Camera search failed", "The map server is busy. Try again in a minute.", 3500); }
     renderSettings();
   }
@@ -1479,7 +1525,8 @@ $("#play").onclick = () => { if (S.playing) return stopPlay();
   setHour((S.hour + 1) % 24); S.playing = setInterval(() => setHour((S.hour + 1) % 24), 650); };
 function zoomClass() { const z = map.getZoom(), el = map.getContainer(); el.classList.toggle("zf", z < 11); el.classList.toggle("zm", z >= 11 && z < 13); }
 map.on("zoom", zoomClass); map.on("load", zoomClass);
-map.on("moveend", () => { if (!S.me) render(); });
+let camMoveT = null;
+map.on("moveend", () => { if (!S.me) render(); clearTimeout(camMoveT); camMoveT = setTimeout(camsInView, 700); });
 
 /* sheet: tap or drag the handle */
 let open = false;
@@ -1940,7 +1987,7 @@ function demo() {
 applyTheme(); zoomClass(); setPane("live"); setOpen(false);
 loadLive(); loadHist();
 try { navigator.permissions?.query({ name: "geolocation" }).then(r => { if (r.state === "granted" && S.watch === null) startLocate(); }).catch(() => {}); } catch {}
-loadCams().catch(() => {});
+loadCams().catch(() => {});        // area around your last spot; the rest loads as you move the map
 setInterval(loadLive, 6e4); setInterval(loadHist, 6e5); setInterval(render, 3e4);
 </script>
 </body>
