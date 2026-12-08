@@ -380,12 +380,11 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 .hchips .ftag.cam.hot{background:var(--cam);color:#000;animation:none}
 .hchip{height:28px;padding:0 11px;border-radius:9px;background:var(--card3);font-size:13px;font-weight:600;white-space:nowrap}
 .hchip.sim{margin-left:auto}
-body:not(.demo):not(.navon) .hchip.sim{display:none}
-body:not(.demo):not(.navon) #hudVoice{margin-left:auto}
 @media(min-width:860px){.hud{left:auto;width:420px}}
 .recenter{bottom:calc(var(--hudh,120px) + 20px)}
-.car{width:44px;height:80px;pointer-events:none}
-.car svg{width:44px;height:80px;overflow:visible}
+.car{width:40px;height:70px;pointer-events:none}
+.car svg{width:40px;height:70px;overflow:visible;transition:transform .4s var(--ease)}
+.flatview .car svg{transform:scale(.74,.56)}
 .car::before{display:none}
 .nmenu{position:fixed;z-index:850;left:0;right:0;bottom:0;max-height:72vh;border-radius:28px 28px 0 0;border-bottom:0;padding:18px 16px calc(14px + var(--sb));
   display:flex;flex-direction:column;transform:translateY(105%);transition:transform .45s var(--ease)}
@@ -411,17 +410,17 @@ body:not(.demo):not(.navon) #hudVoice{margin-left:auto}
 .ftrow .d.s{background:#8b5cf6;color:#fff;font-weight:700;font-size:14px}
 
 /* ---------- markers ---------- */
-.copm{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #111;position:relative;box-shadow:0 2px 8px rgba(0,0,0,.6);transition:transform .25s}
+.copm{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #111;position:relative;box-shadow:0 2px 8px rgba(0,0,0,.6)}
 .copm::before{content:"";position:absolute;inset:-9px;border-radius:50%;animation:siren 1.2s infinite}
 .copm.old{opacity:.55}.copm.old::before{animation:none}
 @keyframes siren{0%,100%{box-shadow:0 0 0 3px rgba(255,59,69,.7),0 0 18px 4px rgba(255,59,69,.35)}50%{box-shadow:0 0 0 3px rgba(61,123,255,.7),0 0 18px 4px rgba(61,123,255,.35)}}
-.hzm{width:26px;height:26px;border-radius:9px;background:#15171e;border:2px solid #fbbf24;display:grid;place-items:center;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.6);transition:transform .25s}
-.zf .hzm{transform:scale(.6)} .zm .hzm{transform:scale(.8)}
-.zf .copm{transform:scale(.5)} .zf .copm::before{inset:-5px} .zm .copm{transform:scale(.75)}
-.camm{width:24px;height:24px;border-radius:8px;background:#16181e;border:2px solid var(--cam);display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.6);transition:transform .25s}
+.hzm{width:26px;height:26px;border-radius:9px;background:#15171e;border:2px solid #fbbf24;display:grid;place-items:center;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.6)}
+.zf .hzm{width:18px;height:18px;font-size:10px;border-radius:6px} .zm .hzm{width:22px;height:22px;font-size:12px}
+.zf .copm{width:12px;height:12px;border-width:2px} .zf .copm::before{inset:-5px} .zm .copm{width:17px;height:17px}
+.camm{width:24px;height:24px;border-radius:8px;background:#16181e;border:2px solid var(--cam);display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.6)}
 .camm svg{width:13px;height:13px;fill:var(--cam)}
 .camm.rl{border-color:var(--rl)} .camm.rl svg{fill:var(--rl)}
-.zf .camm{transform:scale(.45)} .zm .camm{transform:scale(.7)}
+.zf .camm{width:12px;height:12px;border-radius:4px} .zf .camm svg{width:7px;height:7px} .zm .camm{width:18px;height:18px}
 .me{width:20px;height:20px;border-radius:50%;background:#fff;border:4px solid var(--blue);box-shadow:0 0 0 6px rgba(61,123,255,.2),0 2px 8px rgba(0,0,0,.6)}
 .maplibregl-popup-content{background:rgba(20,22,28,.96);color:var(--text);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);padding:12px 14px;font:500 13px/1.45 "Inter Variable",sans-serif}
 .maplibregl-popup-content b{font-size:15px}
@@ -1095,14 +1094,17 @@ function syncDM() { /* cops + cameras are shared with the main map now */ }
 const POSE = { from: null, to: null, cur: null, t0: 0, dur: 1000 };
 function newFix() {
   if (!S.me) return;
+  // parked or crawling: tiny GPS wobble shouldn't move the car
+  if (POSE.cur && (S.speed || 0) < 1.2 && meters([POSE.cur.lat, POSE.cur.lon], S.me) < 10) return;
   const now = performance.now(), tgt = { lat: S.me[0], lon: S.me[1], h: S.heading ?? POSE.cur?.h ?? 0 };
   if (!POSE.cur) { POSE.cur = { ...tgt }; POSE.from = { ...tgt }; POSE.to = tgt; POSE.t0 = now;
     if (S.drive && carM) { carM.setLngLat([tgt.lon, tgt.lat]); carM.setRotation(tgt.h); const f = followCam(); camZ = f.zt; follow3d = true; focusing = false;
       document.body.classList.remove("paused"); map.stop(); map.jumpTo({ center: f.center, bearing: f.bearing, pitch: f.pitch, zoom: f.zt, padding: f.padding }); }
     return; }
-  POSE.dur = POSE.t0 ? Math.min(1600, Math.max(350, now - POSE.t0)) : 1000;
+  POSE.dur = POSE.t0 ? Math.min(1600, Math.max(300, now - POSE.t0)) : 1000;
   POSE.from = { ...POSE.cur }; POSE.to = tgt; POSE.t0 = now;
 }
+const meters = (a, b) => Math.hypot((a[0] - b[0]) * 110540, (a[1] - b[1]) * 111320 * Math.cos(rad(a[0])));
 const angLerp = (a, b, k) => { const d = ((b - a + 540) % 360) - 180; return (a + d * k + 360) % 360; };
 const ease = k => k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
 function startLoop() { if (!rafId) rafId = requestAnimationFrame(frame); }
@@ -1122,16 +1124,20 @@ function frame() {
   rafId = null; if (!S.drive) return;
   const now = performance.now();
   if (POSE.to) {
-    const k = Math.min(1, (now - POSE.t0) / POSE.dur), kh = ease(Math.min(1, k * 1.25));
+    // k can run a little past 1: if the next fix is late we keep rolling instead of stopping dead
+    const k = Math.min((S.speed || 0) > 1.5 ? 1.35 : 1, (now - POSE.t0) / POSE.dur), kh = ease(Math.min(1, k * 1.25));
     POSE.cur = { lat: POSE.from.lat + (POSE.to.lat - POSE.from.lat) * k, lon: POSE.from.lon + (POSE.to.lon - POSE.from.lon) * k, h: angLerp(POSE.from.h, POSE.to.h, kh) };
-    const c = POSE.cur; carM.setLngLat([c.lon, c.lat]); carM.setRotation(c.h);
-    if (focusing && Date.now() > focusUntil) backToFollow(1400);        // cop focus over: glide back
+    const c = POSE.cur;
+    if (focusing && focusCop) focusFrame(c);                              // keep you + the cop framed
+    else if (focusing && Date.now() > focusUntil) backToFollow(1400);
     else if (!follow3d && !focusing && Date.now() > overviewUntil && Date.now() - userAt > 6000) backToFollow(900);   // you stopped looking around
     else if (follow3d && !focusing && Date.now() > overviewUntil && !map.isEasing()) {
       const f = followCam(); camZ += (f.zt - camZ) * .03;
       const key = f.center.map(x => x.toFixed(6)).join() + f.bearing.toFixed(1) + camZ.toFixed(3) + f.padding.bottom;
       if (key !== lastCamKey || map.getPitch() !== f.pitch) { lastCamKey = key; map.jumpTo({ center: f.center, bearing: f.bearing, pitch: f.pitch, zoom: camZ, padding: f.padding }); }
     }
+    carM.setLngLat([c.lon, c.lat]); carM.setRotation(c.h);
+    document.body.classList.toggle("flatview", map.getPitch() < 30);
     if (N.nav && now - lastLine > 120) { lastLine = now; dmRoute(); }
   }
   rafId = requestAnimationFrame(frame);
@@ -1139,15 +1145,38 @@ function frame() {
 
 /* cop spotted: pull back so you AND the cop are both clearly on screen, then glide back */
 function driveCam() {
-  if (!S.drive || !S.me || !POSE.cur || !carM || miles([POSE.cur.lat, POSE.cur.lon], S.me) > .3) return;
-  const me = S.me, nc = C.alertCops ? nearest(livePolice(), S.me) : null;
-  if (nc && nc.d <= C.radius && nc.x.id !== lastFocus && follow3d && !focusing && Date.now() > overviewUntil) {
-    lastFocus = nc.x.id; focusing = true; focusUntil = Date.now() + 7000;
-    const b = new maplibregl.LngLatBounds([me[1], me[0]], [me[1], me[0]]).extend([nc.x.lon, nc.x.lat]);
-    const topPad = document.body.classList.contains("navon") ? $("#banner").offsetHeight + 60 : 140;
-    // zoom out top-down so you and the cop are both clearly on screen (exact fit; tilt would push the car under the bar)
-    map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
-    map.fitBounds(b, { padding: safePad({ top: topPad, bottom: $("#hud").offsetHeight + 70, left: 70, right: 70 }), bearing: POSE.cur.h, pitch: 0, maxZoom: 16.5, duration: 1600, easing: ease });
+  if (!S.drive || !S.me || !POSE.cur || !carM) return;
+  const nc = C.alertCops ? nearest(livePolice(), S.me) : null;
+  // only for a cop AHEAD of you; cops behind you just get the alert
+  if (nc && nc.d <= C.radius && nc.d > .05 && nc.x.id !== lastFocus && follow3d && !focusing && Date.now() > overviewUntil && isAhead([nc.x.lat, nc.x.lon])) {
+    lastFocus = nc.x.id; focusing = true; focusUntil = Date.now() + 12000; focusCop = nc.x; focusT0 = performance.now();
+    map.stop(); focusPad = { ...map.getPadding() };
+  }
+}
+/* while focused: re-frame every frame so you AND the cop stay on screen; ends once you pass it */
+let focusStart = null, focusCop = null, focusT0 = 0, focusPad = { top: 0, bottom: 0, left: 0, right: 0 };
+function focusFrame(c) {
+  const cop = focusCop, me = [c.lat, c.lon], d = miles(me, [cop.lat, cop.lon]);
+  if (Date.now() > focusUntil || d > C.radius * 1.4 || d < .08 || !isAhead([cop.lat, cop.lon])) { focusCop = null; focusStart = null; backToFollow(1200); return; }
+  // frame both points ourselves (top-down, heading up): exact, never "can't fit"
+  const W = map.getContainer().clientWidth, H = map.getContainer().clientHeight;
+  const tb = $("#toasts").children.length ? $("#toasts").getBoundingClientRect().bottom : 0, bb = document.body.classList.contains("navon") ? $("#banner").getBoundingClientRect().bottom : 70;
+  const pad = safePad({ top: Math.max(tb, bb) + 40, bottom: hudH + 60, left: 60, right: 60 });     // keep the cop clear of the banner AND any alert card
+  const a = maplibregl.MercatorCoordinate.fromLngLat([c.lon, c.lat]), b = maplibregl.MercatorCoordinate.fromLngLat([cop.lon, cop.lat]);
+  const B = rad(c.h), dx = b.x - a.x, dy = b.y - a.y, sx = Math.abs(dx * Math.cos(B) + dy * Math.sin(B)), sy = Math.abs(-dx * Math.sin(B) + dy * Math.cos(B));
+  const aw = W - pad.left - pad.right, ah = H - pad.top - pad.bottom;
+  const tz = Math.min(16.5, Math.log2(Math.min(aw / Math.max(sx * 512, 1e-9), ah / Math.max(sy * 512, 1e-9))));
+  const tc = [(c.lon + cop.lon) / 2, (c.lat + cop.lat) / 2];
+  const k = Math.min(1, (performance.now() - focusT0) / 1000), e1 = ease(Math.min(1, k / .6)), e2 = ease(Math.max(0, (k - .35) / .65));
+  const st = focusStart || (focusStart = { c: map.getCenter().toArray(), z: map.getZoom(), p: map.getPitch(), pad: { ...focusPad } });
+  if (k < 1) {   // one smooth move from the follow view to the framed view
+    // step 1 (zoom out + flatten) keeps your car where it is; step 2 slides over to frame the cop
+    const cc = [c.lon + (tc[0] - c.lon) * e2, c.lat + (tc[1] - c.lat) * e2];
+    map.jumpTo({ center: cc, zoom: st.z + (tz - st.z) * e1, bearing: c.h, pitch: st.p * (1 - e1),
+      padding: { top: st.pad.top + (pad.top - st.pad.top) * e2, bottom: st.pad.bottom + (pad.bottom - st.pad.bottom) * e2, left: st.pad.left + (pad.left - st.pad.left) * e2, right: st.pad.right + (pad.right - st.pad.right) * e2 } });
+  } else {       // then track as you drive toward it
+    const z0 = map.getZoom();
+    map.jumpTo({ center: tc, zoom: z0 + (tz - z0) * .2, bearing: c.h, pitch: 0, padding: pad });
   }
 }
 
@@ -1168,7 +1197,7 @@ $("#mOverview").onclick = () => {
   closeMenu(); if (!N.nav || !DM) return;
   const g = N.nav.r.geom, i = Math.max(0, N.nav.r.idx.near(S.me || g[0])?.i || 0), b = new maplibregl.LngLatBounds();
   g.slice(i).forEach(p => b.extend([p[1], p[0]]));
-  overviewUntil = Date.now() + 12000; document.body.classList.add("paused"); follow3d = false;
+  overviewUntil = Date.now() + 12000; document.body.classList.add("paused"); follow3d = false; focusing = false; focusCop = null; focusStart = null; map.stop();
   map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
   DM.fitBounds(b, { padding: safePad({ top: 190, bottom: $("#hud").offsetHeight + 50, left: 50, right: 50 }), pitch: 0, bearing: 0, duration: 1400 });
 };
@@ -1183,25 +1212,41 @@ $("#hudVoice").onclick = () => { C.voice = !C.voice; saveC(); $("#hudVoice").tex
 
 /* demo drive: fakes driving. Follows your planned route, or Sunrise Hwy past a demo report */
 const SIM = [[40.7768, -72.9640], [40.7760, -72.9780], [40.7748, -72.9935], [40.7728, -73.0150], [40.7694, -73.0400], [40.7645, -73.0650], [40.7592, -73.0890], [40.7548, -73.1150]];
-function stopSim() { if (!S.sim) return; clearInterval(S.sim); S.sim = null; S.simReset = null; $("#simBtn").textContent = "▶ Demo drive"; }
-$("#simBtn").onclick = () => {
+function stopSim() { if (!S.sim) return; clearInterval(S.sim); S.sim = null; S.simReset = null; S.speed = 0; $("#simBtn").textContent = "▶ Demo drive"; if (S.drive) startLocate(); }
+/* Demo drive follows real roads: your planned route, or (no route) a real OSRM route from where you are to a spot ~2 miles away */
+async function demoPath() {
+  if (N.nav) return N.nav.r.geom;
+  const me = S.me || ref(), a = Math.random() * Math.PI * 2;
+  const to = [me[0] + Math.cos(a) * .028, me[1] + Math.sin(a) * .036];
+  try { const rs = await osrm(me, [to], null); if (rs[0]?.geom.length > 1 && rs[0].dist > 400) return rs[0].geom; } catch {}
+  return miles(me, SIM[0]) < 30 ? SIM : null;
+}
+$("#simBtn").onclick = async () => {
   if (S.sim) return stopSim();
-  if (S.watch !== null) { navigator.geolocation.clearWatch(S.watch); S.watch = null; }
+  $("#simBtn").textContent = "Loading…";
+  let path = await demoPath(), cum, d;
+  if (!path) { $("#simBtn").textContent = "▶ Demo drive"; toast("warn", "Demo drive unavailable", "Couldn't get a route here. Check your connection.", 3500); return; }
+  if (S.watch !== null) { navigator.geolocation.clearWatch(S.watch); S.watch = null; $("#locBtn").classList.remove("on"); }
   S.alerted = {}; lastFocus = null; follow3d = true; document.body.classList.remove("paused");
-  let path, cum, d;
-  S.simReset = () => { path = N.nav ? N.nav.r.geom : SIM; cum = cumDist(path); d = 0; POSE.cur = null; POSE.t0 = 0; };
-  S.simReset(); S.me = [path[0][0], path[0][1]]; S.heading = bearing(path[0], path[1]); newFix(); setTimeout(() => backToFollow(900), 30);
-  const fast = S.simFast || 3; // moves 3x real speed so demos are short
+  S.simReset = async () => { path = N.nav ? N.nav.r.geom : path; cum = cumDist(path); d = 0; POSE.cur = null; POSE.t0 = 0; };
+  await S.simReset(); S.me = [path[0][0], path[0][1]]; S.heading = bearing(path[0], path[1]); S.speed = 0; newFix();
+  const fast = S.simFast || 2;                     // moves 2x real speed so demos don't take forever
   $("#simBtn").textContent = "■ Stop";
+  let v = 0, lastT = performance.now();
   S.sim = setInterval(() => {
-    const v = N.nav ? 16 : 22;
-    d += v * fast; const end = cum[cum.length - 1];
-    if (d >= end) { if (!N.nav) return stopSim(); d = end; }
+    const now = performance.now(), dt = Math.min(2, (now - lastT) / 1000); lastT = now;
     let i = 0; while (i < cum.length - 2 && cum[i + 1] < d) i++;
+    // gentle speed: slow for sharp turns ahead, ~35 mph otherwise
+    const look = path[Math.min(path.length - 1, i + 3)], turn = Math.abs(((bearing(path[i], path[i + 1]) - bearing(path[i + 1] || path[i], look) + 540) % 360) - 180);
+    const target = turn > 50 ? 7 : turn > 20 ? 11 : 16;
+    v += Math.max(-4, Math.min(2.5, target - v)) * dt;
+    d += v * fast * dt; const end = cum[cum.length - 1];
+    if (d >= end) { if (!N.nav) { stopSim(); toast("info", "Demo drive finished", "Tap Demo drive to go again.", 2500); return; } d = end; }
+    while (i < cum.length - 2 && cum[i + 1] < d) i++;
     const a = path[i], b = path[i + 1], t = Math.min(1, (d - cum[i]) / ((cum[i + 1] - cum[i]) || 1));
-    S.me = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; S.heading = bearing(a, b); S.speed = v + Math.sin(Date.now() / 3000) * 2;
+    S.me = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; S.heading = bearing(a, b); S.speed = v;
     setMe(); navUpdate(); newFix(); render(); checkAlerts(); driveCam(); updateLimit();
-  }, 1000);
+  }, 500);
 };
 
 /* ---------- location ---------- */
