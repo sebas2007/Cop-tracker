@@ -1,9 +1,11 @@
 name: Deploy map
 
+# Data comes from the logger phone (pushed to the `data` branch),
+# so this only publishes the app when you change it.
 on:
   push:
     branches: [main]
-    paths: ["index.html"]
+    paths: ["index.html", "manifest.webmanifest", "icon-180.png", "icon-512.png"]
   workflow_dispatch:
 
 permissions:
@@ -13,19 +15,31 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Collect site files
+        run: |
+          mkdir -p _site
+          cp index.html _site/
+          for f in manifest.webmanifest icon-180.png icon-512.png; do
+            [ -f "$f" ] && cp "$f" _site/ || echo "skipping $f (not in repo)"
+          done
+          ls -la _site
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
   deploy:
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - run: mkdir -p _site && cp index.html _site/
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
       - id: deploy
         uses: actions/deploy-pages@v4
