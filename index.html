@@ -112,7 +112,7 @@ body.booting .drivebtn{pointer-events:none}
 .frdrv:first-of-type{border-top:0}
 .frdrv .lb{flex:1;min-width:0}.frdrv b{display:block}.frdrv span{font-size:12px;color:var(--dim)}
 .sharepill{display:none;position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 8px);z-index:40;font-size:11px;font-weight:700;background:rgba(34,197,94,.18);color:#4ade80;padding:3px 9px;border-radius:9px;pointer-events:none}
-body.drive.sharing .sharepill{display:block}
+body.sharing .sharepill{display:block}
 .seg button svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .seg button.on{color:#fff}
 .seg .pill{position:absolute;top:3px;bottom:3px;left:3px;border-radius:10px;background:rgba(255,255,255,.12);transition:transform .35s var(--ease),width .35s var(--ease)}
@@ -681,7 +681,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
-const APP_VERSION = "v23";
+const APP_VERSION = "v24";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1266,7 +1266,8 @@ function renderHud() {
   else { $("#hTop").innerHTML = fmtMi(nc.d); $("#hSub").textContent = `Nearest police · ${nc.x.street || "nearby"}`; }
 }
 function setDrive(on) {
-  if (on && !S.drive) S.driveT0 = Date.now();
+  if (on && !S.drive && !S.autoDrive) S.driveT0 = Date.now();
+  if (on) S.autoDrive = false;
   if (on && FOL.id) stopFollow(true);
   const wasDriving = S.drive;
   S.drive = on; document.body.classList.toggle("drive", on); document.body.classList.remove("paused", "canreport", "menu", "trip");
@@ -1559,7 +1560,7 @@ function startLocate() {
     setMe();
     if (first) { if (!S.drive) map.flyTo({ center: [S.me[1], S.me[0]], zoom: 13, duration: 1200 }); first = false; camsNearMe(); }
     else if (S.camAt && miles(S.camAt, S.me) > 3) camsNearMe();
-    navUpdate(); newFix(); render(); checkAlerts(); driveCam(); updateLimit(); trackDrive();
+    navUpdate(); newFix(); render(); checkAlerts(); driveCam(); updateLimit(); autoDrive(); trackDrive();
   }, () => { stopLocate(); toast("warn", "Location blocked", "Allow location for this site in Safari settings."); }, { enableHighAccuracy: true, maximumAge: 2000 });
 }
 /* load cameras in a ~10 mile box around you (cached a week per area), wherever you are */
@@ -2201,8 +2202,24 @@ const dayKey = (d = new Date()) => d.getFullYear() + "-" + String(d.getMonth() +
 /* ---- your own driving stats (kept on the phone; totals shared with your groups) ---- */
 const DRV = store.get("drv", { days: {}, last: null });
 let overSince = 0, lastHard = 0;
+/* moving 7+ mph for a few seconds = you're driving: start sharing with friends automatically (even outside Drive mode).
+   Stopped for 5 minutes (not just traffic or a long light) = drive over. */
+let fastSince = 0, slowSince = 0;
+function autoDrive() {
+  if (S.drive || S.sim || !S.me) { fastSince = slowSince = 0; return; }
+  const v = S.speed || 0, now = Date.now();
+  if (!S.autoDrive) {
+    if (v > 3.13) { fastSince ||= now; if (now - fastSince > 8000) {
+      S.autoDrive = true; S.driveT0 = now; slowSince = 0; FR.lastPush = 0;
+      if (frOn() && FR.groups.length && C.share) toast("info", "Driving detected", "Sharing your drive with friends · tap Drive for alerts and the 3D view", 4000); } }
+    else fastSince = 0;
+  } else {
+    if (v < 2) { slowSince ||= now; if (now - slowSince > 300000) { S.autoDrive = false; fastSince = 0; finishTrip(); } }
+    else slowSince = 0;
+  }
+}
 function trackDrive() {
-  if (!S.drive || S.sim || !S.me) return;
+  if (!(S.drive || S.autoDrive) || S.sim || !S.me) return;
   const now = Date.now(), dk = dayKey(), day = DRV.days[dk] ||= { mi: 0, hard: 0, clean: true, cops: [] }, L = DRV.last;
   const sp = S.speed || 0;
   if (L && now - L.t < 15000) {
@@ -2252,10 +2269,11 @@ async function frTick() {
   document.body.classList.toggle("canreport", !!(frOn() && FR.groups.length && S.drive && !S.sim));
   if (FOL.id && !FOL.polling) followPoll();
   if (!frOn() || ((!FR.me || !FR.groups.length) && !FR.shareOn)) { document.body.classList.remove("sharing"); return; }
-  const driving = S.drive && !!S.me && (C.share || FR.shareOn), now = Date.now();   // demo drives share too (marked "demo") so you can test with friends
+  const driving = (S.drive || S.autoDrive) && !!S.me && (C.share || FR.shareOn), now = Date.now();   // demo drives share too (marked "demo") so you can test with friends
   document.body.classList.toggle("sharing", driving);
   try {
-    if (driving && now - FR.lastPush > 4500) { FR.lastPush = now; FR.wasDriving = true;
+    if (driving && now - FR.lastPush > 4500) { FR.lastPush = now; const starting = !FR.wasDriving; FR.wasDriving = true;
+      if (starting) setTimeout(() => sbAuth().then(tok => fetch(`${SB_URL}/functions/v1/notify`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ type: "drive" }) })).catch(() => {}), 1500);   // "Sebas started driving"
       await rpc("push_presence", { p_driving: true, p_lat: r5(S.me[0]), p_lon: r5(S.me[1]), p_heading: Math.round(POSE.cur?.h ?? S.heading ?? 0), p_speed: Math.round((S.speed || 0) * 10) / 10, p_nav: myNav() }); }
     else if (!driving && FR.wasDriving) { FR.wasDriving = false; await rpc("push_presence", { p_driving: false, p_lat: null, p_lon: null, p_heading: null, p_speed: null, p_nav: null }); pushStats(); }
     if (driving && now - FR.lastStats > 60000) { FR.lastStats = now; pushStats(); }
@@ -2320,6 +2338,7 @@ function renderFriends() {
   const pushCard = `<div class="fr-card"><h4>🔔 Alerts with the app closed</h4>
       <p>${C.push ? `On: you'll get a notification when a friend reports a cop within ${C.pushMi || 15} mi of where you last opened the app (rough area only, never shown to anyone).` : pushOK() || !isIOS ? "Get a phone notification when a friend reports a cop near you, even with LI Heat closed." : "On iPhone: tap Share → <b>Add to Home Screen</b>, open LI Heat from your Home Screen, then turn this on."}</p>
       ${C.push ? `<div class="setchips" id="pushMi">${[5, 15, 30].map(v => `<button class="chip${(C.pushMi || 15) === v ? " on" : ""}" data-pmi="${v}">${v} mi</button>`).join("")}</div>
+        <div class="set" style="padding:10px 0 0;border:0"><div class="lb"><b style="font-size:14px">When a friend starts driving</b><span>One alert per friend per drive (at most every 30 min)</span></div><button class="tg${C.driveAlerts !== false ? " on" : ""}" id="drvAlerts"></button></div>
         <div class="fr-in"><button class="btn" id="pushOff" style="flex:1">Turn off</button></div>` : `<div class="fr-in"><button class="btn pri" id="pushOn" style="flex:1">Turn on alerts</button></div>`}</div>`;
   B.innerHTML = meetHTML() + `
     <div class="fr-card"><h4>Driving now</h4><div id="frLive"></div></div>
@@ -2331,7 +2350,7 @@ function renderFriends() {
         <button class="btn" data-meet="${g.code}" title="Set a meetup">📍</button><button class="btn" data-inv="${g.code}">Invite</button><button class="btn" data-leave="${g.code}">Leave</button></div>`).join("") : `<p>Make a group and send the invite link to friends, or join one with a code.</p>`}
       <div class="fr-in"><input id="frNew" maxlength="32" placeholder="New group name"><button class="btn pri" id="frCreate">Create</button></div>
       <div class="fr-in"><input id="frCode" maxlength="6" placeholder="Join with code" style="text-transform:uppercase"><button class="btn" id="frJoin">Join</button></div></div>
-    <div class="group">${TOG("share", "📡", "rgba(34,197,94,.18)", "Share my drives", "Friends see your car + route ONLY while you're in Drive mode")}
+    <div class="group">${TOG("share", "📡", "rgba(34,197,94,.18)", "Share my drives", "Friends see your car + route only while you're driving: Drive mode, or automatically at 7+ mph while LI Heat is open")}
       <div class="set"><div class="ic" style="background:${FR.me.color}">🙂</div><div class="lb"><b>${esc(FR.me.name)}</b><span>Your name on friends' maps</span></div><button class="btn" id="frRename" style="height:34px;padding:0 12px">Edit</button></div></div>
     ${pushCard}${otCard()}${drivesHTML()}
     ${FR.err ? `<p style="color:#ff8a90;font-size:13px">${esc(FR.err)}</p>` : ""}`;
@@ -2361,6 +2380,7 @@ $("#friendsBody").addEventListener("click", async e => {
   if (t.dataset.mend) { if (!confirmLeave(t)) return; return busy(async () => { await rpc("end_meetup", { p_id: +t.dataset.mend }); await loadMeetups(); }); }
   if (t.id === "otLink") { if (!FR.otUrl) { e.preventDefault(); otPrepare(); return toast("info", "One sec…", "Getting your link ready, tap again", 2500); }
     setTimeout(() => toast("info", "Opening OwnTracks…", "Tap Import, then set location to “Always”. If nothing opened, install OwnTracks first.", 7000), 400); return; }
+  if (t.id === "drvAlerts") { C.driveAlerts = C.driveAlerts === false; saveC(); t.classList.toggle("on", C.driveAlerts !== false); rpc("set_drive_alerts", { p_on: C.driveAlerts !== false }).catch(() => {}); return; }
   if (t.id === "pushOn") return busy(pushOn);
   if (t.id === "pushOff") return busy(pushOff);
   if (t.dataset.pmi) { C.pushMi = +t.dataset.pmi; saveC(); store.set("push.at", null); pushArea(); renderFriends(); return; }
