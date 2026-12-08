@@ -423,7 +423,7 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 .recenter{bottom:calc(var(--hudh,120px) + 20px)}
 .car{width:40px;height:76px;pointer-events:none;perspective:1250px;filter:none}
 .car::before{display:none}
-.c3{position:absolute;left:3px;top:0;width:34px;height:76px;transform-style:preserve-3d;transform:rotateX(var(--rx,0deg)) rotateZ(var(--rz,0deg))}
+.c3{position:absolute;left:3px;top:0;width:34px;height:76px;transform-style:preserve-3d;transform:scale(var(--sc,.7)) rotateX(var(--rx,0deg)) rotateZ(var(--rz,0deg))}
 .c3 .shd{position:absolute;left:-8px;top:-6px;width:50px;height:88px;border-radius:40%;background:radial-gradient(closest-side,rgba(0,0,0,.55),rgba(0,0,0,0));transform:translateZ(0)}
 .c3 .bx{position:absolute;transform-style:preserve-3d}
 .c3 .bx i{position:absolute;display:block;left:0;top:0;backface-visibility:visible}
@@ -432,10 +432,10 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 .c3 .bx .l,.c3 .bx .r{height:100%;transform-origin:0 0}
 .c3 .body .t{background:linear-gradient(90deg,#2558e0,#5f90ff 50%,#2558e0);border-radius:11px 11px 8px 8px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.6),inset 0 8px 0 -6px rgba(255,255,255,.25)}
 .c3 .body .l,.c3 .body .r{background:linear-gradient(#2350c9,#173a99)}
-.c3 .body .f,.c3 .body .k{background:linear-gradient(#1b3e9e,#122c73)}
-.c3 .body .f::before,.c3 .body .f::after{content:"";position:absolute;top:3px;width:7px;height:4px;border-radius:2px;background:#fff7cf;box-shadow:0 0 8px 2px rgba(255,240,180,.85)}
+.c3 .body .f,.c3 .body .k{background:linear-gradient(#2d62ea,#1d47b8)}
+.c3 .body .f::before,.c3 .body .f::after{content:"";position:absolute;top:2px;width:6px;height:3px;border-radius:1.5px;background:#fffbe6}
 .c3 .body .f::before{left:3px}.c3 .body .f::after{right:3px}
-.c3 .body .k::before,.c3 .body .k::after{content:"";position:absolute;top:3px;width:7px;height:3px;border-radius:2px;background:#ff2b44;box-shadow:0 0 6px 1px rgba(255,40,70,.8)}
+.c3 .body .k::before,.c3 .body .k::after{content:"";position:absolute;top:2px;width:6px;height:2.5px;border-radius:1.5px;background:#ff3348}
 .c3 .body .k::before{left:3px}.c3 .body .k::after{right:3px}
 .c3 .cab .t{background:linear-gradient(#0b1226,#1c2c52);border-radius:7px}
 .c3 .cab .l,.c3 .cab .r{background:linear-gradient(#1d3363,#0a1226)}
@@ -467,6 +467,7 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 .ftrow .d.s{background:#8b5cf6;color:#fff;font-weight:700;font-size:14px}
 
 /* ---------- markers ---------- */
+.maplibregl-marker{position:absolute!important}   /* markers must sit exactly on their spot (a later "position:relative" was stacking them) */
 .copm{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #111;position:relative;box-shadow:0 2px 8px rgba(0,0,0,.6)}
 .copm::before{content:"";position:absolute;inset:-9px;border-radius:50%;animation:siren 1.2s infinite}
 .copm.old{opacity:.55}.copm.old::before{animation:none}
@@ -534,8 +535,8 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
 #etaCard h2{margin:0;font-size:22px}#etaCard p{margin:4px 0 0;color:var(--dim);font-size:14px}#etaCard .big{font-size:34px;font-weight:700;margin-top:6px}
 @keyframes siren{0%,100%{box-shadow:0 0 0 3px rgba(255,59,69,.7),0 0 18px 4px rgba(255,59,69,.35)}50%{box-shadow:0 0 0 3px rgba(61,123,255,.7),0 0 18px 4px rgba(61,123,255,.35)}}
 .hzm{width:26px;height:26px;border-radius:9px;background:#15171e;border:2px solid #fbbf24;display:grid;place-items:center;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.6)}
-.zf .hzm{width:18px;height:18px;font-size:10px;border-radius:6px} .zm .hzm{width:22px;height:22px;font-size:12px}
-.zf .copm{width:12px;height:12px;border-width:2px} .zf .copm::before{inset:-5px} .zm .copm{width:17px;height:17px}
+.zf .hzm{width:13px;height:13px;font-size:8px;border-radius:4px} .zm .hzm{width:22px;height:22px;font-size:12px}
+.zf .copm{width:9px;height:9px;border-width:2px} .zf .copm::before{display:none} .zf .copm.friend::after{display:none} .zm .copm{width:17px;height:17px}
 .camm{width:24px;height:24px;border-radius:8px;background:#16181e;border:2px solid var(--cam);display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.6)}
 .camm svg{width:13px;height:13px;fill:var(--cam)}
 .camm.rl{border-color:var(--rl)} .camm.rl svg{fill:var(--rl)}
@@ -699,7 +700,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
-const APP_VERSION = "v26";
+const APP_VERSION = "v27";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1317,8 +1318,10 @@ const cbox = (cls, x, y, z, w, l, h) => `<div class="bx ${cls}" style="left:${x}
   <i class="l" style="width:${h}px;transform:rotateY(-90deg)"></i><i class="r" style="left:${w}px;width:${h}px;transform:rotateY(-90deg)"></i></div>`;
 const CAR3D = `<div class="c3"><div class="shd"></div>
   ${cbox("whl", -2, 10, 0, 5, 13, 9)}${cbox("whl", 31, 10, 0, 5, 13, 9)}${cbox("whl", -2, 52, 0, 5, 13, 9)}${cbox("whl", 31, 52, 0, 5, 13, 9)}
-  ${cbox("body", 0, 0, 3, 34, 76, 8)}${cbox("cab", 4, 24, 11, 26, 30, 8)}${cbox("roof", 6, 30, 19.2, 22, 18, 0.6)}</div>`;
-function carPose(m, h) { const e = m.getElement(); e.style.setProperty("--rx", map.getPitch().toFixed(2) + "deg"); e.style.setProperty("--rz", (h - map.getBearing()).toFixed(2) + "deg"); }
+  ${cbox("body", 0, 0, 3, 34, 76, 7)}${cbox("cab", 4, 24, 11, 26, 30, 8)}${cbox("roof", 6, 30, 19.2, 22, 18, 0.6)}</div>`;
+function carPose(m, h) { const e = m.getElement(), z = map.getZoom();
+  e.style.setProperty("--sc", Math.max(.16, Math.min(.66, .16 + (z - 10) * .085)).toFixed(3));   // shrinks as you zoom out (tiny at city view)
+  e.style.setProperty("--rx", map.getPitch().toFixed(2) + "deg"); e.style.setProperty("--rz", (h - map.getBearing()).toFixed(2) + "deg"); }
 const CAR = `<svg viewBox="0 0 48 88"><defs>
   <linearGradient id="cb" x1="0" x2="1"><stop offset="0" stop-color="#1e4fd6"/><stop offset=".22" stop-color="#3f74ff"/><stop offset=".5" stop-color="#6b97ff"/><stop offset=".78" stop-color="#3f74ff"/><stop offset="1" stop-color="#1e4fd6"/></linearGradient>
   <linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1730"/><stop offset="1" stop-color="#22355f"/></linearGradient>
@@ -1598,6 +1601,7 @@ function startLocate() {
   S.watch = navigator.geolocation.watchPosition(pos => {
     S.me = [pos.coords.latitude, pos.coords.longitude];
     S.speed = Number.isFinite(pos.coords.speed) ? Math.max(0, pos.coords.speed) : S.speed;
+    S.acc = pos.coords.accuracy;
     if (Number.isFinite(pos.coords.heading) && pos.coords.speed > 2) S.heading = pos.coords.heading;
     setMe();
     if (first) { if (!S.drive) map.flyTo({ center: [S.me[1], S.me[0]], zoom: 13, duration: 1200 }); first = false; camsNearMe(); }
@@ -2246,15 +2250,17 @@ const DRV = store.get("drv", { days: {}, last: null });
 let overSince = 0, lastHard = 0;
 /* moving 7+ mph for a few seconds = you're driving: start sharing with friends automatically (even outside Drive mode).
    Stopped for 5 minutes (not just traffic or a long light) = drive over. */
-let fastSince = 0, slowSince = 0;
+let fastSince = 0, slowSince = 0, fastAt = null;
 function autoDrive() {
   if (S.drive || S.sim || !S.me) { fastSince = slowSince = 0; return; }
+  if (S.acc > 40) return;                                   // ignore fuzzy GPS fixes (indoors, jumping around)
   const v = S.speed || 0, now = Date.now();
   if (!S.autoDrive) {
-    if (v > 3.13) { fastSince ||= now; if (now - fastSince > 8000) {
+    // driving = 7+ mph for 8+ seconds AND actually covered 100+ m (GPS jitter can fake a speed, not a distance)
+    if (v > 3.13) { if (!fastSince) { fastSince = now; fastAt = [...S.me]; } if (now - fastSince > 8000 && meters(fastAt, S.me) > 100) {
       S.autoDrive = true; S.driveT0 = now; slowSince = 0; FR.lastPush = 0;
       if (frOn() && FR.groups.length && C.share) toast("info", "Driving detected", "Sharing your drive with friends · tap Drive for alerts and the 3D view", 4000); } }
-    else fastSince = 0;
+    else { fastSince = 0; fastAt = null; }
   } else {
     if (v < 2) { slowSince ||= now; if (now - slowSince > 300000) { S.autoDrive = false; fastSince = 0; finishTrip(); } }
     else slowSince = 0;
@@ -2380,7 +2386,7 @@ function renderFriends() {
   const pushCard = `<div class="fr-card"><h4>🔔 Alerts with the app closed</h4>${C.push ? `<div class="otst ok" style="margin:6px 0 8px">✓ Alerts are on on this phone</div>` : ""}
       <p>${C.push ? `On: you'll get a notification when a friend reports a cop within ${C.pushMi || 15} mi of where you last opened the app (rough area only, never shown to anyone).` : pushOK() || !isIOS ? "Get a phone notification when a friend reports a cop near you, even with LI Heat closed." : "On iPhone: tap Share → <b>Add to Home Screen</b>, open LI Heat from your Home Screen, then turn this on."}</p>
       ${C.push ? `<div class="setchips" id="pushMi">${[5, 15, 30].map(v => `<button class="chip${(C.pushMi || 15) === v ? " on" : ""}" data-pmi="${v}">${v} mi</button>`).join("")}</div>
-        <div class="set" style="padding:10px 0 0;border:0"><div class="lb"><b style="font-size:14px">When a friend starts driving</b><span>One alert per friend per drive (at most every 30 min)</span></div><button class="tg${C.driveAlerts !== false ? " on" : ""}" id="drvAlerts"></button></div>
+        <div class="set" style="padding:10px 0 0;border:0"><div class="lb"><b style="font-size:14px">When a friend starts driving</b><span>One alert per friend each time they start a drive</span></div><button class="tg${C.driveAlerts !== false ? " on" : ""}" id="drvAlerts"></button></div>
         <div class="fr-in"><button class="btn" id="pushOff" style="flex:1">Turn off</button></div>` : `<div class="fr-in"><button class="btn pri" id="pushOn" style="flex:1">Turn on alerts</button></div>`}</div>`;
   B.innerHTML = meetHTML() + `
     <div class="fr-card"><h4>Driving now</h4><div id="frLive"></div></div>
@@ -2722,6 +2728,8 @@ function feedFollow(f, force) {
     const go = (f.speed || 0) * 4.5;                       // first fix: start rolling right away along their heading
     FOL.to = { lat: p.lat + Math.cos(rad(p.h)) * go / 110540, lon: p.lon + Math.sin(rad(p.h)) * go / mLon(p.lat), h: p.h }; FOL.dur = 4500; FOL.camB = p.h; FOL.carH = p.h; FOL.camZ = 16; FOL.lastAt = now; FOL.iv = 4600; FOL.real = false; FOL.upd = f.updated_at; }
   else if (f.src === "ot" && f.updated_at !== FOL.upd) { FOL.upd = f.updated_at; FOL.otFrom = { ...FOL.cur }; FOL.otT0 = now; }
+  else if (f.updated_at !== FOL.upd && meters([FOL.cur.lat, FOL.cur.lon], [p.lat, p.lon]) > 400 && f.src !== "ot") {   // big jump (their app was paused): just move there, don't slide across the map
+    FOL.upd = f.updated_at; FOL.cur = { ...p }; FOL.from = { ...p }; FOL.to = { ...p }; FOL.t0 = now; FOL.lastAt = now; FOL.fromA = FOL.toA = null; }
   else if (f.updated_at !== FOL.upd || force) {          // a new position from them: glide there over about one update interval
     FOL.upd = f.updated_at; FOL.from = { ...FOL.cur }; FOL.to = p;
     if (FOL.real) FOL.iv = FOL.iv * .6 + Math.min(9000, now - FOL.lastAt) * .4;     // smoothed time between their updates (phones send every ~4.5 s)
@@ -2772,6 +2780,31 @@ function routeRadar(f) {
     el.innerHTML = `<div class="msg">${n || m ? `${n ? "🚨 " + n + " cop" + (n === 1 ? "" : "s") + " within 2 mi" : ""}${n && m ? "  ·  " : ""}${m ? "📷 " + m + " camera" + (m === 1 ? "" : "s") + " nearby" : ""}` : "✓ No cops or cameras near them"}</div>`;
   }
 }
+/* trail: where they've been. Points far apart (their app was paused, or OwnTracks' highway updates) are joined
+   along the real roads (OSRM), never with a straight line through houses. Until a road path is found, that gap is left open. */
+const GAPS = new Map(); let gapReqs = 0;
+function gapPath(a, b) {
+  const k = a.join() + "|" + b.join(); if (GAPS.has(k)) return GAPS.get(k);
+  GAPS.set(k, null);
+  if (gapReqs++ < 40 && meters(a, b) < 40000)
+    fetch(`${OSRM}${a[1]},${a[0]};${b[1]},${b[0]}?overview=simplified&geometries=geojson`).then(r => r.json())
+      .then(j => { const g = j.routes?.[0]?.geometry?.coordinates; if (g?.length > 1 && j.routes[0].distance < meters(a, b) * 3 + 500) GAPS.set(k, g.map(q => [q[1], q[0]])); }).catch(() => {});
+  return null;
+}
+function trailLines(T) {
+  const lines = []; let cur = [];
+  for (let i = 0; i < T.length; i++) {
+    const q = T[i]; if (!q) { if (cur.length > 1) lines.push(cur); cur = []; continue; }
+    const prev = cur[cur.length - 1];
+    if (prev && meters(prev, q) > 250) {                       // a gap: follow the roads if we can, otherwise leave it open
+      const g = gapPath(prev, q);
+      if (g) cur.push(...g.slice(1, -1)); else { if (cur.length > 1) lines.push(cur); cur = []; }
+    }
+    cur.push(q);
+  }
+  if (cur.length > 1) lines.push(cur);
+  return lines.map(l => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: l.map(q => [q[1], q[0]]) } }));
+}
 function folClock() { $("#fDrv").textContent = FOL.since ? fmtDur((Date.now() - FOL.since) / 1000) : "–"; }
 setInterval(() => { if (FOL.id) folClock(); }, 15000);
 function folFrame() {
@@ -2806,7 +2839,7 @@ function folFrame() {
   const mph = (FOL.f?.speed || 0) * 2.237, zt = mph < 12 ? 16.4 : mph < 30 ? 16 : mph < 50 ? 15.5 : 15;
   FOL.camZ += (zt - FOL.camZ) * (1 - Math.exp(-dt / 1500));
   const fh = $("#fhud").offsetHeight || 150; document.documentElement.style.setProperty("--fh", fh + "px");
-  const looking = Date.now() - FOL.userAt < 6000;
+  const looking = FOL.userAt > 0;                // you moved the map: stay put until you tap Re-center
   document.body.classList.toggle("fpaused", looking);
   if (!looking) {
     let cam = { center: [c.lon, c.lat], bearing: FOL.camB, pitch: 52, zoom: FOL.camZ, padding: { top: Math.round(innerHeight * .42), bottom: fh + 16, left: 0, right: 0 } };
@@ -2817,8 +2850,7 @@ function folFrame() {
     map.jumpTo(cam);
   }
   folM.setLngLat([c.lon, c.lat]); carPose(folM, FOL.carH); 
-  if (now - (FOL.trailT || 0) > 250) { FOL.trailT = now; const T = FOL.trail || [];
-    setSrc("foltrail", FC(T.length ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [...T.map(q => [q[1], q[0]]), [c.lon, c.lat]] } }] : [])); }
+  if (now - (FOL.trailT || 0) > 250) { FOL.trailT = now; setSrc("foltrail", FC(trailLines([...(FOL.trail || []), [c.lat, c.lon]]))); }
   map.redraw();
   document.body.classList.toggle("flatview", map.getPitch() < 30);
   FOL.raf = requestAnimationFrame(folFrame);
