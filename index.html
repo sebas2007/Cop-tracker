@@ -700,7 +700,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
-const APP_VERSION = "v27";
+const APP_VERSION = "v29";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -883,6 +883,17 @@ async function loadHist() {
 const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
 let opIdx = 0;
+/* ask 2 servers at the same time, take the first answer (then the other 2 if both fail). Much faster than one-by-one. */
+async function overpassRace(q, signal, ms = 10000) {
+  const ask = i => { const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms), stop = () => ac.abort();
+    signal?.addEventListener("abort", stop);
+    return fetch(OVERPASS[i], { method: "POST", body: "data=" + encodeURIComponent(q), signal: ac.signal })
+      .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(j => { opIdx = i; return j; })
+      .finally(() => { clearTimeout(t); signal?.removeEventListener("abort", stop); }); };
+  const any = ps => new Promise((ok, no) => { let n = ps.length, err; ps.forEach(p => p.then(ok, e => { err = e; if (--n === 0) no(err); })); });
+  try { return await any([ask(opIdx), ask((opIdx + 1) % OVERPASS.length)]); }
+  catch (e) { if (signal?.aborted) throw e; return any([ask((opIdx + 2) % OVERPASS.length), ask((opIdx + 3) % OVERPASS.length)]); }
+}
 async function overpass(q, signal, ms = 9000, tries = OVERPASS.length) {
   let err;
   for (let k = 0; k < Math.min(tries, OVERPASS.length); k++) {
@@ -1885,16 +1896,23 @@ function multiSearch(sig, me, srcs, { empty, slowMsg }) {
   const timers = [], key = f => f.name.toLowerCase() + "|" + f.lat.toFixed(3) + "," + f.lon.toFixed(3);
   const draw = () => { const seen = new Set(); sList = sortNear(me, all.filter(f => f.lat != null && !seen.has(key(f)) && seen.add(key(f)))).slice(0, 30);
     $("#sres").innerHTML = sList.map((f, i) => resRow(f, i)).join(""); shown = true; };
-  if (slowMsg) timers.push(setTimeout(() => { if (!shown && !sig.aborted) { const l = $("#sres .rload"); if (l) l.lastChild.textContent = slowMsg; } }, 3000));
+  if (slowMsg) timers.push(setTimeout(() => { if (!shown && !sig.aborted) { const l = $("#sres .rload"); if (l) l.lastChild.textContent = slowMsg; } }, 6000));
   return new Promise(done => {
-    const fin = () => { if (--left > 0 || sig.aborted) return; timers.forEach(clearTimeout);
+    const started = srcs.map(() => false), running = new Set(), stTimers = [];
+    const fin = () => { if (--left > 0 || sig.aborted) return; timers.forEach(clearTimeout); stTimers.forEach(clearTimeout);
       if (!shown) $("#sres").innerHTML = `<div class="shint">${empty()}</div>`; done(); };
-    for (const [delay, fn, skipIfShown] of srcs) timers.push(setTimeout(async () => {
-      if (sig.aborted) return;
+    const start = async i => {
+      if (started[i] || sig.aborted) return; started[i] = true; clearTimeout(stTimers[i]);
+      const [, fn, skipIfShown] = srcs[i];
       if (skipIfShown && shown) return fin();
+      running.add(i);
       try { const r = await fn(); if (!sig.aborted && r?.length) { all = all.concat(r); draw(); } } catch {}
+      running.delete(i);
+      // everything tried so far came back empty/failed: start the next backup now instead of waiting for its timer
+      if (!shown && !running.size) { const nx = started.indexOf(false); if (nx >= 0) start(nx); }
       fin();
-    }, delay));
+    };
+    srcs.forEach(([delay], i) => stTimers[i] = setTimeout(() => start(i), delay));
   });
 }
 const box = (me, dLat, dLon) => [(me[1] - dLon).toFixed(3), (me[0] - dLat).toFixed(3), (me[1] + dLon).toFixed(3), (me[0] + dLat).toFixed(3)];
@@ -1915,25 +1933,32 @@ async function doSearch(q) {
     [0, async () => { let l = fromPhoton(await getJ(`${PHOTON}?q=${qq}&limit=15&${ll}&lang=en&bbox=${vb}`, sig, 4500));
       if (l.length < 3) l = l.concat(fromPhoton(await getJ(`${PHOTON}?q=${qq}&limit=10&${ll}&lang=en`, sig, 4500).catch(() => ({})))); return l; }],
     // places by name/brand near you (finds every Chipotle around, not just one)
-    ...(isName ? [[500, async () => fromOP(await overpass(`[out:json][timeout:8];nwr[~"^(name|brand)$"~"${rx}",i](around:25000,${me[0].toFixed(4)},${me[1].toFixed(4)});out center 30;`, sig, 5000, 2), q)]] : []),
+    ...(isName ? [[500, async () => fromOP(await overpassRace(`[out:json][timeout:10];nwr[~"^(name|brand)$"~"${rx}",i](around:25000,${me[0].toFixed(4)},${me[1].toFixed(4)});out center 30;`, sig, 9000), q)]] : []),
     // backup search engine if nothing has answered after 3 s
     [3000, async () => fromNomi(await getJ(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=12&q=${qq}&viewbox=${vb[0]},${vb[3]},${vb[2]},${vb[1]}`, sig, 5000)), true],
   ];
-  await multiSearch(sig, me, srcs, { empty: () => "No results. Try adding the city.", slowMsg: "Main server is slow, trying backups…" });
+  await multiSearch(sig, me, srcs, { empty: () => "No results. Try adding the city.", slowMsg: "Still searching…" });
 }
+/* words the backup search engines understand for each category (they match names/types, not OSM tags) */
+const TAGW = { "amenity=fuel": "gas station", "amenity=fast_food": "fast food", "amenity=restaurant": "restaurant", "amenity=cafe": "cafe",
+  "amenity=parking": "parking", "shop=supermarket": "supermarket", "amenity=pharmacy": "pharmacy", "amenity=charging_station": "charging station" };
+const NEARC = new Map();                       // results kept 10 min: repeat searches are instant
 async function nearby(tag, label) {           // real places around you, closest first
   sAbort?.abort(); sAbort = new AbortController(); const sig = sAbort.signal;
   $("#sres").innerHTML = `<div class="rload"><i></i>Finding ${esc(label.toLowerCase())} ${searchModeNow() === "map" ? "in this area" : "near you"}…</div>`;
   const me = await searchAt(), [k, v] = tag.split("="); if (sig.aborted) return;
-  const at = `${me[0].toFixed(5)},${me[1].toFixed(5)}`;
+  const ck = tag + "@" + me[0].toFixed(2) + "," + me[1].toFixed(2), hit = NEARC.get(ck);
+  if (hit && Date.now() - hit.t < 6e5) { sList = sortNear(me, [...hit.list]).slice(0, 30); $("#sres").innerHTML = sList.map((f, i) => resRow(f, i)).join(""); return; }
+  const at = `${me[0].toFixed(5)},${me[1].toFixed(5)}`, words = TAGW[tag] || label;
+  const op = r => overpassRace(`[out:json][timeout:12];nwr["${k}"="${v}"](around:${r},${at});out center 80;`, sig, 10000);
   const srcs = [
-    [0, async () => { let l = fromOP(await overpass(`[out:json][timeout:8];nwr["${k}"="${v}"](around:6000,${at});out center 60;`, sig, 4000, 2), label);
-      if (l.length < 6) l = l.concat(fromOP(await overpass(`[out:json][timeout:8];nwr["${k}"="${v}"](around:20000,${at});out center 60;`, sig, 4000, 2).catch(() => ({})), label));
-      return l; }],
-    [2500, async () => fromPhoton(await getJ(`${PHOTON}?q=${encodeURIComponent(label)}&osm_tag=${k}:${v}&limit=30&lat=${me[0].toFixed(4)}&lon=${me[1].toFixed(4)}&bbox=${box(me, .22, .3)}`, sig, 4500), label), true],
-    [5000, async () => fromNomi(await getJ(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=20&bounded=1&q=${encodeURIComponent(label)}&viewbox=${box(me, .2, .27).join(",")}`, sig, 5000)), true],
+    [0, async () => { let l = fromOP(await op(12000), label); if (l.length < 5) l = l.concat(fromOP(await op(35000).catch(() => ({})), label));
+      if (l.length) NEARC.set(ck, { t: Date.now(), list: l.filter(f => f.lat != null) }); return l; }],
+    [4000, async () => fromPhoton(await getJ(`${PHOTON}?q=${encodeURIComponent(words)}&osm_tag=${k}:${v}&limit=30&lat=${me[0].toFixed(4)}&lon=${me[1].toFixed(4)}&bbox=${box(me, .25, .33)}`, sig, 6000), label), true],
+    [7000, async () => fromNomi(await getJ(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=25&bounded=1&q=${encodeURIComponent(words)}&viewbox=${box(me, .25, .33).join(",")}`, sig, 6000)), true],
   ];
-  await multiSearch(sig, me, srcs, { empty: () => "Couldn't find any nearby. The places servers may be busy, try again in a minute.", slowMsg: "Main server is slow, trying backups…" });
+  await multiSearch(sig, me, srcs, { empty: () => `No ${esc(label.toLowerCase())} found within about 20 miles. If you know there are some, the map servers may be down: try again in a minute.`, slowMsg: "Still searching…" });
+  if (!sig.aborted && sList.length) NEARC.set(ck, { t: Date.now(), list: [...sList] });
 }
 $("#q").addEventListener("input", e => { const q = e.target.value.trim(); $("#sbox").classList.toggle("hasq", !!q);
   clearTimeout(sTimer); if (q.length < 2) return showRecent(); sTimer = setTimeout(() => doSearch(q), 350); });
@@ -2279,7 +2304,9 @@ function trackDrive() {
   // trip log (stays on this phone)
   const T = DRV.cur ||= { t0: now, t1: now, mi: 0, cops: [], hard: 0, path: [], to: "" };
   if (L && now - L.t < 15000) { const dm = meters([L.lat, L.lon], S.me); if (dm < 400 && sp > 1.5) T.mi += dm / 1609.34; if (day.hard > (T._h ?? day.hard)) T.hard++; }
-  T._h = day.hard; T.t1 = now; if (N.dest?.name) T.to = N.dest.name;
+  // top speed: only counts if two readings in a row agree, so one GPS glitch can't make it 140 mph
+  if (L && now - L.t < 6000 && Math.abs(sp - L.sp) < 6) T.top = Math.max(T.top || 0, Math.min(sp, L.sp));
+  T._h = day.hard; T.t1 = now; if (N.dest?.name) T.to = N.dest.name; if (S.sim) T.demo = true;
   const lp = T.path[T.path.length - 1];
   if (!lp || meters(lp, S.me) > 60) { T.path.push([r5(S.me[0]), r5(S.me[1])]); if (T.path.length > 400) T.path = T.path.filter((_, i) => i % 2 === 0 || i === T.path.length - 1); }
   DRV.last = { lat: S.me[0], lon: S.me[1], sp, t: now };
@@ -2616,12 +2643,17 @@ const meetHTML = () => `<div id="frMeet">${FR.meetups.map(m => `<div class="fr-c
 
 /* ===== 5. drive history (kept on this phone only) ===== */
 DRV.trips ||= [];
-function finishTrip() {
+function finishTrip(late) {
   const T = DRV.cur; DRV.cur = null; DRV.last = null;
+  // tell friends "Sebas finished a drive · 12.4 mi · 23 min · top 61 mph"
+  if (T && !late && T.mi >= .3 && frOn() && FR.groups?.length && (C.share || FR.shareOn)) {
+    const body = { type: "done", mi: Math.round(T.mi * 10) / 10, mins: Math.max(1, Math.round((T.t1 - T.t0) / 6e4)), top: Math.round((T.top || 0) * 2.237), to: T.to || "", demo: !!T.demo };
+    sbAuth().then(tok => fetch(`${SB_URL}/functions/v1/notify`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(body) })).catch(() => {});
+  }
   if (T && T.mi >= .2) { DRV.trips.unshift({ t0: T.t0, t1: T.t1, mi: Math.round(T.mi * 10) / 10, cops: T.cops.length, hard: T.hard, to: T.to, path: T.path }); DRV.trips.length = Math.min(DRV.trips.length, 80); }
   store.set("drv", DRV);
 }
-if (DRV.cur && Date.now() - DRV.cur.t1 > 20 * 6e4) finishTrip();          // app was closed mid-drive
+if (DRV.cur && Date.now() - DRV.cur.t1 > 20 * 6e4) finishTrip(true);          // app was closed mid-drive
 function drivesHTML() {
   const now = new Date(), mon = DRV.trips.filter(t => new Date(t.t0).getMonth() === now.getMonth() && new Date(t.t0).getFullYear() === now.getFullYear());
   const sum = (a, k) => a.reduce((x, t) => x + t[k], 0);
