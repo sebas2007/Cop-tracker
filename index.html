@@ -681,7 +681,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
-const APP_VERSION = "v24";
+const APP_VERSION = "v25";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1667,7 +1667,7 @@ function setPane(p) {
   btns.forEach(x => x.classList.toggle("on", x === b));
   $$(".pane").forEach(x => x.classList.toggle("on", x.id === "p-" + p));
   if (p !== "predict") stopPlay();
-  if (p === "settings") renderSettings(); else if (p === "friends") { renderFriends(); loadMeetups(); } else render();
+  if (p === "settings") renderSettings(); else if (p === "friends") { renderFriends(); loadMeetups(); pushCheck(); } else render();
   if (p === "predict" && frOn()) { const c = S.me || ref(); loadAreaHotspots(c); }
   syncLayers(); if (!open) setOpen(true);
 }
@@ -2335,7 +2335,7 @@ function renderFriends() {
       <div class="swatches">${COLORS.map(c => `<button data-col="${c}" class="${c === col ? "on" : ""}" style="background:${c}"></button>`).join("")}</div></div>
       ${FR.err ? `<p style="color:#ff8a90">${esc(FR.err)}</p>` : ""}`; return; }
   const inviteFor = c => location.origin + location.pathname + "?join=" + c;
-  const pushCard = `<div class="fr-card"><h4>🔔 Alerts with the app closed</h4>
+  const pushCard = `<div class="fr-card"><h4>🔔 Alerts with the app closed</h4>${C.push ? `<div class="otst ok" style="margin:6px 0 8px">✓ Alerts are on on this phone</div>` : ""}
       <p>${C.push ? `On: you'll get a notification when a friend reports a cop within ${C.pushMi || 15} mi of where you last opened the app (rough area only, never shown to anyone).` : pushOK() || !isIOS ? "Get a phone notification when a friend reports a cop near you, even with LI Heat closed." : "On iPhone: tap Share → <b>Add to Home Screen</b>, open LI Heat from your Home Screen, then turn this on."}</p>
       ${C.push ? `<div class="setchips" id="pushMi">${[5, 15, 30].map(v => `<button class="chip${(C.pushMi || 15) === v ? " on" : ""}" data-pmi="${v}">${v} mi</button>`).join("")}</div>
         <div class="set" style="padding:10px 0 0;border:0"><div class="lb"><b style="font-size:14px">When a friend starts driving</b><span>One alert per friend per drive (at most every 30 min)</span></div><button class="tg${C.driveAlerts !== false ? " on" : ""}" id="drvAlerts"></button></div>
@@ -2359,7 +2359,8 @@ function renderFriends() {
 }
 $("#friendsBody").addEventListener("click", async e => {
   const B = $("#friendsBody"), t = e.target;
-  const busy = async fn => { if (FR.busy) return; FR.busy = true; FR.err = ""; try { await fn(); } catch (x) { FR.err = x.message; } FR.busy = false; renderFriends(); };
+  const busy = async fn => { if (FR.busy && Date.now() - FR.busyT < 20000) return; FR.busy = true; FR.busyT = Date.now(); FR.err = "";
+    try { await fn(); } catch (x) { FR.err = x.message; toast("warn", "Didn't work", esc(x.message), 7000); } FR.busy = false; renderFriends(); };
   if (t.dataset.col) { FR.pick = t.dataset.col; FR.draft = $("#frName")?.value || ""; renderFriends(); return; }
   if (t.id === "frSave") { const name = $("#frName").value.trim(); if (!name) return;
     return busy(async () => { const me = { name, color: FR.pick || COLORS[0] }; await rpc("set_profile", { p_name: me.name, p_color: me.color }); FR.me = me; store.set("fr.me", me);
@@ -2473,12 +2474,31 @@ async function pushSave(sub) {
   const j = sub.toJSON(), at = S.me || ref(); store.set("push.at", { lat: at[0], lon: at[1], t: Date.now() });
   await rpc("save_push", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_lat: at[0], p_lon: at[1], p_radius: C.pushMi || 15 });
 }
+const within = (p, ms, msg) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(msg)), ms))]);
+async function pushReg() {          // the helper (sw.js) that shows notifications with the app closed
+  if (swReg) return swReg;
+  try { swReg = await within(navigator.serviceWorker.register("sw.js"), 8000, "Couldn't load the alert helper (sw.js). Make sure sw.js is uploaded to GitHub."); }
+  catch (e) { throw new Error(/sw\.js/.test(e.message) ? e.message : "Couldn't load the alert helper (sw.js). Make sure sw.js is uploaded to GitHub."); }
+  await within(navigator.serviceWorker.ready, 8000, "The alert helper (sw.js) didn't start. Make sure sw.js is uploaded to GitHub, then close and reopen the app.");
+  return swReg;
+}
 async function pushOn() {
-  if (!pushOK()) throw new Error(isIOS ? "Add LI Heat to your Home Screen first (Share → Add to Home Screen), then open it from there" : "This browser can't do notifications");
-  if (await Notification.requestPermission() !== "granted") throw new Error("Notifications were blocked. Allow them in Settings → Notifications");
-  const reg = swReg || await navigator.serviceWorker.ready;
-  const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUB) });
-  await pushSave(sub); C.push = true; saveC();
+  if (!pushOK()) throw new Error(isIOS ? "Open LI Heat from your Home Screen icon (Share → Add to Home Screen in Safari), not from Safari" : "This browser can't do notifications");
+  const btn = $("#pushOn"); if (btn) { btn.textContent = "Turning on…"; btn.disabled = true; }
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") throw new Error("Notifications are blocked for LI Heat. Turn them on in iPhone Settings → Notifications → LI Heat");
+  const reg = await pushReg();
+  const sub = await reg.pushManager.getSubscription() || await within(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUB) }), 10000, "Apple didn't answer the alert sign-up. Check your connection and try again.");
+  await pushSave(sub); C.push = true; saveC(); FR.pushReal = true;
+  toast("info", "✓ Alerts are on", "Sending a test notification…", 3000);
+  try { await reg.showNotification("LI Heat ✓", { body: "Alerts work on this phone. You'll get friends' cop reports and drive alerts here.", icon: "icon-180.png" }); } catch {}
+}
+async function pushCheck() {        // is this phone really subscribed? (so you never have to wonder if you pressed it)
+  if (!pushOK() || !frOn()) return;
+  try { const reg = await pushReg(), sub = await reg.pushManager.getSubscription(), on = !!sub && Notification.permission === "granted";
+    if (on !== !!C.push) { C.push = on; saveC(); if (S.pane === "friends") renderFriends(); }
+    if (on) pushSave(sub).catch(() => {}); }
+  catch { if (C.push) { C.push = false; saveC(); if (S.pane === "friends") renderFriends(); } }   // can't confirm it works → show "Turn on alerts" again
 }
 async function pushOff() {
   const reg = swReg || await navigator.serviceWorker?.ready, sub = await reg?.pushManager.getSubscription();
