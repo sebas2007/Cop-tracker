@@ -7,14 +7,15 @@ self.addEventListener("push", e => {
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(cs => cs.forEach(c => c.postMessage({ type: "cop" }))));   // app open: refresh right away
   e.waitUntil(self.registration.showNotification(d.title || "LI Heat", {
     body: d.body || "", tag: d.tag || "liheat", renotify: true, icon: "icon-180.png", badge: "icon-180.png",
-    vibrate: [200, 100, 200], data: { url: self.registration.scope }
+    vibrate: [200, 100, 200], data: { url: self.registration.scope + (d.url || "") }
   }));
 });
 self.addEventListener("notificationclick", e => {
   e.notification.close();
   e.waitUntil((async () => {
+    const url = e.notification.data?.url || self.registration.scope;
     const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    for (const c of all) if ("focus" in c) return c.focus();
-    return self.clients.openWindow(e.notification.data?.url || "./");
+    for (const c of all) if ("focus" in c) { await c.focus(); c.postMessage({ type: "open", url }); return; }   // app already open: follow / show the cop
+    return self.clients.openWindow(url);                                                                    // app closed: open straight to it
   })());
 });

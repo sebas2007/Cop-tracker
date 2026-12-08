@@ -421,10 +421,28 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 .hchip.sim{margin-left:auto}
 @media(min-width:860px){.hud{left:auto;width:420px}}
 .recenter{bottom:calc(var(--hudh,120px) + 20px)}
-.car{width:40px;height:70px;pointer-events:none}
-.car svg{width:40px;height:70px;overflow:visible;transition:transform .4s var(--ease)}
-.flatview .car svg{transform:scale(.74,.56)}
+.car{width:40px;height:76px;pointer-events:none;perspective:1250px;filter:none}
 .car::before{display:none}
+.c3{position:absolute;left:3px;top:0;width:34px;height:76px;transform-style:preserve-3d;transform:rotateX(var(--rx,0deg)) rotateZ(var(--rz,0deg))}
+.c3 .shd{position:absolute;left:-8px;top:-6px;width:50px;height:88px;border-radius:40%;background:radial-gradient(closest-side,rgba(0,0,0,.55),rgba(0,0,0,0));transform:translateZ(0)}
+.c3 .bx{position:absolute;transform-style:preserve-3d}
+.c3 .bx i{position:absolute;display:block;left:0;top:0;backface-visibility:visible}
+.c3 .bx .t{width:100%;height:100%}
+.c3 .bx .f,.c3 .bx .k{width:100%;transform-origin:0 0}
+.c3 .bx .l,.c3 .bx .r{height:100%;transform-origin:0 0}
+.c3 .body .t{background:linear-gradient(90deg,#2558e0,#5f90ff 50%,#2558e0);border-radius:11px 11px 8px 8px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.6),inset 0 8px 0 -6px rgba(255,255,255,.25)}
+.c3 .body .l,.c3 .body .r{background:linear-gradient(#2350c9,#173a99)}
+.c3 .body .f,.c3 .body .k{background:linear-gradient(#1b3e9e,#122c73)}
+.c3 .body .f::before,.c3 .body .f::after{content:"";position:absolute;top:3px;width:7px;height:4px;border-radius:2px;background:#fff7cf;box-shadow:0 0 8px 2px rgba(255,240,180,.85)}
+.c3 .body .f::before{left:3px}.c3 .body .f::after{right:3px}
+.c3 .body .k::before,.c3 .body .k::after{content:"";position:absolute;top:3px;width:7px;height:3px;border-radius:2px;background:#ff2b44;box-shadow:0 0 6px 1px rgba(255,40,70,.8)}
+.c3 .body .k::before{left:3px}.c3 .body .k::after{right:3px}
+.c3 .cab .t{background:linear-gradient(#0b1226,#1c2c52);border-radius:7px}
+.c3 .cab .l,.c3 .cab .r{background:linear-gradient(#1d3363,#0a1226)}
+.c3 .cab .f{background:linear-gradient(#7f9ad6,#1a2a50 60%,#0b1226)}
+.c3 .cab .k{background:linear-gradient(#4f69a3,#0b1226)}
+.c3 .roof i{display:none}.c3 .roof .t{display:block;background:linear-gradient(90deg,#2f63ee,#79a2ff 50%,#2f63ee);border-radius:5px;box-shadow:0 0 0 1px rgba(255,255,255,.35)}
+.c3 .whl i{background:#0b0c10}
 .nmenu{position:fixed;z-index:850;left:0;right:0;bottom:0;max-height:72vh;border-radius:28px 28px 0 0;border-bottom:0;padding:18px 16px calc(14px + var(--sb));
   display:flex;flex-direction:column;transform:translateY(105%);transition:transform .45s var(--ease)}
 .menu .nmenu{transform:none}
@@ -681,7 +699,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
-const APP_VERSION = "v25";
+const APP_VERSION = "v26";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1293,6 +1311,14 @@ const dmCops = {}, dmCams = new Map();
 const loadScript = src => new Promise((ok, no) => { const e = document.createElement("script"); e.src = src; e.onload = ok; e.onerror = no; document.head.appendChild(e); });
 const ML = "https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/";
 // car seen from behind and above, so it reads as 3D in the tilted view
+/* a little 3D car made of boxes (CSS 3D): tilts with the map like a real model, never stretched */
+const cbox = (cls, x, y, z, w, l, h) => `<div class="bx ${cls}" style="left:${x}px;top:${y}px;width:${w}px;height:${l}px;transform:translateZ(${z}px)">
+  <i class="t" style="transform:translateZ(${h}px)"></i><i class="f" style="height:${h}px;transform:rotateX(90deg)"></i><i class="k" style="top:${l}px;height:${h}px;transform:rotateX(90deg)"></i>
+  <i class="l" style="width:${h}px;transform:rotateY(-90deg)"></i><i class="r" style="left:${w}px;width:${h}px;transform:rotateY(-90deg)"></i></div>`;
+const CAR3D = `<div class="c3"><div class="shd"></div>
+  ${cbox("whl", -2, 10, 0, 5, 13, 9)}${cbox("whl", 31, 10, 0, 5, 13, 9)}${cbox("whl", -2, 52, 0, 5, 13, 9)}${cbox("whl", 31, 52, 0, 5, 13, 9)}
+  ${cbox("body", 0, 0, 3, 34, 76, 8)}${cbox("cab", 4, 24, 11, 26, 30, 8)}${cbox("roof", 6, 30, 19.2, 22, 18, 0.6)}</div>`;
+function carPose(m, h) { const e = m.getElement(); e.style.setProperty("--rx", map.getPitch().toFixed(2) + "deg"); e.style.setProperty("--rz", (h - map.getBearing()).toFixed(2) + "deg"); }
 const CAR = `<svg viewBox="0 0 48 88"><defs>
   <linearGradient id="cb" x1="0" x2="1"><stop offset="0" stop-color="#1e4fd6"/><stop offset=".22" stop-color="#3f74ff"/><stop offset=".5" stop-color="#6b97ff"/><stop offset=".78" stop-color="#3f74ff"/><stop offset="1" stop-color="#1e4fd6"/></linearGradient>
   <linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1730"/><stop offset="1" stop-color="#22355f"/></linearGradient>
@@ -1309,8 +1335,8 @@ const CAR = `<svg viewBox="0 0 48 88"><defs>
 
 async function ensureDM() {
   if (carM) return;
-  const st = S.me || ref(), el = document.createElement("div"); el.className = "car"; el.innerHTML = CAR;
-  carM = new maplibregl.Marker({ element: el, rotationAlignment: "map", pitchAlignment: "map", anchor: "center", subpixelPositioning: true }).setLngLat([st[1], st[0]]).addTo(map);
+  const st = S.me || ref(), el = document.createElement("div"); el.className = "car"; el.innerHTML = CAR3D;
+  carM = new maplibregl.Marker({ element: el, rotationAlignment: "viewport", pitchAlignment: "viewport", anchor: "center", subpixelPositioning: true }).setLngLat([st[1], st[0]]).addTo(map);
   const pause = e => { const o = e.originalEvent; if (!o || !S.drive || !/touch|mouse|wheel|pointer/.test(o.type || "")) return;
     follow3d = false; userAt = Date.now(); document.body.classList.add("paused"); };
   ["drag", "zoom", "rotate", "pitch"].forEach(ev => map.on(ev, e => { if (e.originalEvent && !follow3d) userAt = Date.now(); }));
@@ -1363,7 +1389,7 @@ function newFix() {
   if (N.nav) { const n = N.nav.r.idx.near(S.me), g = N.nav.r.geom;
     if (n && n.d < 30) { const a = g[n.i], b = g[n.i + 1]; lat = a[0] + (b[0] - a[0]) * n.t; lon = a[1] + (b[1] - a[1]) * n.t; if ((S.speed || 0) > 1.5) h = bearing(a, b); } }
   if (!POSE.cur) { POSE.cur = { lat, lon, h }; POSE.from = { ...POSE.cur }; POSE.to = { ...POSE.cur }; POSE.t0 = now; POSE.hs = h;
-    if (S.drive && carM) { carM.setLngLat([lon, lat]); carM.setRotation(h); const f = followCam(); camZ = f.zt; follow3d = true; focusing = false; camB = carH = h; camTrans = null;
+    if (S.drive && carM) { carM.setLngLat([lon, lat]); carPose(carM, h); const f = followCam(); camZ = f.zt; follow3d = true; focusing = false; camB = carH = h; camTrans = null;
       document.body.classList.remove("paused"); map.stop(); map.jumpTo({ center: f.center, bearing: f.bearing, pitch: f.pitch, zoom: f.zt, padding: f.padding }); }
     return; }
   // smooth the direction: GPS heading jitters a few degrees every second
@@ -1382,6 +1408,9 @@ function newFix() {
   const dt = POSE.t0 ? now - POSE.t0 : 1000; POSE.iv = POSE.iv ? POSE.iv * .7 + Math.min(2000, Math.max(250, dt)) * .3 : dt;
   POSE.dur = Math.min(2200, Math.max(350, POSE.iv * 1.15));
   POSE.from = { ...POSE.cur }; POSE.to = { lat, lon, h }; POSE.t0 = now;
+  // navigating: glide ALONG the route (follows the curve of corners instead of cutting across them)
+  if (N.nav) { const nt = N.nav.r.idx.near([lat, lon]); POSE.toA = nt && nt.d < 30 ? nt.along : null; POSE.fromA = POSE.toA != null ? (POSE.curA ?? N.nav.r.idx.near([POSE.cur.lat, POSE.cur.lon])?.along ?? POSE.toA) : null; }
+  else POSE.toA = POSE.fromA = null;
 }
 const meters = (a, b) => Math.hypot((a[0] - b[0]) * 110540, (a[1] - b[1]) * 111320 * Math.cos(rad(a[0])));
 const angLerp = (a, b, k) => { const d = ((b - a + 540) % 360) - 180; return (a + d * k + 360) % 360; };
@@ -1404,12 +1433,25 @@ function backToFollow(ms = 1200) {
   camZ = f.zt; camB = map.getBearing();
 }
 const smoothStep = k => k * k * (3 - 2 * k);
+/* position + heading at distance `a` along a route; heading looks ~12 m ahead so corners are rounded smoothly */
+function routeAt(g, cum, a) {
+  a = Math.max(0, Math.min(cum[cum.length - 1], a));
+  let lo = 0, hi = cum.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= a) lo = m; else hi = m; }
+  const seg = cum[hi] - cum[lo] || 1, t = (a - cum[lo]) / seg, A = g[lo], B = g[hi];
+  return [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
+}
+function routePose(g, cum, a) { const p = routeAt(g, cum, a), q = routeAt(g, cum, a + 12), b = routeAt(g, cum, a - 4);
+  const ahead = meters(p, q) > 1; return { lat: p[0], lon: p[1], h: ahead ? bearing(p, q) : bearing(b, p) }; }
+function routeAlong(g, cum, p) { let bd = 1e9, ba = 0; for (let i = 0; i < g.length - 1; i++) { const [d, t] = segDist(p, g[i], g[i + 1]); if (d < bd) { bd = d; ba = cum[i] + (cum[i + 1] - cum[i]) * t; } } return [ba, bd]; }
 function frame() {
   rafId = null; if (!S.drive) return;
   const now = performance.now();
   if (POSE.to) {
     const k = Math.min(1, (now - POSE.t0) / POSE.dur), kh = Math.min(1, k * 1.4);   // position: steady glide; direction: turns a bit quicker
-    POSE.cur = { lat: POSE.from.lat + (POSE.to.lat - POSE.from.lat) * k, lon: POSE.from.lon + (POSE.to.lon - POSE.from.lon) * k, h: angLerp(POSE.from.h, POSE.to.h, kh) };
+    if (N.nav && POSE.toA != null && POSE.fromA != null && Math.abs(POSE.toA - POSE.fromA) < 500) {
+      POSE.curA = POSE.fromA + (POSE.toA - POSE.fromA) * k; POSE.cur = routePose(N.nav.r.geom, N.nav.r.idx.c, POSE.curA);
+    } else { POSE.curA = null;
+      POSE.cur = { lat: POSE.from.lat + (POSE.to.lat - POSE.from.lat) * k, lon: POSE.from.lon + (POSE.to.lon - POSE.from.lon) * k, h: angLerp(POSE.from.h, POSE.to.h, kh) }; }
     const c = POSE.cur; let moved = false;
     const dt = Math.min(100, lastFT ? now - lastFT : 16); lastFT = now;
     // car turns smoothly (short spring); camera turns slower and softer (longer spring) so turns feel like a real nav app
@@ -1431,7 +1473,7 @@ function frame() {
       const key = cam.center.map(x => x.toFixed(7)).join() + cam.bearing.toFixed(2) + cam.zoom.toFixed(4) + cam.pitch.toFixed(2) + Math.round(cam.padding.top) + "," + Math.round(cam.padding.bottom);
       if (key !== lastCamKey) { lastCamKey = key; map.jumpTo(cam); moved = true; }
     }
-    carM.setLngLat([c.lon, c.lat]); carM.setRotation(carH);
+    carM.setLngLat([c.lon, c.lat]); carPose(carM, carH);
     if (moved || focusing) map.redraw();        // draw the map NOW, in the same frame as the car + markers (no 1-frame wobble)
     document.body.classList.toggle("flatview", map.getPitch() < 30);
     if (N.nav && now - lastLine > 120) { lastLine = now; dmRoute(); }
@@ -2650,8 +2692,8 @@ function startFollow(id) {
   stopFollow(true);
   FOL.id = id; FOL.since = null; FOL.cur = null; FOL.upd = ""; FOL.missing = 0; FOL.userAt = 0; closeSearch(); setPane("live"); setOpen(false);
   document.body.classList.add("following"); document.body.classList.remove("fpaused");
-  if (!folM) { const el = document.createElement("div"); el.className = "car"; el.innerHTML = CAR;
-    folM = new maplibregl.Marker({ element: el, rotationAlignment: "map", pitchAlignment: "map", anchor: "center", subpixelPositioning: true }).setLngLat([f.lon, f.lat]).addTo(map); }
+  if (!folM) { const el = document.createElement("div"); el.className = "car"; el.innerHTML = CAR3D;
+    folM = new maplibregl.Marker({ element: el, rotationAlignment: "viewport", pitchAlignment: "viewport", anchor: "center", subpixelPositioning: true }).setLngLat([f.lon, f.lat]).addTo(map); }
   folM.getElement().style.display = "";
   FOL.trail = [];
   feedFollow(f, true); drawFriends();
@@ -2683,7 +2725,11 @@ function feedFollow(f, force) {
   else if (f.updated_at !== FOL.upd || force) {          // a new position from them: glide there over about one update interval
     FOL.upd = f.updated_at; FOL.from = { ...FOL.cur }; FOL.to = p;
     if (FOL.real) FOL.iv = FOL.iv * .6 + Math.min(9000, now - FOL.lastAt) * .4;     // smoothed time between their updates (phones send every ~4.5 s)
-    FOL.real = true; FOL.dur = Math.min(7000, Math.max(3000, FOL.iv)); FOL.t0 = now; FOL.lastAt = now;
+    FOL.real = true; FOL.dur = Math.min(7000, Math.max(3000, FOL.iv));
+    const R = f.nav?.route; FOL.fromA = FOL.toA = null;
+    if (R?.length > 1) { const cum = [0]; for (let i = 1; i < R.length; i++) cum.push(cum[i - 1] + meters(R[i - 1], R[i]));
+      const [ta, td] = routeAlong(R, cum, [p.lat, p.lon]), [fa, fd] = routeAlong(R, cum, [FOL.from.lat, FOL.from.lon]);
+      if (td < 40 && fd < 60) { FOL.R = R; FOL.Rc = cum; FOL.toA = ta; FOL.fromA = Math.min(fa, ta); } } FOL.t0 = now; FOL.lastAt = now;
   }
   // route: solid blue line, no turn-by-turn
   const r = f.nav?.route;
@@ -2742,14 +2788,15 @@ function folFrame() {
   folM.getElement().style.opacity = 1;
   const k = Math.min(2, (now - FOL.t0) / FOL.dur), A = FOL.from, B = FOL.to;   // past 1 = keep rolling at the same speed until their next update
   const moving = (FOL.f?.speed || 0) > 1.5, kk = moving ? k : Math.min(1, k);
-  FOL.cur = { lat: A.lat + (B.lat - A.lat) * kk, lon: A.lon + (B.lon - A.lon) * kk, h: angLerp(A.h, B.h, Math.min(1, k * 1.4)) };
+  if (FOL.toA != null && FOL.R) FOL.cur = routePose(FOL.R, FOL.Rc, FOL.fromA + (FOL.toA - FOL.fromA) * kk);
+  else FOL.cur = { lat: A.lat + (B.lat - A.lat) * kk, lon: A.lon + (B.lon - A.lon) * kk, h: angLerp(A.h, B.h, Math.min(1, k * 1.4)) };
   }
   let c = FOL.cur;
   // navigating: sit exactly on their blue line, facing along it, and trim the line so it starts at the car
   const R = FOL.f?.nav?.route;
   if (R?.length > 1) { let bi = 0, bd = 1e9, bt = 0;
     for (let i = 0; i < R.length - 1; i++) { const [d, t] = segDist([c.lat, c.lon], R[i], R[i + 1]); if (d < bd) { bd = d; bi = i; bt = t; } }
-    if (bd < 45 && !(bi === 0 && bt <= 0)) { const a = R[bi], b = R[bi + 1]; c = FOL.cur = { lat: a[0] + (b[0] - a[0]) * bt, lon: a[1] + (b[1] - a[1]) * bt, h: bearing(a, b) };
+    if (bd < 45 && !(bi === 0 && bt <= 0)) { const a = R[bi], b = R[bi + 1]; c = FOL.cur = { lat: a[0] + (b[0] - a[0]) * bt, lon: a[1] + (b[1] - a[1]) * bt, h: FOL.toA != null ? FOL.cur.h : bearing(a, b) };
     }
     if (now - (FOL.lineT || 0) > 200) { FOL.lineT = now; const from = bi === 0 && bt <= 0 ? 0 : bi + 1;      // line always starts right at the car
       setSrc("folroute", FC([{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[c.lon, c.lat], ...R.slice(from).map(q => [q[1], q[0]])] } }])); } }
@@ -2769,7 +2816,7 @@ function folFrame() {
       if (e >= 1) FOL.tr = null; }
     map.jumpTo(cam);
   }
-  folM.setLngLat([c.lon, c.lat]); folM.setRotation(FOL.carH); 
+  folM.setLngLat([c.lon, c.lat]); carPose(folM, FOL.carH); 
   if (now - (FOL.trailT || 0) > 250) { FOL.trailT = now; const T = FOL.trail || [];
     setSrc("foltrail", FC(T.length ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [...T.map(q => [q[1], q[0]]), [c.lon, c.lat]] } }] : [])); }
   map.redraw();
@@ -2835,6 +2882,22 @@ async function frInit() {
 
 frInit();
 setTimeout(() => document.body.classList.remove("booting"), 1500);
+/* opened from a notification: ?follow=<friend> → follow their drive, ?cop=lat,lon → show the cop */
+async function openFromNotif(q) {
+  const fid = q.get("follow"), cop = q.get("cop");
+  if (cop) { const [la, lo] = cop.split(",").map(Number); if (isFinite(la)) { setPane("live"); setOpen(false); map.flyTo({ center: [lo, la], zoom: 15, duration: 1200 }); FR.lastRep = 0; loadFriendReports(); } }
+  if (fid && frOn()) {
+    if (S.drive) return toast("info", "You're in Drive mode", "Exit Drive mode to follow them", 3000);
+    for (let i = 0; i < 12; i++) {                         // wait for sign-in + their latest position
+      try { if (!FR.groups.length) await loadGroups(); FR.live = await rpc("friends_live") || []; } catch {}
+      if (FR.live.some(f => f.id === fid)) { drawFriends(); return startFollow(fid); }
+      await new Promise(r => setTimeout(r, 1500));
+    }
+    toast("info", "They're not driving anymore", "", 3000);
+  }
+}
+{ const q = new URLSearchParams(location.search); if (q.get("follow") || q.get("cop")) { history.replaceState(null, "", location.pathname); setTimeout(() => openFromNotif(q), 800); } }
+navigator.serviceWorker?.addEventListener?.("message", e => { if (e.data?.type === "open" && e.data.url) openFromNotif(new URL(e.data.url, location.href).searchParams); });
 /* ?drive=1 → open straight into Drive mode (for the CarPlay / Bluetooth shortcut) */
 if (new URLSearchParams(location.search).get("drive") === "1") {
   history.replaceState(null, "", location.pathname);
