@@ -5,7 +5,7 @@ name: Deploy map
 on:
   push:
     branches: [main]
-    paths: ["index.html", "manifest.webmanifest", "icon-180.png", "icon-512.png"]
+    paths: ["index.html", "sw.js", "manifest.webmanifest", "icon-180.png", "icon-512.png"]
   workflow_dispatch:
 
 permissions:
@@ -26,7 +26,7 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html _site/
-          for f in manifest.webmanifest icon-180.png icon-512.png; do
+          for f in sw.js manifest.webmanifest icon-180.png icon-512.png; do
             [ -f "$f" ] && cp "$f" _site/ || echo "skipping $f (not in repo)"
           done
           ls -la _site
