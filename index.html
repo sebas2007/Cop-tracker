@@ -564,7 +564,7 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
-const APP_VERSION = "v10";
+const APP_VERSION = "v11";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -735,9 +735,9 @@ async function loadHist() {
 const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
 let opIdx = 0;
-async function overpass(q, signal, ms = 9000) {
+async function overpass(q, signal, ms = 9000, tries = OVERPASS.length) {
   let err;
-  for (let k = 0; k < OVERPASS.length; k++) {
+  for (let k = 0; k < Math.min(tries, OVERPASS.length); k++) {
     const i = (opIdx + k) % OVERPASS.length, ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
     const stop = () => ac.abort(); signal?.addEventListener("abort", stop);
     try {
@@ -1544,54 +1544,72 @@ function showRecent() { sList = store.get("recent", []); $("#sres").innerHTML = 
   : `<div class="shint">Search for an address or a place.<br>Search is free and needs no API key.</div>`; }
 async function where0() {                 // best guess of where you are for "near me" search
   if (S.me) return S.me;
-  try { const p = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, { enableHighAccuracy: false, timeout: 6000, maximumAge: 120000 }));
+  try { const p = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, { enableHighAccuracy: false, timeout: 3000, maximumAge: 600000 }));
     S.me = [p.coords.latitude, p.coords.longitude]; setMe(); return S.me; } catch { return ref(); }
 }
 const sortNear = (me, list) => list.sort((a, b) => miles(me, [a.lat, a.lon]) - miles(me, [b.lat, b.lon]));
+async function getJ(url, sig, ms, opt = {}) {          // fetch JSON, but give up after ms
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms), stop = () => ac.abort();
+  sig?.addEventListener("abort", stop);
+  try { const r = await fetch(url, { ...opt, signal: ac.signal }); if (!r.ok) throw new Error("HTTP " + r.status); return await r.json(); }
+  finally { clearTimeout(t); sig?.removeEventListener("abort", stop); }
+}
+/* Ask several servers, staggered: the main one first, backups kick in after a few seconds if it hasn't answered.
+   Results show up as soon as ANY server answers; later answers get merged in. */
+function multiSearch(sig, me, srcs, { empty, slowMsg }) {
+  let all = [], left = srcs.length, shown = false;
+  const timers = [], key = f => f.name.toLowerCase() + "|" + f.lat.toFixed(3) + "," + f.lon.toFixed(3);
+  const draw = () => { const seen = new Set(); sList = sortNear(me, all.filter(f => f.lat != null && !seen.has(key(f)) && seen.add(key(f)))).slice(0, 30);
+    $("#sres").innerHTML = sList.map((f, i) => resRow(f, i)).join(""); shown = true; };
+  if (slowMsg) timers.push(setTimeout(() => { if (!shown && !sig.aborted) { const l = $("#sres .rload"); if (l) l.lastChild.textContent = slowMsg; } }, 3000));
+  return new Promise(done => {
+    const fin = () => { if (--left > 0 || sig.aborted) return; timers.forEach(clearTimeout);
+      if (!shown) $("#sres").innerHTML = `<div class="shint">${empty()}</div>`; done(); };
+    for (const [delay, fn, skipIfShown] of srcs) timers.push(setTimeout(async () => {
+      if (sig.aborted) return;
+      if (skipIfShown && shown) return fin();
+      try { const r = await fn(); if (!sig.aborted && r?.length) { all = all.concat(r); draw(); } } catch {}
+      fin();
+    }, delay));
+  });
+}
+const box = (me, dLat, dLon) => [(me[1] - dLon).toFixed(3), (me[0] - dLat).toFixed(3), (me[1] + dLon).toFixed(3), (me[0] + dLat).toFixed(3)];
+const fromPhoton = (j, label) => (j.features || []).map(f => { const p = f.properties, [lon, lat] = f.geometry.coordinates;
+  const name = p.name || [p.housenumber, p.street].filter(Boolean).join(" ") || p.city || label || "Place";
+  return { name, addr: placeLine(p).replace(name + ", ", ""), lat, lon }; });
+const fromNomi = j => (j || []).map(x => ({ name: x.name || x.display_name.split(",")[0], addr: x.display_name.split(",").slice(1, 4).join(",").trim(), lat: +x.lat, lon: +x.lon }));
+const fromOP = (j, label) => (j.elements || []).map(e => { const t = e.tags || {};
+  return { name: t.name || t.brand || label, addr: [[t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" "), t["addr:city"]].filter(Boolean).join(", ") || (t.brand && t.name !== t.brand ? t.brand : ""), lat: e.lat ?? e.center?.lat, lon: e.lon ?? e.center?.lon }; });
 async function doSearch(q) {
-  sAbort?.abort(); sAbort = new AbortController(); const sig = sAbort.signal, me = await where0();
-  const mk = j => (j.features || []).map(f => { const p = f.properties, [lon, lat] = f.geometry.coordinates;
-    const name = p.name || [p.housenumber, p.street].filter(Boolean).join(" ") || p.city || "Place";
-    return { name, addr: placeLine(p).replace(name + ", ", ""), lat, lon }; });
-  try {
-    const base = `${PHOTON}?q=${encodeURIComponent(q)}&limit=15&lat=${me[0].toFixed(4)}&lon=${me[1].toFixed(4)}&lang=en`;
-    let list = mk(await (await fetch(`${base}&bbox=${(me[1] - .45).toFixed(3)},${(me[0] - .35).toFixed(3)},${(me[1] + .45).toFixed(3)},${(me[0] + .35).toFixed(3)}`, { signal: sig })).json());
-    if (list.length < 3) list = list.concat(mk(await (await fetch(base, { signal: sig })).json()));
-    const seen = new Set(); sList = sortNear(me, list.filter(f => { const k = f.name + f.lat.toFixed(3); if (seen.has(k)) return false; seen.add(k); return true; })).slice(0, 15);
-    $("#sres").innerHTML = sList.length ? sList.map((f, i) => resRow(f, i)).join("") : `<div class="shint">No results. Try adding the city.</div>`;
-  } catch (e) {
-    if (e.name === "AbortError") return;
-    try {                                     // backup: Nominatim (OpenStreetMap's own search)
-      const j = await (await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=12&q=${encodeURIComponent(q)}&viewbox=${(me[1] - .45).toFixed(3)},${(me[0] + .35).toFixed(3)},${(me[1] + .45).toFixed(3)},${(me[0] - .35).toFixed(3)}`, { signal: sig })).json();
-      sList = sortNear(me, j.map(x => ({ name: x.name || x.display_name.split(",")[0], addr: x.display_name.split(",").slice(1, 4).join(",").trim(), lat: +x.lat, lon: +x.lon })));
-      $("#sres").innerHTML = sList.length ? sList.map((f, i) => resRow(f, i)).join("") : `<div class="shint">No results. Try adding the city.</div>`;
-    } catch { $("#sres").innerHTML = `<div class="shint">Search failed. Check your connection.</div>`; }
-  }
+  sAbort?.abort(); sAbort = new AbortController(); const sig = sAbort.signal;
+  $("#sres").innerHTML = `<div class="rload"><i></i>Searching…</div>`;
+  const me = await where0(); if (sig.aborted) return;
+  const ll = `lat=${me[0].toFixed(4)}&lon=${me[1].toFixed(4)}`, qq = encodeURIComponent(q), vb = box(me, .35, .45);
+  const isName = q.length >= 3 && !/^\d/.test(q);              // "chipotle", "home depot" (not a street address)
+  const rx = q.replace(/[.*+?^${}()|[\]\\"]/g, "\\$&").replace(/['’]/g, ".?").replace(/\s+/g, ".?");
+  const srcs = [
+    [0, async () => { let l = fromPhoton(await getJ(`${PHOTON}?q=${qq}&limit=15&${ll}&lang=en&bbox=${vb}`, sig, 4500));
+      if (l.length < 3) l = l.concat(fromPhoton(await getJ(`${PHOTON}?q=${qq}&limit=10&${ll}&lang=en`, sig, 4500).catch(() => ({})))); return l; }],
+    // places by name/brand near you (finds every Chipotle around, not just one)
+    ...(isName ? [[500, async () => fromOP(await overpass(`[out:json][timeout:8];nwr[~"^(name|brand)$"~"${rx}",i](around:25000,${me[0].toFixed(4)},${me[1].toFixed(4)});out center 30;`, sig, 5000, 2), q)]] : []),
+    // backup search engine if nothing has answered after 3 s
+    [3000, async () => fromNomi(await getJ(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=12&q=${qq}&viewbox=${vb[0]},${vb[3]},${vb[2]},${vb[1]}`, sig, 5000)), true],
+  ];
+  await multiSearch(sig, me, srcs, { empty: () => "No results. Try adding the city.", slowMsg: "Main server is slow, trying backups…" });
 }
 async function nearby(tag, label) {           // real places around you, closest first
   sAbort?.abort(); sAbort = new AbortController(); const sig = sAbort.signal;
   $("#sres").innerHTML = `<div class="rload"><i></i>Finding ${esc(label.toLowerCase())} near you…</div>`;
-  const me = await where0(), [k, v] = tag.split("=");
-  let list = [];
-  try {
-    for (const r of [6000, 20000]) {
-      const q = `[out:json][timeout:12];nwr["${k}"="${v}"](around:${r},${me[0].toFixed(5)},${me[1].toFixed(5)});out center 60;`;
-      const j = await overpass(q, sig, 8000);
-      list = (j.elements || []).map(e => { const t = e.tags || {}, lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon;
-        return { name: t.name || t.brand || label, addr: [[t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" "), t["addr:city"]].filter(Boolean).join(", ") || (t.brand && t.name !== t.brand ? t.brand : ""), lat, lon }; })
-        .filter(f => f.lat != null);
-      if (list.length >= 6) break;
-    }
-  } catch (e) {
-    if (sig.aborted) return;
-    try {                                     // backup: Photon (a different free service) filtered to this kind of place
-      const j = await (await fetch(`${PHOTON}?q=${encodeURIComponent(label)}&osm_tag=${k}:${v}&limit=30&lat=${me[0].toFixed(4)}&lon=${me[1].toFixed(4)}&bbox=${(me[1] - .3).toFixed(3)},${(me[0] - .22).toFixed(3)},${(me[1] + .3).toFixed(3)},${(me[0] + .22).toFixed(3)}`, { signal: sig })).json();
-      list = (j.features || []).map(f => { const p = f.properties, [lon, lat] = f.geometry.coordinates; return { name: p.name || label, addr: placeLine(p), lat, lon }; });
-    } catch { if (!sig.aborted) $("#sres").innerHTML = `<div class="shint">Couldn't reach the places servers. Check your connection and try again.</div>`; return; }
-  }
-  if (sig.aborted) return;
-  sList = sortNear(me, list).slice(0, 30);
-  $("#sres").innerHTML = sList.length ? sList.map((f, i) => resRow(f, i)).join("") : `<div class="shint">Nothing found nearby.</div>`;
+  const me = await where0(), [k, v] = tag.split("="); if (sig.aborted) return;
+  const at = `${me[0].toFixed(5)},${me[1].toFixed(5)}`;
+  const srcs = [
+    [0, async () => { let l = fromOP(await overpass(`[out:json][timeout:8];nwr["${k}"="${v}"](around:6000,${at});out center 60;`, sig, 4000, 2), label);
+      if (l.length < 6) l = l.concat(fromOP(await overpass(`[out:json][timeout:8];nwr["${k}"="${v}"](around:20000,${at});out center 60;`, sig, 4000, 2).catch(() => ({})), label));
+      return l; }],
+    [2500, async () => fromPhoton(await getJ(`${PHOTON}?q=${encodeURIComponent(label)}&osm_tag=${k}:${v}&limit=30&lat=${me[0].toFixed(4)}&lon=${me[1].toFixed(4)}&bbox=${box(me, .22, .3)}`, sig, 4500), label), true],
+    [5000, async () => fromNomi(await getJ(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=20&bounded=1&q=${encodeURIComponent(label)}&viewbox=${box(me, .2, .27).join(",")}`, sig, 5000)), true],
+  ];
+  await multiSearch(sig, me, srcs, { empty: () => "Couldn't find any nearby. The places servers may be busy, try again in a minute.", slowMsg: "Main server is slow, trying backups…" });
 }
 $("#q").addEventListener("input", e => { const q = e.target.value.trim(); $("#sbox").classList.toggle("hasq", !!q);
   clearTimeout(sTimer); if (q.length < 2) return showRecent(); sTimer = setTimeout(() => doSearch(q), 350); });
