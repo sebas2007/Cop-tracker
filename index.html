@@ -37,6 +37,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 .status{flex:1;display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;border-radius:16px;min-width:0}
 .status h1{margin:0;font-size:17px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
 .status h1 span{color:var(--accent)}
+.status h1 .ver{font:600 10px "Inter Variable",sans-serif;color:var(--faint);margin-left:6px;letter-spacing:.02em;vertical-align:middle}
 .live{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:12px;color:var(--dim);font-weight:600;white-space:nowrap}
 .live i{width:8px;height:8px;border-radius:50%;background:var(--good);position:relative;flex:none}
 .live i::after{content:"";position:absolute;inset:0;border-radius:50%;background:inherit;animation:pulse 2s infinite}
@@ -437,7 +438,7 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 
 <div class="top">
   <div class="status glass">
-    <h1 class="g">LI Heat<span>.</span></h1>
+    <h1 class="g">LI Heat<span>.</span><small class="ver" id="ver"></small></h1>
     <div class="live" id="live"><i></i><span id="liveT">Loading</span></div>
   </div>
   <button class="ib glass" id="searchBtn" title="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
@@ -563,7 +564,9 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
+const APP_VERSION = "v10";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
+document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
 /* Data lives on the `data` branch, pushed by the logger phone. */
 const GH = location.hostname.endsWith("github.io")
@@ -666,7 +669,7 @@ function applyTheme() {
 }
 function setMe() {
   if (!S.me) return;
-  if (!meM) { const e = document.createElement("div"); e.className = "me"; meM = new maplibregl.Marker({ element: e }).setLngLat([S.me[1], S.me[0]]).addTo(map); }
+  if (!meM) { const e = document.createElement("div"); e.className = "me"; meM = new maplibregl.Marker({ element: e, subpixelPositioning: true }).setLngLat([S.me[1], S.me[0]]).addTo(map); }
   else meM.setLngLat([S.me[1], S.me[0]]);
   meM.getElement().style.display = S.drive ? "none" : "";
 }
@@ -728,6 +731,25 @@ async function loadHist() {
 }
 
 
+/* ---------- OpenStreetMap Overpass: try several public servers (the main one is often overloaded) ---------- */
+const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
+let opIdx = 0;
+async function overpass(q, signal, ms = 9000) {
+  let err;
+  for (let k = 0; k < OVERPASS.length; k++) {
+    const i = (opIdx + k) % OVERPASS.length, ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+    const stop = () => ac.abort(); signal?.addEventListener("abort", stop);
+    try {
+      const r = await fetch(OVERPASS[i], { method: "POST", body: "data=" + encodeURIComponent(q), signal: ac.signal });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const j = await r.json(); opIdx = i; return j;               // remember the server that worked
+    } catch (e) { err = e; if (signal?.aborted) throw e; }
+    finally { clearTimeout(t); signal?.removeEventListener("abort", stop); }
+  }
+  throw err;
+}
+
 /* ---------- cameras (OpenStreetMap via Overpass) ---------- */
 async function loadCams(bounds, force) {
   const b = bounds || AREA, key = "cams:" + b.flat().map(x => x.toFixed(2)).join(",");
@@ -735,9 +757,7 @@ async function loadCams(bounds, force) {
   if (cached && !force && Date.now() - cached.t < 7 * 864e5) { mergeCams(cached.list); return cached.list.length; }
   const bb = `${b[0][0]},${b[0][1]},${b[1][0]},${b[1][1]}`;
   const q = `[out:json][timeout:30];(node["highway"="speed_camera"](${bb});relation["type"="enforcement"](${bb}););out body;>;out skel qt;`;
-  const r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(q) });
-  if (!r.ok) throw new Error(r.status);
-  const els = (await r.json()).elements || [], nodes = {}, list = [];
+  const els = (await overpass(q, null, 20000)).elements || [], nodes = {}, list = [];
   for (const e of els) if (e.type === "node") nodes[e.id] = e;
   for (const e of els) {
     if (e.type === "node" && e.tags?.highway === "speed_camera") list.push({ lat: e.lat, lon: e.lon, kind: "speed", max: e.tags.maxspeed || "" });
@@ -767,7 +787,7 @@ function drawMap() {
     keep.add(p.id); const old = Date.now() - p.pub > 45 * 6e4;
     const html = `<b>${where(p)}</b><br>${town(p) ? town(p) + " · " : ""}${isHid(p) ? "hidden" : "visible"} · ${ago(p.pub)} ago`;
     if (!markers[p.id]) { const e = document.createElement("div"); e.className = "copm";
-      markers[p.id] = new maplibregl.Marker({ element: e }).setLngLat([p.lon, p.lat]).setPopup(new maplibregl.Popup({ closeButton: false, offset: 16 })).addTo(map); }
+      markers[p.id] = new maplibregl.Marker({ element: e, subpixelPositioning: true }).setLngLat([p.lon, p.lat]).setPopup(new maplibregl.Popup({ closeButton: false, offset: 16 })).addTo(map); }
     markers[p.id].getElement().classList.toggle("old", old); markers[p.id].getElement().style.opacity = (.35 + conf(p) * .65).toFixed(2);
     markers[p.id].getPopup().setHTML(html + `<br><span style="color:var(--dim)">${confWord(p)}${p.reports > 1 ? " · " + p.reports + " reports" : ""}</span>`);
   }
@@ -790,7 +810,7 @@ function drawHaz() {
   for (const h of liveHaz()) { keep.add(h.id);
     const t = HZ[h.type] || HZ.HAZARD, html = `<b>${t.ico} ${esc(hzName(h))}</b><br>${where(h)}${town(h) ? " · " + town(h) : ""} · ${ago(h.pub)} ago${h.thumbs ? " · 👍 " + h.thumbs : ""}`;
     if (!hzMarkers[h.id]) { const e = document.createElement("div"); e.className = "hzm"; e.style.borderColor = t.c; e.textContent = t.ico;
-      hzMarkers[h.id] = new maplibregl.Marker({ element: e }).setLngLat([h.lon, h.lat]).setPopup(new maplibregl.Popup({ closeButton: false, offset: 16 })).addTo(map); }
+      hzMarkers[h.id] = new maplibregl.Marker({ element: e, subpixelPositioning: true }).setLngLat([h.lon, h.lat]).setPopup(new maplibregl.Popup({ closeButton: false, offset: 16 })).addTo(map); }
     hzMarkers[h.id].getPopup().setHTML(html); }
   for (const id in hzMarkers) if (!keep.has(id)) { hzMarkers[id].remove(); delete hzMarkers[id]; }
 }
@@ -973,9 +993,8 @@ async function updateLimit() {
     let j = limCache.get(key), fresh = false;
     if (!j) { fresh = true;
       const q = `[out:json][timeout:10];way(around:60,${me[0].toFixed(5)},${me[1].toFixed(5)})["highway"]["maxspeed"];out tags geom 12;`;
-      const r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(q) });
-      if (!r.ok) throw 0;                 // busy / rate limited: keep the last value
-      j = await r.json(); limCache.set(key, j); if (limCache.size > 300) limCache.delete(limCache.keys().next().value);
+      j = await overpass(q, null, 7000);   // throws if every server is busy: keep the last value
+      limCache.set(key, j); if (limCache.size > 300) limCache.delete(limCache.keys().next().value);
     }
     let best = null;
     for (const w of j.elements || []) {
@@ -1049,7 +1068,7 @@ const CAR = `<svg viewBox="0 0 48 88"><defs>
 async function ensureDM() {
   if (carM) return;
   const st = S.me || ref(), el = document.createElement("div"); el.className = "car"; el.innerHTML = CAR;
-  carM = new maplibregl.Marker({ element: el, rotationAlignment: "map", pitchAlignment: "map", anchor: "center" }).setLngLat([st[1], st[0]]).addTo(map);
+  carM = new maplibregl.Marker({ element: el, rotationAlignment: "map", pitchAlignment: "map", anchor: "center", subpixelPositioning: true }).setLngLat([st[1], st[0]]).addTo(map);
   const pause = e => { const o = e.originalEvent; if (!o || !S.drive || !/touch|mouse|wheel|pointer/.test(o.type || "")) return;
     follow3d = false; userAt = Date.now(); document.body.classList.add("paused"); };
   ["drag", "zoom", "rotate", "pitch"].forEach(ev => map.on(ev, e => { if (e.originalEvent && !follow3d) userAt = Date.now(); }));
@@ -1095,14 +1114,32 @@ const POSE = { from: null, to: null, cur: null, t0: 0, dur: 1000 };
 function newFix() {
   if (!S.me) return;
   // parked or crawling: tiny GPS wobble shouldn't move the car
-  if (POSE.cur && (S.speed || 0) < 1.2 && meters([POSE.cur.lat, POSE.cur.lon], S.me) < 10) return;
-  const now = performance.now(), tgt = { lat: S.me[0], lon: S.me[1], h: S.heading ?? POSE.cur?.h ?? 0 };
-  if (!POSE.cur) { POSE.cur = { ...tgt }; POSE.from = { ...tgt }; POSE.to = tgt; POSE.t0 = now;
-    if (S.drive && carM) { carM.setLngLat([tgt.lon, tgt.lat]); carM.setRotation(tgt.h); const f = followCam(); camZ = f.zt; follow3d = true; focusing = false;
+  if (POSE.cur && (S.speed || 0) < 1.2 && meters([POSE.cur.lat, POSE.cur.lon], S.me) < 10) { POSE.hsFresh = true; return; }
+  const now = performance.now();
+  let lat = S.me[0], lon = S.me[1], h = S.heading ?? POSE.cur?.h ?? 0;
+  // navigating: snap onto the route line and face along it (like real nav apps) so GPS wobble doesn't shake the view
+  if (N.nav) { const n = N.nav.r.idx.near(S.me), g = N.nav.r.geom;
+    if (n && n.d < 30) { const a = g[n.i], b = g[n.i + 1]; lat = a[0] + (b[0] - a[0]) * n.t; lon = a[1] + (b[1] - a[1]) * n.t; if ((S.speed || 0) > 1.5) h = bearing(a, b); } }
+  if (!POSE.cur) { POSE.cur = { lat, lon, h }; POSE.from = { ...POSE.cur }; POSE.to = { ...POSE.cur }; POSE.t0 = now; POSE.hs = h;
+    if (S.drive && carM) { carM.setLngLat([lon, lat]); carM.setRotation(h); const f = followCam(); camZ = f.zt; follow3d = true; focusing = false;
       document.body.classList.remove("paused"); map.stop(); map.jumpTo({ center: f.center, bearing: f.bearing, pitch: f.pitch, zoom: f.zt, padding: f.padding }); }
     return; }
-  POSE.dur = POSE.t0 ? Math.min(1600, Math.max(300, now - POSE.t0)) : 1000;
-  POSE.from = { ...POSE.cur }; POSE.to = tgt; POSE.t0 = now;
+  // smooth the direction: GPS heading jitters a few degrees every second
+  const dh = Math.abs(((h - (POSE.hs ?? h) + 540) % 360) - 180);
+  POSE.hs = POSE.hs == null || POSE.hsFresh ? h : angLerp(POSE.hs, h, dh > 25 ? .7 : N.nav ? .55 : .3); POSE.hsFresh = false; h = POSE.hs;   // real turns: follow fast; jitter: damp
+  // blend the GPS point with where your speed + direction say you should be (evens out GPS jumps along the road)
+  if (POSE.to && (S.speed || 0) > 2 && POSE.t0) {
+    const dts = Math.min(2.5, (now - POSE.t0) / 1000), dist = S.speed * dts, hr = rad(h), base = POSE.to;
+    const pLat = base.lat + Math.cos(hr) * dist / 110540, pLon = base.lon + Math.sin(hr) * dist / (111320 * Math.cos(rad(base.lat)));
+    if (meters([pLat, pLon], [lat, lon]) < 30) { lat = pLat * .55 + lat * .45; lon = pLon * .55 + lon * .45; }   // big disagreement = trust GPS
+  }
+  // never slide backwards: if the new fix is slightly behind where we're drawing the car, hold position
+  const c = POSE.cur, back = Math.cos(rad(bearing([c.lat, c.lon], [lat, lon]) - h)) < 0, gap = meters([c.lat, c.lon], [lat, lon]);
+  if (back && gap < 15) { lat = c.lat; lon = c.lon; }
+  // glide over a bit MORE than the usual gap between fixes, so the car never stops and waits
+  const dt = POSE.t0 ? now - POSE.t0 : 1000; POSE.iv = POSE.iv ? POSE.iv * .7 + Math.min(2000, Math.max(250, dt)) * .3 : dt;
+  POSE.dur = Math.min(2200, Math.max(350, POSE.iv * 1.15));
+  POSE.from = { ...POSE.cur }; POSE.to = { lat, lon, h }; POSE.t0 = now;
 }
 const meters = (a, b) => Math.hypot((a[0] - b[0]) * 110540, (a[1] - b[1]) * 111320 * Math.cos(rad(a[0])));
 const angLerp = (a, b, k) => { const d = ((b - a + 540) % 360) - 180; return (a + d * k + 360) % 360; };
@@ -1124,19 +1161,19 @@ function frame() {
   rafId = null; if (!S.drive) return;
   const now = performance.now();
   if (POSE.to) {
-    // k can run a little past 1: if the next fix is late we keep rolling instead of stopping dead
-    const k = Math.min((S.speed || 0) > 1.5 ? 1.35 : 1, (now - POSE.t0) / POSE.dur), kh = ease(Math.min(1, k * 1.25));
+    const k = Math.min(1, (now - POSE.t0) / POSE.dur), kh = Math.min(1, k * 1.4);   // position: steady glide; direction: turns a bit quicker
     POSE.cur = { lat: POSE.from.lat + (POSE.to.lat - POSE.from.lat) * k, lon: POSE.from.lon + (POSE.to.lon - POSE.from.lon) * k, h: angLerp(POSE.from.h, POSE.to.h, kh) };
-    const c = POSE.cur;
+    const c = POSE.cur; let moved = false;
     if (focusing && focusCop) focusFrame(c);                              // keep you + the cop framed
     else if (focusing && Date.now() > focusUntil) backToFollow(1400);
     else if (!follow3d && !focusing && Date.now() > overviewUntil && Date.now() - userAt > 6000) backToFollow(900);   // you stopped looking around
     else if (follow3d && !focusing && Date.now() > overviewUntil && !map.isEasing()) {
       const f = followCam(); camZ += (f.zt - camZ) * .03;
       const key = f.center.map(x => x.toFixed(6)).join() + f.bearing.toFixed(1) + camZ.toFixed(3) + f.padding.bottom;
-      if (key !== lastCamKey || map.getPitch() !== f.pitch) { lastCamKey = key; map.jumpTo({ center: f.center, bearing: f.bearing, pitch: f.pitch, zoom: camZ, padding: f.padding }); }
+      if (key !== lastCamKey || map.getPitch() !== f.pitch) { lastCamKey = key; map.jumpTo({ center: f.center, bearing: f.bearing, pitch: f.pitch, zoom: camZ, padding: f.padding }); moved = true; }
     }
     carM.setLngLat([c.lon, c.lat]); carM.setRotation(c.h);
+    if (moved || focusing) map.redraw();        // draw the map NOW, in the same frame as the car + markers (no 1-frame wobble)
     document.body.classList.toggle("flatview", map.getPitch() < 30);
     if (N.nav && now - lastLine > 120) { lastLine = now; dmRoute(); }
   }
@@ -1321,7 +1358,7 @@ function renderSettings() {
   <div class="foot"><b>Live data:</b> ${S.demo ? "demo (logger not running yet)" : S.live ? "updated " + ago(S.live.updated) + " ago" : "offline"}<br>
     <b>History:</b> ${(S.histTotal || 0).toLocaleString()} police sightings logged${S.histSince ? " over " + Math.max(1, Math.round((Date.now() - S.histSince) / 864e5)) + " days" : ""}<br>
     <b>Cameras:</b> OpenStreetMap community data. It can be incomplete, so don't rely on it alone.<br>
-    Reports come from Waze users and can be wrong or out of date.</div>`;
+    Reports come from Waze users and can be wrong or out of date.<br><b>App version:</b> ${APP_VERSION}</div>`;
 }
 $("#settingsBody").addEventListener("click", async e => {
   const t = e.target.closest("[data-t]"), ch = e.target.closest("[data-c]");
@@ -1522,25 +1559,39 @@ async function doSearch(q) {
     if (list.length < 3) list = list.concat(mk(await (await fetch(base, { signal: sig })).json()));
     const seen = new Set(); sList = sortNear(me, list.filter(f => { const k = f.name + f.lat.toFixed(3); if (seen.has(k)) return false; seen.add(k); return true; })).slice(0, 15);
     $("#sres").innerHTML = sList.length ? sList.map((f, i) => resRow(f, i)).join("") : `<div class="shint">No results. Try adding the city.</div>`;
-  } catch (e) { if (e.name !== "AbortError") $("#sres").innerHTML = `<div class="shint">Search failed. Check your connection.</div>`; }
+  } catch (e) {
+    if (e.name === "AbortError") return;
+    try {                                     // backup: Nominatim (OpenStreetMap's own search)
+      const j = await (await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=12&q=${encodeURIComponent(q)}&viewbox=${(me[1] - .45).toFixed(3)},${(me[0] + .35).toFixed(3)},${(me[1] + .45).toFixed(3)},${(me[0] - .35).toFixed(3)}`, { signal: sig })).json();
+      sList = sortNear(me, j.map(x => ({ name: x.name || x.display_name.split(",")[0], addr: x.display_name.split(",").slice(1, 4).join(",").trim(), lat: +x.lat, lon: +x.lon })));
+      $("#sres").innerHTML = sList.length ? sList.map((f, i) => resRow(f, i)).join("") : `<div class="shint">No results. Try adding the city.</div>`;
+    } catch { $("#sres").innerHTML = `<div class="shint">Search failed. Check your connection.</div>`; }
+  }
 }
 async function nearby(tag, label) {           // real places around you, closest first
   sAbort?.abort(); sAbort = new AbortController(); const sig = sAbort.signal;
   $("#sres").innerHTML = `<div class="rload"><i></i>Finding ${esc(label.toLowerCase())} near you…</div>`;
   const me = await where0(), [k, v] = tag.split("=");
+  let list = [];
   try {
-    let list = [];
     for (const r of [6000, 20000]) {
-      const q = `[out:json][timeout:15];nwr["${k}"="${v}"](around:${r},${me[0].toFixed(5)},${me[1].toFixed(5)});out center 60;`;
-      const j = await (await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(q), signal: sig })).json();
+      const q = `[out:json][timeout:12];nwr["${k}"="${v}"](around:${r},${me[0].toFixed(5)},${me[1].toFixed(5)});out center 60;`;
+      const j = await overpass(q, sig, 8000);
       list = (j.elements || []).map(e => { const t = e.tags || {}, lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon;
         return { name: t.name || t.brand || label, addr: [[t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" "), t["addr:city"]].filter(Boolean).join(", ") || (t.brand && t.name !== t.brand ? t.brand : ""), lat, lon }; })
-        .filter(f => f.lat != null && (k !== "amenity" || v !== "parking" || f.name !== label || true));
+        .filter(f => f.lat != null);
       if (list.length >= 6) break;
     }
-    sList = sortNear(me, list).slice(0, 30);
-    $("#sres").innerHTML = sList.length ? sList.map((f, i) => resRow(f, i)).join("") : `<div class="shint">Nothing found nearby.</div>`;
-  } catch (e) { if (e.name !== "AbortError") $("#sres").innerHTML = `<div class="shint">The places server is busy. Try again in a moment.</div>`; }
+  } catch (e) {
+    if (sig.aborted) return;
+    try {                                     // backup: Photon (a different free service) filtered to this kind of place
+      const j = await (await fetch(`${PHOTON}?q=${encodeURIComponent(label)}&osm_tag=${k}:${v}&limit=30&lat=${me[0].toFixed(4)}&lon=${me[1].toFixed(4)}&bbox=${(me[1] - .3).toFixed(3)},${(me[0] - .22).toFixed(3)},${(me[1] + .3).toFixed(3)},${(me[0] + .22).toFixed(3)}`, { signal: sig })).json();
+      list = (j.features || []).map(f => { const p = f.properties, [lon, lat] = f.geometry.coordinates; return { name: p.name || label, addr: placeLine(p), lat, lon }; });
+    } catch { if (!sig.aborted) $("#sres").innerHTML = `<div class="shint">Couldn't reach the places servers. Check your connection and try again.</div>`; return; }
+  }
+  if (sig.aborted) return;
+  sList = sortNear(me, list).slice(0, 30);
+  $("#sres").innerHTML = sList.length ? sList.map((f, i) => resRow(f, i)).join("") : `<div class="shint">Nothing found nearby.</div>`;
 }
 $("#q").addEventListener("input", e => { const q = e.target.value.trim(); $("#sbox").classList.toggle("hasq", !!q);
   clearTimeout(sTimer); if (q.length < 2) return showRecent(); sTimer = setTimeout(() => doSearch(q), 350); });
@@ -1661,7 +1712,7 @@ function drawPlan() {
   const r = N.routes[N.sel]; if (!r) return;
   setSrc("plan", FC([...N.routes.map((x, i) => i === N.sel ? null : ln(x.geom, { k: "alt", i })).filter(Boolean), ln(r.geom, { k: "sel" })]));
   setSrc("planpts", FC([...r.cops.map(({ p }) => pt(p.lat, p.lon, { c: "#ff3b45" })), ...r.cams.map(({ c }) => pt(c.lat, c.lon, { c: "#fbbf24" }))]));
-  if (!destM) { const e = document.createElement("div"); e.className = "dpin"; destM = new maplibregl.Marker({ element: e, anchor: "bottom" }); }
+  if (!destM) { const e = document.createElement("div"); e.className = "dpin"; destM = new maplibregl.Marker({ element: e, anchor: "bottom", subpixelPositioning: true }); }
   destM.setLngLat([N.dest.lon, N.dest.lat]).addTo(map);
   const b = new maplibregl.LngLatBounds(); r.geom.forEach(p => b.extend([p[1], p[0]]));
   const ph = document.querySelector("#plan").getBoundingClientRect().height;
