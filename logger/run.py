@@ -41,7 +41,7 @@ def log(msg):
     try:
         if LOG.exists() and LOG.stat().st_size > 1_000_000:     # keep the log small
             LOG.replace(HERE / "logger.old.log")
-        with LOG.open("a") as f:
+        with LOG.open("a", encoding="utf-8") as f:
             f.write(line + "\n")
     except OSError:
         pass
@@ -55,7 +55,7 @@ def setup():
     tok_file = HERE / "token.txt"
     if not tok_file.exists():
         sys.exit("Missing logger/token.txt - paste your GitHub token into it (see README).")
-    token = tok_file.read_text().strip()
+    token = tok_file.read_text(encoding="utf-8-sig").strip()       # utf-8-sig: Notepad sometimes adds an invisible mark
     if not (OUT / ".git").exists():
         OUT.mkdir(exist_ok=True)
         subprocess.run(["git", "init", "-q", str(OUT)], check=True)
@@ -99,7 +99,7 @@ def upload_sightings():
     global last_sb
     if not SB_CONF.exists():
         return "supabase: not set up"
-    conf = json.loads(SB_CONF.read_text())
+    conf = json.loads(SB_CONF.read_text(encoding="utf-8-sig"))
     hist = fetch.load(fetch.HIST, {"rows": []})
     since = (last_sb or (time.time() - 3 * 86400)) * 1000 - 120000   # first run: last 3 days
     rows = [r for r in hist.get("rows", []) if r[4] >= since]
@@ -125,6 +125,8 @@ def self_update():
     after = git("rev-parse", "HEAD", cwd=repo, check=False).stdout.strip()
     if before and after and before != after:
         log("updated logger code - restarting")
+        if os.name == "nt":                      # Windows: execv is unreliable, start a fresh copy instead
+            sys.exit(subprocess.call([sys.executable, str(HERE / "run.py")]))
         os.execv(sys.executable, [sys.executable, str(HERE / "run.py")])
 
 
