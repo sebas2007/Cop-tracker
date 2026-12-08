@@ -49,12 +49,16 @@ TILES = [
     ("W Suffolk",     -73.40, -73.00, 40.54, 41.00),
     ("Mid Suffolk",   -73.00, -72.50, 40.54, 41.00),
     ("East End",      -72.50, -71.85, 40.54, 41.20),
+    # --- Indianapolis (school) ---
+    ("Indianapolis",  -86.33, -85.93, 39.63, 39.93),
 ]
 HAZARD_TYPES = {"ACCIDENT", "HAZARD", "ROAD_CLOSED"}
 
 
 def in_area(lat, lon):
     """Drop New Jersey points that sneak into the NYC boxes."""
+    if lon < -75:                          # far from NYC (e.g. Indianapolis): keep everything
+        return True
     if lon < -74.03 and lat > 40.645:      # Bayonne / Jersey City / Hoboken
         return False
     if lon < -74.21 and lat < 40.56:       # Perth Amboy / Woodbridge

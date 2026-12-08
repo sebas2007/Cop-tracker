@@ -17,6 +17,8 @@ import traceback
 
 import cams
 import fetch
+import json
+import urllib.request
 
 # ---- settings ----
 REPO = "sebas2007/Cop-tracker"   # your-username/your-repo
@@ -87,6 +89,31 @@ def publish(files):
         raise RuntimeError("git push failed: " + r.stderr.strip().replace(str(OUT), "")[:200])
 
 
+SB_CONF = HERE / "supabase.json"   # optional: {"url": "...", "key": "sb_publishable_...", "secret": "..."} (never committed)
+last_sb = 0
+
+
+def upload_sightings():
+    """Send recent police sightings to Supabase so the app can predict hotspots anywhere.
+    Also keeps the free Supabase project awake (it pauses after ~a week of no activity)."""
+    global last_sb
+    if not SB_CONF.exists():
+        return "supabase: not set up"
+    conf = json.loads(SB_CONF.read_text())
+    hist = fetch.load(fetch.HIST, {"rows": []})
+    since = (last_sb or (time.time() - 3 * 86400)) * 1000 - 120000   # first run: last 3 days
+    rows = [r for r in hist.get("rows", []) if r[4] >= since]
+    total = 0
+    for i in range(0, max(len(rows), 1), 500):                       # small batches
+        req = urllib.request.Request(conf["url"].rstrip("/") + "/rest/v1/rpc/log_sightings", method="POST",
+                                     data=json.dumps({"p_secret": conf["secret"], "p_rows": rows[i:i + 500]}).encode(),
+                                     headers={"apikey": conf["key"], "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            total += int(r.read() or 0)
+    last_sb = time.time()
+    return f"supabase: {total} sightings"
+
+
 def self_update():
     """Pull the latest logger code from GitHub; restart if it changed."""
     repo = HERE.parent
@@ -125,6 +152,10 @@ def main():
                     log(f"cams skipped · {e}"); last_cams = now - CAMS_EVERY_H * 3600 + 1800   # retry in 30 min
             publish(files)
             if hot:
+                try:
+                    log(upload_sightings())
+                except Exception as e:      # optional extra: never block the main data
+                    log(f"supabase skipped · {e}")
                 last_hot = now
             fails = 0
             log("ok · " + status)
