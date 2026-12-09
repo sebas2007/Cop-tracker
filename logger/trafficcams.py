@@ -194,8 +194,10 @@ def ny511():
     for inv in re.findall(r"<cctvInventory>([\s\S]*?)</cctvInventory>", xml):
         owner = tag(inv, "organization-name") or "511NY"
         for it in re.findall(r"<inventory-item>([\s\S]*?)</inventory-item>", inv):
+            vid = re.search(r"https://[^<\s\"]+\.m3u8[^<\s\"]*", it)
+            img = tag(it, "url") or tag(it, "snapshot-url") or tag(it, "image-url")
             out.append(cam(deg(tag(it, "latitude")), deg(tag(it, "longitude")), tag(it, "device-name") or tag(it, "route-designator"),
-                           tag(it, "url"), "", f"511NY · {owner}"))
+                           "" if img.endswith(".m3u8") else img, vid.group(0).replace("&amp;", "&") if vid else "", f"511NY · {owner}"))
     return out
 
 
@@ -221,7 +223,7 @@ def ibi511(state):
     if not key:
         raise NoKey(env)
     d = None
-    for path in (f"/api/v2/get/cameras?key={key}&format=json", f"/api/getcameras?key={key}&format=json"):
+    for path in (f"/api/v2/get/cameras?key={key}&format=json", f"/api/getcameras?key={key}&format=json", f"/api/GetCameras?key={key}&format=json"):
         try:
             d = get(base + path, 90)
             break
@@ -232,11 +234,13 @@ def ibi511(state):
     out = []
     for c in d if isinstance(d, list) else []:
         lat, lon = c.get("Latitude"), c.get("Longitude")
-        name = c.get("Name") or c.get("Location") or " ".join(x for x in (c.get("Roadway") or c.get("RoadwayName"), c.get("Direction") or c.get("DirectionOfTravel")) if x)
+        name = c.get("Name") or c.get("Location") or c.get("RoadwayName") and f"{c.get('RoadwayName')} {c.get('DirectionOfTravel') or ''}".strip() or " ".join(x for x in (c.get("Roadway") or c.get("RoadwayName"), c.get("Direction") or c.get("DirectionOfTravel")) if x)
         views = c.get("Views") or [c]                           # newer answer: one camera with several views; older: flat
         for v in views:
-            if str(v.get("Status", "Enabled")).lower() == "disabled":
+            if str(v.get("Status", "Enabled")).lower() == "disabled" or v.get("Disabled") is True or v.get("Blocked") is True:
                 continue
+            if v.get("Id") is None and v.get("ID") is not None:   # older answer spells it ID
+                v = {**v, "Id": v["ID"]}
             img = f"{base}/map/Cctv/{v.get('Id')}" if v.get("Id") is not None else v.get("Url", "")   # the snapshot picture
             desc = v.get("Description") if v.get("Description") not in (None, "", "N/A") else ""
             out.append(cam(lat, lon, f"{name} {('· ' + desc) if desc and len(views) > 1 else ''}".strip(), img, v.get("VideoUrl") or "", state))
