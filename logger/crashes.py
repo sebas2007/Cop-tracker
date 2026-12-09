@@ -88,14 +88,18 @@ SOURCES = [("Indianapolis", indy), ("NYC", nyc)]
 
 
 def build(rows):
+    """rows: (lat, lon, hour, weekend, citations, street, city, day, days_ago, span_months).
+    days_ago / span_months are relative to that city's newest record (city data is published with a delay)."""
     cells = {}
-    for lat, lon, hr, weekend, cites, street, city, day in rows:
+    for lat, lon, hr, weekend, cites, street, city, day, ago, span in rows:
         k = (round(lat / CELL), round(lon / CELL))
         c = cells.get(k)
         if not c:
-            c = cells[k] = {"lat": 0.0, "lon": 0.0, "n": 0, "w": 0.0, "wk": [0] * 24, "we": [0] * 24, "names": {}}
+            c = cells[k] = {"lat": 0.0, "lon": 0.0, "n": 0, "w": 0.0, "wk": [0] * 24, "we": [0] * 24, "names": {}, "n30": 0, "n7": 0, "span": span}
         (c["we"] if weekend else c["wk"])[hr] += 1
         c["n"] += 1
+        c["n30"] += ago < 30
+        c["n7"] += ago < 7
         c["lat"] += lat
         c["lon"] += lon
         c["w"] += 0.35 + min(cites, 3) * 0.15          # a crash where tickets were written counts a bit more
@@ -107,7 +111,9 @@ def build(rows):
         if c["n"] < 2:                                   # one-off crash: not a pattern
             continue
         street, city = (max(c["names"].items(), key=lambda kv: kv[1])[0].split("|", 1) if c["names"] else ("", ""))
-        out.append([round(c["lat"] / c["n"], 5), round(c["lon"] / c["n"], 5), street, city, c["wk"], c["we"], round(c["w"] / c["n"], 2)])
+        pm = c["n"] / max(1.0, c["span"])                      # average reports per month at this spot
+        out.append([round(c["lat"] / c["n"], 5), round(c["lon"] / c["n"], 5), street, city, c["wk"], c["we"], round(c["w"] / c["n"], 2),
+                    [round(pm, 2), c["n30"], c["n7"]]])
     out.sort(key=lambda c: -(sum(c[4]) + sum(c[5])))
     return out
 
@@ -119,7 +125,10 @@ def run():
     for name, fn in SOURCES:
         try:
             r = fn(since)
-            rows += r
+            days = [dt.date.fromisoformat(x[7]) for x in r if x[7]]
+            new, old = (max(days), min(days)) if days else (dt.date.today(), dt.date.today() - dt.timedelta(days=DAYS))
+            span = max(1.0, (new - old).days / 30.44)            # months of data this city actually has
+            rows += [(*x, (new - dt.date.fromisoformat(x[7])).days if x[7] else 999, span) for x in r]
             parts.append(f"{name} {len(r):,}")
         except Exception as e:                           # keep going with the other cities
             errors.append(f"{name}: {str(e)[:120] or e.__class__.__name__}")
@@ -131,7 +140,8 @@ def run():
     DATA.mkdir(exist_ok=True)
     cells = build(rows)
     save(HOT, {"updated": now, "total": len(rows), "since": since_ms, "cell": CELL, "source": "crashes",
-               "fields": ["lat", "lon", "street", "city", "weekday_by_hour", "weekend_by_hour", "avg_weight"], "cells": cells})
+               "fields": ["lat", "lon", "street", "city", "weekday_by_hour", "weekend_by_hour", "avg_weight", "per_month,last_30_days,last_7_days"],
+               "cells": cells})
     msg = f"crash data: {', '.join(parts)} · {len(cells):,} hotspots"
     return msg + (f" · failed: {'; '.join(errors)}" if errors else "")
 
