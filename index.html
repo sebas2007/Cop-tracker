@@ -861,7 +861,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v50";
+const APP_VERSION = "v51";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1325,9 +1325,11 @@ const hzName = h => HZSUB[h.sub] || HZ[h.type]?.name || "Hazard";
 const NYE = { ev: [], pol: [], t: 0, off: false };
 const liveHaz = () => [...(S.live?.hazards || []).filter(h => Date.now() - h.pub < 3 * 3600e3), ...(ttFresh() ? S.tt.hazards : []), ...(C.hazards !== false ? NYE.ev : [])];
 /* 511NY live incidents (crashes, disabled cars, closures, roadwork) for New York, Long Island first. Needs the "ny511" function. */
-async function loadNy511() {
-  const c = S.me || ref(); if (NYE.off || document.hidden || !(c[0] > 40.4 && c[0] < 45.1 && c[1] > -79.9 && c[1] < -71.7)) return;
-  if (Date.now() - NYE.t < 110000) return; NYE.t = Date.now();
+async function loadNy511(force) {
+  // driving: around you · browsing: wherever you're looking on the map (like the cameras)
+  const mc = map.getCenter(), c = S.drive && S.me ? S.me : [mc.lat, mc.lng];
+  if (NYE.off || document.hidden || !(c[0] > 40.4 && c[0] < 45.1 && c[1] > -79.9 && c[1] < -71.7)) return;
+  if (!force && Date.now() - NYE.t < 110000 && NYE.at && miles(NYE.at, c) < 20) return; NYE.t = Date.now(); NYE.at = c;
   try { const tok = await sbAuth(), d = .9;
     const r = await fetch(`${SB_URL}/functions/v1/ny511?bbox=${(c[1] - d * 1.3).toFixed(2)},${(c[0] - d).toFixed(2)},${(c[1] + d * 1.3).toFixed(2)},${(c[0] + d).toFixed(2)}`, { headers: { apikey: SB_KEY, Authorization: "Bearer " + tok } });
     if (r.status === 404) { NYE.off = true; return; }
@@ -1341,6 +1343,7 @@ async function loadNy511() {
   } catch {}
 }
 setInterval(loadNy511, 30000); setTimeout(loadNy511, 4000);
+map.on("moveend", () => { if (!S.drive) loadNy511(); });
 const hzMarkers = {};
 function drawHaz() {
   const keep = new Set();
