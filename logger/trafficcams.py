@@ -14,6 +14,9 @@ Sources (ported from the OSIRIS camera modules):
   511NY data hub (NY State incl. Long Island)            NY511_USER / NY511_PASS secrets
 """
 import base64
+import collections
+import concurrent.futures as cf
+import hashlib
 import json
 import math
 import os
@@ -181,6 +184,26 @@ def ny511():
     return out
 
 
+def drop_dead(cams, src_names=("Indiana DOT",)):
+    """Some states answer every broken camera with the same "stream not available" picture.
+    Download each picture once (daily) and drop cameras that fail or send a placeholder shared by 5+ cameras."""
+    check = [c for c in cams if c and c[3] and not c[4] and c[5] in src_names]
+    if not check:
+        return cams, 0
+
+    def h(c):
+        try:
+            b = get(c[3], 15, {"Accept": "image/*"}, raw=True)
+            return hashlib.md5(b).hexdigest() if len(b) > 500 else "tiny"
+        except Exception:
+            return "error"
+    with cf.ThreadPoolExecutor(12) as ex:
+        hashes = dict(zip(map(id, check), ex.map(h, check)))
+    common = {k for k, n in collections.Counter(hashes.values()).items() if n >= 5}
+    bad = {i for i, k in hashes.items() if k in ("error", "tiny") or k in common}
+    return [c for c in cams if id(c) not in bad], len(bad)
+
+
 SOURCES = [("OpenTrafficCamMap", otcm), ("NYC DOT", nyc), ("511NY", ny511), ("Oregon", oregon), ("Virginia", virginia),
            ("Massachusetts", massachusetts), ("Kentucky", kentucky), ("Minnesota", minnesota), ("Caltrans", caltrans), ("North Carolina", north_carolina)]
 
@@ -196,6 +219,12 @@ def build():
             errors.append(f"{name}: {str(e)[:90] or e.__class__.__name__}")
     if not cams:
         raise RuntimeError("no cameras: " + "; ".join(errors))
+    try:
+        cams, dead = drop_dead(cams)
+        if dead:
+            counts["removed (offline)"] = dead
+    except Exception as e:
+        errors.append(f"offline check: {e}")
     # the same camera listed by two sources (e.g. NYC DOT + 511NY): keep the one with live video, else the first
     seen, uniq = {}, []
     for c in sorted(cams, key=lambda c: not c[4]):
