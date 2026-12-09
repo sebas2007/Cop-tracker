@@ -300,6 +300,9 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .sr .hrt{width:36px;height:36px;margin:-6px -6px -6px 0;border:0;background:none;font-size:20px;line-height:1;color:var(--faint);flex:none;cursor:pointer;transition:transform .15s}
 .sr .hrt.on{color:#f43f5e}.sr .hrt:active{transform:scale(1.3)}
 .pickbar{margin:4px 2px 6px;padding:10px 12px;border-radius:12px;background:rgba(61,123,255,.14);color:#cfe0ff;font-size:13px;font-weight:600}
+.updbar{position:fixed;z-index:900;left:50%;transform:translateX(-50%);top:calc(var(--st,0px) + 74px);padding:10px 16px;border-radius:999px;border:0;font:inherit;font-size:14px;
+  color:#fff;background:linear-gradient(135deg,#3d7bff,#8b5cf6);box-shadow:0 8px 24px rgba(0,0,0,.45);white-space:nowrap;animation:tin .4s var(--ease);cursor:pointer}
+.drive .updbar{display:none}
 .shint{padding:30px 10px;text-align:center;color:var(--dim);font-size:14px}
 
 /* plan sheet */
@@ -759,7 +762,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
-const APP_VERSION = "v38";
+const APP_VERSION = "v40";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -942,7 +945,8 @@ async function loadLive() {
 }
 /* how fresh is the logger's data? connected = updated in the last 12 min (it updates every 3, every 6 overnight) */
 const liveAge = () => S.live?.updated ? (Date.now() - S.live.updated) / 6e4 : Infinity;
-const liveOn = () => !S.demo && liveAge() <= 12;
+const liveEvery = () => S.live?.every || 5;                    // minutes between updates (5 = laptop logger, 360 = GitHub every 6 h)
+const liveOn = () => !S.demo && liveAge() <= Math.max(12, liveEvery() * 2.2);   // GitHub's schedule can run a bit late
 /* Predict data = hotspot cells: {lat, lon, street, city, wk[24], we[24], aw}. The logger precomputes them
    (hotspots.json, small); if that file isn't there yet we build them from the raw history here. */
 function cellsFromHist(rows) {
@@ -1341,8 +1345,9 @@ function render() {
   const live = livePolice(), me = S.me;
   const el = $("#live");
   if (S.demo) { el.className = "live warn"; $("#liveT").textContent = "Demo data"; }
-  else if (S.live && liveOn()) { el.className = "live" + (liveAge() > 7 ? " warn" : ""); $("#liveT").textContent = `Connected · ${ago(S.live.updated)}`; }
-  else { el.className = "live bad"; $("#liveT").textContent = S.live ? `Disconnected · ${ago(S.live.updated)}` : "Disconnected"; }
+  else if (S.live && liveOn()) { const slow = liveEvery() >= 60;
+    el.className = "live" + (!slow && liveAge() > 7 ? " warn" : ""); $("#liveT").textContent = slow ? `Updated ${ago(S.live.updated)} ago` : `Connected · ${ago(S.live.updated)}`; }
+  else { el.className = "live bad"; $("#liveT").textContent = S.live ? (liveEvery() >= 60 ? `Data late · ${ago(S.live.updated)}` : `Disconnected · ${ago(S.live.updated)}`) : "Disconnected"; }
   // meter: near you if we know where you are, otherwise what's on screen
   const near = me ? live.filter(p => miles(me, [p.lat, p.lon]) <= 5) : live.filter(p => map.getBounds().contains([p.lon, p.lat]));
   const n = near.length;
@@ -1960,7 +1965,7 @@ function renderSettings() {
   </div>
   <div class="btnrow"><button class="btn pri" id="testA">Test alert</button><button class="btn" id="scanC">Find cameras here</button>
     <button class="btn" id="refresh">Refresh data</button><button class="btn" id="reset">Reset settings</button></div>
-  <div class="foot"><b>Live data:</b> ${S.demo ? "demo (data server not running yet)" : liveOn() ? "connected · updated " + ago(S.live.updated) + " ago" : S.live ? "disconnected (data server computer off or asleep) · last update " + ago(S.live.updated) + " ago" : "disconnected"}<br>
+  <div class="foot"><b>Live data:</b> ${S.demo ? "demo (data server not running yet)" : liveOn() ? (liveEvery() >= 60 ? "hotspots refresh automatically every " + Math.round(liveEvery() / 60) + " h on GitHub · last " : "connected · updated ") + ago(S.live.updated) + " ago" : S.live ? (liveEvery() >= 60 ? "the automatic update is late (check GitHub → Actions) · last " : "disconnected (data server computer off or asleep) · last update ") + ago(S.live.updated) + " ago" : "disconnected"}<br>
     <b>Hotspots:</b> ${(S.histTotal || 0).toLocaleString()} ${S.histSrc === "crashes" ? "official crash reports (Indianapolis + NYC open data; police respond to every one)" : "police sightings"}, plus your groups' cop reports${S.histSince ? " over " + Math.max(1, Math.round((Date.now() - S.histSince) / 864e5)) + " days" : ""}<br>
     <b>Cameras:</b> OpenStreetMap community data. It can be incomplete, so don't rely on it alone.<br>
     Cop reports come from people in your groups and can be wrong or out of date.<br><b>App version:</b> ${APP_VERSION}</div>`;
@@ -3345,6 +3350,21 @@ if (new URLSearchParams(location.search).get("drive") === "1") {
   let tries = 0; const wait = () => (map.isStyleLoaded() || ++tries > 8) ? setTimeout(go, 400) : setTimeout(wait, 250); wait();
 }
 loadCamPack().finally(() => loadCams().catch(() => {}));        // LI/NYC pack from the logger, then the area around your last spot; the rest loads as you move the map
+/* ---------- new version on GitHub? show a banner instead of making people force-close the app ---------- */
+let updShown = false;
+async function checkUpdate() {
+  if (updShown || document.hidden || !location.hostname.endsWith("github.io")) return;
+  try {
+    const t = await (await fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" })).text();
+    const v = (t.match(/APP_VERSION = "v(\d+)"/) || [])[1];
+    if (v && +v > +APP_VERSION.slice(1)) { updShown = true;
+      const b = document.createElement("button"); b.className = "updbar"; b.innerHTML = `✨ LI Heat v${v} is ready · <b>Tap to update</b>`;
+      b.onclick = () => location.replace(location.pathname + "?v=" + v + location.hash);   // a new address skips the old cached copy
+      document.body.appendChild(b); }
+  } catch {}
+}
+setTimeout(checkUpdate, 6000); setInterval(checkUpdate, 15 * 6e4);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(checkUpdate, 1500); });
 /* battery: skip background refreshes while the app is in the background; catch up the moment it's opened again */
 const whenSeen = fn => () => { if (!document.hidden) fn(); };
 setInterval(whenSeen(loadLive), 6e4); setInterval(whenSeen(loadHist), 6e5); setInterval(whenSeen(render), 3e4);
