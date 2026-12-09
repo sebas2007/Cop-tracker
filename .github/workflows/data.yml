@@ -41,6 +41,16 @@ jobs:
           FORCE_CAMS: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
           NY511_USER: ${{ secrets.NY511_USER }}        # optional: 511NY data hub login (adds NY State / Long Island cameras)
           NY511_PASS: ${{ secrets.NY511_PASS }}
+          # optional free state keys (a missing one just skips that state):
+          NY511_KEY: ${{ secrets.NY511_KEY }}          # 511ny.org developer key (adds NY live video links)
+          GA511_KEY: ${{ secrets.GA511_KEY }}          # 511ga.org (Atlanta / Georgia)
+          WI511_KEY: ${{ secrets.WI511_KEY }}          # 511wi.gov
+          UT511_KEY: ${{ secrets.UT511_KEY }}          # udottraffic.utah.gov
+          LA511_KEY: ${{ secrets.LA511_KEY }}          # 511la.org
+          ID511_KEY: ${{ secrets.ID511_KEY }}          # 511.idaho.gov
+          AK511_KEY: ${{ secrets.AK511_KEY }}          # 511.alaska.gov
+          OHGO_KEY: ${{ secrets.OHGO_KEY }}            # publicapi.ohgo.com (Ohio)
+          WSDOT_KEY: ${{ secrets.WSDOT_KEY }}          # wsdot.wa.gov/traffic/api (Washington)
         run: python logger/actions_job.py
 
       - name: Publish to the data branch
