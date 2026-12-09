@@ -2,7 +2,7 @@ name: Update data
 
 # Runs on GitHub's servers (free), so no computer has to stay on.
 # Every 6 hours: rebuild crash hotspots (Indianapolis + NYC open data).
-# Once a day:    rebuild the Long Island + NYC camera list.
+# Once a day:    rebuild the speed-camera list and the traffic camera feeds (whole US where public).
 # Publishes to the `data` branch, which the app reads.
 on:
   schedule:
@@ -39,6 +39,8 @@ jobs:
         env:
           PUB: pub
           FORCE_CAMS: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+          NY511_USER: ${{ secrets.NY511_USER }}        # optional: 511NY data hub login (adds NY State / Long Island cameras)
+          NY511_PASS: ${{ secrets.NY511_PASS }}
         run: python logger/actions_job.py
 
       - name: Publish to the data branch
