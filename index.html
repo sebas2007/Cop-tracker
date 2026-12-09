@@ -452,6 +452,8 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 .wxal b{color:var(--c,#f59e0b)}.navon .wxal,.drives .wxal,.planning .wxal{display:none}
 .hlab{font:700 10.5px system-ui;color:#fff;background:rgba(10,12,18,.85);border:1px solid rgba(251,191,36,.6);padding:1px 6px;border-radius:7px;white-space:nowrap;pointer-events:none}
 .hlab.pol{border-color:#ef4444;background:rgba(30,58,138,.9)}
+.ttbtn{flex:none;height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--blue);color:#fff;font:700 14px inherit;white-space:nowrap}
+.ttbtn.ok{background:rgba(34,197,94,.2);color:#4ade80}.ttbtn.bad{background:rgba(255,59,69,.18);color:#ff6b74}
 .drvs{position:fixed;z-index:870;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);bottom:calc(8px + var(--sb));border-radius:26px;display:flex;flex-direction:column;
   transform:translateY(110%);transition:transform .45s var(--ease),top .45s var(--ease);overflow:hidden;background:rgba(16,18,26,.97)!important}
 .drives .sheet{visibility:hidden}
@@ -861,7 +863,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v52";
+const APP_VERSION = "v53";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1335,7 +1337,8 @@ async function loadNy511(force) {
     if (r.status === 404) { NYE.off = true; return; }
     const j = await r.json(); if (!Array.isArray(j.ev)) return;
     // police reports from the 511NY / Waze feed (if it carries any) go on the map as police, not hazards
-    NYE.pol = j.ev.filter(e => e.type === "POLICE" && Date.now() - e.pub < Math.max(30, C.maxAge || 60) * 6e4).map(e => ({ id: e.id, lat: e.lat, lon: e.lon, street: e.road, city: e.desc.slice(0, 60),
+    // operator events stay listed only while active (keep up to 12 h); Waze driver reports age out like other reports
+    NYE.pol = j.ev.filter(e => e.type === "POLICE" && Date.now() - e.pub < (/waze/i.test(e.src) ? Math.max(60, C.maxAge || 60) * 6e4 : 12 * 3600e3)).map(e => ({ id: e.id, lat: e.lat, lon: e.lon, street: e.road, city: e.desc.slice(0, 60),
       sub: "POLICE_VISIBLE", pub: Math.min(e.pub, Date.now()), thumbs: 0, src: e.src }));
     NYE.ev = j.ev.filter(e => e.type !== "POLICE" && (!e.planned || /clos/i.test(e.desc))).map(e => ({ id: e.id, lat: e.lat, lon: e.lon, type: e.type, sub: e.sub, street: e.road + (e.dir ? " " + e.dir : ""),
       city: e.desc.replace(/^[^:]*:\s*/, "").slice(0, 90), pub: Math.min(e.pub, Date.now()), thumbs: 0, src: e.src || "511NY" }));
@@ -2286,7 +2289,8 @@ function renderSettings() {
     ${TOG("noHwy", "🛣️", "rgba(255,255,255,.08)", "Avoid highways", "")}
     ${TOG("noToll", "💵", "rgba(255,255,255,.08)", "Avoid tolls", "")}
     <div class="set col"><div class="top2"><div class="ic" style="background:rgba(52,211,153,.16)">🚦</div><div class="lb"><b>TomTom live traffic</b><span>Free key from developer.tomtom.com: live traffic colors on the map + traffic-aware route times. Route checks used ${N.tt.d === new Date().toDateString() ? N.tt.n : 0}/${C.ttCap} times today (about 5–10 per trip).</span></div></div>
-      <div class="sbox" style="height:44px"><input id="ttKey" type="password" placeholder="Paste TomTom API key" value="${esc(C.ttKey)}" autocomplete="off"></div></div>
+      <div style="display:flex;gap:8px;align-items:center"><div class="sbox" style="height:44px;flex:1"><input id="ttKey" type="password" placeholder="Paste TomTom API key" value="${esc(C.ttKey)}" autocomplete="off"></div>
+      <button class="ttbtn${C.ttKey && C.ttOK ? " ok" : ""}" id="ttConnect">${C.ttKey && C.ttOK ? "✓ Connected" : "Connect"}</button></div></div>
   </div>
   <div class="h3"><span>Your car</span></div>
   <div class="group"><div class="set col">
@@ -2353,7 +2357,22 @@ $("#settingsBody").addEventListener("click", async e => {
     renderSettings();
   }
 });
-$("#settingsBody").addEventListener("change", e => { if (e.target.id === "ttKey") { C.ttKey = e.target.value.trim(); saveC(); ttLayer(); toast("info", C.ttKey ? "TomTom key saved" : "TomTom key removed", C.ttKey ? "Live traffic is on for route planning." : "Using free traffic data only.", 3000); } });
+/* TomTom: check the key for real (one tiny traffic tile) and show Connected / didn't work */
+function ttTest(key) { return new Promise(res => { const im = new Image(), t = setTimeout(() => res(false), 9000);
+  im.onload = () => { clearTimeout(t); res(true); }; im.onerror = () => { clearTimeout(t); res(false); };
+  im.src = `https://api.tomtom.com/traffic/map/4/tile/flow/relative0-dark/10/301/384.png?key=${encodeURIComponent(key)}&t=${Date.now()}`; }); }
+$("#settingsBody").addEventListener("click", async e => {
+  const b = e.target.closest("#ttConnect"); if (!b) return;
+  const key = ($("#ttKey").value || "").trim();
+  if (!key) { b.className = "ttbtn bad"; b.textContent = "Paste a key"; return; }
+  b.className = "ttbtn"; b.textContent = "Checking…"; b.disabled = true;
+  const ok = await ttTest(key); b.disabled = false;
+  if (ok) { C.ttKey = key; C.ttOK = true; saveC(); ttLayer(); S.tt.t = 0; ttIncidents?.(true); b.className = "ttbtn ok"; b.textContent = "✓ Connected";
+    toast("info", "TomTom connected", "Live traffic colors and traffic-aware route times are on.", 3000); }
+  else { C.ttOK = false; saveC(); b.className = "ttbtn bad"; b.textContent = "✕ Didn't work"; toast("warn", "TomTom key didn't work", "Check you copied the whole key (it's case-sensitive), or try again in a minute.", 5000); }
+});
+$("#settingsBody").addEventListener("input", e => { if (e.target.id === "ttKey") { const b = $("#ttConnect"); if (b) { b.className = "ttbtn"; b.textContent = "Connect"; } } });
+$("#settingsBody").addEventListener("change", e => { if (e.target.id === "ttKey") { C.ttOK = false; C.ttKey = e.target.value.trim(); saveC(); ttLayer(); toast("info", C.ttKey ? "TomTom key saved" : "TomTom key removed", C.ttKey ? "Live traffic is on for route planning." : "Using free traffic data only.", 3000); } });
 $("#settingsBody").addEventListener("input", e => {
   if (e.target.id !== "rad") return; C.radius = +e.target.value; saveC();
   e.target.style.setProperty("--p", ((C.radius - .5) / 4.5 * 100) + "%"); $("#radV").textContent = C.radius + " mi";
