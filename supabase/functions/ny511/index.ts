@@ -22,7 +22,8 @@ function kind(t: string): [string, string] {
   if (/\bpolice\b|law enforcement|speed trap/.test(t)) return ["POLICE", ""];
   if (/crash|accident|collision|overturn|rollover/.test(t)) return ["ACCIDENT", /major|serious|multi|fatal/.test(t) ? "ACCIDENT_MAJOR" : "ACCIDENT_MINOR"];
   if (/road_closed|road closed|closed in both|all lanes (closed|blocked)|closure/.test(t)) return ["ROAD_CLOSED", ""];
-  if (/disabled|stalled|stopped vehicle|car_stopped|tow/.test(t)) return ["HAZARD", "HAZARD_ON_SHOULDER_CAR_STOPPED"];
+  if (/construction|roadwork|road work|maintenance|paving|work zone|bridge work/.test(t) && !/disabled|stalled|crash/.test(t)) return ["HAZARD", "HAZARD_ON_ROAD_CONSTRUCTION"];
+  if (/disabled|stalled|stopped vehicle|car_stopped|\btow(ing|ed)?\b|tow truck/.test(t)) return ["HAZARD", "HAZARD_ON_SHOULDER_CAR_STOPPED"];
   if (/debris|object|animal|pothole/.test(t)) return ["HAZARD", "HAZARD_ON_ROAD_OBJECT"];
   if (/flood/.test(t)) return ["HAZARD", "HAZARD_WEATHER_FLOOD"];
   if (/construction|roadwork|road work|maintenance|paving|work zone|bridge work/.test(t)) return ["HAZARD", "HAZARD_ON_ROAD_CONSTRUCTION"];
@@ -51,7 +52,10 @@ export function parseFeu(x: string): Ev[] {
     const descs = [...tags(b, "description"), ...tags(b, "headline"), ...tags(b, "additional-text")];
     const text = [...descs, ...tags(b, "event-type"), ...tags(b, "event-category"), ...tags(b, "phrase"), ...tags(b, "incident"), ...tags(b, "roadwork"), ...tags(b, "closures")].join(" · ");
     const road = tag(b, "link-name") || tag(b, "link-designator") || tag(b, "route-designator") || tag(b, "roadway-name");
-    const [type, sub] = kind(text); const id = tag(b, "event-id") || `${lat.toFixed(4)},${lon.toFixed(4)}`;
+    if (/no active reporting|no reported (events|incidents)|^\s*$/i.test(descs[0] || text)) continue;     // status rows for road segments, not incidents
+    // police only if the headline says so ("roadwork" that mentions police in its fine print stays roadwork)
+    let [type, sub] = kind(text); if (type === "POLICE" && !/\bpolice\b|law enforcement/i.test([descs[0] || "", ...tags(b, "event-type")].join(" "))) [type, sub] = kind(text.replace(/\bpolice\b|law enforcement/gi, ""));
+    const id = tag(b, "event-id") || `${lat.toFixed(4)},${lon.toFixed(4)}`;
     out.push({ id: "feu" + id, type, sub, lat, lon, road, dir: tag(b, "link-direction") || tag(b, "direction"), desc: (descs[0] || text).slice(0, 220),
       lanes: tag(b, "lanes-affected") || tag(b, "lane-status"), sev: tag(b, "severity") || tag(b, "event-severity"), planned: PLANNED.test(text) && !/crash|accident|disabled/i.test(text),
       pub: when(tag(b, "date"), tag(b, "time"), tag(b, "utc-offset")) ?? Date.now(), src: "511NY" });
