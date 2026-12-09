@@ -936,7 +936,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v63";
+const APP_VERSION = "v64";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -4447,11 +4447,8 @@ async function followPoll() {
 }
 function feedFollow(f, force) {
   FOL.f = f; const now = performance.now(), p = { lat: f.lat, lon: f.lon, h: f.heading || 0 };
-  if (!FOL.cur && f.src === "ot") { FOL.cur = { ...p }; FOL.from = { ...p }; FOL.to = { ...p }; FOL.t0 = now; FOL.camB = p.h; FOL.carH = p.h; FOL.camZ = 16; FOL.lastAt = now; FOL.upd = f.updated_at;
-    FOL.otIv = 0; FOL.otRx = 0; FOL.otLast = null;
-    const T = f.nav?.trail, pv = T?.length > 1 ? T[T.length - 2] : null;           // replay from their previous spot, so the car is moving from the start
-    if (pv && meters(pv, [p.lat, p.lon]) > 20 && meters(pv, [p.lat, p.lon]) < 2500) { FOL.cur = { lat: pv[0], lon: pv[1], h: bearing(pv, [p.lat, p.lon]) }; FOL.otLast = pv; }
-    otSeg(f, now); }
+  if (!FOL.cur && f.src === "ot") { FOL.cur = null; FOL.otLast = null; otSeg(f, now); FOL.cur = { ...p }; FOL.from = { ...p }; FOL.to = { ...p }; FOL.t0 = now;
+    FOL.camB = p.h; FOL.carH = p.h; FOL.camZ = 16; FOL.lastAt = now; FOL.upd = f.updated_at; }
   else if (!FOL.cur) { FOL.cur = { ...p }; FOL.from = { ...p }; FOL.t0 = now;
     const go = (f.speed || 0) * 4.5;                       // first fix: start rolling right away along their heading
     FOL.to = { lat: p.lat + Math.cos(rad(p.h)) * go / 110540, lon: p.lon + Math.sin(rad(p.h)) * go / mLon(p.lat), h: p.h }; FOL.dur = 4500; FOL.camB = p.h; FOL.carH = p.h; FOL.camZ = 16; FOL.lastAt = now; FOL.iv = 4600; FOL.real = false; FOL.upd = f.updated_at; }
@@ -4547,7 +4544,7 @@ function folTrail(c) {
   let n = T.length;
   for (let i = T.length - 1; i >= Math.max(0, T.length - 8); i--) {            // drop the newest points that are under or ahead of the car
     const q = T[i], d = meters(q, car), dn = (q[0] - car[0]) * 111320, de = (q[1] - car[1]) * 111320 * Math.cos(car[0] * Math.PI / 180);
-    if (d < 20 || (d < (FOL.f?.src === "ot" ? 1600 : 220) && dn * hv[0] + de * hv[1] > 0)) n = i; else break; }     // OwnTracks: the car is replaying ~1 update behind
+    if (d < 20 || (d < 220 && dn * hv[0] + de * hv[1] > 0)) n = i; else break; }
   const keep = T.slice(0, n), feats = trailLines(keep), last = keep[keep.length - 1];      // road-following for old gaps only; the car joins straight on
   if (last && meters(last, car) < 2500) { const f = feats[feats.length - 1], lc = f?.geometry.coordinates.at(-1);
     if (f && lc && lc[1] === last[0] && lc[0] === last[1]) f.geometry.coordinates.push([car[1], car[0]]);
@@ -4556,27 +4553,25 @@ function folTrail(c) {
     f.geometry.coordinates = sm.map(q => [q[1], q[0]]); }
   return feats;
 }
-/* OwnTracks sends a spot every ~200 m / 60 s (1 km on highways). Instead of guessing ahead (fast-slow-fast), replay their real path
-   one update behind: from where the car is now, along the road, to their newest spot, at a steady speed timed to arrive about when
-   the next update should come in. */
-function otSeg(f, now) {
-  const fix = [f.lat, f.lon], cur = FOL.cur ? [FOL.cur.lat, FOL.cur.lon] : fix, prev = FOL.otLast || cur, v = f.speed || 0;
-  const rx = Date.now();
-  const expect = Math.min(60000, Math.max(10000, (f.ot_mode === "hwy" ? 1000 : 200) / Math.max(v, 2) * 1000));   // when the next spot should come
-  if (FOL.otRx) { const gap = Math.min(150000, Math.max(8000, rx - FOL.otRx)); FOL.otIv = FOL.otIv ? FOL.otIv * .5 + gap * .5 : gap; }
-  FOL.otRx = rx; FOL.otLast = fix;
-  const iv = FOL.otIv ? FOL.otIv * .6 + expect * .4 : expect;
-  const pts = meters(cur, fix) < 3 ? [cur, cur] : [cur, fix], cum = cumDist(pts);
-  FOL.seg = { pts, cum, L: cum[cum.length - 1], t0: now, dur: meters(cur, fix) < 3 ? 0 : iv * 1.08, key: prev.join() + "|" + fix.join(), from: prev, to: fix, road: false };
-  if (meters(prev, fix) > 120) gapPath(prev, fix);              // ask for the road between their two spots (follows curves instead of cutting corners)
+/* OwnTracks sends a spot every ~200 m / 60 s (1 km on highways). Show them where they really are: each update becomes the new anchor,
+   the car keeps rolling from it at their speed (along their route if they have one) for up to 25 s, then eases to a stop by 35 s.
+   The gap between where the car was drawn and the new spot fades out over 2 s, so there's no jump and only a small speed change. */
+function otPos(o, t) {
+  const tt = Math.max(0, t), d = o.v <= 1.5 ? 0 : tt <= 25 ? o.v * tt : o.v * (25 + Math.min(tt - 25, 10) - Math.min(tt - 25, 10) ** 2 / 20);
+  if (d > 0 && o.R) { const q = walkRoute(o.R, o.a[0], o.a[1], d); if (q) return q; }
+  const hr = rad(o.h); return { lat: o.a[0] + Math.cos(hr) * d / 110540, lon: o.a[1] + Math.sin(hr) * d / mLon(o.a[0]), h: o.h };
 }
-function otRoad(g, now) {                                     // the road path arrived: switch to it, keeping the time left
-  if (g.road || !g.dur || !GAPS.get(g.key)) return;
-  const k = Math.min(1, (now - g.t0) / g.dur); if (k > .5) { g.road = true; return; }
-  const R = GAPS.get(g.key), here = routeAt(g.pts, g.cum, k * g.L);
-  let bi = 0, bd = 1e9; for (let i = 0; i < R.length; i++) { const d = meters(here, R[i]); if (d < bd) { bd = d; bi = i; } }
-  const pts = [here, ...R.slice(bi + 1), g.to], cum = cumDist(pts), left = g.dur - (now - g.t0);
-  Object.assign(g, { pts, cum, L: cum[cum.length - 1], t0: now, dur: left, road: true });
+function otSeg(f, now) {
+  const fix = [f.lat, f.lon], rx = Date.now(), last = FOL.otLast;
+  let v = f.speed || 0, h = f.heading || 0;
+  if (last && rx - last.rx > 4000 && rx - last.rx < 150000) {                 // measured from their last two spots: steadier than the phone's own number
+    const d = meters(last.p, fix), vm = d / ((rx - last.rx) / 1000);
+    if (d > 25) { h = bearing(last.p, fix); if (vm < 70) v = v > 1 ? v * .5 + vm * .5 : vm; } }
+  FOL.otLast = { p: fix, rx };
+  const o = { a: fix, t0: now, v, h, R: f.nav?.route?.length > 1 ? f.nav.route : null, off: [0, 0], h0: FOL.cur?.h ?? h };
+  if (FOL.cur) { const P = otPos(o, 0), gap = meters([FOL.cur.lat, FOL.cur.lon], [P.lat, P.lon]);
+    if (gap < 400) o.off = [FOL.cur.lat - P.lat, FOL.cur.lon - P.lon]; }      // glide from where the car is; a huge jump just moves
+  FOL.ot = o;
 }
 function folClock() { $("#fDrv").textContent = FOL.since ? fmtDur((Date.now() - FOL.since) / 1000) : "–"; }
 setInterval(() => { if (FOL.id) folClock(); }, 15000);
@@ -4584,15 +4579,13 @@ function folFrame() {
   FOL.raf = null; if (!FOL.id) return;
   if (performance.now() - (FOL.fT || 0) < (map.isMoving() ? 0 : 30)) { FOL.raf = requestAnimationFrame(folFrame); return; } FOL.fT = performance.now();
   const now = performance.now(), dt = Math.min(100, FOL.lastT ? now - FOL.lastT : 16); FOL.lastT = now;
-  if (FOL.f?.src === "ot") {                                   // OwnTracks: steady replay of their real path, about one update behind
-    const g = FOL.seg;
-    if (g) { otRoad(g, now); const k = g.dur ? Math.min(1, (now - g.t0) / g.dur) : 1, a = k * g.L, q = routeAt(g.pts, g.cum, a), q2 = routeAt(g.pts, g.cum, Math.min(g.L, a + 10));
-      FOL.cur = { lat: q[0], lon: q[1], h: g.L > 5 && a < g.L - 1 ? bearing(q, q2) : (FOL.cur?.h ?? 0) }; }
-    const waiting = !g || now - g.t0 > g.dur + 4000;          // reached their last known spot and no newer one yet
-    folM.getElement().style.opacity = waiting && (FOL.f.speed || 0) > 1.5 ? .62 : 1;
-    if (now - (FOL.estT || 0) > 1000) { FOL.estT = now; const lag = Math.round((FOL.otIv || 45000) / 1000), a = Math.round((Date.now() - rxTime(FOL.f)) / 1000);
-      $("#fDest").textContent = (FOL.f.nav?.dest ? "Heading to " + FOL.f.nav.dest + " · " : "") +
-        (waiting && (FOL.f.speed || 0) > 1.5 ? `Waiting for their next update · last ${a < 60 ? a + "s" : Math.round(a / 60) + " min"} ago` : `Via OwnTracks · shown about ${lag < 60 ? lag + " s" : Math.round(lag / 60) + " min"} behind`); }
+  if (FOL.f?.src === "ot" && FOL.ot) {                         // OwnTracks: stay on their latest spot, roll on at their speed, glide into each update
+    const o = FOL.ot, t = (now - o.t0) / 1000, P = otPos(o, t), k = smoothStep(Math.min(1, (now - o.t0) / 2000)), w = 1 - k;
+    FOL.cur = { lat: P.lat + o.off[0] * w, lon: P.lon + o.off[1] * w, h: angLerp(o.h0, P.h, k) };
+    const late = t > 35 && o.v > 1.5;                           // no update for a while: it's a guess now
+    folM.getElement().style.opacity = late ? .62 : 1;
+    if (now - (FOL.estT || 0) > 1000) { FOL.estT = now; const a = Math.round(t);
+      $("#fDest").textContent = (FOL.f.nav?.dest ? "Heading to " + FOL.f.nav.dest + " · " : "") + (t > 10 && o.v > 1.5 ? `Estimated · updated ${a < 60 ? a + "s" : Math.round(a / 60) + " min"} ago` : "Live via OwnTracks"); }
   } else {
   folM.getElement().style.opacity = 1;
   const k = Math.min(2, (now - FOL.t0) / FOL.dur), A = FOL.from, B = FOL.to;   // past 1 = keep rolling at the same speed until their next update
