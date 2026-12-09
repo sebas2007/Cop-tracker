@@ -703,7 +703,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
-const APP_VERSION = "v33";
+const APP_VERSION = "v34";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -744,7 +744,7 @@ const map = new maplibregl.Map({ container: "map", style: C.theme === "sat" ? sa
   maxPitch: 72, minZoom: 4, maxZoom: 19.5, dragRotate: false, pitchWithRotate: false, touchPitch: false,
   transformRequest: url => ({ url: url.includes("cartocdn.com") && !url.includes("key=") ? url + (url.includes("?") ? "&" : "?") + "key=" + CARTO_KEY : url }) });
 map.touchZoomRotate.disableRotation();
-map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: "Reports: Waze" }), "bottom-left");
+map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: "Hotspots: Indianapolis & NYC open crash data" }), "bottom-left");
 const DM = map;
 let styleFell = false, styleOK = false;
 map.on("error", () => { if (!styleFell && !styleOK && C.theme !== "sat") { styleFell = true; map.setStyle(rasterStyle(), { diff: false }); } });
@@ -891,7 +891,7 @@ function cellsFromHist(rows) {
 async function loadHist() {
   if (!S.demo) {
     try { const h = await getJSON(GH + "hotspots.json");
-      S.cells = h.cells.map(c => ({ lat: c[0], lon: c[1], street: c[2], city: c[3], wk: c[4], we: c[5], aw: c[6] })); S.histTotal = h.total; S.histSince = h.since; }
+      S.cells = h.cells.map(c => ({ lat: c[0], lon: c[1], street: c[2], city: c[3], wk: c[4], we: c[5], aw: c[6] })); S.histTotal = h.total; S.histSince = h.since; S.histSrc = h.source || ""; }
     catch { try { const rows = parseHist(await getJSON(GH + "history.json")); S.cells = cellsFromHist(rows); S.histTotal = rows.length; S.histSince = rows[0]?.first; }
       catch { if (!S.cells?.length) demo(); } }
   }
@@ -1192,7 +1192,7 @@ function render() {
   if (S.pane === "live" || !open) $("#liveList").innerHTML = byDist.map(p => { const d = me ? miles(me, [p.lat, p.lon]) : null;
     return `<div class="row" data-id="${esc(p.id)}"><div class="badge pb${isHid(p) ? " hid" : ""}">${SHIELD}</div>
       <div class="mid"><div class="a">${where(p)}</div><div class="b">${town(p) ? town(p) + " · " : ""}${isHid(p) ? "Hidden" : "Visible"}${p.reports > 1 ? " · " + p.reports + " reports" : ""}${p.thumbs ? " · " + p.thumbs + " 👍" : ""} · <span style="color:${conf(p) > .66 ? "#ff8a90" : conf(p) > .33 ? "var(--warn)" : "var(--faint)"}">${confWord(p)}</span></div></div>
-      <div class="end num">${d != null ? d.toFixed(1) + " mi<small>" + ago(p.pub) + " ago</small>" : ago(p.pub) + "<small>ago</small>"}</div></div>`; }).join("") || `<div class="empty"><b>Nothing reported</b>Waze users haven't flagged any police.</div>`;
+      <div class="end num">${d != null ? d.toFixed(1) + " mi<small>" + ago(p.pub) + " ago</small>" : ago(p.pub) + "<small>ago</small>"}</div></div>`; }).join("") || `<div class="empty"><b>Nothing reported</b>No one in your groups has reported police nearby. See one? Tap REPORT.</div>`;
   if (S.pane === "live" || !open) {
     const hz = liveHaz().filter(h => C.hazards).map(h => ({ h, d: me ? miles(me, [h.lat, h.lon]) : null }))
       .sort((a, b) => me ? a.d - b.d : b.h.pub - a.h.pub).filter(x => x.d == null || x.d < 15).slice(0, 6);
@@ -1204,7 +1204,7 @@ function render() {
   if (S.pane === "predict") {
     drawClock();
     const sp = spots(), top = sp[0]?.w || 1;
-    $("#logN").textContent = S.histTotal ? S.histTotal.toLocaleString() + " logged" + (S.histSince ? " · " + Math.max(1, Math.round((Date.now() - S.histSince) / 864e5)) + " days" : "") : "";
+    $("#logN").textContent = S.histTotal ? S.histTotal.toLocaleString() + (S.histSrc === "crashes" ? " crash reports" : " logged") + (S.histSince ? " · " + Math.max(1, Math.round((Date.now() - S.histSince) / 864e5)) + " days" : "") : "";
     $("#spotList").innerHTML = sp.map((s, i) => `<div class="row" data-ll="${s.lat},${s.lon}"><div class="badge rank g">${i + 1}</div>
       <div class="mid"><div class="a">${esc(s.street)}</div><div class="b">${esc(s.city || "")}${s.city ? " · " : ""}${s.n} report${s.n > 1 ? "s" : ""}${me ? " · " + miles(me, [s.lat, s.lon]).toFixed(1) + " mi away" : ""}</div><div class="bar"><i style="width:${Math.round(s.w / top * 100)}%"></i></div></div></div>`).join("")
       || `<div class="empty"><b>Still learning</b>Not enough repeat sightings yet. Try a lower filter, or give the logger a few weeks.</div>`;
@@ -1670,7 +1670,7 @@ function renderSettings() {
   <div class="h3"><span>Map</span></div>
   <div class="group">
     <div class="set col"><div class="top2"><div class="ic" style="background:rgba(61,123,255,.18)">🗺️</div><div class="lb"><b>Map style</b><span>Dark is easiest to read at night</span></div></div>${CHIPS("theme", [["dark", "Dark"], ["sat", "Satellite"]])}</div>
-    ${TOG("cops", "🚨", "rgba(255,59,69,.18)", "Police reports", "Live Waze reports on the map")}
+    ${TOG("cops", "🚨", "rgba(255,59,69,.18)", "Police reports", "Your groups' cop reports on the map")}
     ${TOG("cams", "📷", "rgba(251,191,36,.18)", "Speed & red light cameras", `${S.cams.length.toLocaleString()} loaded · some states (like Indiana) barely allow them`)}
     ${TOG("alpr", "🟣", "rgba(167,139,250,.18)", "License plate readers", `${S.alpr.length.toLocaleString()} loaded · Flock & other plate cameras (no tickets)`)}
     ${TOG("hazards", "💥", "rgba(255,107,61,.18)", "Accidents & hazards", "Crashes, objects on the road, closures")}
@@ -1707,10 +1707,10 @@ function renderSettings() {
   </div>
   <div class="btnrow"><button class="btn pri" id="testA">Test alert</button><button class="btn" id="scanC">Find cameras here</button>
     <button class="btn" id="refresh">Refresh data</button><button class="btn" id="reset">Reset settings</button></div>
-  <div class="foot"><b>Live data:</b> ${S.demo ? "demo (logger not running yet)" : liveOn() ? "connected · updated " + ago(S.live.updated) + " ago" : S.live ? "disconnected (logger computer off or asleep) · last update " + ago(S.live.updated) + " ago" : "disconnected"}<br>
-    <b>History:</b> ${(S.histTotal || 0).toLocaleString()} police sightings logged${S.histSince ? " over " + Math.max(1, Math.round((Date.now() - S.histSince) / 864e5)) + " days" : ""}<br>
+  <div class="foot"><b>Live data:</b> ${S.demo ? "demo (data server not running yet)" : liveOn() ? "connected · updated " + ago(S.live.updated) + " ago" : S.live ? "disconnected (data server computer off or asleep) · last update " + ago(S.live.updated) + " ago" : "disconnected"}<br>
+    <b>Hotspots:</b> ${(S.histTotal || 0).toLocaleString()} ${S.histSrc === "crashes" ? "official crash reports (Indianapolis + NYC open data; police respond to every one)" : "police sightings"}, plus your groups' cop reports${S.histSince ? " over " + Math.max(1, Math.round((Date.now() - S.histSince) / 864e5)) + " days" : ""}<br>
     <b>Cameras:</b> OpenStreetMap community data. It can be incomplete, so don't rely on it alone.<br>
-    Reports come from Waze users and can be wrong or out of date.<br><b>App version:</b> ${APP_VERSION}</div>`;
+    Cop reports come from people in your groups and can be wrong or out of date.<br><b>App version:</b> ${APP_VERSION}</div>`;
 }
 $("#settingsBody").addEventListener("click", async e => {
   const t = e.target.closest("[data-t]"), ch = e.target.closest("[data-c]");
@@ -2753,7 +2753,9 @@ async function loadAreaHotspots(c) {
 function mergeCells() {
   if (!areaCells.size || S.demo) return; const m = new Map();
   for (const c of S.cellsBase || []) m.set(Math.round(c.lat / .004) + ":" + Math.round(c.lon / .004), c);
-  for (const [k, c] of areaCells) m.set(k, c);
+  for (const [k, c] of areaCells) { const b = m.get(k);
+    m.set(k, !b ? c : { ...b, street: c.street || b.street, city: c.city || b.city, wk: b.wk.map((v, i) => v + 3 * (c.wk[i] || 0)), we: b.we.map((v, i) => v + 3 * (c.we[i] || 0)),
+      aw: Math.max(b.aw, c.aw) }); }
   S.cells = [...m.values()]; cache = null; hotCache.t = 0; drawHeat(); render();
 }
 map.on("moveend", () => { if (S.pane === "predict" && map.getZoom() >= 9) { const c = map.getCenter(); loadAreaHotspots([c.lat, c.lng]); } });
