@@ -1,0 +1,59 @@
+name: Train police detector
+
+# Trains LI Heat's YOLO police-car detector on GitHub's servers (free, no computer needed).
+# Needs one secret: ROBOFLOW_KEY (free: roboflow.com → sign up → Settings → API Keys → Private API Key).
+# Start it from the Actions tab → "Train police detector" → Run workflow. Takes up to ~5 hours.
+# The finished model is published to the `model` branch (police.onnx, police.pt, report.json)
+# and attached to the run as a download.
+on:
+  workflow_dispatch:
+    inputs:
+      epochs:
+        description: "Training rounds (more = better, slower)"
+        default: "40"
+      imgsz:
+        description: "Picture size (512 is a good balance)"
+        default: "512"
+
+permissions:
+  contents: write
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: |
+          pip install --quiet torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet ultralytics roboflow onnx onnxruntime
+
+      - name: Train
+        env:
+          ROBOFLOW_KEY: ${{ secrets.ROBOFLOW_KEY }}
+          EPOCHS: ${{ github.event.inputs.epochs }}
+          IMGSZ: ${{ github.event.inputs.imgsz }}
+          HOURS: "4.6"
+        run: python yolo/train_yolo.py
+
+      - name: Save the model with this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: police-detector
+          path: yolo/out/
+
+      - name: Publish to the model branch
+        run: |
+          cd yolo/out
+          git init -q -b model
+          git config user.name "li-heat-model"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "police detector $(date -u +'%Y-%m-%d %H:%M')"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" model
