@@ -471,6 +471,11 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 
 /* ---------- markers ---------- */
 .maplibregl-marker{position:absolute!important}   /* markers must sit exactly on their spot (a later "position:relative" was stacking them) */
+.predm{position:relative;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:15px;background:rgba(139,92,246,.18);border:2px dashed rgba(167,139,250,.85);opacity:.9;cursor:pointer}
+.predm.hi{background:rgba(139,92,246,.32);border-style:solid;animation:predp 2.4s ease-in-out infinite}
+.predm b{position:absolute;top:-17px;left:50%;transform:translateX(-50%);font-size:10px;font-weight:800;letter-spacing:.04em;color:#ddd6fe;background:rgba(30,20,60,.85);padding:1px 5px;border-radius:5px;white-space:nowrap}
+@keyframes predp{50%{box-shadow:0 0 0 7px rgba(139,92,246,.15)}}
+.zf .predm{width:14px;height:14px;font-size:0;border-width:1.5px} .zf .predm b{display:none}
 .copm{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #111;position:relative;box-shadow:0 2px 8px rgba(0,0,0,.6)}
 .copm::before{content:"";position:absolute;inset:-9px;border-radius:50%;animation:siren 1.2s infinite}
 .copm.old{opacity:.55}.copm.old::before{animation:none}
@@ -703,7 +708,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
-const APP_VERSION = "v34";
+const APP_VERSION = "v35";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -715,7 +720,7 @@ const CARTO_KEY = "cb1_5mu5_1_ac224bca8f30ed6ccdca75e3";
 /* ---------- settings (saved on this device) ---------- */
 const DEF = { theme: "dark", cops: true, traffic: true, cams: true, alpr: true, alertAlpr: false, share: true, heatLive: false, maxAge: 120,
   alertCops: true, radius: 2, alertCams: true, camDist: .3, sound: true, voice: false, follow: true, wake: true, b3d: true, terrain: false,
-  routePref: "bal", noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, ttKey: "", ttCap: 200 };
+  routePref: "bal", noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, pred: true, ttKey: "", ttCap: 200 };
 const store = { get(k, d) { try { const v = localStorage.getItem("liheat." + k); return v ? JSON.parse(v) : d; } catch { return d; } },
                 set(k, v) { try { localStorage.setItem("liheat." + k, JSON.stringify(v)); } catch {} } };
 const C = Object.assign({}, DEF, store.get("settings", {}));
@@ -1134,6 +1139,37 @@ function spots() {
   return cache = slotCells().map(({ c, n }) => ({ n, w: n * c.aw, lat: c.lat, lon: c.lon, street: c.street || "Unnamed road", city: c.city }))
     .sort((a, b) => b.w - a.w).slice(0, 12);
 }
+/* ===== predicted police spots in Drive mode =====
+   For the current hour (and the hours next to it), score every hotspot cell near you:
+   crash reports (city open data) + your groups' cop reports (each counts 3x, merged in mergeCells). */
+let predM = {}, predList = [], predT = 0;
+const fmtMiTxt = d => d < .1 ? Math.round(d * 5280 / 50) * 50 + " ft" : d.toFixed(1) + " mi";
+function predictNow(me, km = 8) {
+  const now = Date.now(), h = nyHour(now), we = nyWE(now), k = we ? "we" : "wk", out = [];
+  for (const c of S.cells || []) {
+    if (Math.abs(c.lat - me[0]) > km / 111 || Math.abs(c.lon - me[1]) > km / 85) continue;
+    const a = c[k] || [], n = (a[h] || 0) + .5 * ((a[(h + 23) % 24] || 0) + (a[(h + 1) % 24] || 0));   // smooth over nearby hours
+    const sc = n * (c.aw || .4); if (sc < 1.2) continue;
+    out.push({ lat: c.lat, lon: c.lon, street: c.street || "this road", sc, d: miles(me, [c.lat, c.lon]) });
+  }
+  return out.sort((a, b) => b.sc - a.sc).slice(0, 8);
+}
+function drawPred() {
+  const on = S.drive && C.pred && S.me && !S.demo && (S.cells || []).length;
+  predList = on ? predictNow(S.me) : [];
+  const keep = new Set(), top = predList[0]?.sc || 1;
+  for (const p of predList) { const id = p.lat.toFixed(4) + "," + p.lon.toFixed(4); keep.add(id); p.hi = p.sc >= Math.max(3, top * .6);
+    if (!predM[id]) { const e = document.createElement("div"); e.className = "predm"; e.innerHTML = "🚓<b>LIKELY</b>";
+      e.onclick = ev => { ev.stopPropagation(); toast("info", "Predicted police spot", `${p.street} · police are often here around this hour (crash reports + your groups' sightings). A guess, not a sighting.`, 4500); };
+      predM[id] = new maplibregl.Marker({ element: e, subpixelPositioning: true }).setLngLat([p.lon, p.lat]).addTo(map); }
+    predM[id].getElement().classList.toggle("hi", p.hi); }
+  for (const id in predM) if (!keep.has(id)) { predM[id].remove(); delete predM[id]; }
+}
+setInterval(() => { try {
+  if (!S.drive || !S.me) { if (Object.keys(predM).length) drawPred(); return; }
+  if (Date.now() - predT > 120000) { predT = Date.now(); if (typeof loadAreaHotspots === "function") loadAreaHotspots(S.me); }   // your groups' reports around you
+  drawPred();
+} catch (e) { console.warn("pred", e); } }, 15000);
 function drawClock() {
   const c = hourCounts(), max = Math.max(1, ...c), now = nyHour(Date.now());
   let h = "";
@@ -1323,7 +1359,9 @@ function renderHud() {
     $("#hTop").innerHTML = `${fmtArr(i.left)}<small>arrival</small>`;
     $("#hSub").innerHTML = `<b>${fmtDur(i.left)}</b> · ${(i.rem / 1609.34).toFixed(1)} mi${i.cops ? ` · <span style="color:#ff8a90">${i.cops} cop${i.cops > 1 ? "s" : ""} ahead</span>` : ""}${i.cams ? ` · <span style="color:var(--cam)">${i.cams} cam</span>` : ""}`; }
   else if (!me) { $("#hTop").textContent = "Finding GPS…"; $("#hSub").textContent = "Allow location to start"; }
-  else if (!nc || nc.d > 50) { $("#hTop").textContent = "All clear"; $("#hSub").textContent = S.live?.police?.length ? "No police reported near you" : "No police reported"; }
+  else if (!nc || nc.d > 50) { $("#hTop").textContent = "All clear";
+    const lk = S.drive && C.pred ? predList.filter(p => p.d < 3 && p.hi).sort((a, b) => a.d - b.d)[0] : null;
+    $("#hSub").textContent = lk ? `No reports · likely spot ${fmtMiTxt(lk.d)} · ${lk.street}` : "No police reported near you"; }
   else { $("#hTop").innerHTML = fmtMi(nc.d); $("#hSub").textContent = `Nearest police · ${nc.x.street || "nearby"}`; }
 }
 function setDrive(on) {
@@ -1334,6 +1372,7 @@ function setDrive(on) {
   S.drive = on; document.body.classList.toggle("drive", on); document.body.classList.remove("paused", "canreport", "menu", "trip");
   const safe = fn => { try { fn(); } catch (e) { console.warn("drive toggle step failed", e); } };   // one failing step must never trap you in Drive mode
   if (!on && wasDriving) { safe(finishTrip); if (FR.shareOn) safe(stopShare); }
+  safe(drawPred);
   safe(closeMenu);
   POSE.cur = null; POSE.t0 = 0; focusing = false; lastFocus = null; focusUntil = 0; overviewUntil = 0;
   if (on) { unlockAudio(); if (S.watch === null && !S.sim) startLocate(); if (C.wake) setWake(true); renderHud();
@@ -1671,6 +1710,7 @@ function renderSettings() {
   <div class="group">
     <div class="set col"><div class="top2"><div class="ic" style="background:rgba(61,123,255,.18)">🗺️</div><div class="lb"><b>Map style</b><span>Dark is easiest to read at night</span></div></div>${CHIPS("theme", [["dark", "Dark"], ["sat", "Satellite"]])}</div>
     ${TOG("cops", "🚨", "rgba(255,59,69,.18)", "Police reports", "Your groups' cop reports on the map")}
+    ${TOG("pred", "🔮", "rgba(167,139,250,.18)", "Predicted police spots", "In Drive mode: likely spots for this hour, from crash data + your groups' reports")}
     ${TOG("cams", "📷", "rgba(251,191,36,.18)", "Speed & red light cameras", `${S.cams.length.toLocaleString()} loaded · some states (like Indiana) barely allow them`)}
     ${TOG("alpr", "🟣", "rgba(167,139,250,.18)", "License plate readers", `${S.alpr.length.toLocaleString()} loaded · Flock & other plate cameras (no tickets)`)}
     ${TOG("hazards", "💥", "rgba(255,107,61,.18)", "Accidents & hazards", "Crashes, objects on the road, closures")}
