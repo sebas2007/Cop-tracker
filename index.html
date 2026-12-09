@@ -863,7 +863,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v53";
+const APP_VERSION = "v57";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1268,8 +1268,10 @@ function drawMap() {
     markers[p.id].getElement().classList.toggle("old", old); markers[p.id].getElement().style.opacity = (.35 + conf(p) * .65).toFixed(2);
     if (p.ai) { markers[p.id].getPopup().setHTML(`<b>🤖 Possible police</b><br>Spotted by AI on a traffic camera · ${ago(p.pub) === "now" ? "just now" : ago(p.pub) + " ago"} · ${p.aiConf}% sure<br>
       <span style="color:var(--dim)">${esc(p.street || "")}${p.note ? " · " + esc(p.note) : ""}</span><br><button class="btn" style="margin-top:6px;padding:6px 10px" data-aicam="${esc(p.url)}" data-n="${esc(p.street || "")}" data-ll="${p.lat},${p.lon}">🎥 View camera</button>`); continue; }
+    if (p.ny) { markers[p.id].getPopup().setHTML(`<b>🚓 Police activity</b><br>${where(p)}${p.city && !/^police activity$/i.test(p.city) ? " · " + town(p) : ""}<br>
+      <span style="color:var(--dim)">Posted by 511NY ${ago(p.since) === "now" ? "just now" : ago(p.since) + " ago"} · still active · from ${esc(p.src)}</span>`); continue; }
     markers[p.id].getPopup().setHTML(p.friend ? `<b>👥 ${esc(p.by)} reported police</b><br>${p.street ? esc(p.street) + " · " : ""}${ago(p.pub) === "now" ? "just now" : ago(p.pub) + " ago"}${p.thumbs ? " · " + p.thumbs + " confirmed" : ""}${p.mine ? "" : `<div class="votes"><button data-vote="${p.rid}" data-still="1" class="${p.myVote === true ? "on" : ""}">Still there</button><button data-vote="${p.rid}" data-still="0" class="${p.myVote === false ? "on" : ""}">Gone</button></div>`}`
-      : html + `<br><span style="color:var(--dim)">${confWord(p)}${p.reports > 1 ? " · " + p.reports + " reports" : ""}</span>`);
+      : html + `<br><span style="color:var(--dim)">${confWord(p)}${p.reports > 1 ? " · " + p.reports + " reports" : ""}${p.src ? " · from " + esc(p.src) : ""}</span>`);
   }
   for (const id in markers) if (!keep.has(id)) { markers[id].remove(); delete markers[id]; }
   drawHaz(); syncLayers();
@@ -1330,18 +1332,22 @@ const liveHaz = () => [...(S.live?.hazards || []).filter(h => Date.now() - h.pub
 async function loadNy511(force) {
   // driving: around you · browsing: wherever you're looking on the map (like the cameras)
   const mc = map.getCenter(), c = S.drive && S.me ? S.me : [mc.lat, mc.lng];
-  if (NYE.off || document.hidden || !(c[0] > 40.4 && c[0] < 45.1 && c[1] > -79.9 && c[1] < -71.7)) return;
+  // states the "ny511" function can read (NY with the hub login; the others once their 511 key is in Supabase secrets)
+  const AREAS = [[-80, 38.8, -71.7, 45.1], [-85.7, 30.3, -80.8, 35.1], [-92.9, 42.4, -86.2, 47.1], [-114.1, 36.9, -109, 42.1], [-94.1, 28.9, -88.8, 33.1], [-117.3, 41.9, -111, 49.1], [-180, 51, -129, 72], [-84.9, 38.4, -80.5, 42.4], [-124.9, 45.5, -116.9, 49.1]];
+  if (NYE.off || document.hidden || !AREAS.some(a => c[1] > a[0] - .8 && c[1] < a[2] + .8 && c[0] > a[1] - .6 && c[0] < a[3] + .6)) return;
   if (!force && Date.now() - NYE.t < 110000 && NYE.at && miles(NYE.at, c) < 20) return; NYE.t = Date.now(); NYE.at = c;
   try { const tok = await sbAuth(), d = .9;
     const r = await fetch(`${SB_URL}/functions/v1/ny511?bbox=${(c[1] - d * 1.3).toFixed(2)},${(c[0] - d).toFixed(2)},${(c[1] + d * 1.3).toFixed(2)},${(c[0] + d).toFixed(2)}`, { headers: { apikey: SB_KEY, Authorization: "Bearer " + tok } });
     if (r.status === 404) { NYE.off = true; return; }
     const j = await r.json(); if (!Array.isArray(j.ev)) return;
     // police reports from the 511NY / Waze feed (if it carries any) go on the map as police, not hazards
-    // 511NY / Waze police reports stay on the map for 2 hours
-    NYE.pol = j.ev.filter(e => e.type === "POLICE" && Date.now() - e.pub < 2 * 3600e3).map(e => ({ id: e.id, lat: e.lat, lon: e.lon, street: e.road, city: e.desc.slice(0, 60),
-      sub: "POLICE_VISIBLE", pub: Math.min(e.pub, Date.now()), thumbs: 0, src: e.src }));
+    // 511NY lists only events that are still active, so a "police activity" entry stays as long as 511NY has it (some are posted for days).
+    // An entry only counts as police if its headline says so: "roadwork" with police in the fine print is roadwork.
+    for (const e of j.ev) if (e.type === "POLICE" && !/police|law enforcement/i.test(e.desc)) { e.type = "HAZARD"; e.sub = /work|maint|construct|paving/i.test(e.desc) ? "HAZARD_ON_ROAD_CONSTRUCTION" : ""; }
+    NYE.pol = j.ev.filter(e => e.type === "POLICE").map(e => ({ id: e.id, lat: e.lat, lon: e.lon, street: e.road, city: e.desc.slice(0, 60),
+      sub: "POLICE_VISIBLE", pub: Date.now(), since: Math.min(e.pub, Date.now()), ny: true, thumbs: 0, src: e.src }));
     NYE.ev = j.ev.filter(e => e.type !== "POLICE" && (!e.planned || /clos/i.test(e.desc))).map(e => ({ id: e.id, lat: e.lat, lon: e.lon, type: e.type, sub: e.sub, street: e.road + (e.dir ? " " + e.dir : ""),
-      city: e.desc.replace(/^[^:]*:\s*/, "").slice(0, 90), pub: Math.min(e.pub, Date.now()), thumbs: 0, src: e.src || "511NY" }));
+      city: e.desc.replace(/^[^:]*:\s*/, "").slice(0, 90), pub: Math.min(e.pub, Date.now()), thumbs: 0, src: e.src || "511" }));
     try { drawMap(); render(); } catch {}
   } catch {}
 }
@@ -2171,7 +2177,7 @@ $("#meter").onclick = () => {
   if (S.drive) { follow3d = false; document.body.classList.add("paused"); userAt = Date.now(); }
   setOpen(false); map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
   map.fitBounds(b, { padding: safePad({ top: 140, bottom: 240, left: 50, right: 50 }), maxZoom: 15, duration: 1000 });
-  toast("info", `${pts.length} police report${pts.length > 1 ? "s" : ""}`, pts.slice(0, 3).map(p => `${where(p)} · ${ago(p.pub)}${p.src ? " · " + p.src : ""}`).join("<br>"), 4500);
+  toast("info", `${pts.length} police report${pts.length > 1 ? "s" : ""}`, pts.slice(0, 3).map(p => `${where(p)} · ${p.ny ? "posted " + ago(p.since) + " ago, still active" : ago(p.pub)}${p.src ? " · " + p.src : ""}`).join("<br>"), 4500);
 };
 $("#driveBtn").onclick = () => setDrive(true);
 $("#hudExit").onclick = () => setDrive(false);
@@ -2220,20 +2226,28 @@ $("#simBtn").onclick = async () => {
 };
 
 /* ---------- location ---------- */
-function startLocate() {
+function startLocate(quiet) {
   if (S.watch !== null) return;
   if (!navigator.geolocation) { toast("warn", "No GPS", "This browser can't share location."); return; }
-  $("#locBtn").classList.add("on"); let first = true;
+  $("#locBtn").classList.add("on"); let first = !quiet;
   S.watch = navigator.geolocation.watchPosition(pos => {
-    S.me = [pos.coords.latitude, pos.coords.longitude];
-    S.speed = Number.isFinite(pos.coords.speed) ? Math.max(0, pos.coords.speed) : S.speed;
+    const prev = S.me, prevT = S.fixT, here = [pos.coords.latitude, pos.coords.longitude];
+    S.me = here; S.fixT = pos.timestamp || Date.now(); if (!S.locOk) { S.locOk = 1; store.set("loc.ok", 1); }      // remembered: start GPS by itself next time the app opens
+    // many Android phones (and some iPhones) report no speed: work it out from the last two fixes instead, or drives never count
+    if (Number.isFinite(pos.coords.speed) && pos.coords.speed >= 0) S.speed = pos.coords.speed;
+    else if (prev && prevT && S.fixT - prevT > 400 && S.fixT - prevT < 15000) { const v = meters(prev, here) / ((S.fixT - prevT) / 1000); S.speed = v < 70 ? (S.speed || 0) * .4 + v * .6 : S.speed; }
+    else if (!prev) S.speed = 0;
     S.acc = pos.coords.accuracy;
     if (Number.isFinite(pos.coords.heading) && pos.coords.speed > 2) S.heading = pos.coords.heading;
     setMe();
     if (first) { if (!S.drive) map.flyTo({ center: [S.me[1], S.me[0]], zoom: 13, duration: 1200 }); first = false; camsNearMe(); }
     else if (S.camAt && miles(S.camAt, S.me) > 3) camsNearMe();
     navUpdate(); newFix(); render(); checkAlerts(); driveCam(); updateLimit(); autoDrive(); trackDrive();
-  }, () => { stopLocate(); toast("warn", "Location blocked", "Allow location for this site in Safari settings."); }, { enableHighAccuracy: true, maximumAge: 2000 });
+  }, er => {
+    // only "denied" turns GPS off; a lost signal (tunnel, weak GPS, app briefly in the background) keeps the watch going
+    if (er && er.code === 1) { stopLocate(); store.set("loc.ok", 0); toast("warn", "Location blocked", "Allow location for this site in your phone's settings."); }
+  }, { enableHighAccuracy: true, maximumAge: 2000 });
+  S.fixT = S.fixT || Date.now();
 }
 /* load cameras in a ~10 mile box around you (cached a week per area), wherever you are */
 function camsNearMe() {
@@ -2241,6 +2255,9 @@ function camsNearMe() {
   const la = Math.round(S.me[0] * 10) / 10, lo = Math.round(S.me[1] * 10) / 10;
   loadCams([[la - .15, lo - .2], [la + .15, lo + .2]]).catch(() => {});
 }
+/* GPS watchdog: no fix for 30 s while the app is open → restart the watch (some phones go quiet after a signal loss or after being backgrounded) */
+setInterval(() => { if (S.watch !== null && !S.sim && !document.hidden && Date.now() - (S.fixT || 0) > 30000) { navigator.geolocation.clearWatch(S.watch); S.watch = null; S.fixT = Date.now(); startLocate(true); } }, 10000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && S.watch === null && !S.sim && store.get("loc.ok", 0) && (S.drive || FR.groups?.length)) startLocate(true); });
 function stopLocate() { if (S.watch !== null) navigator.geolocation.clearWatch(S.watch); S.watch = null; S.me = S.heading = S.speed = null;
   $("#locBtn").classList.remove("on"); meM && meM.remove(); meM = null; render(); }
 $("#locBtn").onclick = () => { unlockAudio(); stopSim(); S.watch !== null ? (S.drive || stopLocate()) : startLocate(); };
@@ -2312,6 +2329,10 @@ function renderSettings() {
     ${TOG("follow", "🎯", "rgba(61,123,255,.18)", "Auto camera", "Map follows and turns with you")}
     ${TOG("wake", "☀️", "rgba(251,191,36,.16)", "Keep screen on", "Stops your phone from sleeping")}
   </div>
+  <div class="h3"><span>Admin</span></div>
+  <div class="group"><div class="set col"><div class="top2"><div class="ic" style="background:rgba(61,123,255,.18)">🔄</div><div class="lb"><b>Update data now</b><span>Runs the GitHub "Update data" job (cameras, hotspots). Password protected.</span></div></div>
+    <div style="display:flex;gap:8px;align-items:center"><div class="sbox" style="height:44px;flex:1"><input id="runPass" type="password" placeholder="Password" autocomplete="off"></div>
+    <button class="ttbtn" id="runData">Run</button></div></div></div>
   <div class="btnrow"><button class="btn pri" id="testA">Test alert</button><button class="btn" id="scanC">Find cameras here</button>
     <button class="btn" id="refresh">Refresh data</button><button class="btn" id="reset">Reset settings</button></div>
   <div class="foot"><b>Live data:</b> ${S.demo ? "demo (data server not running yet)" : liveOn() ? (liveEvery() >= 60 ? "hotspots refresh automatically every " + Math.round(liveEvery() / 60) + " h on GitHub · last " : "connected · updated ") + ago(S.live.updated) + " ago" : S.live ? (liveEvery() >= 60 ? "the automatic update is late (check GitHub → Actions) · last " : "disconnected (data server computer off or asleep) · last update ") + ago(S.live.updated) + " ago" : "disconnected"}<br>
@@ -2370,6 +2391,21 @@ $("#settingsBody").addEventListener("click", async e => {
   if (ok) { C.ttKey = key; C.ttOK = true; saveC(); ttLayer(); S.tt.t = 0; ttIncidents?.(true); b.className = "ttbtn ok"; b.textContent = "✓ Connected";
     toast("info", "TomTom connected", "Live traffic colors and traffic-aware route times are on.", 3000); }
   else { C.ttOK = false; saveC(); b.className = "ttbtn bad"; b.textContent = "✕ Didn't work"; toast("warn", "TomTom key didn't work", "Check you copied the whole key (it's case-sensitive), or try again in a minute.", 5000); }
+});
+/* Admin: start the GitHub data job (password is checked by the "rundata" Supabase function, never stored in this app) */
+$("#settingsBody").addEventListener("click", async e => {
+  const b = e.target.closest("#runData"); if (!b) return;
+  const pass = ($("#runPass").value || "").trim(); if (!pass) { b.className = "ttbtn bad"; b.textContent = "Password?"; return; }
+  b.className = "ttbtn"; b.textContent = "Starting…"; b.disabled = true;
+  try {
+    const r = await fetch(`${SB_URL}/functions/v1/rundata`, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ pass }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.ok) { b.className = "ttbtn ok"; b.textContent = "✓ Started"; $("#runPass").value = "";
+      toast("info", "Data update started", "GitHub is rebuilding cameras + hotspots. New data shows up in about 5 minutes.", 5000); }
+    else { b.className = "ttbtn bad"; b.textContent = r.status === 401 ? "✕ Wrong password" : r.status === 404 ? "✕ Not set up" : "✕ Failed";
+      toast("warn", r.status === 404 ? "Deploy the rundata function first" : "Couldn't start the update", esc(j.error || "Server error " + r.status), 6000); }
+  } catch { b.className = "ttbtn bad"; b.textContent = "✕ Offline"; }
+  b.disabled = false;
 });
 $("#settingsBody").addEventListener("input", e => { if (e.target.id === "ttKey") { const b = $("#ttConnect"); if (b) { b.className = "ttbtn"; b.textContent = "Connect"; } } });
 $("#settingsBody").addEventListener("change", e => { if (e.target.id === "ttKey") { C.ttOK = false; C.ttKey = e.target.value.trim(); saveC(); ttLayer(); toast("info", C.ttKey ? "TomTom key saved" : "TomTom key removed", C.ttKey ? "Live traffic is on for route planning." : "Using free traffic data only.", 3000); } });
@@ -3220,7 +3256,8 @@ function demo() {
 /* ---------- go ---------- */
 applyTheme(); zoomClass(); setPane("live"); setOpen(false);
 loadLive(); loadHist();
-try { if (!/[?&]eta=/.test(location.search)) navigator.permissions?.query({ name: "geolocation" }).then(r => { if (r.state === "granted" && S.watch === null) startLocate(); }).catch(() => {}); } catch {}
+try { if (!/[?&]eta=/.test(location.search) && !navigator.permissions && store.get("loc.ok", 0)) startLocate(); } catch {}
+try { if (!/[?&]eta=/.test(location.search)) navigator.permissions?.query({ name: "geolocation" }).then(r => { if ((r.state === "granted" || (r.state === "prompt" && store.get("loc.ok", 0))) && S.watch === null) startLocate(); }).catch(() => {}); } catch {}
 /* ================= FRIENDS (Supabase) =================
    Paste your project URL + anon key here (README: "Friends setup"). Both are safe to be public:
    the database only answers through locked-down functions (supabase/setup.sql). */
@@ -3228,16 +3265,45 @@ const SB_URL = "https://gmzdyqtwllghmoflohyt.supabase.co";          // e.g. "htt
 const SB_KEY = "sb_publishable_2OOY8MwcwwYeWeKVyBCXsQ_jNKGOW4n";          // the "anon public" key
 const FR = { asked: {}, seenRep: new Set(), repReady: false, shareOn: false, sess: store.get("sb.sess", null), me: store.get("fr.me", null), groups: [], live: [], board: [], metric: "miles", busy: false, err: "", markers: {}, lastPush: 0, lastStats: 0, wasDriving: false };
 const frOn = () => !!(SB_URL && SB_KEY);
+/* Sign-in that survives app updates:
+   - only ONE renewal at a time (after an update a dozen requests start at once; with several renewals at once the server can
+     reject the saved login as "already used", and the old app then made a brand-new account = kicked out of every group)
+   - a network blip or server hiccup never makes a new account; it just tries again later
+   - only if the server says the saved login is truly gone: make a new account, then put your name back and rejoin your groups */
 async function sbAuth(force) {
   const s = FR.sess;
   if (s && !force && s.exp > Date.now() + 60000) return s.tok;
-  const H = { apikey: SB_KEY, "Content-Type": "application/json" };
-  let r = null;
-  if (s?.ref) r = await fetch(`${SB_URL}/auth/v1/token?grant_type=refresh_token`, { method: "POST", headers: H, body: JSON.stringify({ refresh_token: s.ref }) }).catch(() => null);
-  if (!r || !r.ok) r = await fetch(`${SB_URL}/auth/v1/signup`, { method: "POST", headers: H, body: JSON.stringify({ data: {} }) });   // anonymous account, no email
-  const j = await r.json(); if (!r.ok || !j.access_token) throw new Error(j.msg || j.error_description || "Sign-in failed (is anonymous sign-in turned on?)");
-  FR.sess = { tok: j.access_token, ref: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000, uid: j.user?.id };
-  store.set("sb.sess", FR.sess); return FR.sess.tok;
+  if (FR.authP) return FR.authP;
+  FR.authP = (async () => {
+    const H = { apikey: SB_KEY, "Content-Type": "application/json" };
+    const save = j => { FR.sess = { tok: j.access_token, ref: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000, uid: j.user?.id || FR.sess?.uid }; store.set("sb.sess", FR.sess); return FR.sess.tok; };
+    const cur = store.get("sb.sess", null) || FR.sess;        // another tab may have renewed it already
+    if (cur?.ref && cur !== FR.sess && cur.ref !== FR.sess?.ref && cur.exp > Date.now() + 60000) { FR.sess = cur; return cur.tok; }
+    if (cur?.ref) {
+      let gone = false;
+      for (let i = 0; i < 3; i++) {
+        const r = await fetch(`${SB_URL}/auth/v1/token?grant_type=refresh_token`, { method: "POST", headers: H, body: JSON.stringify({ refresh_token: cur.ref }) }).catch(() => null);
+        if (r && r.ok) { const j = await r.json().catch(() => ({})); if (j.access_token) return save(j); }
+        if (r && (r.status === 400 || r.status === 401 || r.status === 403)) { gone = true; break; }   // the server says this login no longer works
+        await new Promise(res => setTimeout(res, 1500 * (i + 1)));                                       // offline / server busy: wait, try again
+      }
+      if (!gone) throw new Error("Can't reach the server right now");                                   // keep the saved login for next time
+    }
+    const r = await fetch(`${SB_URL}/auth/v1/signup`, { method: "POST", headers: H, body: JSON.stringify({ data: {} }) });   // anonymous account, no email
+    const j = await r.json(); if (!r.ok || !j.access_token) throw new Error(j.msg || j.error_description || "Sign-in failed (is anonymous sign-in turned on?)");
+    const tok = save({ ...j, user: j.user }); if (cur?.ref) FR.restore = true;
+    return tok;
+  })();
+  try { const t = await FR.authP; if (FR.restore) { FR.restore = false; restoreAccount(t); } return t; } finally { FR.authP = null; }
+}
+/* new account after a lost login: same name and color, back into the same groups (codes are remembered on the phone) */
+async function restoreAccount(tok) {
+  const H = { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" };
+  const call = (fn, a) => fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: "POST", headers: H, body: JSON.stringify(a) }).catch(() => null);
+  const me = store.get("fr.me", null), codes = store.get("fr.codes", []);
+  if (me?.name) await call("set_profile", { p_name: me.name, p_color: me.color || COLORS[0] });
+  for (const c of codes) await call("join_group", { p_code: c });
+  if (codes.length) { try { await loadGroups(); loadBoard(); renderFriends(); } catch {} toast("info", "Signed back in", `Rejoined ${codes.length} group${codes.length > 1 ? "s" : ""} automatically`, 3500); }
 }
 async function rpc(fn, args = {}, retry = true) {
   const tok = await sbAuth();
@@ -3411,7 +3477,7 @@ function renderBoard() {
   el.innerHTML = rows.length ? rows.map((r, i) => `<div class="lbrow${r.me ? " mine" : ""}"><div class="rk">${i + 1}</div><div class="lbdot" style="background:${r.color}"></div><div class="nm">${esc(r.name)}${r.me ? " (you)" : ""}</div><div class="v">${fmt(r[FR.metric])}</div></div>`).join("") : `<p style="margin:0">Join or create a group to see the leaderboard.</p>`;
 }
 async function loadBoard() { if (!FR.groups.length) return; await pushStats(); FR.board = await rpc("leaderboard", { p_week: weekKey() }).catch(() => []) || []; renderBoard(); }
-async function loadGroups() { FR.groups = await rpc("my_groups") || []; }
+async function loadGroups() { FR.groups = await rpc("my_groups") || []; if (FR.groups.length) store.set("fr.codes", FR.groups.map(g => g.code)); else store.set("fr.codes", []); }
 function renderFriends() {
   const B = $("#friendsBody");
   if (!frOn()) { B.innerHTML = `<div class="fr-card"><h4>👥 Friends isn't set up yet</h4><p>Live friends map + weekly leaderboards need a free Supabase database. It's a one-time, 10-minute setup: see <b>Friends setup</b> in the README.</p></div>` + drivesHTML(); return; }
@@ -4178,6 +4244,8 @@ async function frInit() {
   if (!frOn()) { if (join) { setPane("friends"); } return; }
   try {
     if (FR.me) { await loadGroups();
+      // in a group but GPS is off: drives can't count toward the leaderboard, so say so once
+      setTimeout(() => { if (FR.groups.length && S.watch === null && !S.sim && !document.hidden) toast("warn", "Location is off", "Your drives won't count or show to friends · tap 📍 to turn it on", 6000); }, 7000);
       if (FR.pendingJoin) { const g = await rpc("join_group", { p_code: FR.pendingJoin }); FR.pendingJoin = null; await loadGroups(); toast("info", "Joined " + esc(g), "Friends will see you when you drive", 3500); setPane("friends"); }
       loadBoard(); }
     else if (FR.pendingJoin) { setPane("friends"); toast("info", "You're invited!", "Pick a name to join the group", 3500); }

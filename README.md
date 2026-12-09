@@ -158,3 +158,17 @@ Do these once, in order. Each one is optional; skipping one only turns that feat
 4. **Police detector (YOLO):** make a free account at roboflow.com → Settings → API Keys → copy the *Private API Key* → add it as the GitHub secret `ROBOFLOW_KEY` → Actions → **Train police detector** → Run workflow. It trains on GitHub's servers (up to ~5 hours) and publishes `police.onnx` + `report.json` to the `model` branch.
 
 New in the app: **Drives** (menu → 🕓 Drives, or Friends → All drives) with replay and achievements · faster-route **Switch / Keep** popup (Settings → Navigation → Faster route found) · white turn arrows on the route · **Helicopters & planes**, **Weather radar**, **Weather warnings** layers (Settings → Map).
+
+## 10. "Update data now" button (Settings → Admin)
+The password and GitHub token are kept only in Supabase, never in the app (the app's code is public).
+1. GitHub → your profile → Settings → Developer settings → **Fine-grained tokens** → Generate new token. Repository access: **Only select repositories → Cop-tracker**. Permissions → **Actions: Read and write**. Generate and copy it.
+2. Supabase → Edge Functions → Secrets: add `GH_TOKEN` (that token) and `RUN_PASS` (the password you'll type in the app).
+3. Supabase → Edge Functions → deploy a new function named `rundata` with `supabase/functions/rundata/index.ts`, Verify JWT **off**.
+5 wrong passwords lock it for 15 minutes; it can run at most once every 5 minutes.
+
+## 11. Police + incidents from other states' 511 (live, in the ny511 function)
+The `ny511` function now also reads Georgia, Wisconsin, Utah, Louisiana, Idaho, Alaska, Ohio (OHGO) and Washington (WSDOT),
+but only for states whose key is in **Supabase → Edge Functions → Secrets** (the GitHub secrets are only for cameras).
+Use the same names as in GitHub: `GA511_KEY`, `WI511_KEY`, `UT511_KEY`, `LA511_KEY`, `ID511_KEY`, `AK511_KEY`, `OHGO_KEY`, `WSDOT_KEY`.
+A state is only asked when someone's map is looking at it, at most once a minute (511 sites allow 10 calls a minute).
+Police dots from 511 are operator-posted "police activity" events (not driver reports) and stay while the state lists them as active.
