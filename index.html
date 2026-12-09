@@ -107,6 +107,8 @@ body.booting .drivebtn{pointer-events:none}
 .frm .ar{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.5)}
 .frm .ar svg{width:14px;height:14px;fill:#fff}
 .frm.stale{opacity:.55;filter:saturate(.4)}
+.frm .fcar{display:none;width:22px;height:40px;filter:drop-shadow(0 3px 5px rgba(0,0,0,.6))}.frm .fcar svg{width:100%;height:100%;display:block}
+.zn .frm .ar{display:none}.zn .frm .fcar{display:block}
 .frm .tag{margin-top:3px;font-size:11px;font-weight:700;background:rgba(13,14,18,.85);padding:2px 7px;border-radius:8px;white-space:nowrap}
 .frdrv .lbdot{width:12px;height:12px;border-radius:50%;flex:none}
 .frdrv{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
@@ -160,6 +162,17 @@ body.sharing .sharepill{display:block}
 .empty b{display:block;color:var(--text);font-size:16px;margin-bottom:2px}
 
 /* predict */
+.pinfo{margin:14px 2px 18px;font-size:12.5px;line-height:1.45;color:var(--faint)}
+.pinfo .lic{width:15px;height:15px}
+.pbtns{display:flex;gap:8px;align-items:center}.pnow{height:40px;padding:0 15px;border-radius:20px;border:1px solid var(--line);background:var(--card2);color:var(--text);font:700 14px system-ui}
+.b.pw{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.b.pw .lic{width:14px;height:14px;color:#ff8a90}
+.plegend{display:flex;align-items:center;gap:7px;margin-top:10px;font-size:11px;color:var(--faint);font-weight:600}
+.plegend i{width:74px;height:7px;border-radius:4px;background:linear-gradient(90deg,#5b21b6,#db2777,#ff5a36,#ffd166)}
+.pinfo b{color:var(--text)}.pinfo .pih{display:flex;align-items:center;gap:6px;color:var(--dim);font-weight:700;font-size:13px;margin-bottom:4px}
+.pinfo .pih button{margin-left:auto;background:none;border:0;color:#c4b5fd;font:600 12.5px system-ui;padding:4px 2px}
+.pinfo.min{padding:7px 12px}.pinfo.min .pib{display:none}.pinfo.min .pih{margin:0;font-size:13px}
+.chance{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:7px;margin-left:6px;vertical-align:1px}
+.chance.hi{background:rgba(255,59,69,.2);color:#ff8a90}.chance.md{background:rgba(251,191,36,.18);color:#fcd34d}.chance.lo{background:rgba(148,163,184,.16);color:#aab3c2}
 .clockwrap{display:flex;align-items:center;gap:14px;margin-bottom:10px;flex:none}
 #clock{width:168px;height:168px;flex:none;touch-action:none}
 #clock path{cursor:pointer;transition:fill .2s}
@@ -262,6 +275,21 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .search{background:rgba(14,15,20,.97)!important;position:fixed;z-index:900;left:8px;right:8px;top:calc(8px + var(--st));bottom:0;border-radius:28px 28px 0 0;padding:16px 16px 0;
   display:flex;flex-direction:column;transform:translateY(105%);transition:transform .45s var(--ease);border-bottom:0}
 .searching .search{transform:none}
+/* slide the search panel down to see the results on the map (like the route picker) */
+.schips button{display:inline-flex;align-items:center;gap:6px}.schips .lic{width:15px;height:15px}
+.sr .pin{position:relative}.sr .pin .lic{width:19px;height:19px}.sr .pin.k{color:#ff8a5c}
+.sr .pin i{position:absolute;right:-3px;top:-3px;min-width:16px;height:16px;border-radius:8px;background:#ff6b3d;color:#fff;font:800 10px/16px system-ui;font-style:normal;text-align:center;padding:0 3px;border:1.5px solid #0e0f14}
+.sr.hl{background:rgba(255,107,61,.12);border-radius:14px}
+.spin{width:12px;height:12px;border-radius:50%;background:#ff6b3d;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.5);cursor:pointer;z-index:3}
+.spin.num{width:auto;min-width:30px;height:30px;padding:0 8px 0 7px;border-radius:15px;display:flex;align-items:center;gap:4px;color:#fff;font:800 13px system-ui;transition:transform .2s}
+.spin.num .lic{width:14px;height:14px}.spin.sel{transform:scale(1.3);background:#fff;color:#ff6b3d;border-color:#ff6b3d;z-index:5}
+.shandle{display:none;justify-content:center;padding:0 0 10px;margin-top:-8px;cursor:grab;flex:none}.shandle span{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.28)}
+.searching.sres-on .shandle{display:flex}
+.search.dragging{transition:none}
+.search.mini{top:auto;height:min(46vh,390px)}
+.search.mini .sarea,.search.mini .schips,.search.mini .saved{display:none}
+.smapbtn{display:none;margin:2px 0 8px;align-self:flex-start;height:30px;padding:0 12px;border-radius:15px;border:1px solid var(--line);background:var(--card2);color:var(--text);font:600 12.5px system-ui}
+.searching.sres-on .smapbtn{display:block}.search.mini .smapbtn{display:none}
 @media(min-width:860px){.search{left:12px;right:auto;width:420px;bottom:12px;border-radius:24px;border-bottom:1px solid var(--line)}}
 .srow{display:flex;gap:10px;align-items:center;flex:none}
 .sbox{flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:50px;padding:0 8px 0 16px;border-radius:25px;background:var(--card3)}
@@ -407,8 +435,11 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .bcard{flex:0 0 100%;scroll-snap-align:start;border-radius:24px;padding:14px 16px;display:flex;gap:14px;align-items:center;
   background:linear-gradient(160deg,#1f5bff,#1440c4);box-shadow:0 14px 40px rgba(20,64,196,.45);color:#fff;min-height:104px}
 .bcard.later{background:linear-gradient(160deg,#252a36,#1a1d26);box-shadow:0 14px 40px rgba(0,0,0,.45)}
-.bcard .bi{width:62px;height:62px;flex:none;display:grid;place-items:center}
-.bcard .bi svg{width:58px;height:58px}
+.bcard{position:relative;overflow:hidden}
+.bcard::before{content:"";position:absolute;inset:0 0 auto 0;height:50%;background:linear-gradient(180deg,rgba(255,255,255,.12),transparent);pointer-events:none}
+.bprog{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.85);transform-origin:left;transform:scaleX(0);transition:transform .25s linear}
+.bcard .bi{width:62px;height:62px;flex:none;display:grid;place-items:center;border-radius:18px;background:rgba(255,255,255,.14)}
+.bcard .bi svg{width:50px;height:50px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.25))}
 .bcard .bt{flex:1;min-width:0}
 .bcard .bd{font-size:32px;font-weight:700;letter-spacing:-.03em;line-height:1}
 .bcard .bd small{font-size:17px;opacity:.8;margin-left:2px;font-weight:600}
@@ -512,9 +543,18 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 .hb.x{background:#ff3b45;color:#fff}
 .hb:active,.hchip:active{transform:scale(.92)}
 .hchips{grid-column:1/-1;display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none}
-.hchips .ftag{font-size:13px;padding:5px 9px;white-space:nowrap}
+.hchips .ftag{font-size:12.5px;padding:5px 9px;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;border-radius:10px;font-weight:700}
+.hchips .ftag .lic{width:14px;height:14px}.hchips .ftag.ai{cursor:pointer}.hchips .ftag.wx{cursor:pointer}
+.hchips{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.hchips::-webkit-scrollbar{display:none}.hchips>*{flex:none}
+#hudVoice{position:sticky;right:0;z-index:1;display:grid;place-items:center}#hudVoice .lic{width:18px;height:18px}
 .hchips .ftag.hot{background:var(--red);color:#fff;animation:sirenbg 1s infinite}
 .hchips .ftag.cam.hot{background:var(--cam);color:#000;animation:none}
+.hchips .ftag.ai{display:flex;align-items:center;gap:7px;padding:4px 9px;background:rgba(148,163,184,.13);line-height:1.15}
+.hchips .ftag.ai i{width:8px;height:8px;border-radius:50%;background:#64748b;flex:none}
+.hchips .ftag.ai.ok i{background:#34d399;box-shadow:0 0 6px #34d399}.hchips .ftag.ai.ok{background:rgba(52,211,153,.13)}
+.hchips .ftag.ai.warn i{background:#fbbf24}.hchips .ftag.ai.bad i{background:#ff5a64}
+.hchips .ftag.ai>span{display:flex;flex-direction:column}.hchips .ftag.ai b{font-size:12px;font-weight:700}.hchips .ftag.ai small{font-size:10.5px;color:var(--dim);font-weight:600}
+.hchips .ftag.ai small .pol{color:#ff7a82}
 .hchips .ftag.wx{background:rgba(96,165,250,.14);color:#cfe3ff}.hchips .ftag.wx.bad{background:rgba(251,191,36,.2);color:#fde68a}
 .hchip{height:28px;padding:0 11px;border-radius:9px;background:var(--card3);font-size:13px;font-weight:600;white-space:nowrap}
 .hchip.sim{margin-left:auto}
@@ -690,14 +730,18 @@ body.etaview > :not(#map):not(#etaCard):not(script){display:none!important}
 body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:50;padding:16px 18px;border-radius:22px}
 #etaCard h2{margin:0;font-size:22px}#etaCard p{margin:4px 0 0;color:var(--dim);font-size:14px}#etaCard .big{font-size:34px;font-weight:700;margin-top:6px}
 @keyframes siren{0%,100%{box-shadow:0 0 0 3px rgba(255,59,69,.7),0 0 18px 4px rgba(255,59,69,.35)}50%{box-shadow:0 0 0 3px rgba(61,123,255,.7),0 0 18px 4px rgba(61,123,255,.35)}}
-.hzm{width:26px;height:26px;border-radius:9px;background:#15171e;border:2px solid #fbbf24;display:grid;place-items:center;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.6)}
-.zf .hzm{width:13px;height:13px;font-size:8px;border-radius:4px} .zm .hzm{width:22px;height:22px;font-size:12px}
+.hzm{width:26px;height:26px;border-radius:9px;background:#15171e;border:2px solid #fbbf24;display:grid;place-items:center;font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.6)}
+.lic{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.badge .lic{width:20px;height:20px}
+.zf .hzm{width:14px;height:14px;font-size:8px;border-radius:4px} .zm .hzm{width:22px;height:22px;font-size:13px}
 .hzm{z-index:1}
 .hzc{min-width:26px;height:26px;padding:0 7px;border-radius:13px;background:rgba(21,23,30,.92);border:2px solid #fbbf24;color:#fff;font:800 12px system-ui;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.6);z-index:2;cursor:pointer}
 .hzc.big{height:32px;border-radius:16px;font-size:13px}
 /* tapping the cop pill: only police stay bright for 10 s */
 .copfocus .hzm,.copfocus .hzc,.copfocus .hlab,.copfocus .camm,.copfocus .predm,.copfocus .frm{opacity:.12!important;pointer-events:none}
 .copfocus .copm{width:34px;height:34px}.copfocus .copm::after{width:19px;height:8px}
+.otb{margin-left:6px;font-size:11px;opacity:.28;filter:grayscale(1)}.otb.on{opacity:1;filter:none}
+.fr-card.warnc{border:1px solid rgba(251,191,36,.45);background:rgba(251,191,36,.08)}
 .zf .copm{width:22px;height:22px;border-width:2px} .zf .copm::after{width:12px;height:5px} .zm .copm{width:25px;height:25px}
 .camm{width:24px;height:24px;border-radius:8px;background:#16181e;border:2px solid var(--cam);display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.6)}
 .camm svg{width:13px;height:13px;fill:var(--cam)}
@@ -756,10 +800,11 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
       <div class="side">
         <div class="big g" id="pBig">Any time</div>
         <div class="sm" id="pSm">Tap an hour on the clock</div>
-        <button class="play" id="play"><svg viewBox="0 0 24 24" id="playI"><path d="M7 4l13 8-13 8z"/></svg><span id="playT">Play 24h</span></button>
+        <div class="pbtns"><button class="play" id="play"><svg viewBox="0 0 24 24" id="playI"><path d="M7 4l13 8-13 8z"/></svg><span id="playT">Play</span></button><button class="pnow" id="pNow">Now</button></div>
+        <div class="plegend"><span>Few</span><i></i><span>Many</span></div>
       </div>
     </div>
-    <div class="scroll"><div class="h3"><span>Likely spots</span><span id="logN"></span></div><div id="spotList"></div></div>
+    <div class="scroll"><div class="h3"><span>Likely spots</span><span id="logN"></span></div><div id="spotList"></div><div class="pinfo" id="pInfo"></div></div>
   </div>
 
   <div class="pane" id="p-traffic">
@@ -791,6 +836,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
 
 <!-- search -->
 <section class="search glass" id="search">
+  <div class="shandle" id="shandle"><span></span></div>
   <div class="srow">
     <div class="sbox" id="sbox"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
       <input id="q" type="text" placeholder="Where to?" autocomplete="off" autocorrect="off" enterkeyhint="search"><button class="qclr" id="qClr">×</button></div>
@@ -798,11 +844,12 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
   </div>
   <div class="sarea" id="sArea"><button data-sa="me">📍 Near me</button><button data-sa="map">🗺️ Map area</button></div>
   <div class="schips" id="schips">
-    <button data-t="amenity=fuel">⛽ Gas</button><button data-t="amenity=fast_food">🍔 Fast food</button><button data-t="amenity=restaurant">🍽️ Restaurants</button>
-    <button data-t="amenity=cafe">☕ Coffee</button><button data-t="amenity=parking">🅿️ Parking</button><button data-t="shop=supermarket">🛒 Groceries</button>
-    <button data-t="amenity=pharmacy">💊 Pharmacy</button><button data-t="amenity=charging_station">🔌 EV charging</button>
+    <button data-t="amenity=restaurant|fast_food"><svg class="lic" viewBox="0 0 24 24"><path d="M7 3v8M5 3v4.2a2 2 0 0 0 4 0V3M7 11.2V21"/><path d="M17 21V3c-2.2 1.6-3.2 4.2-3.2 7.4H17"/></svg> Food</button><button data-t="amenity=fuel"><svg class="lic" viewBox="0 0 24 24"><path d="M5 20V5.2A1.2 1.2 0 0 1 6.2 4h6.6A1.2 1.2 0 0 1 14 5.2V20M4 20h11M5 10h9"/><path d="M14 8.5l3 2.2v6.6a1.5 1.5 0 0 0 3 0V9.2L17 6.5"/></svg> Gas</button><button data-t="amenity=fast_food"><svg class="lic" viewBox="0 0 24 24"><path d="M4 11.2a8 6 0 0 1 16 0z"/><path d="M3.5 14.6h17M5.2 18h13.6a1 1 0 0 1-1 2H6.2a1 1 0 0 1-1-2z"/></svg> Fast food</button><button data-t="amenity=restaurant"><svg class="lic" viewBox="0 0 24 24"><path d="M7 3v8M5 3v4.2a2 2 0 0 0 4 0V3M7 11.2V21"/><path d="M17 21V3c-2.2 1.6-3.2 4.2-3.2 7.4H17"/></svg> Restaurants</button>
+    <button data-t="amenity=cafe"><svg class="lic" viewBox="0 0 24 24"><path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10h1.6a2.4 2.4 0 0 1 0 4.8H16M8.2 3.5v2.2M11.2 3.5v2.2"/></svg> Coffee</button><button data-t="amenity=parking"><svg class="lic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M10 16V8h3.2a2.5 2.5 0 0 1 0 5H10"/></svg> Parking</button><button data-t="shop=supermarket"><svg class="lic" viewBox="0 0 24 24"><path d="M3 4.5h2.5l2 10.5h10l2-7H6.8"/><circle cx="9" cy="19" r="1.3"/><circle cx="17" cy="19" r="1.3"/></svg> Groceries</button>
+    <button data-t="amenity=pharmacy"><svg class="lic" viewBox="0 0 24 24"><path d="M9.3 4h5.4v5.3H20v5.4h-5.3V20H9.3v-5.3H4V9.3h5.3z"/></svg> Pharmacy</button><button data-t="amenity=charging_station"><svg class="lic" viewBox="0 0 24 24"><path d="M9 3v4M15 3v4M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/></svg> EV charging</button>
   </div>
   <div class="saved" id="saved"></div>
+  <button class="smapbtn" id="sMapBtn">🗺️ Show on map</button>
   <div class="sres" id="sres"></div>
 </section>
 
@@ -843,8 +890,9 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
   <div class="hmid"><div class="h1 g num" id="hTop">–</div><div class="h2" id="hSub"></div></div>
   <button class="hb" id="hudMore" title="Route"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <button class="hb x" id="hudExit" title="End">✕</button>
-  <div class="hchips"><span class="ftag cop" id="hCop">🚨 –</span><span class="ftag cam" id="hCam" style="display:none">📷</span><span class="ftag wx" id="hWx" style="display:none"></span>
-    <span style="margin-left:auto"></span><button class="hchip" id="hudVoice">🔈</button></div>
+  <div class="hchips"><span class="ftag cop" id="hCop">–</span><span class="ftag cam" id="hCam" style="display:none"></span><span class="ftag wx" id="hWx" style="display:none"></span>
+    <span class="ftag ai" id="hAi" style="display:none"><i></i><svg class="lic" viewBox="0 0 24 24"><path d="M11 3.5l1.9 5.1L18 10.5l-5.1 1.9L11 17.5l-1.9-5.1L4 10.5l5.1-1.9z"/><path d="M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg><span><b></b><small></small></span></span>
+    <span style="margin-left:auto"></span><button class="hchip" id="hudVoice"></button></div>
 </div>
 
 <!-- trip summary -->
@@ -880,7 +928,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v58";
+const APP_VERSION = "v61";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -916,7 +964,9 @@ const satStyle = () => ({ version: 8, sources: {
   layers: [{ id: "bg", type: "background", paint: { "background-color": "#0d0e12" } },
     { id: "sat", type: "raster", source: "sat", paint: { "raster-brightness-max": .7, "raster-saturation": -.15 } },
     { id: "rd", type: "raster", source: "rd", paint: { "raster-opacity": .7 } }, { id: "pl", type: "raster", source: "pl" }] });
-const map = new maplibregl.Map({ container: "map", style: C.theme === "sat" ? satStyle() : darkStyle(), attributionControl: false, fadeDuration: 0,
+/* battery / heat: iPhones draw at 3x; 2x looks the same for a map and is about half the GPU work */
+const LOWPOW = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+const map = new maplibregl.Map({ container: "map", pixelRatio: Math.min(devicePixelRatio || 1, LOWPOW ? 2 : 3), style: C.theme === "sat" ? satStyle() : darkStyle(), attributionControl: false, fadeDuration: 0,
   bounds: [[AREA[0][1], AREA[0][0]], [AREA[1][1], AREA[1][0]]], fitBoundsOptions: { padding: { top: 90, bottom: 230, left: 10, right: 10 } },
   maxPitch: 72, minZoom: 4, maxZoom: 19.5, dragRotate: false, pitchWithRotate: false, touchPitch: false,
   transformRequest: url => ({ url: url.includes("cartocdn.com") && !url.includes("key=") ? url + (url.includes("?") ? "&" : "?") + "key=" + CARTO_KEY : url }) });
@@ -953,7 +1003,7 @@ function ttLayer(before) {
 function addData() {
   try {
     const before = map.getStyle().layers.find(l => l.type === "symbol")?.id;
-    const src = id => { if (!map.getSource(id)) map.addSource(id, id === "tcams" ? { type: "geojson", data: D[id] || FC(), cluster: true, clusterMaxZoom: 12, clusterRadius: 38 } : { type: "geojson", data: D[id] || FC() }); };
+    const src = id => { if (!map.getSource(id)) map.addSource(id, id === "foltrail" ? { type: "geojson", data: D[id] || FC(), lineMetrics: true } : id === "tcams" ? { type: "geojson", data: D[id] || FC(), cluster: true, clusterMaxZoom: 12, clusterRadius: 38 } : { type: "geojson", data: D[id] || FC() }); };
     const lay = (def, top) => { if (!map.getLayer(def.id)) map.addLayer(def, top ? undefined : before); };
     ["heat", "jams", "plan", "planpts", "cams", "tcams", "alpr", "alprcone", "frroutes", "drivepath", "folroute", "foltrail"].forEach(src);
     lay({ id: "heat", type: "heatmap", source: "heat", maxzoom: 17, paint: { "heatmap-weight": ["get", "w"],
@@ -976,8 +1026,11 @@ function addData() {
     lay({ id: "plan-case", type: "line", source: "plan", filter: ["==", ["get", "k"], "sel"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#0b2a6b", "line-width": 13 } });
     lay({ id: "plan-line", type: "line", source: "plan", filter: ["==", ["get", "k"], "sel"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#3d7bff", "line-width": 8 } });
     lay({ id: "planpts", type: "circle", source: "planpts", paint: { "circle-radius": 13, "circle-color": ["get", "c"], "circle-opacity": .15, "circle-stroke-width": 3, "circle-stroke-color": ["get", "c"] } }, true);
-    lay({ id: "foltrail-glow", type: "line", source: "foltrail", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": 16, "line-opacity": .25, "line-blur": 8 } });
-    lay({ id: "foltrail", type: "line", source: "foltrail", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#f4f6fb", "line-width": 6, "line-opacity": .95 } });
+    // trail fades from the oldest end to bright at the car
+    lay({ id: "foltrail-glow", type: "line", source: "foltrail", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-width": 16, "line-blur": 8,
+      "line-gradient": ["interpolate", ["linear"], ["line-progress"], 0, "rgba(255,255,255,0)", .6, "rgba(255,255,255,.12)", 1, "rgba(255,255,255,.3)"] } });
+    lay({ id: "foltrail", type: "line", source: "foltrail", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-width": ["interpolate", ["linear"], ["zoom"], 10, 3, 15, 5.5, 18, 8],
+      "line-gradient": ["interpolate", ["linear"], ["line-progress"], 0, "rgba(244,246,251,.08)", .35, "rgba(244,246,251,.55)", 1, "rgba(244,246,251,.97)"] } });
     lay({ id: "folroute-case", type: "line", source: "folroute", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#0b2a6b", "line-width": 13 } });
     lay({ id: "folroute", type: "line", source: "folroute", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#3d7bff", "line-width": 8 } });
     lay({ id: "drivepath-case", type: "line", source: "drivepath", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#0a0c12", "line-width": 9, "line-opacity": .75 } });
@@ -1286,7 +1339,7 @@ function drawMap() {
       if (p.friend) e.classList.add("friend");
       markers[p.id] = new maplibregl.Marker({ element: e, subpixelPositioning: true }).setLngLat([p.lon, p.lat]).setPopup(new maplibregl.Popup({ closeButton: false, offset: 16 })).addTo(map); }
     else markers[p.id].setLngLat([p.lon, p.lat]);
-    markers[p.id].getElement().classList.toggle("old", old && !p.ny); markers[p.id].getElement().classList.toggle("standing", !!p.ny); markers[p.id].getElement().style.opacity = (.35 + conf(p) * .65).toFixed(2);
+    markers[p.id].getElement().classList.toggle("old", old && !p.ny); markers[p.id].getElement().classList.toggle("standing", !!p.ny || (LOWPOW && S.me && miles(S.me, [p.lat, p.lon]) > 8)); markers[p.id].getElement().style.opacity = (.35 + conf(p) * .65).toFixed(2);
     if (p.ai) { markers[p.id].getPopup().setHTML(`<b>🤖 Possible police</b><br>Spotted by AI on a traffic camera · ${ago(p.pub) === "now" ? "just now" : ago(p.pub) + " ago"} · ${p.aiConf}% sure<br>
       <span style="color:var(--dim)">${esc(p.street || "")}${p.note ? " · " + esc(p.note) : ""}</span><br><button class="btn" style="margin-top:6px;padding:6px 10px" data-aicam="${esc(p.url)}" data-n="${esc(p.street || "")}" data-ll="${p.lat},${p.lon}">🎥 View camera</button>`); continue; }
     if (p.ny) { markers[p.id].getPopup().setHTML(`<b>🚓 Police activity</b><br>${where(p)}${p.city && !/^police activity$/i.test(p.city) ? " · " + town(p) : ""}<br>
@@ -1339,6 +1392,49 @@ async function ttIncidents(force) {
 setInterval(() => ttIncidents(), 60000);
 
 /* ---------- hazards: accidents, objects on the road, stopped cars, closures (from the logger) ---------- */
+/* ===== one consistent line-icon set (instead of emojis, which look different on every phone) ===== */
+const ICP = {
+  cop: '<rect x="4.5" y="10" width="15" height="6.5" rx="3.2"/><path d="M12 10V7M8.2 7.4 7 5.3M15.8 7.4 17 5.3M4.5 19.5h15"/>',
+  cam: '<path d="M4 8.5h3.2L9 6.5h6l1.8 2H20v10H4z"/><circle cx="12" cy="13.3" r="3.3"/>',
+  crash: '<path d="M5.5 15l1.4-4.2A2 2 0 0 1 8.8 9.5h6.4a2 2 0 0 1 1.9 1.3l1.4 4.2"/><rect x="4" y="15" width="16" height="4.2" rx="1.6"/><path d="M12 2.8v2.6M7.6 4.2l1.4 2M16.4 4.2 15 6.2"/>',
+  hazard: '<path d="M12 3.8 21 19.5H3z"/><path d="M12 10v4.2M12 16.9v.1"/>',
+  closed: '<circle cx="12" cy="12" r="8.6"/><path d="M7.6 12h8.8"/>',
+  cone: '<path d="M9.7 4h4.6l4 15H5.7z"/><path d="M3.8 19.5h16.4M8.2 10h7.6M7.1 14.4h9.8"/>',
+  car: '<path d="M5.2 14l1.5-4.4A2 2 0 0 1 8.6 8.3h6.8a2 2 0 0 1 1.9 1.3l1.5 4.4"/><rect x="4" y="14" width="16" height="4.6" rx="1.6"/><path d="M7 18.6v1.7M17 18.6v1.7"/>',
+  snow: '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/>', fog: '<path d="M4 9h16M3 13h18M5 17h14"/>',
+  water: '<path d="M3 15c2 0 2-1.5 4.5-1.5S9.5 15 12 15s2-1.5 4.5-1.5S18.5 15 21 15M3 19c2 0 2-1.5 4.5-1.5S9.5 19 12 19s2-1.5 4.5-1.5S18.5 19 21 19"/><path d="M12 4s-3 3.4-3 5.6a3 3 0 0 0 6 0C15 7.4 12 4 12 4z"/>',
+  cloud: '<path d="M7 18.5h10a4.2 4.2 0 0 0 .6-8.3A6 6 0 0 0 6 11.2a3.6 3.6 0 0 0 1 7.3z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M5.5 18.5l1.4-1.4M17.1 6.9l1.4-1.4"/>',
+  rain: '<path d="M7 15.5h10a4.2 4.2 0 0 0 .6-8.3A6 6 0 0 0 6 8.2a3.6 3.6 0 0 0 1 7.3z"/><path d="M8.5 18.5l-1 2M12.5 18.5l-1 2M16.5 18.5l-1 2"/>',
+  ai: '<path d="M11 3.5l1.9 5.1L18 10.5l-5.1 1.9L11 17.5l-1.9-5.1L4 10.5l5.1-1.9z"/><path d="M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',
+  fuel: '<path d="M5 20V5.2A1.2 1.2 0 0 1 6.2 4h6.6A1.2 1.2 0 0 1 14 5.2V20M4 20h11M5 10h9"/><path d="M14 8.5l3 2.2v6.6a1.5 1.5 0 0 0 3 0V9.2L17 6.5"/>',
+  food: '<path d="M7 3v8M5 3v4.2a2 2 0 0 0 4 0V3M7 11.2V21"/><path d="M17 21V3c-2.2 1.6-3.2 4.2-3.2 7.4H17"/>',
+  burger: '<path d="M4 11.2a8 6 0 0 1 16 0z"/><path d="M3.5 14.6h17M5.2 18h13.6a1 1 0 0 1-1 2H6.2a1 1 0 0 1-1-2z"/>',
+  coffee: '<path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10h1.6a2.4 2.4 0 0 1 0 4.8H16M8.2 3.5v2.2M11.2 3.5v2.2"/>',
+  parking: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M10 16V8h3.2a2.5 2.5 0 0 1 0 5H10"/>',
+  cart: '<path d="M3 4.5h2.5l2 10.5h10l2-7H6.8"/><circle cx="9" cy="19" r="1.3"/><circle cx="17" cy="19" r="1.3"/>',
+  cross: '<path d="M9.3 4h5.4v5.3H20v5.4h-5.3V20H9.3v-5.3H4V9.3h5.3z"/>', plug: '<path d="M9 3v4M15 3v4M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/>',
+  pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  bed: '<path d="M3 18.5V6.5M3 13h18v5.5M21 13a3 3 0 0 0-3-3h-7v3"/><circle cx="7" cy="10.4" r="1.8"/>',
+  money: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/>', glass: '<path d="M5 4h14l-7 8.2z"/><path d="M12 12.2V20M8 20h8"/>',
+  drop: '<path d="M12 3.8s-5.2 5.7-5.2 9.4a5.2 5.2 0 0 0 10.4 0c0-3.7-5.2-9.4-5.2-9.4z"/>', wc: '<circle cx="8" cy="5" r="1.7"/><circle cx="16" cy="5" r="1.7"/><path d="M8 8.5V20M6 8.5h4M16 8.5l-3 7h6l-3-7M16 15.5V20"/>',
+  ice: '<path d="M8 11.2l4 9.8 4-9.8"/><path d="M7 11.2a5 5 0 0 1 10 0z"/>', store: '<path d="M4 9l1.6-5h12.8L20 9M4 9v11h16V9M4 9h16M10 20v-6h4v6"/>',
+  spk: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>', mute: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
+  clock: '<circle cx="12" cy="12" r="8.6"/><path d="M12 7.4V12l3 2"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', bang: '<path d="M12 5v9M12 18.6v.1"/>',
+  info: '<circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.2M12 7.8v.1"/>', home: '<path d="M4 11l8-6.5 8 6.5V20H4z"/><path d="M10 20v-5h4v5"/>',
+  work: '<rect x="3.5" y="7.5" width="17" height="12" rx="2"/><path d="M9 7.5V5.5h6v2M3.5 12.5h17"/>', heli: '<path d="M3 5h18M12 5v3"/><path d="M6 12a6 4 0 0 0 12 0 6 4 0 0 0-12 0zM18 12h3.5M6 16l-1 3h14l-1-3"/>',
+};
+const ic = (n, cls = "") => `<svg class="lic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICP[n] || ICP.pin}</svg>`;
+/* which icon a hazard gets */
+function hzIco(h) { const t = h.type, sb = h.sub || "";
+  if (t === "ACCIDENT") return "crash"; if (t === "ROAD_CLOSED") return /CONSTRUCTION/.test(sb) ? "cone" : "closed";
+  if (/CONSTRUCTION|LANE_CLOSED/.test(sb)) return "cone"; if (/CAR_STOPPED/.test(sb)) return "car"; if (/ICE|SNOW/.test(sb)) return "snow";
+  if (/FOG/.test(sb)) return "fog"; if (/FLOOD/.test(sb)) return "water"; return "hazard"; }
+/* what kind of place a search result is: icon + short label */
+const KIND = { restaurant: ["food", "Restaurant"], fast_food: ["burger", "Fast food"], cafe: ["coffee", "Café"], fuel: ["fuel", "Gas station"], parking: ["parking", "Parking"],
+  supermarket: ["cart", "Grocery"], pharmacy: ["cross", "Pharmacy"], charging_station: ["plug", "EV charging"], hotel: ["bed", "Hotel"], motel: ["bed", "Motel"],
+  atm: ["money", "ATM"], bank: ["money", "Bank"], bar: ["glass", "Bar"], pub: ["glass", "Pub"], hospital: ["cross", "Hospital"], clinic: ["cross", "Clinic"],
+  car_wash: ["drop", "Car wash"], toilets: ["wc", "Restroom"], ice_cream: ["ice", "Ice cream"], convenience: ["store", "Convenience store"] };
 const HZ = {
   ACCIDENT: { ico: "💥", c: "#ff6b3d", name: "Accident" }, HAZARD: { ico: "⚠️", c: "#fbbf24", name: "Hazard" }, ROAD_CLOSED: { ico: "⛔", c: "#ef4444", name: "Road closed" } };
 const HZSUB = { ACCIDENT_MAJOR: "Major accident", ACCIDENT_MINOR: "Minor accident", HAZARD_ON_ROAD_OBJECT: "Object on road", HAZARD_ON_ROAD_POT_HOLE: "Pothole",
@@ -1391,8 +1487,8 @@ function drawHaz() {
   }
   for (const [k, g] of groups) {
     if (g.length === 1) { const h = g[0]; keep.add(h.id);
-      const t = HZ[h.type] || HZ.HAZARD, html = `<b>${t.ico} ${esc(hzName(h))}</b><br>${where(h)}${town(h) ? " · " + town(h) : ""} · ${ago(h.pub)} ago${h.thumbs ? " · 👍 " + h.thumbs : ""}${h.src ? `<br><span style="color:var(--dim)">from ${esc(h.src)}</span>` : ""}`;
-      if (!hzMarkers[h.id] || hzMarkers[h.id]._cl) { hzMarkers[h.id]?.remove(); const e = document.createElement("div"); e.className = "hzm"; e.style.borderColor = t.c; e.textContent = t.ico;
+      const t = HZ[h.type] || HZ.HAZARD, html = `<b style="display:flex;align-items:center;gap:6px"><span style="color:${t.c};display:flex">${ic(hzIco(h))}</span>${esc(hzName(h))}</b><br>${where(h)}${town(h) ? " · " + town(h) : ""} · ${ago(h.pub)} ago${h.thumbs ? " · 👍 " + h.thumbs : ""}${h.src ? `<br><span style="color:var(--dim)">from ${esc(h.src)}</span>` : ""}`;
+      if (!hzMarkers[h.id] || hzMarkers[h.id]._cl) { hzMarkers[h.id]?.remove(); const e = document.createElement("div"); e.className = "hzm"; e.style.borderColor = t.c; e.style.color = t.c; e.innerHTML = ic(hzIco(h));
         hzMarkers[h.id] = new maplibregl.Marker({ element: e, subpixelPositioning: true }).setLngLat([h.lon, h.lat]).setPopup(new maplibregl.Popup({ closeButton: false, offset: 16 })).addTo(map); }
       hzMarkers[h.id].getPopup().setHTML(html); continue; }
     keep.add(k);
@@ -1455,7 +1551,7 @@ function drawHeat() { setSrc("heat", FC(slotCells().map(({ c, n }) => pt(c.lat, 
 function spots() {
   if (cache) return cache;
   const ctr = map.getCenter(), at = [ctr.lat, ctr.lng], r = Math.max(8, Math.min(60, 25 * Math.pow(2, 11 - map.getZoom())));   // miles, grows as you zoom out
-  return cache = slotCells().filter(({ c }) => miles(at, [c.lat, c.lon]) <= r).map(({ c, n }) => ({ n, w: n * c.aw, lat: c.lat, lon: c.lon, street: c.street || "Unnamed road", city: c.city, st: c.st, mine: c.mine }))
+  return cache = slotCells().filter(({ c }) => miles(at, [c.lat, c.lon]) <= r).map(({ c, n }) => ({ n, w: n * c.aw, lat: c.lat, lon: c.lon, street: c.street || "Unnamed road", city: c.city, st: c.st, mine: c.mine, wk: c.wk, we: c.we }))
     .sort((a, b) => b.w - a.w).slice(0, 12);
 }
 /* ---------- traffic camera feeds (public DOT cameras, list built daily by the GitHub job) ----------
@@ -1525,9 +1621,34 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && CV.
    cameras: the next ones on your route when navigating, otherwise mostly the ones in front of you go to the Supabase "camscan" function, which asks Gemini
    whether police are visible. Any "possible police" shows as a police marker for 20 minutes, for everyone nearby.
    It never feeds the hotspots. */
-const AIW = { t: 0, busy: false, last: new Map(), seen: new Map(), pause: 0, back: 0 };
+const AIW = { t: 0, busy: false, last: new Map(), seen: new Map(), pause: 0, back: 0, ok: 0, state: "start", err: "" };
+// today's count of camera pictures the AI checked, and how many showed police (kept on the phone, resets each day)
+AIW.day = (d => d && d.k === dayKey() ? d : { k: dayKey(), n: 0, cops: 0 })(store.get("aiw.day", null));
+function aiCount(results) { if (AIW.day.k !== dayKey()) AIW.day = { k: dayKey(), n: 0, cops: 0 };
+  for (const x of results) if (x.verdict) { AIW.day.n++; if (x.verdict === "police" && (x.conf ?? 0) >= 55) AIW.day.cops++; } store.set("aiw.day", AIW.day); }
+/* AI status on the drive banner: green = it checked pictures recently */
+function aiChip() {
+  const el = $("#hAi"); if (!el) return;
+  const off = !C.aiWatch || !C.tcam || !frOn(); el.style.display = off || !S.drive ? "none" : ""; if (off) return;
+  const d = AIW.day.k === dayKey() ? AIW.day : { n: 0, cops: 0 }, mins = AIW.ok ? Math.round((Date.now() - AIW.ok) / 6e4) : null;
+  const counts = `${d.n} checked today · ${d.cops ? `<span class="pol">${d.cops} cop${d.cops > 1 ? "s" : ""}</span>` : "0 cops"}`;
+  // compact: top line = state, bottom line = today's count; tap the chip for the full story
+  let cls = "", top, sub = `${d.n} · ${d.cops ? `<span class="pol">${d.cops} cop${d.cops > 1 ? "s" : ""}</span>` : "0 cops"}`, full;
+  if (Date.now() < AIW.pause) { cls = "warn"; top = "Paused"; full = `Gemini's free limit was hit. Checking again in ${Math.max(1, Math.round((AIW.pause - Date.now()) / 6e4))} min.`; }
+  else if (AIW.state === "err") { cls = "bad"; top = "Offline"; full = "Couldn't reach the AI: " + (AIW.err || "unknown error"); }
+  else if (AIW.state === "nocams" && (!AIW.ok || mins > 15)) { top = "No cams"; full = "No traffic cameras near you to check. It starts by itself when cameras are close (about 3 mi)."; }
+  else if (AIW.ok && mins <= 15) { cls = "ok"; top = mins < 1 ? "Now" : mins + "m ago"; }
+  else if (AIW.ok) { cls = "warn"; top = (mins < 60 ? mins + "m" : Math.round(mins / 60) + "h") + " ago"; }
+  else { top = "Starting"; full = "First check within 30 seconds."; }
+  el._full = (full ? full + " " : `Last check ${top === "Now" ? "just now" : top}. `) + `Today: ${d.n} camera picture${d.n === 1 ? "" : "s"} checked, ${d.cops} with police.`;
+  el.className = "ftag ai " + cls; el.querySelector("b").textContent = top; el.querySelector("small").innerHTML = sub;
+}
+setInterval(aiChip, 15000);
+document.addEventListener("click", e => { const c = e.target.closest("#hAi,#hWx"); if (!c) return;
+  if (c.id === "hAi") toast("info", "AI camera watch", esc(c._full || ""), 5000); else if (WX.name) toast("info", `${WX.name}, ${WX.t}°F`, WX.bad ? esc(WX.bad) + ". Give yourself extra room." : "Roads look normal.", 3500); });
 // saves Gemini's free quota: stopped in traffic = slower checks, never re-check a camera within 8 min, and back off when Gemini is busy
 async function aiWatch(force) {
+  if (C.aiWatch && C.tcam && !TC.index && S.me) AIW.state = "nocams";
   if (!C.aiWatch || !C.tcam || !frOn() || !S.me || document.hidden || AIW.busy || !TC.index) return;
   if (Date.now() < AIW.pause) return;
   const moving = S.drive && (S.speed || 0) > 3;
@@ -1547,7 +1668,7 @@ async function aiWatch(force) {
     const around = rest.filter(x => x.d <= (moving ? 1.5 : 3) && !ahead.includes(x)).sort((a, b) => a.d - b.d);
     near = near.concat(ahead, around).slice(0, want);
   }
-  AIW.t = Date.now(); if (!near.length) return;
+  AIW.t = Date.now(); if (!near.length) { AIW.state = "nocams"; aiChip(); return; }
   near.forEach(({ c }) => AIW.seen.set(c[3], Date.now()));
   AIW.busy = true;
   try {
@@ -1556,13 +1677,15 @@ async function aiWatch(force) {
       body: JSON.stringify({ cams: near.map(({ c }) => ({ url: c[3], lat: c[0], lon: c[1], name: c[2] })) }) });
     const j = await r.json().catch(() => ({}));
     const busy = r.status === 429 || /busy|limit/i.test(j.error || "") || (j.results || []).some(x => /busy|limit/i.test(x.error || ""));
+    if (!r.ok && !busy) throw new Error(j.error || "AI error " + r.status);
+    if ((j.results || []).some(x => x.verdict)) { AIW.ok = Date.now(); AIW.state = "ok"; AIW.err = ""; aiCount(j.results); }
     if (busy) { AIW.back = Math.min(AIW.back ? AIW.back * 2 : 5, 40); AIW.pause = Date.now() + AIW.back * 6e4;   // 5, 10, 20, 40 min
       if (!(j.results || []).some(x => x.verdict)) near.forEach(({ c }) => AIW.seen.delete(c[3])); }
     else AIW.back = 0;
     for (const x of j.results || []) if (x.url && x.verdict) AIW.last.set(x.url, x);
     if (j.results?.some(x => x.verdict === "police" && x.conf >= 55)) loadAiCops();
-  } catch (e) { console.info("AI watch skipped", e?.message || e); }
-  AIW.busy = false;
+  } catch (e) { console.info("AI watch skipped", e?.message || e); AIW.state = "err"; AIW.err = String(e?.message || e).slice(0, 40); }
+  AIW.busy = false; aiChip();
 }
 async function loadAiCops() {
   if (!C.aiWatch || !frOn() || !S.me || document.hidden) return;
@@ -1599,13 +1722,14 @@ async function loadWx() {
   WX.t = Date.now(); WX.at = S.me;
   try {
     const j = await getJ(`https://api.open-meteo.com/v1/forecast?latitude=${S.me[0].toFixed(3)}&longitude=${S.me[1].toFixed(3)}&current=temperature_2m,weather_code,precipitation,wind_speed_10m,visibility&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto`, null, 8000);
-    const c = j.current || {}, [ic, name] = WXC(c.weather_code ?? 0), t = Math.round(c.temperature_2m);
+    const c = j.current || {}, [wic, name] = WXC(c.weather_code ?? 0), t = Math.round(c.temperature_2m);
     const icy = t <= 34 && (c.precipitation > 0 || (c.weather_code >= 51 && c.weather_code <= 86)), fog = (c.visibility ?? 1e5) < 800 || (c.weather_code >= 45 && c.weather_code <= 48);
     const wet = c.precipitation > 0 || (c.weather_code >= 51 && c.weather_code <= 99), windy = c.wind_speed_10m >= 30;
-    WX = { ...WX, ic, name, t, bad: icy ? "Icy roads possible" : fog ? "Low visibility" : c.weather_code >= 95 ? "Thunderstorms" : wet ? "Wet roads" : windy ? "Strong wind" : "" };
-    const el = $("#hWx"); el.style.display = ""; el.textContent = `${ic} ${t}°${WX.bad ? " · " + WX.bad : ""}`; el.classList.toggle("bad", !!WX.bad);
+    WX = { ...WX, ic: wic, name, t, bad: icy ? "Icy roads possible" : fog ? "Low visibility" : c.weather_code >= 95 ? "Thunderstorms" : wet ? "Wet roads" : windy ? "Strong wind" : "" };
+    const el = $("#hWx"), wi = (c.weather_code ?? 0) <= 1 ? "sun" : c.weather_code <= 3 ? "cloud" : c.weather_code <= 48 ? "fog" : (c.weather_code >= 71 && c.weather_code <= 77) || (c.weather_code >= 85 && c.weather_code <= 86) ? "snow" : "rain";
+    el.style.display = ""; el.innerHTML = ic(wi) + `${t}°`; el.title = name + (WX.bad ? " · " + WX.bad : ""); el.classList.toggle("bad", !!WX.bad);
     if (WX.bad && Date.now() - WX.warned > 45 * 6e4 && (icy || fog || c.weather_code >= 95)) { WX.warned = Date.now();
-      toast("warn", `${ic} ${WX.bad}`, `${name}, ${t}°F. Give yourself extra room.`, 5000); if (C.voice) say(WX.bad + ". Drive carefully."); }
+      toast("warn", WX.bad, `${name}, ${t}°F. Give yourself extra room.`, 5000); if (C.voice) say(WX.bad + ". Drive carefully."); }
   } catch (e) { WX.t = Date.now() - 12 * 6e4; }                       // try again in ~3 min
 }
 setInterval(() => { if (S.drive) loadWx(); else { const el = $("#hWx"); if (el) el.style.display = "none"; } }, 30000);
@@ -1660,8 +1784,9 @@ function drawClock() {
   $("#clock").innerHTML = h;
   const peak = c.indexOf(max);
   $("#pBig").textContent = S.hour < 0 ? (S.cells?.length ? `Peak ${h12(peak)}` : "No data yet") : `${h12(S.hour)}–${h12((S.hour + 1) % 24)}`;
-  $("#pSm").textContent = S.hour < 0 ? "Busiest hour for reports. Tap the clock to pick a time." :
-    c[S.hour] / max > .66 ? "High activity hour" : c[S.hour] / max > .33 ? "Moderate activity" : "Usually quiet";
+  const what = S.histSrc === "crashes" ? "crash" : "cop";
+  $("#pSm").textContent = S.hour < 0 ? `Busiest hour for ${what} reports in this area. Tap the clock to pick a time.` :
+    `${c[S.hour]} ${what} reports in this hour · ` + (c[S.hour] / max > .66 ? "one of the busiest hours" : c[S.hour] / max > .33 ? "medium" : "usually quiet");
 }
 
 /* ---------- panels ---------- */
@@ -1705,16 +1830,23 @@ function render() {
     const hz = liveHaz().filter(h => C.hazards).map(h => ({ h, d: me ? miles(me, [h.lat, h.lon]) : null }))
       .sort((a, b) => me ? a.d - b.d : b.h.pub - a.h.pub).filter(x => x.d == null || x.d < 15).slice(0, 6);
     $("#hzWrap").style.display = hz.length ? "" : "none"; $("#hzCount").textContent = liveHaz().length ? liveHaz().length + " active" : "";
-    $("#hazList").innerHTML = hz.map(({ h, d }) => `<div class="row" data-ll="${h.lat},${h.lon}"><div class="badge hz">${HZ[h.type]?.ico || "⚠️"}</div>
+    $("#hazList").innerHTML = hz.map(({ h, d }) => `<div class="row" data-ll="${h.lat},${h.lon}"><div class="badge hz" style="color:${(HZ[h.type] || HZ.HAZARD).c}">${ic(hzIco(h))}</div>
       <div class="mid"><div class="a">${esc(hzName(h))}</div><div class="b">${where(h)}${town(h) ? " · " + town(h) : ""}</div></div>
       <div class="end num">${d != null ? d.toFixed(1) + " mi<small>" + ago(h.pub) + " ago</small>" : ago(h.pub) + "<small>ago</small>"}</div></div>`).join("");
   }
   if (S.pane === "predict") {
     drawClock();
     const sp = spots(), top = sp[0]?.w || 1;
-    $("#logN").textContent = S.histTotal ? S.histTotal.toLocaleString() + (S.histSrc === "crashes" ? " crash reports" : " logged") + (S.histSince ? " · " + Math.max(1, Math.round((Date.now() - S.histSince) / 864e5)) + " days" : "") : "";
-    $("#spotList").innerHTML = sp.map((s, i) => `<div class="row" data-ll="${s.lat},${s.lon}"><div class="badge rank g">${i + 1}</div>
-      <div class="mid"><div class="a">${esc(s.street)}</div><div class="b">${esc(s.city || "")}${s.city ? " · " : ""}${hotWhy(s)}${s.mine ? " · 👥" : ""}${me ? " · " + miles(me, [s.lat, s.lon]).toFixed(1) + " mi away" : ""}</div><div class="bar"><i style="width:${Math.round(s.w / top * 100)}%"></i></div></div></div>`).join("")
+    $("#logN").textContent = S.histTotal ? S.histTotal.toLocaleString() + (S.histSrc === "crashes" ? " crash reports" : " cop reports") + (S.histSince ? " · " + Math.max(1, Math.round((Date.now() - S.histSince) / 864e5)) + " days" : "") : "";
+    predInfo();
+    const what = S.histSrc === "crashes" ? "crash" : "cop", hh = S.hour >= 0 ? S.hour : new Date().getHours();
+    $("#spotList").innerHTML = sp.map((s, i) => { const hrs = Array.from({ length: 24 }, (_, h) => (S.day !== "we" ? s.wk?.[h] || 0 : 0) + (S.day !== "wk" ? s.we?.[h] || 0 : 0)),
+        tot = sum(hrs), pk = hrs.indexOf(Math.max(...hrs)), share = tot ? hrs[hh] / Math.max(...hrs) : 0;
+      const ch = share > .6 ? ["hi", "High"] : share > .25 ? ["md", "Medium"] : ["lo", "Low"];
+      return `<div class="row" data-ll="${s.lat},${s.lon}"><div class="badge rank g">${i + 1}</div>
+      <div class="mid"><div class="a">${esc(s.street)}<span class="chance ${ch[0]}">${ch[1]} chance ${S.hour >= 0 ? "at " + h12(hh) : "now"}</span></div>
+        <div class="b pw">${ic(what === "cop" ? "cop" : "crash")}${tot} ${what} report${tot === 1 ? "" : "s"} here${s.st && s.st[0] >= 1 ? ` · ~${Math.round(s.st[0])}/month` : s.st && s.st[2] >= 2 ? ` · ${s.st[2]} this week` : ""}${tot >= 2 ? " · most around " + h12(pk) : ""}${s.mine ? " · 👥 incl. your friends" : ""}</div>
+        <div class="b">${esc(s.city || "")}${s.city && me ? " · " : ""}${me ? miles(me, [s.lat, s.lon]).toFixed(1) + " mi away" : ""}</div><div class="bar"><i style="width:${Math.round(s.w / top * 100)}%"></i></div></div></div>`; }).join("")
       || `<div class="empty"><b>No hotspots here${C.hotLvl === "all" ? " yet" : ""}</b>${C.hotLvl === "hot" ? "A spot becomes a hotspot with 5+ reports a month, or 2+ in a week. Try “Busy spots”, or keep reporting cops here." : C.hotLvl === "busy" ? "No spot here has 2+ reports a month yet. Try “Everything”." : "No reports in this area yet. Crash data covers Indianapolis + NYC; everywhere else fills in as your groups report cops."}</div>`;
   }
   if (S.pane === "traffic") {
@@ -1729,6 +1861,17 @@ function render() {
   }
 }
 
+/* what the Predict tab is, in plain words (collapsible; stays small once you've read it) */
+function predInfo() {
+  const el = $("#pInfo"); if (!el) return; const crash = S.histSrc === "crashes";
+  const days = S.histSince ? Math.max(1, Math.round((Date.now() - S.histSince) / 864e5)) : 0, n = (S.histTotal || 0).toLocaleString();
+  el.innerHTML = `<div class="pih">${ic("info")} How Predict works</div>${crash
+      ? `No cop history here yet, so this uses <b>${n} official crash reports</b>${days ? ` (last ${days} days)` : ""}: police go to every crash, so busy crash spots are busy police spots.`
+      : `Each spot is a place where drivers${S.cells?.some(c => c.mine) ? " and your friends (👥)" : ""} <b>reported police before</b>: ${n} reports${days ? ` over ${days} days` : ""}.`}
+    The clock shows how many came in at each hour; tap an hour, <b>Now</b>, or <b>Play</b>. "High chance" means that spot is usually busy at that hour. It's a pattern, not a live sighting: live reports are on the Live tab.`;
+}
+$("#pNow").onclick = () => { stopPlay(); setHour(new Date().getHours()); };
+
 /* ---------- alerts: toast + sound + voice ---------- */
 let actx = null;
 function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch {} }
@@ -1742,7 +1885,7 @@ function beep(kind) {
 }
 function say(t) { if (!C.voice || !window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(t); u.rate = 1.05; speechSynthesis.cancel(); speechSynthesis.speak(u); }
 function toast(kind, title, sub, ms = 5000) {
-  const ico = { cop: "🚨", cam: "📷", info: "✓", warn: "!", haz: "⚠️" }[kind] || "•";
+  const ico = ic({ cop: "cop", cam: "cam", info: "check", warn: "bang", haz: "hazard" }[kind] || "info");
   const t = document.createElement("div"); t.className = `toast glass ${kind}`;
   t.innerHTML = `<div class="ti">${ico}</div><div><b>${title}</b><span>${sub}</span></div>`;
   t.onclick = () => t.remove();
@@ -1839,8 +1982,8 @@ function renderHud() {
   const hh = $("#hud").offsetHeight; if (hh) { hudH = hh; document.documentElement.style.setProperty("--hudh", hh + "px"); }
   const nc = me ? nearest(livePolice(), me) : null, nm = me && C.cams ? nearest(S.cams, me) : null;
   const cop = $("#hCop"), cam = $("#hCam");
-  cop.innerHTML = nc && nc.d < 50 ? `🚨 ${fmtMi(nc.d).replace(/<\/?small>/g, " ")}` : "🚨 Clear"; cop.classList.toggle("hot", !!nc && nc.d <= C.radius);
-  cam.style.display = nm && nm.d < 5 ? "" : "none"; if (nm) cam.innerHTML = `📷 ${fmtMi(nm.d).replace(/<\/?small>/g, " ")}`;
+  cop.innerHTML = ic("cop") + (nc && nc.d < 50 ? fmtMi(nc.d).replace(/<\/?small>/g, " ") : "Clear"); cop.classList.toggle("hot", !!nc && nc.d <= C.radius);
+  cam.style.display = nm && nm.d < 5 ? "" : "none"; if (nm) cam.innerHTML = ic("cam") + fmtMi(nm.d).replace(/<\/?small>/g, " ");
   cam.classList.toggle("hot", !!nm && nm.d <= C.camDist);
   if (N.nav && N.info) { const i = N.info;
     $("#hTop").innerHTML = `${fmtArr(i.left)}<small>arrival</small>`;
@@ -1856,6 +1999,8 @@ function setDrive(on) {
   if (on) S.autoDrive = false;
   if (on && FOL.id) stopFollow(true);
   const wasDriving = S.drive;
+  if (on && !S.sim) setTimeout(() => backupNag("drive"), 2500);
+  setTimeout(aiChip, 50); if (on) setTimeout(() => aiWatch(true), 4000);
   S.drive = on; document.body.classList.toggle("drive", on); document.body.classList.remove("paused", "canreport", "menu", "trip");
   const safe = fn => { try { fn(); } catch (e) { console.warn("drive toggle step failed", e); } };   // one failing step must never trap you in Drive mode
   if (!on && wasDriving) { safe(finishTrip); if (FR.shareOn) safe(stopShare); }
@@ -1872,7 +2017,7 @@ function setDrive(on) {
     safe(() => { map.dragRotate.disable(); map.touchZoomRotate.disableRotation(); map.touchPitch.disable(); });
     safe(setMe); safe(apply3D); safe(syncLayers);
     safe(() => map.easeTo({ pitch: 0, bearing: 0, zoom: Math.min(map.getZoom(), 14), padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 900 })); }
-  $("#hudVoice").textContent = C.voice ? "🔊" : "🔈";
+  $("#hudVoice").innerHTML = ic(C.voice ? "spk" : "mute");
 }
 
 /* ---------- 3D drive map (MapLibre, loaded the first time you drive) ---------- */
@@ -2086,7 +2231,7 @@ function bldOccl() {
   const want = now < BLD.until;
   if (want !== BLD.on) { BLD.on = want; try { map.setPaintProperty("bld3d", "fill-extrusion-opacity", want ? BLD.clear : BLD.solid); } catch {} }
 }
-setInterval(bldOccl, 450);
+setInterval(bldOccl, 700);
 $("#recenter").onclick = () => backToFollow(1000);
 
 function syncDM() { /* cops + cameras are shared with the main map now */ }
@@ -2157,9 +2302,15 @@ function routeAt(g, cum, a) {
 function routePose(g, cum, a) { const p = routeAt(g, cum, a), q = routeAt(g, cum, a + 12), b = routeAt(g, cum, a - 4);
   const ahead = meters(p, q) > 1; return { lat: p[0], lon: p[1], h: ahead ? bearing(p, q) : bearing(b, p) }; }
 function routeAlong(g, cum, p) { let bd = 1e9, ba = 0; for (let i = 0; i < g.length - 1; i++) { const [d, t] = segDist(p, g[i], g[i + 1]); if (d < bd) { bd = d; ba = cum[i] + (cum[i + 1] - cum[i]) * t; } } return [ba, bd]; }
+let frBusy = 0, lastFrameT = 0;
 function frame() {
   rafId = null; if (!S.drive) return;
   const now = performance.now();
+  // frame budget: smooth (60 fps) only when it shows (turning, camera gliding, focusing on a cop); otherwise 30 fps; parked ~10 fps
+  const busy = now < frBusy || camTrans || focusing || map.isMoving(), stopped = (S.speed || 0) < .7 && !N.nav?.sim;
+  const budget = busy ? 0 : stopped ? 95 : 30;
+  if (now - lastFrameT < budget) { rafId = requestAnimationFrame(frame); return; }
+  lastFrameT = now;
   if (POSE.to) {
     const k = Math.min(1, (now - POSE.t0) / POSE.dur), kh = Math.min(1, k * 1.4);   // position: steady glide; direction: turns a bit quicker
     if (N.nav && POSE.toA != null && POSE.fromA != null && Math.abs(POSE.toA - POSE.fromA) < 500) {
@@ -2170,7 +2321,7 @@ function frame() {
     const dt = Math.min(100, lastFT ? now - lastFT : 16); lastFT = now;
     // car turns smoothly (short spring); camera turns slower and softer (longer spring) so turns feel like a real nav app
     carH = carH == null ? c.h : angLerp(carH, c.h, 1 - Math.exp(-dt / 140));
-    const dTurn = Math.abs(((c.h - (camB ?? c.h) + 540) % 360) - 180);
+    const dTurn = Math.abs(((c.h - (camB ?? c.h) + 540) % 360) - 180); if (dTurn > 4) frBusy = now + 400;
     camB = camB == null ? c.h : angLerp(camB, c.h, 1 - Math.exp(-dt / (dTurn > 60 ? 380 : 650)));
     if (focusing && focusCop) focusFrame(c);                              // keep you + the cop framed
     else if (focusing && Date.now() > focusUntil) backToFollow(1400);
@@ -2190,7 +2341,7 @@ function frame() {
     carM.setLngLat([c.lon, c.lat]); carPose(carM, carH);
     if (moved || focusing) map.redraw();        // draw the map NOW, in the same frame as the car + markers (no 1-frame wobble)
     document.body.classList.toggle("flatview", map.getPitch() < 30);
-    if (N.nav && now - lastLine > 80) { lastLine = now; dmRoute(); }
+    if (N.nav && now - lastLine > (busy ? 80 : 140)) { lastLine = now; dmRoute(); }
   }
   rafId = requestAnimationFrame(frame);
 }
@@ -2293,7 +2444,7 @@ $("#meter").onclick = () => {
 };
 $("#driveBtn").onclick = () => setDrive(true);
 $("#hudExit").onclick = () => setDrive(false);
-$("#hudVoice").onclick = () => { C.voice = !C.voice; saveC(); $("#hudVoice").textContent = C.voice ? "🔊" : "🔈";
+$("#hudVoice").onclick = () => { C.voice = !C.voice; saveC(); $("#hudVoice").innerHTML = ic(C.voice ? "spk" : "mute");
   toast("info", C.voice ? "Voice on" : "Voice off", C.voice ? "Alerts will be read out loud." : "Alerts are silent.", 1800); if (C.voice) say("Voice alerts on"); renderSettings(); };
 
 /* demo drive: fakes driving. Follows your planned route, or Sunrise Hwy past a demo report */
@@ -2368,7 +2519,10 @@ function camsNearMe() {
   loadCams([[la - .15, lo - .2], [la + .15, lo + .2]]).catch(() => {});
 }
 /* GPS watchdog: no fix for 30 s while the app is open → restart the watch (some phones go quiet after a signal loss or after being backgrounded) */
-setInterval(() => { if (S.watch !== null && !S.sim && !document.hidden && Date.now() - (S.fixT || 0) > 30000) { navigator.geolocation.clearWatch(S.watch); S.watch = null; S.fixT = Date.now(); startLocate(true); } }, 10000);
+setInterval(() => { if (S.autoDrive && !S.sim && Date.now() - (S.fixT || 0) > 300000) { S.autoDrive = false; try { finishTrip(); } catch {} }   // no GPS for 5 min: that drive is over
+  if (S.watch !== null && !S.sim && !document.hidden && Date.now() - (S.fixT || 0) > 30000) { navigator.geolocation.clearWatch(S.watch); S.watch = null; S.fixT = Date.now(); startLocate(true); } }, 10000);
+// leaving LI Heat mid-drive (screen off / other app): send your exact spot now, so OwnTracks picks up from the right place; back again: update at once
+document.addEventListener("visibilitychange", () => { if (S.drive || S.autoDrive) { FR.lastPush = 0; try { frTick(); } catch {} } });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S.watch === null && !S.sim && store.get("loc.ok", 0) && (S.drive || FR.groups?.length)) startLocate(true); });
 function stopLocate() { if (S.watch !== null) navigator.geolocation.clearWatch(S.watch); S.watch = null; S.me = S.heading = S.speed = null;
   $("#locBtn").classList.remove("on"); meM && meM.remove(); meM = null; render(); }
@@ -2555,11 +2709,11 @@ $("#days").onclick = e => { const b = e.target.closest("button"); if (!b) return
 $("#minS").onclick = e => { const b = e.target.closest("button"); if (!b) return; C.hotLvl = b.dataset.hl; saveC();
   $$("#minS .chip").forEach(x => x.classList.toggle("on", x === b)); cache = null; hotCache.t = 0; drawHeat(); render(); };
 $$("#minS .chip").forEach(x => x.classList.toggle("on", x.dataset.hl === (C.hotLvl || "hot")));
-function stopPlay() { if (!S.playing) return; clearInterval(S.playing); S.playing = null; $("#playT").textContent = "Play 24h"; $("#playI").innerHTML = '<path d="M7 4l13 8-13 8z"/>'; }
+function stopPlay() { if (!S.playing) return; clearInterval(S.playing); S.playing = null; $("#playT").textContent = "Play"; $("#playI").innerHTML = '<path d="M7 4l13 8-13 8z"/>'; }
 $("#play").onclick = () => { if (S.playing) return stopPlay();
   $("#playT").textContent = "Pause"; $("#playI").innerHTML = '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>';
   setHour((S.hour + 1) % 24); S.playing = setInterval(() => setHour((S.hour + 1) % 24), 650); };
-function zoomClass() { const z = map.getZoom(), el = map.getContainer(); el.classList.toggle("zf", z < 11); el.classList.toggle("zm", z >= 11 && z < 13); }
+function zoomClass() { const z = map.getZoom(), el = map.getContainer(); el.classList.toggle("zf", z < 11); el.classList.toggle("zm", z >= 11 && z < 13); el.classList.toggle("zn", z >= 14.5); }
 map.on("zoom", zoomClass); map.on("load", zoomClass);
 let camMoveT = null;
 map.on("moveend", () => { if (!S.me) render(); clearTimeout(camMoveT); camMoveT = setTimeout(camsInView, 700); });
@@ -2671,8 +2825,8 @@ function stepText(s) {
 
 /* ---- search (Photon, free) ---- */
 let sTimer = null, sAbort = null;
-function openSearch() { searchMode = "auto"; paintSearchArea(); document.body.classList.add("searching"); $("#saved").classList.remove("edit"); renderSaved(); setTimeout(() => $("#q").focus(), 350); if (!$("#q").value) showRecent(); }
-function closeSearch() { document.body.classList.remove("searching"); $("#q").blur(); if (N.pick === "home" || N.pick === "work" || N.pick === "from") N.pick = null; $("#q").placeholder = "Where to?"; }
+function openSearch() { sMini(false); searchMode = "auto"; paintSearchArea(); document.body.classList.add("searching"); $("#saved").classList.remove("edit"); renderSaved(); setTimeout(() => $("#q").focus(), 350); if (!$("#q").value) showRecent(); }
+function closeSearch() { document.body.classList.remove("searching", "sres-on"); sMini(false); clearPins(); $("#q").blur(); if (N.pick === "home" || N.pick === "work" || N.pick === "from") N.pick = null; $("#q").placeholder = "Where to?"; }
 function placeLine(p) { const a = [[p.housenumber, p.street].filter(Boolean).join(" "), p.city || p.county, p.state, p.postcode].filter(Boolean); return a.join(", "); }
 /* ---------- saved places: Home, Work and ❤️ favorites (kept on this phone) ---------- */
 const PL = () => Object.assign({ home: null, work: null, favs: [] }, store.get("places", {}));
@@ -2713,10 +2867,12 @@ $("#saved").onclick = e => {
 };
 function resRow(f, i, rec) {
   const me = ref(), d = miles(me, [f.lat, f.lon]), fav = isFav(f);
-  return `<div class="sr" data-i="${i}"><div class="pin${rec ? " rec" : ""}">${rec ? "🕘" : "📍"}</div><div class="t"><b>${esc(f.name)}</b><span>${esc(f.addr)}</span></div><div class="km">${d < 100 ? d.toFixed(1) : Math.round(d)} mi</div><button class="hrt${fav ? " on" : ""}" data-h="${i}" aria-label="Favorite">${fav ? "♥" : "♡"}</button></div>`;
+  const k = KIND[f.kind], cz = (f.cuisine || "").split(";")[0].replace(/_/g, " "), kl = k ? k[1] + (cz && cz.length < 16 ? " · " + cz[0].toUpperCase() + cz.slice(1) : "") : "";
+  const sub = [kl, f.addr].filter(Boolean).join(" · ");
+  return `<div class="sr" data-i="${i}"><div class="pin${rec ? " rec" : ""}${k && !rec ? " k" : ""}">${rec ? ic("clock") : ic(k ? k[0] : "pin")}${!rec && i < 15 && document.body.classList.contains("sres-on") ? `<i>${i + 1}</i>` : ""}</div><div class="t"><b>${esc(f.name)}</b><span>${esc(sub)}</span></div><div class="km">${d < 100 ? d.toFixed(1) : Math.round(d)} mi</div><button class="hrt${fav ? " on" : ""}" data-h="${i}" aria-label="Favorite">${fav ? "♥" : "♡"}</button></div>`;
 }
 let sList = [];
-function showRecent() { sList = store.get("recent", []);
+function showRecent() { document.body.classList.remove("sres-on"); clearPins(); sList = store.get("recent", []);
   const pick = N.pick === "home" || N.pick === "work" ? `<div class="pickbar">${N.pick === "home" ? "🏠 Pick your home: search the address, then tap it." : "💼 Pick your work: search the address, then tap it."}</div>`
     : N.pick === "from" ? `<div class="pickbar">🧭 Pick a starting point: search a place, or use your location.</div><div class="sr mel" data-me="1"><div class="pin">➤</div><div class="t"><b>My Location</b><span>Start from where you are</span></div></div>` : "";
   $("#sres").innerHTML = pick + (sList.length ? `<div class="h3" style="margin-top:12px"><span>Recent</span></div>` + sList.map((f, i) => resRow(f, i, 1)).join("")
@@ -2728,7 +2884,7 @@ function searchModeNow() { if (searchMode !== "auto") return searchMode; const c
 function paintSearchArea() { const m = searchModeNow(); $$("#sArea button").forEach(b => b.classList.toggle("on", b.dataset.sa === m)); }
 async function searchAt() { if (searchModeNow() === "map") { const c = map.getCenter(); return [c.lat, c.lng]; } return where0(); }
 $("#sArea").onclick = e => { const b = e.target.closest("[data-sa]"); if (!b) return; searchMode = b.dataset.sa; paintSearchArea();
-  const on = $("#schips button.on"), q = $("#q").value.trim(); if (on) nearby(on.dataset.t, on.textContent.replace(/^\S+\s/, "")); else if (q.length >= 2) doSearch(q); };
+  const on = $("#schips button.on"), q = $("#q").value.trim(); if (on) nearby(on.dataset.t, on.textContent.trim()); else if (q.length >= 2) doSearch(q); };
 async function where0() {                 // best guess of where you are for "near me" search
   if (S.me) return S.me;
   try { const p = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, { enableHighAccuracy: false, timeout: 3000, maximumAge: 600000 }));
@@ -2756,7 +2912,7 @@ function multiSearch(sig, me, srcs, { empty, slowMsg, max = 30, merge = false, m
       if (!keep.some(k => same(k, f, generic))) keep.push(f);
     sList = sortNear(me, keep).slice(0, max);
     const stat = srcs.some(x => x[3]) && left <= 0 ? `<div class="rsrc"${stats.includes("fail") ? ` data-retry="1"` : ""}>${srcs.map((x, i) => x[3] && stats[i] !== "skip" ? `${x[3]} ${stats[i] === "ok" ? "✓" : stats[i] === "none" ? "· none" : "✗"}` : "").filter(Boolean).join(" &nbsp;·&nbsp; ")}${stats.includes("fail") ? `<br><u>Tap to try again</u>` : ""}</div>` : "";
-    $("#sres").innerHTML = sList.map((f, i) => resRow(f, i)).join("") + (left > 0 && merge ? `<div class="rmore"><i></i>Checking more sources…</div>` : "") + stat;
+    $("#sres").innerHTML = searchPins() + sList.map((f, i) => resRow(f, i)).join("") + (left > 0 && merge ? `<div class="rmore"><i></i>Checking more sources…</div>` : "") + stat;
     shown = sList.length > 0; };
   if (slowMsg) timers.push(setTimeout(() => { if (!shown && !sig.aborted) { const l = $("#sres .rload"); if (l) l.lastChild.textContent = slowMsg; } }, 6000));
   return new Promise(done => {
@@ -2780,20 +2936,40 @@ function multiSearch(sig, me, srcs, { empty, slowMsg, max = 30, merge = false, m
 const box = (me, dLat, dLon) => [(me[1] - dLon).toFixed(3), (me[0] - dLat).toFixed(3), (me[1] + dLon).toFixed(3), (me[0] + dLat).toFixed(3)];
 const fromPhoton = (j, label, cat) => (j.features || []).map(f => { const p = f.properties, [lon, lat] = f.geometry.coordinates;
   const name = p.name || (cat && label) || [p.housenumber, p.street].filter(Boolean).join(" ") || p.city || label || "Place";
-  return { name, addr: placeLine(p).replace(name + ", ", ""), lat, lon }; });
+  return { name, addr: placeLine(p).replace(name + ", ", ""), lat, lon, kind: p.osm_value || "" }; });
 // category searches: an unnamed result is "Charging station" on that street, not a place called "Monument Circle"
 const fromNomi = (j, label) => (j || []).map(x => { const parts = x.display_name.split(",").map(t => t.trim()), named = x.name;
   const name = named || (label || parts[0]), addr = (named || !label ? parts.slice(1, 4) : parts.slice(0, 3)).join(", ");
-  return { name, addr, lat: +x.lat, lon: +x.lon }; });
+  return { name, addr, lat: +x.lat, lon: +x.lon, kind: x.type || "" }; });
 const fromOP = (j, label) => (j.elements || []).map(e => { const t = e.tags || {};
   const addr = [[t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" "), t["addr:city"]].filter(Boolean).join(", ");
   const extra = t.amenity === "charging_station" ? [t.network || t.operator, t.capacity ? t.capacity + " plugs" : ""].filter(Boolean).join(" · ") : "";
   const name = t.name || t.brand || (t.amenity === "charging_station" && (t.network || t.operator)) || label;
   return { name, addr: [extra.startsWith(name) ? extra.slice(name.length).replace(/^ · /, "") : extra, addr].filter(Boolean).join(" · ") || (t.brand && t.name !== t.brand ? t.brand : ""),
-    lat: e.lat ?? e.center?.lat, lon: e.lon ?? e.center?.lon, rich: addr ? 1 : 0 }; });
+    lat: e.lat ?? e.center?.lat, lon: e.lon ?? e.center?.lon, rich: addr ? 1 : 0, kind: t.amenity || t.shop || t.tourism || "", cuisine: t.cuisine || "" }; });
+/* typed words that mean a KIND of place ("food", "gas") search that category nearby, like a maps app, instead of places named "food" */
+const CATQ = [
+  [/^(food|eat|eats|something to eat|places to eat|restaurants?|dinner|lunch|breakfast|brunch|hungry|takeout|take out|dining)$/, "amenity=restaurant|fast_food", "Food"],
+  [/^(fast ?food|drive ?thru|drive ?through|burgers?)$/, "amenity=fast_food", "Fast food"],
+  [/^(coffee|cafes?|coffee shops?|espresso)$/, "amenity=cafe", "Coffee"],
+  [/^(gas|gas stations?|fuel|petrol|gasoline|fill up|diesel)$/, "amenity=fuel", "Gas"],
+  [/^(parking|parking lots?|garage|parking garage)$/, "amenity=parking", "Parking"],
+  [/^(groceries|grocery|grocery stores?|supermarkets?|food store)$/, "shop=supermarket", "Groceries"],
+  [/^(pharmacy|pharmacies|drug ?stores?|cvs or walgreens)$/, "amenity=pharmacy", "Pharmacy"],
+  [/^(ev|ev charg(er|ers|ing)|charg(er|ers|ing)|charging stations?|superchargers?)$/, "amenity=charging_station", "EV charging"],
+  [/^(atms?|cash)$/, "amenity=atm", "ATMs"], [/^(banks?)$/, "amenity=bank", "Banks"],
+  [/^(hotels?|motels?|places to stay|lodging)$/, "tourism=hotel|motel", "Hotels"],
+  [/^(hospitals?|er|emergency room)$/, "amenity=hospital", "Hospitals"], [/^(urgent care|clinics?|walk ?in clinic)$/, "amenity=clinic", "Urgent care"],
+  [/^(bars?|pubs?|drinks)$/, "amenity=bar|pub", "Bars"], [/^(car ?wash(es)?)$/, "amenity=car_wash", "Car wash"],
+  [/^(bathrooms?|restrooms?|toilets?)$/, "amenity=toilets", "Restrooms"], [/^(ice ?cream|dessert)$/, "amenity=ice_cream", "Ice cream"],
+  [/^(convenience|convenience stores?|corner store|deli|bodega)$/, "shop=convenience", "Convenience"],
+];
+function catOf(q) { const w = q.toLowerCase().replace(/\b(near ?(me|by)?|nearby|around( here| me)?|close( by)?|closest|nearest|open now|in the area|good|best|cheap|some)\b/g, " ").replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim();
+  for (const [rx, tag, label] of CATQ) if (rx.test(w)) return { tag, label }; return null; }
 async function doSearch(q) {
+  const cat = catOf(q); if (cat) { $$("#schips button").forEach(x => x.classList.toggle("on", x.dataset.t === cat.tag)); return nearby(cat.tag, cat.label); }
   sAbort?.abort(); sAbort = new AbortController(); const sig = sAbort.signal;
-  $("#sres").innerHTML = `<div class="rload"><i></i>Searching…</div>`;
+  sList = []; searchPins(); $("#sres").innerHTML = `<div class="rload"><i></i>Searching…</div>`;
   const me = await searchAt(); if (sig.aborted) return;
   const ll = `lat=${me[0].toFixed(4)}&lon=${me[1].toFixed(4)}`, qq = encodeURIComponent(q), vb = box(me, .35, .45);
   const isName = q.length >= 3 && !/^\d/.test(q);              // "chipotle", "home depot" (not a street address)
@@ -2811,18 +2987,21 @@ async function doSearch(q) {
   searchBusy = 0;
 }
 /* words the backup search engines understand for each category (they match names/types, not OSM tags) */
-const TAGW = { "amenity=fuel": "gas station", "amenity=fast_food": "fast food", "amenity=restaurant": "restaurant", "amenity=cafe": "cafe",
+const TAGW = { "amenity=restaurant|fast_food": "restaurant", "tourism=hotel|motel": "hotel", "amenity=bar|pub": "bar", "amenity=atm": "atm", "amenity=bank": "bank",
+  "amenity=hospital": "hospital", "amenity=clinic": "urgent care", "amenity=car_wash": "car wash", "amenity=toilets": "toilets", "amenity=ice_cream": "ice cream", "shop=convenience": "convenience store",
+  "amenity=fuel": "gas station", "amenity=fast_food": "fast food", "amenity=restaurant": "restaurant", "amenity=cafe": "cafe",
   "amenity=parking": "parking", "shop=supermarket": "supermarket", "amenity=pharmacy": "pharmacy", "amenity=charging_station": "charging station" };
 const NEARC = new Map();                       // results kept 10 min: repeat searches are instant
 async function nearby(tag, label) {           // real places around you, closest first
   sAbort?.abort(); sAbort = new AbortController(); const sig = sAbort.signal;
-  $("#sres").innerHTML = `<div class="rload"><i></i>Finding ${esc(label.toLowerCase())} ${searchModeNow() === "map" ? "in this area" : "near you"}…</div>`;
+  sList = []; searchPins(); $("#sres").innerHTML = `<div class="rload"><i></i>Finding ${esc(label.toLowerCase())} ${searchModeNow() === "map" ? "in this area" : "near you"}…</div>`;
   const me = await searchAt(), [k, v] = tag.split("="); if (sig.aborted) return;
   const ck = tag + "@" + me[0].toFixed(2) + "," + me[1].toFixed(2), hit = NEARC.get(ck);
-  if (hit && Date.now() - hit.t < 6e5) { sList = sortNear(me, [...hit.list]).slice(0, 50); $("#sres").innerHTML = sList.map((f, i) => resRow(f, i)).join(""); return; }
+  if (hit && Date.now() - hit.t < 6e5) { sList = sortNear(me, [...hit.list]).slice(0, 50); $("#sres").innerHTML = searchPins() + sList.map((f, i) => resRow(f, i)).join(""); return; }
   searchBusy = Date.now() + 20000;
   const at = `${me[0].toFixed(5)},${me[1].toFixed(5)}`, words = TAGW[tag] || label, ll = `lat=${me[0].toFixed(4)}&lon=${me[1].toFixed(4)}`;
-  const op = r => overpassRace(`[out:json][timeout:15];nwr["${k}"="${v}"](around:${r},${at});out center 150;`, sig, 11000);
+  const vs = v.split("|"), sel = vs.length > 1 ? `["${k}"~"^(${vs.join("|")})$"]` : `["${k}"="${v}"]`;
+  const op = r => overpassRace(`[out:json][timeout:15];nwr${sel}(around:${r},${at});out center 150;`, sig, 11000);
   let opOK = false;
   const srcs = [
     // 1. OpenStreetMap (most complete): 10 miles, then 25 miles if that finds only a few
@@ -2830,7 +3009,7 @@ async function nearby(tag, label) {           // real places around you, closest
       if (l.length < 15) l = l.concat(fromOP(await op(25000).catch(() => ({})), label));     // then 15 miles
       if (l.length < 8) l = l.concat(fromOP(await op(45000).catch(() => ({})), label)); return l; }, false, "Map data"],
     // 2. at the same time: the Photon search engine (different servers, same map data)
-    [0, async () => { const u = `${PHOTON}?q=${encodeURIComponent(words)}&osm_tag=${k}:${v}&limit=50&${ll}`;
+    [0, async () => { const u = `${PHOTON}?q=${encodeURIComponent(words)}&${vs.map(x => `osm_tag=${k}:${x}`).join("&")}&limit=50&${ll}`;
       return fromPhoton(await getJ(u + `&bbox=${box(me, .3, .4)}`, sig, 7000), label, 1); }, false, "Photon"],     // never search the whole country
     // 3. EV chargers: the US Dept. of Energy station list (every public charger, with network and plug counts)
     ...(tag === "amenity=charging_station" ? [[0, async () => fromNREL(await getJ(`https://developer.nlr.gov/api/alt-fuel-stations/v1/nearest.json?api_key=${NREL_KEY}&fuel_type=ELEC&status=E&access=public&radius=25&limit=60&latitude=${me[0].toFixed(4)}&longitude=${me[1].toFixed(4)}`, sig, 8000)), false, "US charger list"]] : []),
@@ -2856,10 +3035,10 @@ $("#q").addEventListener("input", e => { const q = e.target.value.trim(); $("#sb
 $("#q").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(sTimer); doSearch(e.target.value.trim()); $("#q").blur(); } });
 $("#qClr").onclick = () => { $("#q").value = ""; $("#sbox").classList.remove("hasq"); showRecent(); $("#q").focus(); };
 $("#sX").onclick = () => { N.pick = null; closeSearch(); };
-$("#schips").onclick = e => { const b = e.target.closest("[data-t]"); if (!b) return; const label = b.textContent.replace(/^\S+\s/, "");
+$("#schips").onclick = e => { const b = e.target.closest("[data-t]"); if (!b) return; const label = b.textContent.trim();
   $("#q").value = label; $("#sbox").classList.add("hasq"); $$("#schips button").forEach(x => x.classList.toggle("on", x === b)); nearby(b.dataset.t, label); };
 $("#sres").onclick = e => {
-  if (e.target.closest("[data-retry]")) { NEARC.clear(); const on = $("#schips button.on"), q = $("#q").value.trim(); if (on) nearby(on.dataset.t, on.textContent.replace(/^\S+\s/, "")); else if (q.length >= 2) doSearch(q); return; }
+  if (e.target.closest("[data-retry]")) { NEARC.clear(); const on = $("#schips button.on"), q = $("#q").value.trim(); if (on) nearby(on.dataset.t, on.textContent.trim()); else if (q.length >= 2) doSearch(q); return; }
   const hb = e.target.closest(".hrt");
   if (hb) { e.stopPropagation(); const on = toggleFav(sList[+hb.dataset.h]); hb.classList.toggle("on", on); hb.textContent = on ? "♥" : "♡"; return; }
   const r = e.target.closest(".sr"); if (!r) return;
@@ -2877,6 +3056,47 @@ $("#sres").onclick = e => {
   if (N.pick === "stop") { N.pick = null; N.stops.push(f); if (N.nav) reroute(true); else if (N.dest) planTo(N.dest); return; }
   N.stops = []; N.from = null; planTo(f); };
 $("#searchBtn").onclick = () => { unlockAudio(); openSearch(); };
+/* search results as pins on the map; slide the panel down (or tap "Show on map") to see them, tap a pin to pick it */
+function searchPins() {
+  const ok = Array.isArray(sList) && sList.length && document.body.classList.contains("searching");
+  document.body.classList.toggle("sres-on", !!ok);
+  SPM.forEach(m => m.remove()); SPM = []; SPM.sel = -1;
+  if (ok) sList.slice(0, 40).forEach((f, i) => { const e = document.createElement("div"), k = KIND[f.kind];
+    e.className = "spin" + (i < 15 ? " num" : ""); e.innerHTML = i < 15 ? `<b>${i + 1}</b>` : "";
+    if (i < 15 && k) e.insertAdjacentHTML("beforeend", ic(k[0]));
+    e.onclick = ev => { ev.stopPropagation(); if (SPM.sel === i) { $(`#sres .sr[data-i="${i}"]`)?.click(); return; } pinSel(i); };
+    SPM.push(new maplibregl.Marker({ element: e }).setLngLat([f.lon, f.lat]).addTo(map)); });
+  if (ok && $("#search").classList.contains("mini")) fitPins();
+  return "";
+}
+let SPM = [];
+function pinSel(i) {
+  SPM.sel = i; SPM.forEach((m, j) => m.getElement().classList.toggle("sel", j === i));
+  $$("#sres .sr").forEach(r => r.classList.toggle("hl", r.dataset.i === String(i)));
+  const r = $(`#sres .sr[data-i="${i}"]`); r?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  const mini = $("#search").classList.contains("mini"); if (!mini) sMini(true, true);
+  const f = sList[i]; if (f) setTimeout(() => map.easeTo({ center: [f.lon, f.lat], duration: 500, padding: safePad({ top: 80, bottom: Math.min(innerHeight * .55, $("#search").getBoundingClientRect().height + 20), left: 0, right: 0 }) }), mini ? 0 : 460);
+}
+function clearPins() { SPM.forEach(m => m.remove()); SPM = []; }
+function fitPins() { if (!sList?.length) return; const b = new maplibregl.LngLatBounds(); sList.slice(0, 15).forEach(f => b.extend([f.lon, f.lat]));
+  const h = Math.min($("#search").getBoundingClientRect().height + 30, innerHeight * .62), sp = Math.min(40, innerWidth * .08);
+  map.fitBounds(b, { padding: safePad({ top: Math.min(90, innerHeight * .12), bottom: h, left: sp, right: sp }), maxZoom: 15, duration: 700 }); }
+function sMini(m, noFit) { const el = $("#search"); if (innerWidth >= 860) m = false; if (el.classList.contains("mini") === m) return;
+  el.classList.toggle("mini", m); $("#q").blur(); if (m && !noFit) setTimeout(fitPins, 420); else if (!m) $("#sres").scrollTop = 0; }
+$("#sMapBtn").onclick = () => sMini(true);
+$("#shandle").addEventListener("click", () => sMini(!$("#search").classList.contains("mini")));
+(() => {                                             // drag the handle / search box / list top down to shrink, up to grow
+  const el = $("#search"); let d = null;
+  el.addEventListener("touchstart", e => { if (innerWidth >= 860 || !document.body.classList.contains("sres-on")) return;
+    const top = !!e.target.closest("#shandle,.srow") || el.classList.contains("mini") || $("#sres").scrollTop <= 0; if (!top || e.target.closest("input,.schips")) return;
+    d = { y0: e.touches[0].clientY, on: false }; }, { passive: true });
+  el.addEventListener("touchmove", e => { if (!d) return; const dy = e.touches[0].clientY - d.y0;
+    if (!d.on) { if (Math.abs(dy) < 8) return; const mini = el.classList.contains("mini"); if ((dy < 0 && !mini) || (dy > 0 && mini)) { d = null; return; } d.on = true; el.classList.add("dragging"); }
+    el.style.transform = `translateY(${Math.max(-40, Math.min(320, dy))}px)`; e.preventDefault(); }, { passive: false });
+  const end = e => { if (!d) return; const was = d; d = null; el.classList.remove("dragging"); el.style.transform = ""; if (!was.on) return;
+    const dy = (e.changedTouches?.[0]?.clientY ?? was.y0) - was.y0; if (dy > 60) sMini(true); else if (dy < -30) sMini(false); };
+  el.addEventListener("touchend", end); el.addEventListener("touchcancel", end);
+})();
 
 /* ---- routing (OSRM, free) ---- */
 function parseOSRM(rt) {
@@ -3192,7 +3412,7 @@ function endNav() { if (!N.nav) return; N.nav = null; if (S.preview) { S.preview
 function curStep(nv) { const st = nv.r.steps; let i = 0; while (i < st.length - 1 && st[i + 1].start <= nv.trav + 1) i++; return i; }
 function renderBanner(cur) {
   const st = N.nav.r.steps, up = st.slice(cur + 1, cur + 9);
-  $("#bscroll").innerHTML = up.map((s, k) => `<div class="bcard${k ? " later" : ""}"><div class="bi">${manIcon(s, 3)}</div><div class="bt">
+  $("#bscroll").innerHTML = up.map((s, k) => `<div class="bcard${k ? " later" : ""}">${k ? "" : '<i class="bprog"></i>'}<div class="bi">${manIcon(s, 3)}</div><div class="bt">
     <div class="bd g num" data-s="${cur + 1 + k}"></div><div class="bx">${esc(stepText(s))}</div>
     ${s.lanes && s.lanes.length > 1 ? `<div class="lanes">${s.lanes.map(l => `<i class="${l.valid ? "v" : ""}">${arrowSvg(laneAng(l.indications?.[0]), 3.5)}</i>`).join("")}</div>` : ""}</div></div>`).join("");
   $("#bdots").innerHTML = up.length > 1 ? up.map((_, k) => `<i class="${k ? "" : "on"}"></i>`).join("") : "";
@@ -3221,6 +3441,8 @@ function navUpdate() {
   const cur = curStep(nv);
   if (cur !== N.step) { N.step = cur; renderBanner(cur); }
   $$("#bscroll [data-s]").forEach(el => el.innerHTML = fmtNav(nv.r.steps[+el.dataset.s].start - nv.trav));
+  { const b = $("#bscroll .bprog"), k = curStep(nv), nx = nv.r.steps[k + 1];       // fills up as you get to the next turn (last ~600 m)
+    if (b && nx) { const left = nx.start - nv.trav, span = Math.min(600, Math.max(80, nx.start - nv.r.steps[k].start)); b.style.transform = `scaleX(${Math.max(0, Math.min(1, 1 - left / span)).toFixed(3)})`; } }
   if (Date.now() > N.hold && $("#bscroll").scrollLeft > 4) $("#bscroll").scrollTo({ left: 0, behavior: "smooth" });
   const left = nv.r.eta * (rem / nv.r.dist);
   const legsDone = nv.r.legEnds.slice(0, -1).filter(e => e < nv.trav + 25).length;
@@ -3276,9 +3498,12 @@ function dmRoute(force) {
       for (const id of ["route", "routefar", "turnarrow", "turnhead"]) map.addSource(id, { type: "geojson", data: FC() });
       const before = map.getStyle().layers.find(l => l.type === "symbol")?.id, L = { "line-cap": "round", "line-join": "round" };
       for (const src of ["routefar", "route"]) {
-        map.addLayer({ id: src + "-glow", type: "line", source: src, layout: L, paint: { "line-color": "#3d7bff", "line-width": 26, "line-opacity": .25, "line-blur": 8 } }, before);
-        map.addLayer({ id: src + "-case", type: "line", source: src, layout: L, paint: { "line-color": "#0b2a6b", "line-width": 15 } }, before);
-        map.addLayer({ id: src + "-line", type: "line", source: src, layout: L, paint: { "line-color": "#4f86ff", "line-width": 10 } }, before);
+        // route: dark edge, blue body, a soft lighter stripe down the middle (looks rounded), widths follow the zoom; lighter glow on phones (blur costs battery)
+        const Z = (a, b, c) => ["interpolate", ["exponential", 1.4], ["zoom"], 12, a, 16, b, 19, c];
+        map.addLayer({ id: src + "-glow", type: "line", source: src, layout: L, paint: { "line-color": "#3d7bff", "line-width": Z(14, 28, 46), "line-opacity": LOWPOW ? .16 : .24, "line-blur": LOWPOW ? 5 : 9 } }, before);
+        map.addLayer({ id: src + "-case", type: "line", source: src, layout: L, paint: { "line-color": "#0a2560", "line-width": Z(8, 16, 30) } }, before);
+        map.addLayer({ id: src + "-line", type: "line", source: src, layout: L, paint: { "line-color": "#3f7bff", "line-width": Z(5.5, 11.5, 23) } }, before);
+        map.addLayer({ id: src + "-hi", type: "line", source: src, layout: L, paint: { "line-color": "#9dbcff", "line-width": Z(1.4, 3.2, 6.5), "line-opacity": .55, "line-blur": 1 } }, before);
       }
       arrowImg();
       map.addLayer({ id: "turnarrow-case", type: "line", source: "turnarrow", layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": "#0b2a6b", "line-width": ["interpolate", ["linear"], ["zoom"], 13, 5, 17, 11] } }, before);
@@ -3427,7 +3652,7 @@ async function rpc(fn, args = {}, retry = true) {
 }
 const weekKey = (d = new Date()) => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), dn = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - dn);
   const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return t.getUTCFullYear() + "-W" + String(Math.ceil(((t - y0) / 864e5 + 1) / 7)).padStart(2, "0"); };
-const dayKey = (d = new Date()) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+function dayKey(d = new Date()) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 
 /* ---- your own driving stats (kept on the phone; totals shared with your groups) ---- */
 const DRV = store.get("drv", { days: {}, last: null });
@@ -3503,13 +3728,15 @@ async function frTick() {
   document.body.classList.toggle("canreport", !!(frOn() && FR.groups.length && S.drive && !S.sim));
   if (FOL.id && !FOL.polling) followPoll();
   if (!frOn() || ((!FR.me || !FR.groups.length) && !FR.shareOn)) { document.body.classList.remove("sharing"); return; }
-  const driving = (S.drive || S.autoDrive) && !!S.me && (C.share || FR.shareOn), now = Date.now();   // demo drives share too (marked "demo") so you can test with friends
+  const now = Date.now(), gpsFresh = !!S.sim || (S.fixT && now - S.fixT < 20000);
+  // GPS gone quiet (frozen, or the phone is throttling the app): send nothing, so OwnTracks takes over within seconds instead of friends seeing an old spot
+  const driving = (S.drive || S.autoDrive) && !!S.me && gpsFresh && (C.share || FR.shareOn);   // demo drives share too (marked "demo") so you can test with friends
   document.body.classList.toggle("sharing", driving);
   try {
     if (driving && now - FR.lastPush > ((S.speed || 0) > 5 ? 2900 : 4500)) { FR.lastPush = now; const starting = !FR.wasDriving; FR.wasDriving = true;
       if (starting) setTimeout(() => sbAuth().then(tok => fetch(`${SB_URL}/functions/v1/notify`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ type: "drive" }) })).catch(() => {}), 1500);   // "Sebas started driving"
       await rpc("push_presence", { p_driving: true, p_lat: r5(S.me[0]), p_lon: r5(S.me[1]), p_heading: Math.round(POSE.cur?.h ?? S.heading ?? 0), p_speed: Math.round((S.speed || 0) * 10) / 10, p_nav: myNav() }); }
-    else if (!driving && FR.wasDriving) { FR.wasDriving = false; await rpc("push_presence", { p_driving: false, p_lat: null, p_lon: null, p_heading: null, p_speed: null, p_nav: null }); pushStats(); }
+    else if (!driving && FR.wasDriving && !((S.drive || S.autoDrive) && !gpsFresh)) { FR.wasDriving = false; await rpc("push_presence", { p_driving: false, p_lat: null, p_lon: null, p_heading: null, p_speed: null, p_nav: null }); pushStats(); }
     if (driving && now - FR.lastStats > 60000) { FR.lastStats = now; pushStats(); }
     if (driving && N.dest?.meetup && now - (FR.lastMeet || 0) > 15000) { FR.lastMeet = now; rpc("meetup_status_set", { p_id: N.dest.meetup, p_state: "going", p_eta: Math.round(N.info?.left || 0) }).catch(() => {}); }
     pushArea();
@@ -3541,8 +3768,9 @@ function frPredict(o, now) {
   const hr = rad(F.h); return [F.lat + Math.cos(hr) * go / 110540, F.lon + Math.sin(hr) * go / (111320 * Math.cos(rad(F.lat)))];
 }
 let frRaf = 0, frLastT = 0;
+let frAT = 0;
 function frAnimate() {
-  frRaf = 0; const now = Date.now(), dt = Math.min(200, now - (frLastT || now)); frLastT = now; let any = false;
+  frRaf = 0; if (Date.now() - frAT < 40) { frRaf = requestAnimationFrame(frAnimate); return; } frAT = Date.now(); const now = Date.now(), dt = Math.min(200, now - (frLastT || now)); frLastT = now; let any = false;
   for (const f of FR.live) { const m = FR.markers[f.id], o = FRM[f.id]; if (!m || !o?.fix) continue; any = true;
     const t = frPredict(o, now), k = 1 - Math.exp(-dt / 450);
     o.shown = meters(o.shown, t) > 600 ? t : [o.shown[0] + (t[0] - o.shown[0]) * k, o.shown[1] + (t[1] - o.shown[1]) * k];
@@ -3553,11 +3781,11 @@ function drawFriends() {
   const keep = new Set(), now = Date.now();
   for (const f of FR.live) {
     keep.add(f.id); let m = FR.markers[f.id]; const o = frFix(f);
-    if (!m) { const e = document.createElement("div"); e.className = "frm"; e.innerHTML = `<div class="ar">${ARROW}</div><div class="tag"></div>`;
+    if (!m) { const e = document.createElement("div"); e.className = "frm"; e.innerHTML = `<div class="ar">${ARROW}</div><div class="fcar" style="${carVars(/^#[0-9a-f]{6}$/i.test(f.color) ? f.color : "#3d7bff")}">${vehSVG("sedan", "top")}</div><div class="tag"></div>`;
       e.onclick = ev => { ev.stopPropagation(); flyFriend(f.id); };
       m = FR.markers[f.id] = new maplibregl.Marker({ element: e, subpixelPositioning: true }).setLngLat([f.lon, f.lat]).addTo(map); }
     const e = m.getElement(), age = (now - o.fix.t) / 1000;
-    e.querySelector(".ar").style.background = f.color; e.querySelector(".ar svg").style.transform = `rotate(${(f.heading || 0) - map.getBearing()}deg)`;
+    e.querySelector(".ar").style.background = f.color; e.querySelector(".ar svg").style.transform = `rotate(${(f.heading || 0) - map.getBearing()}deg)`; e.querySelector(".fcar").style.transform = `rotate(${(f.heading || 0) - map.getBearing()}deg)`;
     const ago = age > 45 ? ` · ${age < 90 ? "1 min" : Math.round(age / 60) + " min"} ago` : "";
     e.querySelector(".tag").textContent = f.name + (f.nav?.demo ? " · demo" : "") + (f.speed > 1 && age < 90 ? " · " + Math.round(f.speed * 2.237) + " mph" : "") + ago;
     e.classList.toggle("stale", age > 90);
@@ -3581,14 +3809,22 @@ function renderFriendsLive() {
   const el = $("#frLive"); if (!el) return;
   el.innerHTML = FR.live.length ? FR.live.map(f => `<div class="frdrv" data-f="${f.id}"><div class="lbdot" style="background:${f.color}"></div><div class="lb"><b>${esc(f.name)}${f.nav?.demo ? ' <span style="color:var(--dim);font-weight:500">· demo</span>' : ""}</b><span>${f.nav?.dest ? "→ " + esc(f.nav.dest) + " · " + fmtDur(f.nav.eta) : "Driving"} · ${Math.round((f.speed || 0) * 2.237)} mph${f.src === "ot" ? " · auto" : ""}${(f.age_s || 0) > 45 ? ` · ${Math.max(1, Math.round(f.age_s / 60))} min ago` : ""}</span></div><span style="color:var(--dim)">›</span></div>`).join("")
     + (FR.live.length ? `<p style="margin:8px 0 0;font-size:12px">Tap someone to follow their drive.</p>` : "")
-    : `<p style="margin:0">Nobody's driving right now. Friends show up here (and on the map) only while they're in Drive mode.</p>`;
+    : `<p style="margin:0">Nobody's driving right now. Friends show up here (and on the map) while they drive: with LI Heat open, or with OwnTracks (🛰) when it's closed.</p>`;
 }
 function renderBoard() {
   const el = $("#frBoard"); if (!el) return; const [_, fmt] = METRICS[FR.metric];
   const rows = [...FR.board].sort((a, b) => b[FR.metric] - a[FR.metric]);
-  el.innerHTML = rows.length ? rows.map((r, i) => `<div class="lbrow${r.me ? " mine" : ""}"><div class="rk">${i + 1}</div><div class="lbdot" style="background:${r.color}"></div><div class="nm">${esc(r.name)}${r.me ? " (you)" : ""}</div><div class="v">${fmt(r[FR.metric])}</div></div>`).join("") : `<p style="margin:0">Join or create a group to see the leaderboard.</p>`;
+  el.innerHTML = rows.length ? rows.map((r, i) => `<div class="lbrow${r.me ? " mine" : ""}"><div class="rk">${i + 1}</div><div class="lbdot" style="background:${r.color}"></div><div class="nm">${esc(r.name)}${r.me ? " (you)" : ""}${FR.backup && r.id in FR.backup ? `<span class="otb${FR.backup[r.id] ? " on" : ""}" title="${FR.backup[r.id] ? "OwnTracks backup on" : "No OwnTracks backup: disappears when LI Heat is paused"}">🛰</span>` : ""}</div><div class="v">${fmt(r[FR.metric])}</div></div>`).join("") : `<p style="margin:0">Join or create a group to see the leaderboard.</p>`;
 }
-async function loadBoard() { if (!FR.groups.length) return; await pushStats(); FR.board = await rpc("leaderboard", { p_week: weekKey() }).catch(() => []) || []; renderBoard(); }
+async function loadBoard() { if (!FR.groups.length) return; await pushStats(); FR.board = await rpc("leaderboard", { p_week: weekKey() }).catch(() => []) || []; await loadBackup(); renderBoard(); }
+/* 🛰 who has OwnTracks as a backup (it keeps sharing when LI Heat is paused/closed). Needs setup11.sql; without it, no badges. */
+async function loadBackup() { try { const r = await rpc("ot_backup"); FR.backup = Object.fromEntries((r || []).map(x => [x.id, x.on_])); } catch { FR.backup = null; } }
+const myBackup = () => { const id = FR.sess?.uid || FR.board?.find(r => r.me)?.id; return FR.backup && FR.me && id ? FR.backup[id] : undefined; };
+function backupNag(when) {            // once a day on open, and when you start a drive: you're in a group but have no backup
+  if (myBackup() !== false || !FR.groups.length) return;
+  const k = "otNag." + when, today = dayKey(); if (store.get(k, "") === today) return; store.set(k, today);
+  toast("warn", "🛰 No backup for your location", "When LI Heat gets paused (screen off, other app) friends lose you. Set up OwnTracks in Friends: 2 min, then it's automatic", 8000);
+}
 async function loadGroups() { FR.groups = await rpc("my_groups") || []; if (FR.groups.length) store.set("fr.codes", FR.groups.map(g => g.code)); else store.set("fr.codes", []); }
 function renderFriends() {
   const B = $("#friendsBody");
@@ -3605,9 +3841,10 @@ function renderFriends() {
       ${C.push ? `<div class="setchips" id="pushMi">${[5, 15, 30].map(v => `<button class="chip${(C.pushMi || 15) === v ? " on" : ""}" data-pmi="${v}">${v} mi</button>`).join("")}</div>
         <div class="set" style="padding:10px 0 0;border:0"><div class="lb"><b style="font-size:14px">When a friend starts driving</b><span>One alert per friend each time they start a drive</span></div><button class="tg${C.driveAlerts !== false ? " on" : ""}" id="drvAlerts"></button></div>
         <div class="fr-in"><button class="btn" id="pushOff" style="flex:1">Turn off</button></div>` : `<div class="fr-in"><button class="btn pri" id="pushOn" style="flex:1">Turn on alerts</button></div>`}</div>`;
-  B.innerHTML = meetHTML() + `
+  const nb = FR.backup ? FR.board.filter(r => !r.me && FR.backup[r.id] === false).map(r => r.name) : [];
+  B.innerHTML = meetHTML() + (myBackup() === false ? `<div class="fr-card warnc"><h4>🛰 Turn on your backup</h4><p>LI Heat can only share while it's open on screen. OwnTracks keeps sharing when your screen is off or you switch apps. It takes 2 minutes: scroll down to <b>OwnTracks</b>.</p></div>` : "") + `
     <div class="fr-card"><h4>Driving now</h4><div id="frLive"></div></div>
-    <div class="fr-card"><h4>This week</h4>
+    <div class="fr-card"><h4>This week</h4>${nb.length ? `<p style="margin:2px 0 6px;font-size:12px">🛰 = OwnTracks backup on. ${esc(nb.join(", "))} ${nb.length > 1 ? "have" : "has"} no backup yet, so they disappear when LI Heat is paused.</p>` : ""}
       <div class="setchips" id="frMet" style="margin:8px 0 6px">${Object.entries(METRICS).map(([k, [l]]) => `<button class="chip${FR.metric === k ? " on" : ""}" data-m="${k}" style="font-size:12px">${l}</button>`).join("")}</div>
       <div id="frBoard"></div></div>
     <div class="fr-card"><h4>Your groups</h4>
@@ -4018,7 +4255,7 @@ function airImg() {
 }
 const XL = { air: 0, airT: 0, radar: 0, wx: 0, wxAt: null, seenHeli: {}, alerts: [] };
 async function loadAircraft(force) {
-  const clear = () => { if (D.aircraft?.features?.length) setSrc("aircraft", FC()); for (const k in XL.hlab || {}) { XL.hlab[k].remove(); delete XL.hlab[k]; } };
+  const clear = () => { AIRS.list = []; AIRS.pop?.remove(); if (D.aircraft?.features?.length) setSrc("aircraft", FC()); for (const k in XL.hlab || {}) { XL.hlab[k].remove(); delete XL.hlab[k]; } };
   if (!C.air || document.hidden || !frOn()) return clear();
   const z = map.getZoom(); if (z < 8.5 && !S.drive) return clear();
   const c = S.drive && S.me ? S.me : [map.getCenter().lat, map.getCenter().lng];
@@ -4027,15 +4264,16 @@ async function loadAircraft(force) {
     const r = await fetch(`${SB_URL}/functions/v1/aircraft?lat=${c[0].toFixed(3)}&lon=${c[1].toFixed(3)}&nm=${S.drive ? 20 : 30}`, { headers: { apikey: SB_KEY, Authorization: "Bearer " + tok } });
     if (r.status === 404) { XL.airMissing = true; return; }
     const j = await r.json(); if (!Array.isArray(j.ac)) return;
-    setSrc("aircraft", FC(j.ac.map(a => ({ type: "Feature", properties: { heli: !!a.heli, police: !!a.police, trk: a.track ?? 0,
-      lab: (a.flight || a.reg || (a.heli ? "Helicopter" : "")) + (a.alt != null && a.heli ? ` · ${a.alt < 100 ? "landed" : Math.round(a.alt / 100) * 100 + " ft"}` : ""),
-      info: JSON.stringify(a) }, geometry: { type: "Point", coordinates: [a.lon, a.lat] } }))));
+    // keep where each aircraft is drawn right now, so a new position blends in smoothly instead of jumping
+    const prev = new Map((AIRS.list || []).map(x => [x.a.hex, airPos(x)])), t = Date.now() - Math.min(60, j.age ?? 0) * 1000;
+    AIRS.list = j.ac.filter(a => a.hex && a.lat != null && a.lon != null).map(a => { const p0 = prev.get(a.hex); return { a, t, from: p0 || null, blendT: Date.now() }; });
+    airDraw();
     const hl = new Set();
     for (const a of j.ac) { if (!a.police) continue; hl.add(a.hex);      // only police helicopters get a name tag; tap any other aircraft for its details
       let m = XL.hlab?.[a.hex]; XL.hlab ||= {};
       if (!m) { const e = document.createElement("div"); e.className = "hlab" + (a.police ? " pol" : ""); m = XL.hlab[a.hex] = new maplibregl.Marker({ element: e, anchor: "top", offset: [0, 14] }).setLngLat([a.lon, a.lat]).addTo(map); }
-      m.getElement().textContent = (a.police ? "🚔 " : "") + (a.flight || a.reg || "Helicopter") + (a.alt != null ? ` · ${a.alt < 100 ? "landed" : Math.round(a.alt / 100) * 100 + " ft"}` : "");
-      m.setLngLat([a.lon, a.lat]); }
+      m.getElement().textContent = (a.police ? "🚔 " : "") + (a.flight || a.reg || "Helicopter") + (a.alt != null ? ` · ${a.alt < 100 ? "landed" : Math.round(a.alt / 100) * 100 + " ft"}` : ""); }
+    if (AIRS.sel && AIRS.pop?.isOpen()) { const x = AIRS.list.find(x => x.a.hex === AIRS.sel); if (x) AIRS.pop.setHTML(airHTML(x.a)); }
     for (const k in XL.hlab || {}) if (!hl.has(k)) { XL.hlab[k].remove(); delete XL.hlab[k]; }
     // heads-up: a police helicopter (or any low helicopter) close by while you drive
     if (S.drive && S.me) for (const a of j.ac) {
@@ -4047,10 +4285,33 @@ async function loadAircraft(force) {
     }
   } catch {}
 }
-map.on("click", "aircraft", e => { try { const a = JSON.parse(e.features[0].properties.info);
-  new maplibregl.Popup({ offset: 14, maxWidth: "260px" }).setLngLat(e.lngLat).setHTML(`<b>${a.police ? "🚔 " : a.heli ? "🚁 " : "✈️ "}${esc(a.flight || a.reg || "Aircraft")}</b><br>
+/* aircraft glide between updates: each one keeps flying along its heading at its ground speed (the data comes every 10-15 s),
+   and a new position blends in over 1.5 s. The info box and police-helicopter tags ride along with the aircraft. */
+const AIRS = { list: [], sel: null, pop: null };
+function airPos(x) {
+  const a = x.a, moving = a.gs != null && a.gs > 15 && (a.alt == null || a.alt >= 100), dt = Math.min(45, (Date.now() - x.t) / 1000);
+  let lat = a.lat, lon = a.lon;
+  if (moving && a.track != null) { const d = a.gs * .5144 * dt, h = a.track * Math.PI / 180; lat += Math.cos(h) * d / 111320; lon += Math.sin(h) * d / (111320 * Math.cos(a.lat * Math.PI / 180)); }
+  if (x.from) { const k = Math.min(1, (Date.now() - x.blendT) / 1500), e = k * k * (3 - 2 * k); lat = x.from[0] + (lat - x.from[0]) * e; lon = x.from[1] + (lon - x.from[1]) * e; if (k >= 1) x.from = null; }
+  return [lat, lon];
+}
+const airHTML = a => `<b>${a.police ? "🚔 " : a.heli ? "🚁 " : "✈️ "}${esc(a.flight || a.reg || "Aircraft")}</b><br>
     <span style="color:#9aa">${esc([a.desc || a.type, a.op].filter(Boolean).join(" · ") || "No details")}</span><br>
-    ${a.alt != null ? (a.alt < 100 ? "On the ground" : Math.round(a.alt).toLocaleString() + " ft") : ""}${a.gs != null ? " · " + Math.round(a.gs * 1.151) + " mph" : ""}${a.reg ? "<br>Reg " + esc(a.reg) : ""}`).addTo(map); } catch {} });
+    ${a.alt != null ? (a.alt < 100 ? "On the ground" : Math.round(a.alt).toLocaleString() + " ft") : ""}${a.gs != null ? " · " + Math.round(a.gs * 1.151) + " mph" : ""}${a.reg ? "<br>Reg " + esc(a.reg) : ""}`;
+function airDraw() {
+  if (!AIRS.list.length) return;
+  const F = [];
+  for (const x of AIRS.list) { const a = x.a, [lat, lon] = airPos(x);
+    F.push({ type: "Feature", properties: { hex: a.hex, heli: !!a.heli, police: !!a.police, trk: a.track ?? 0 }, geometry: { type: "Point", coordinates: [lon, lat] } });
+    XL.hlab?.[a.hex]?.setLngLat([lon, lat]);
+    if (AIRS.sel === a.hex && AIRS.pop?.isOpen()) AIRS.pop.setLngLat([lon, lat]); }
+  setSrc("aircraft", FC(F));
+}
+setInterval(() => { if (C.air && AIRS.list.length && !document.hidden && map.getLayer("aircraft") && map.getZoom() >= 7) airDraw(); }, LOWPOW ? 220 : 120);
+map.on("click", "aircraft", e => { try { const hex = e.features[0].properties.hex, x = AIRS.list.find(x => x.a.hex === hex); if (!x) return;
+  AIRS.pop?.remove(); AIRS.sel = hex; const [lat, lon] = airPos(x);
+  AIRS.pop = new maplibregl.Popup({ offset: 14, maxWidth: "260px" }).setLngLat([lon, lat]).setHTML(airHTML(x.a)).addTo(map);
+  AIRS.pop.on("close", () => { AIRS.sel = null; }); } catch {} });
 async function loadRadar() {
   try {
     if (!C.radar) { if (map.getLayer("radar")) map.removeLayer("radar"); if (map.getSource("radar")) map.removeSource("radar"); XL.radarPath = null; return; }
@@ -4152,6 +4413,8 @@ function startFollow(id) {
   document.body.classList.add("following"); document.body.classList.remove("fpaused");
   if (!folM) { const el = document.createElement("div"); el.className = "car"; el.innerHTML = CAR3D;
     folM = new maplibregl.Marker({ element: el, rotationAlignment: "viewport", pitchAlignment: "viewport", anchor: "center", subpixelPositioning: true }).setLngLat([f.lon, f.lat]).addTo(map); }
+  // the car you follow: the same drawn car as yours, in their color
+  folM.getElement().innerHTML = `<div class="c3" style="${carVars(/^#[0-9a-f]{6}$/i.test(f.color) ? f.color : "#3d7bff")};--rim:#c9ced8"><div class="shd"></div>${SHAPES.sedan()}</div>`;
   folM.getElement().style.display = "";
   FOL.trail = [];
   feedFollow(f, true); drawFriends();
@@ -4257,10 +4520,34 @@ function trailLines(T) {
   if (cur.length > 1) lines.push(cur);
   return lines.map(l => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: l.map(q => [q[1], q[0]]) } }));
 }
+/* the friend's trail: rounded corners (Chaikin smoothing), and it always ends exactly under their car. Their newest real positions can be a
+   little ahead of where the car is drawn (it glides smoothly behind them), so trail points at or ahead of the car are left out. */
+function chaikin(l, n = 2) {
+  for (let k = 0; k < n && l.length > 2; k++) { const o = [l[0]];
+    for (let i = 0; i < l.length - 1; i++) { const a = l[i], b = l[i + 1]; if (meters(a, b) < 6) continue;
+      o.push([a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25], [a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75]); }
+    o.push(l[l.length - 1]); l = o; }
+  return l;
+}
+function folTrail(c) {
+  const T = (FOL.trail || []).filter(Boolean), car = [c.lat, c.lon], h = (c.h || 0) * Math.PI / 180, hv = [Math.cos(h), Math.sin(h)];
+  let n = T.length;
+  for (let i = T.length - 1; i >= Math.max(0, T.length - 8); i--) {            // drop the newest points that are under or ahead of the car
+    const q = T[i], d = meters(q, car), dn = (q[0] - car[0]) * 111320, de = (q[1] - car[1]) * 111320 * Math.cos(car[0] * Math.PI / 180);
+    if (d < 20 || (d < 220 && dn * hv[0] + de * hv[1] > 0)) n = i; else break; }
+  const keep = T.slice(0, n), feats = trailLines(keep), last = keep[keep.length - 1];      // road-following for old gaps only; the car joins straight on
+  if (last && meters(last, car) < 2500) { const f = feats[feats.length - 1], lc = f?.geometry.coordinates.at(-1);
+    if (f && lc && lc[1] === last[0] && lc[0] === last[1]) f.geometry.coordinates.push([car[1], car[0]]);
+    else feats.push({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[last[1], last[0]], [car[1], car[0]]] } }); }
+  for (const f of feats) { const l = f.geometry.coordinates.map(q => [q[1], q[0]]), sm = chaikin(l); sm[sm.length - 1] = l[l.length - 1];
+    f.geometry.coordinates = sm.map(q => [q[1], q[0]]); }
+  return feats;
+}
 function folClock() { $("#fDrv").textContent = FOL.since ? fmtDur((Date.now() - FOL.since) / 1000) : "–"; }
 setInterval(() => { if (FOL.id) folClock(); }, 15000);
 function folFrame() {
   FOL.raf = null; if (!FOL.id) return;
+  if (performance.now() - (FOL.fT || 0) < (map.isMoving() ? 0 : 30)) { FOL.raf = requestAnimationFrame(folFrame); return; } FOL.fT = performance.now();
   const now = performance.now(), dt = Math.min(100, FOL.lastT ? now - FOL.lastT : 16); FOL.lastT = now;
   if (FOL.f?.src === "ot") {                                   // OwnTracks: estimate, and blend smoothly into each new update
     const e = estFix(FOL.f), bk = FOL.otFrom ? smoothStep(Math.min(1, (now - FOL.otT0) / 1500)) : 1, F = FOL.otFrom || e;
@@ -4302,7 +4589,7 @@ function folFrame() {
     map.jumpTo(cam);
   }
   folM.setLngLat([c.lon, c.lat]); carPose(folM, FOL.carH); 
-  if (now - (FOL.trailT || 0) > 250) { FOL.trailT = now; setSrc("foltrail", FC(trailLines([...(FOL.trail || []), [c.lat, c.lon]]))); }
+  if (now - (FOL.trailT || 0) > 45) { FOL.trailT = now; setSrc("foltrail", FC(folTrail(c))); }
   map.redraw();
   document.body.classList.toggle("flatview", map.getPitch() < 30);
   FOL.raf = requestAnimationFrame(folFrame);
@@ -4317,8 +4604,12 @@ const OT_STORE = "https://apps.apple.com/app/owntracks/id692424691";
 function otStatusHTML() {
   const t = FR.otPing; if (!FR.otUrl) return "";
   if (!t) return `<div class="otst wait" id="otSt">⏳ Not connected yet. After importing, open OwnTracks and tap the <b>↑ publish</b> button once to test.</div>`;
-  const m = Math.round((Date.now() - Date.parse(t)) / 6e4);
-  return `<div class="otst ok" id="otSt">✓ Connected · OwnTracks last checked in ${m < 1 ? "just now" : m < 60 ? m + " min ago" : Math.round(m / 60) + " h ago"}</div>`;
+  const pt = Date.parse(t), m = Math.round((Date.now() - pt) / 6e4), when = m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 2880 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago";
+  // a real drive this phone recorded after OwnTracks' last check-in = OwnTracks slept through it (location not "Always", or it was swiped closed)
+  const miss = (DRV.trips || []).find(x => !x.demo && x.mi >= 1 && x.t1 > pt + 10 * 6e4);
+  if (miss) return `<div class="otst wait" id="otSt">⚠️ OwnTracks didn't report during your drive on ${new Date(miss.t1).toLocaleDateString([], { weekday: "short" })} (last check-in ${when}). On iPhone: Settings → OwnTracks → Location → <b>Always</b>, and <b>Precise Location</b> on. Don't swipe OwnTracks closed.</div>`;
+  if (m > 2880) return `<div class="otst wait" id="otSt">⚠️ OwnTracks hasn't checked in for ${when.replace(" ago", "")}. Open OwnTracks once and check Location is set to <b>Always</b>.</div>`;
+  return `<div class="otst ok" id="otSt">✓ Connected · last check-in ${when}${m >= 30 ? " · normal while you're parked: it wakes up by itself when you start moving" : ""}</div>`;
 }
 async function otCheck() { try { const t = await rpc("my_ot_status"); if (t !== FR.otPing) { FR.otPing = t; const el = $("#otSt"); if (el) el.outerHTML = otStatusHTML(); const a = $("#otLink"); if (a && t) a.textContent = "Reconnect OwnTracks"; } } catch {} }
 setInterval(() => { if (S.pane === "friends" && FR.otUrl && !document.hidden) otCheck(); }, 8000);
@@ -4357,6 +4648,7 @@ async function frInit() {
   try {
     if (FR.me) { await loadGroups();
       // in a group but GPS is off: drives can't count toward the leaderboard, so say so once
+      loadBackup().then(() => setTimeout(() => backupNag("open"), 9000));
       setTimeout(() => { if (FR.groups.length && S.watch === null && !S.sim && !document.hidden) toast("warn", "Location is off", "Your drives won't count or show to friends · tap 📍 to turn it on", 6000); }, 7000);
       if (FR.pendingJoin) { const g = await rpc("join_group", { p_code: FR.pendingJoin }); FR.pendingJoin = null; await loadGroups(); toast("info", "Joined " + esc(g), "Friends will see you when you drive", 3500); setPane("friends"); }
       loadBoard(); }
