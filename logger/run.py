@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Logger loop: fetch Waze every few minutes and publish to GitHub.
+"""Logger loop: publish LI Heat's data to GitHub (no Waze).
+
+Every 5 min: live.json (just "I'm connected", so the app shows Connected).
+Every 6 h:   hotspots.json from official open crash data (crashes.py).
+Every 24 h:  cams.json (Long Island + NYC cameras).
 
 Runs forever on an old phone (Termux) or any computer at home.
 Data is pushed to a separate branch called `data` as ONE commit that gets
@@ -16,17 +20,16 @@ import time
 import traceback
 
 import cams
+import crashes
 import fetch
 import json
 import urllib.request
 
 # ---- settings ----
 REPO = "sebas2007/Cop-tracker"   # your-username/your-repo
-EVERY_MIN = 3                    # how often to fetch (daytime)
-NIGHT_EVERY_MIN = 6              # 1am-5am New York time: fewer reports, save battery
-HOTSPOTS_EVERY_MIN = 30          # rebuild the Predict summary
+EVERY_MIN = 5                    # "connected" signal for the app
+CRASHES_EVERY_H = 6              # official crash data barely changes during a day
 CAMS_EVERY_H = 24               # refresh Long Island + NYC cameras for the app
-HISTORY_EVERY_MIN = 360          # upload the full raw log (big file) every 6 hours
 UPDATE_EVERY_H = 12              # check GitHub for a newer version of this logger
 # ------------------
 
@@ -130,46 +133,47 @@ def self_update():
         os.execv(sys.executable, [sys.executable, str(HERE / "run.py")])
 
 
+def heartbeat(status):
+    """live.json: no Waze anymore, just tells the app the logger is running (Connected)."""
+    fetch.DATA.mkdir(exist_ok=True)
+    fetch.save(fetch.LIVE, {"updated": int(time.time() * 1000), "police": [], "hazards": [], "jams": [],
+                            "source": "li-heat logger", "status": status[:200]})
+
+
 def main():
     setup()
-    log(f"LI Heat logger started - every {EVERY_MIN} min ({NIGHT_EVERY_MIN} overnight). Ctrl+C to stop.")
-    last_hot = last_hist = last_upd = last_cams = 0
-    fails = 0
+    log(f"LI Heat logger started - connected signal every {EVERY_MIN} min, crash data every {CRASHES_EVERY_H} h. Ctrl+C to stop.")
+    last_crash = last_upd = last_cams = 0
+    status, fails = "starting", 0
     while True:
         now = time.time()
+        files = ["live.json"]
         try:
             if now - last_upd > UPDATE_EVERY_H * 3600:
                 last_upd = now
                 self_update()
-            hot = now - last_hot > HOTSPOTS_EVERY_MIN * 60
-            status = fetch.run(write_hotspots=hot)
-            files = ["live.json"] + (["hotspots.json"] if hot else [])
-            if now - last_hist > HISTORY_EVERY_MIN * 60:
-                files.append("history.json")
-                last_hist = now
+            if now - last_crash > CRASHES_EVERY_H * 3600:
+                try:
+                    status = crashes.run(); log(status); files.append("hotspots.json"); last_crash = now
+                except Exception as e:      # city servers down: keep the old hotspots, retry in 30 min
+                    log(f"crash data skipped · {e}"); last_crash = now - CRASHES_EVERY_H * 3600 + 1800
             if now - last_cams > CAMS_EVERY_H * 3600:
                 try:
                     log(cams.build()); files.append("cams.json"); last_cams = now
-                except Exception as e:      # cameras are a bonus: never block the police data
-                    log(f"cams skipped · {e}"); last_cams = now - CAMS_EVERY_H * 3600 + 1800   # retry in 30 min
+                except Exception as e:      # cameras are a bonus: never block the rest
+                    log(f"cams skipped · {e}"); last_cams = now - CAMS_EVERY_H * 3600 + 1800
+            heartbeat(status)
             publish(files)
-            if hot:
-                try:
-                    log(upload_sightings())
-                except Exception as e:      # optional extra: never block the main data
-                    log(f"supabase skipped · {e}")
-                last_hot = now
             fails = 0
-            log("ok · " + status)
+            log("ok · published " + ", ".join(files))
         except Exception as e:
             fails += 1
             log(f"ERROR ({fails} in a row) · {e}")
             if not isinstance(e, RuntimeError):
                 traceback.print_exc()
-        hour = fetch.ny_time(time.time() * 1000).hour
-        wait = (NIGHT_EVERY_MIN if 1 <= hour < 5 else EVERY_MIN) * 60
-        if fails:                                    # back off when Waze or the network is unhappy
-            wait = min(30 * 60, wait * (2 ** min(fails - 1, 4)))
+        wait = EVERY_MIN * 60
+        if fails:                                    # back off when GitHub or the network is unhappy
+            wait = min(30 * 60, wait * (2 ** min(fails - 1, 3)))
         time.sleep(wait)
 
 
