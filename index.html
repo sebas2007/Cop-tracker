@@ -780,11 +780,10 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
   <div class="cvtop"><div class="cvt"><b id="cvName">Camera</b><span id="cvSrc"></span></div><button class="xbtn" id="cvX" aria-label="Close">✕</button></div>
   <div class="cvmedia" id="cvMedia"><img id="cvImg" alt=""><video id="cvVid" muted playsinline autoplay></video><div class="cvbadge" id="cvBadge"></div><div class="cvmsg" id="cvMsg"></div></div>
   <div class="cvbar"><div class="cvseg" id="cvSeg"><button data-m="video">▶ Live video</button><button data-m="image">📷 Picture</button></div><span class="cvinfo" id="cvInfo"></span></div>
-  <button class="btn pri cvscan" id="cvScan">🤖 Scan for police</button>
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v41";
+const APP_VERSION = "v43";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -796,7 +795,7 @@ const CARTO_KEY = "cb1_5mu5_1_ac224bca8f30ed6ccdca75e3";
 /* ---------- settings (saved on this device) ---------- */
 const DEF = { theme: "dark", cops: true, traffic: true, cams: true, alpr: true, alertAlpr: false, share: true, heatLive: false, maxAge: 120,
   alertCops: true, radius: 2, alertCams: true, camDist: .3, sound: true, voice: false, follow: true, wake: true, b3d: true, terrain: false,
-  routePref: "bal", noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, pred: true, tcam: true, hotLvl: "hot", carStyle: "sedan", carColor: "#3f74ff", ttKey: "", ttCap: 200 };
+  routePref: "bal", noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, pred: true, tcam: true, aiWatch: true, hotLvl: "hot", carStyle: "sedan", carColor: "#3f74ff", ttKey: "", ttCap: 200 };
 const store = { get(k, d) { try { const v = localStorage.getItem("liheat." + k); return v ? JSON.parse(v) : d; } catch { return d; } },
                 set(k, v) { try { localStorage.setItem("liheat." + k, JSON.stringify(v)); } catch {} } };
 const C = Object.assign({}, DEF, store.get("settings", {}));
@@ -945,7 +944,8 @@ const CAMSVG = '<svg viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1
 const conf = p => Math.max(.05, Math.min(1, 1 - (Date.now() - p.pub) / (100 * 6e4) + (p.thumbs || 0) * .12 + ((p.reports || 1) - 1) * .15));
 const confWord = p => { const c = conf(p); return c > .66 ? "likely there" : c > .33 ? "maybe there" : "may be gone"; };
 let FRREP = [];   // friends' own cop reports (Supabase), same shape as Waze reports
-const livePolice = () => [...(S.live?.police || []).filter(p => C.maxAge >= 9999 || Date.now() - p.pub <= C.maxAge * 6e4), ...FRREP];
+let AIREP = [];   // "possible police" the AI camera watch saw on public traffic cameras (last 20 min)
+const livePolice = () => [...(S.live?.police || []).filter(p => C.maxAge >= 9999 || Date.now() - p.pub <= C.maxAge * 6e4), ...FRREP, ...(C.aiWatch ? AIREP : [])];
 
 /* ---------- data ---------- */
 function parseHist(h) {
@@ -1175,6 +1175,8 @@ function drawMap() {
       markers[p.id] = new maplibregl.Marker({ element: e, subpixelPositioning: true }).setLngLat([p.lon, p.lat]).setPopup(new maplibregl.Popup({ closeButton: false, offset: 16 })).addTo(map); }
     else markers[p.id].setLngLat([p.lon, p.lat]);
     markers[p.id].getElement().classList.toggle("old", old); markers[p.id].getElement().style.opacity = (.35 + conf(p) * .65).toFixed(2);
+    if (p.ai) { markers[p.id].getPopup().setHTML(`<b>🤖 Possible police</b><br>Spotted by AI on a traffic camera · ${ago(p.pub) === "now" ? "just now" : ago(p.pub) + " ago"} · ${p.aiConf}% sure<br>
+      <span style="color:var(--dim)">${esc(p.street || "")}${p.note ? " · " + esc(p.note) : ""}</span><br><button class="btn" style="margin-top:6px;padding:6px 10px" data-aicam="${esc(p.url)}" data-n="${esc(p.street || "")}" data-ll="${p.lat},${p.lon}">🎥 View camera</button>`); continue; }
     markers[p.id].getPopup().setHTML(p.friend ? `<b>👥 ${esc(p.by)} reported police</b><br>${p.street ? esc(p.street) + " · " : ""}${ago(p.pub) === "now" ? "just now" : ago(p.pub) + " ago"}${p.thumbs ? " · " + p.thumbs + " confirmed" : ""}${p.mine ? "" : `<div class="votes"><button data-vote="${p.rid}" data-still="1" class="${p.myVote === true ? "on" : ""}">Still there</button><button data-vote="${p.rid}" data-still="0" class="${p.myVote === false ? "on" : ""}">Gone</button></div>`}`
       : html + `<br><span style="color:var(--dim)">${confWord(p)}${p.reports > 1 ? " · " + p.reports + " reports" : ""}</span>`);
   }
@@ -1318,13 +1320,13 @@ function cvStop() { clearInterval(CV.timer); CV.timer = 0; try { CV.hls?.destroy
 function cvImage() {
   cvStop(); CV.mode = "image"; const m = $("#cvMedia"); m.className = "cvmedia img"; $("#cvBadge").className = "cvbadge pic"; $("#cvBadge").textContent = "PICTURE";
   const img = $("#cvImg"), url = CV.cam.i; CV.errs = 0; CV.tries = 0; cvMsg("Loading camera…");
-  const tick = () => { const n = new Image(); n.referrerPolicy = "no-referrer";
+  const tick = () => { const n = new Image(); n.referrerPolicy = "no-referrer"; CV.loading = true; setTimeout(() => CV.loading = false, 6000);
     if (++CV.tries >= 4 && !CV.at) cvMsg("This camera isn't sending pictures right now. It may be offline or blocked by its owner.");
-    n.onload = () => { img.src = n.src; CV.errs = 0; CV.at = Date.now(); cvMsg(""); $("#cvInfo").textContent = "Refreshing every 2 s · the camera itself updates every few seconds to a minute"; };
-    n.onerror = () => { if (CV.bust && ++CV.errs === 2) CV.bust = false;                           // some servers refuse the extra ?_= : try the plain address
+    n.onload = () => { CV.loading = false; img.src = n.src; CV.errs = 0; CV.at = Date.now(); cvMsg(""); $("#cvInfo").textContent = "Refreshing every second · the camera itself sends a new picture every few seconds"; };
+    n.onerror = () => { CV.loading = false; if (CV.bust && ++CV.errs === 2) CV.bust = false;                           // some servers refuse the extra ?_= : try the plain address
     };
     n.src = CV.bust ? bust(url) : url + (url.includes("?") ? "" : "#" + CV.tries); };
-  tick(); CV.timer = setInterval(() => { if (!document.hidden) tick(); }, 2000);
+  tick(); CV.timer = setInterval(() => { if (!document.hidden && !CV.loading) tick(); }, 1000);
 }
 async function cvVideo() {
   cvStop(); CV.mode = "video"; const m = $("#cvMedia"), v = $("#cvVid"), url = CV.cam.v; m.className = "cvmedia vid"; cvMsg("Connecting to live video…");
@@ -1343,7 +1345,7 @@ const seg = m => $$("#cvSeg button").forEach(b => b.classList.toggle("on", b.dat
 function openCam(c) {
   CV.cam = c; CV.bust = true; CV.at = 0;
   $("#cvName").textContent = c.n || "Traffic camera"; $("#cvSrc").textContent = `${c.s || "Public traffic camera"}${S.me ? " · " + fmtMiTxt(miles(S.me, [c.lat, c.lon])) + " away" : ""}`;
-  $("#cvSeg").classList.toggle("on", !!(c.v && c.i)); $("#cvRes").innerHTML = ""; $("#cvScan").disabled = !c.i; $("#cvScan").textContent = c.i ? "🤖 Scan for police" : "🤖 Scan needs a camera picture";
+  $("#cvSeg").classList.toggle("on", !!(c.v && c.i)); $("#cvRes").innerHTML = ""; if (c.i) cvAiStatus(c.i);
   $("#camv").classList.add("on"); $("#camv").setAttribute("aria-hidden", "false");
   if (c.v) { seg("video"); cvVideo(); } else { seg("image"); cvImage(); }
 }
@@ -1352,24 +1354,64 @@ $("#cvX").onclick = closeCam; $("#camv").onclick = e => { if (e.target.id === "c
 $("#cvSeg").onclick = e => { const b = e.target.closest("[data-m]"); if (!b || !CV.cam) return; seg(b.dataset.m); b.dataset.m === "video" ? cvVideo() : cvImage(); };
 document.addEventListener("visibilitychange", () => { if (document.hidden && CV.mode === "video") $("#cvVid").pause(); });
 
-/* AI scan: the picture goes to your Supabase "camscan" function, which asks Google Gemini (key stays on the server) */
-$("#cvScan").onclick = async () => {
-  if (!CV.cam?.i) return; const btn = $("#cvScan"), res = $("#cvRes");
-  if (!frOn()) { res.textContent = "The AI scan needs the Friends server (Supabase)."; return; }
-  btn.disabled = true; btn.textContent = "🤖 Looking at the camera…"; res.textContent = "";
+/* ---------- AI camera watch ----------
+   In the background (every 2 min while driving, 15 min otherwise, only while the app is open) 4 public traffic
+   cameras: the next ones on your route when navigating, otherwise mostly the ones in front of you go to the Supabase "camscan" function, which asks Gemini
+   whether police are visible. Any "possible police" shows as a police marker for 20 minutes, for everyone nearby.
+   It never feeds the hotspots. */
+const AIW = { t: 0, busy: false, last: new Map() };
+async function aiWatch(force) {
+  if (!C.aiWatch || !C.tcam || !frOn() || !S.me || document.hidden || AIW.busy || !TC.index) return;
+  const every = (S.drive ? 2 : 15) * 6e4; if (!force && Date.now() - AIW.t < every) return;
+  const all = Object.values(TC.tiles).filter(Array.isArray).flat().filter(c => c[3]);
+  let near = [];
+  if (N.nav?.r?.idx) {                     // on a route: the next cameras along it (within ~250 m of the road, next 6 miles)
+    near = all.map(c => { const k = N.nav.r.idx.near([c[0], c[1]]); return k && k.d < 250 && k.along > N.nav.trav - 50 && k.along - N.nav.trav < 9700 ? { c, d: (k.along - N.nav.trav) / 1609 } : null; })
+      .filter(Boolean).sort((a, b) => a.d - b.d).slice(0, 4);
+  }
+  if (near.length < 4) {                   // no route (or not enough on it): mostly cameras in front of you, then the closest others
+    const moving = S.drive && (S.speed || 0) > 3, have = new Set(near.map(x => x.c[3]));
+    const rest = all.filter(c => !have.has(c[3])).map(c => ({ c, d: miles(S.me, [c[0], c[1]]) }));
+    const ahead = moving ? rest.filter(x => x.d <= 6 && isAhead([x.c[0], x.c[1]])).sort((a, b) => a.d - b.d) : [];
+    const around = rest.filter(x => x.d <= (moving ? 1.5 : 3) && !ahead.includes(x)).sort((a, b) => a.d - b.d);
+    near = near.concat(ahead, around).slice(0, 4);
+  }
+  AIW.t = Date.now(); if (!near.length) return;
+  AIW.busy = true;
   try {
     const tok = await sbAuth();
     const r = await fetch(`${SB_URL}/functions/v1/camscan`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" },
-      body: JSON.stringify({ url: CV.cam.i, name: CV.cam.n, src: CV.cam.s }) });
+      body: JSON.stringify({ cams: near.map(({ c }) => ({ url: c[3], lat: c[0], lon: c[1], name: c[2] })) }) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || "HTTP " + r.status);
-    const cls = j.verdict === "police" ? "pol" : j.verdict === "none" ? "ok" : "unc";
-    const head = { police: "🚓 Possible police", emergency: "🚨 Emergency scene", none: "✓ No police spotted", unclear: "🤷 Can't tell" }[j.verdict] || "🤷 Can't tell";
-    res.innerHTML = `<b class="${cls}">${head}</b>${j.confidence != null ? ` · ${j.confidence}% sure` : ""}<br><span style="color:var(--dim)">${esc(j.note || "")}</span>
-      <br><span style="color:var(--faint);font-size:12px">AI guess from one picture: it can be wrong. ${j.left != null ? j.left + " scans left today." : ""}</span>`;
-  } catch (e) { res.innerHTML = `<span style="color:var(--dim)">Scan didn't work: ${esc(e.message || "try again")}</span>`; }
-  btn.disabled = false; btn.textContent = "🤖 Scan again";
-};
+    for (const x of j.results || []) if (x.url && x.verdict) AIW.last.set(x.url, x);
+    if (j.results?.some(x => x.verdict === "police" && x.conf >= 55)) loadAiCops();
+  } catch (e) { console.info("AI watch skipped", e?.message || e); }
+  AIW.busy = false;
+}
+async function loadAiCops() {
+  if (!C.aiWatch || !frOn() || !S.me || document.hidden) return;
+  const rows = await rpc("ai_police_near", { p_lat: S.me[0], p_lon: S.me[1], p_km: 25 }).catch(() => null); if (!rows) return;
+  const had = new Set(AIREP.map(p => p.id));
+  AIREP = rows.map(r => ({ id: "ai" + r.url.replace(/\W/g, "").slice(-24), ai: true, url: r.url, lat: r.lat, lon: r.lon, street: r.name, city: "", sub: "",
+    pub: tsParse(r.at), thumbs: 0, reports: 1, aiConf: r.conf, note: r.note }));
+  const nw = AIREP.find(p => !had.has(p.id) && miles(S.me, [p.lat, p.lon]) < 10);
+  if (nw && had.size + AIREP.length > 0) toast("cop", "🤖 Possible police on a traffic camera", `${esc(nw.street || "Nearby")} · ${fmtMiTxt(miles(S.me, [nw.lat, nw.lon]))} away · ${nw.aiConf}% sure`, 6000);
+  try { drawMap(); render(); checkAlerts(); } catch {}
+}
+setInterval(() => { aiWatch(); }, 30000);
+setInterval(() => { if (S.me) loadAiCops(); }, 60000);
+setTimeout(() => { loadAiCops(); aiWatch(); }, 8000);
+document.addEventListener("click", e => { const b = e.target.closest("[data-aicam]"); if (!b) return; const [lat, lon] = b.dataset.ll.split(",").map(Number);
+  popup.remove(); openCam({ n: b.dataset.n, i: b.dataset.aicam, v: "", s: "Public traffic camera", lat, lon }); });
+async function cvAiStatus(url) {
+  const el = $("#cvRes"); if (!C.aiWatch) { el.innerHTML = ""; return; }
+  let r = AIW.last.get(url);
+  if (!r && frOn()) { const rows = await rpc("ai_cam_status", { p_url: url }).catch(() => null); r = rows?.[0]; }
+  if (CV.cam?.i !== url) return;
+  if (!r) { el.innerHTML = `<span style="color:var(--faint)">🤖 AI watch hasn't checked this camera yet. It checks the cameras nearest you every few minutes.</span>`; return; }
+  const head = { police: "🚓 Possible police", emergency: "🚨 Emergency scene", none: "✓ No police seen", unclear: "🤷 Couldn't tell" }[r.verdict] || "🤷 Couldn't tell";
+  el.innerHTML = `<b class="${r.verdict === "police" ? "pol" : r.verdict === "none" ? "ok" : "unc"}">${head}</b> · AI checked ${ago(tsParse(r.at)) === "now" ? "just now" : ago(tsParse(r.at)) + " ago"}${r.conf != null ? " · " + r.conf + "% sure" : ""}${r.note ? `<br><span style="color:var(--dim)">${esc(r.note)}</span>` : ""}`;
+}
 
 /* ===== weather on the drive bar (Open-Meteo: free, no key) ===== */
 const WXC = c => c === 0 ? ["☀️", "Clear"] : c <= 2 ? ["🌤️", "Partly cloudy"] : c === 3 ? ["☁️", "Cloudy"] : c <= 48 ? ["🌫️", "Fog"] : c <= 57 ? ["🌦️", "Drizzle"]
@@ -1642,7 +1684,7 @@ function setDrive(on) {
   const safe = fn => { try { fn(); } catch (e) { console.warn("drive toggle step failed", e); } };   // one failing step must never trap you in Drive mode
   if (!on && wasDriving) { safe(finishTrip); if (FR.shareOn) safe(stopShare); }
   safe(drawPred);
-  if (on) setTimeout(() => safe(loadWx), 1500);
+  if (on) { setTimeout(() => safe(loadWx), 1500); setTimeout(() => safe(() => aiWatch(true)), 4000); }
   safe(closeMenu);
   POSE.cur = null; POSE.t0 = 0; focusing = false; lastFocus = null; focusUntil = 0; overviewUntil = 0;
   if (on) { unlockAudio(); if (S.watch === null && !S.sim) startLocate(); if (C.wake) setWake(true); renderHud();
@@ -2031,6 +2073,7 @@ function renderSettings() {
     ${TOG("pred", "🔮", "rgba(167,139,250,.18)", "Predicted police spots", "In Drive mode: likely spots for this hour, from crash data + your groups' reports")}
     ${TOG("cams", "📷", "rgba(251,191,36,.18)", "Speed & red light cameras", `${S.cams.length.toLocaleString()} loaded · some states (like Indiana) barely allow them`)}
     ${TOG("tcam", "🎥", "rgba(34,211,238,.16)", "Traffic camera feeds", `Tap a camera to watch it · ${TC.index ? Object.values(TC.index.tiles).reduce((a, b) => a + b, 0).toLocaleString() + " public DOT cameras" : "loading"} · purple = live video`)}
+    ${TOG("aiWatch", "🤖", "rgba(239,68,68,.16)", "AI camera watch", "Every 2 min while driving, AI checks 4 traffic cameras ahead of you (on your route when navigating). Possible police show as police markers, not hotspots.")}
     ${TOG("alpr", "🟣", "rgba(167,139,250,.18)", "License plate readers", `${S.alpr.length.toLocaleString()} loaded · Flock & other plate cameras (no tickets)`)}
     ${TOG("hazards", "💥", "rgba(255,107,61,.18)", "Accidents & hazards", "Crashes, objects on the road, closures")}
     ${TOG("traffic", "🚗", "rgba(251,146,60,.18)", "Traffic jams", "Colored by how slow they are")}
@@ -2088,6 +2131,7 @@ $("#settingsBody").addEventListener("click", async e => {
     if (k === "hazards") { drawHaz(); syncLayers(); }
     if (k === "alpr") syncLayers();
     if (k === "tcam") { syncLayers(); tcInView(); }
+    if (k === "aiWatch") { drawMap(); if (C.aiWatch) { loadAiCops(); aiWatch(true); } }
     if (k === "speedLimit") renderHud();
     if (k === "follow") { follow3d = C.follow; document.body.classList.toggle("paused", S.drive && !C.follow); }
     syncLayers(); render(); return; }
