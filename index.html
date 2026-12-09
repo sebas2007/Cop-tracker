@@ -742,6 +742,14 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
 .copfocus .copm{width:34px;height:34px}.copfocus .copm::after{width:19px;height:8px}
 .otb{margin-left:6px;font-size:11px;opacity:.28;filter:grayscale(1)}.otb.on{opacity:1;filter:none}
 .fr-card.warnc{border:1px solid rgba(251,191,36,.45);background:rgba(251,191,36,.08)}
+#doneCard{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(5,6,10,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .25s}
+#doneCard.on{opacity:1;pointer-events:auto}
+#doneCard .dcard{width:min(340px,86vw);background:var(--card);border:1px solid var(--line);border-radius:26px;padding:22px 20px 18px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6);transform:scale(.94);transition:transform .25s}
+#doneCard.on .dcard{transform:none}
+#doneCard .dflag{font-size:40px;line-height:1}#doneCard h3{margin:10px 0 2px;font-size:20px}#doneCard p{margin:0;color:var(--dim);font-size:14px}
+#doneCard .dtiles{display:flex;gap:8px;margin:16px 0 16px}#doneCard .dt{flex:1;background:var(--card2);border-radius:16px;padding:12px 4px}
+#doneCard .dt b{display:block;font-size:22px;font-weight:800}#doneCard .dt span{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+#doneCard .dclose{width:100%;height:46px;border-radius:23px;border:0;background:var(--accent);color:#fff;font:700 16px system-ui}
 .zf .copm{width:22px;height:22px;border-width:2px} .zf .copm::after{width:12px;height:5px} .zm .copm{width:25px;height:25px}
 .camm{width:24px;height:24px;border-radius:8px;background:#16181e;border:2px solid var(--cam);display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.6)}
 .camm svg{width:13px;height:13px;fill:var(--cam)}
@@ -928,7 +936,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v61";
+const APP_VERSION = "v63";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -4439,10 +4447,15 @@ async function followPoll() {
 }
 function feedFollow(f, force) {
   FOL.f = f; const now = performance.now(), p = { lat: f.lat, lon: f.lon, h: f.heading || 0 };
-  if (!FOL.cur) { FOL.cur = { ...p }; FOL.from = { ...p }; FOL.t0 = now;
+  if (!FOL.cur && f.src === "ot") { FOL.cur = { ...p }; FOL.from = { ...p }; FOL.to = { ...p }; FOL.t0 = now; FOL.camB = p.h; FOL.carH = p.h; FOL.camZ = 16; FOL.lastAt = now; FOL.upd = f.updated_at;
+    FOL.otIv = 0; FOL.otRx = 0; FOL.otLast = null;
+    const T = f.nav?.trail, pv = T?.length > 1 ? T[T.length - 2] : null;           // replay from their previous spot, so the car is moving from the start
+    if (pv && meters(pv, [p.lat, p.lon]) > 20 && meters(pv, [p.lat, p.lon]) < 2500) { FOL.cur = { lat: pv[0], lon: pv[1], h: bearing(pv, [p.lat, p.lon]) }; FOL.otLast = pv; }
+    otSeg(f, now); }
+  else if (!FOL.cur) { FOL.cur = { ...p }; FOL.from = { ...p }; FOL.t0 = now;
     const go = (f.speed || 0) * 4.5;                       // first fix: start rolling right away along their heading
     FOL.to = { lat: p.lat + Math.cos(rad(p.h)) * go / 110540, lon: p.lon + Math.sin(rad(p.h)) * go / mLon(p.lat), h: p.h }; FOL.dur = 4500; FOL.camB = p.h; FOL.carH = p.h; FOL.camZ = 16; FOL.lastAt = now; FOL.iv = 4600; FOL.real = false; FOL.upd = f.updated_at; }
-  else if (f.src === "ot" && f.updated_at !== FOL.upd) { FOL.upd = f.updated_at; FOL.otFrom = { ...FOL.cur }; FOL.otT0 = now; }
+  else if (f.src === "ot" && f.updated_at !== FOL.upd) { FOL.upd = f.updated_at; otSeg(f, now); }
   else if (f.updated_at !== FOL.upd && meters([FOL.cur.lat, FOL.cur.lon], [p.lat, p.lon]) > 400 && f.src !== "ot") {   // big jump (their app was paused): just move there, don't slide across the map
     FOL.upd = f.updated_at; FOL.cur = { ...p }; FOL.from = { ...p }; FOL.to = { ...p }; FOL.t0 = now; FOL.lastAt = now; FOL.fromA = FOL.toA = null; }
   else if (f.updated_at !== FOL.upd || force) {          // a new position from them: glide there over about one update interval
@@ -4534,7 +4547,7 @@ function folTrail(c) {
   let n = T.length;
   for (let i = T.length - 1; i >= Math.max(0, T.length - 8); i--) {            // drop the newest points that are under or ahead of the car
     const q = T[i], d = meters(q, car), dn = (q[0] - car[0]) * 111320, de = (q[1] - car[1]) * 111320 * Math.cos(car[0] * Math.PI / 180);
-    if (d < 20 || (d < 220 && dn * hv[0] + de * hv[1] > 0)) n = i; else break; }
+    if (d < 20 || (d < (FOL.f?.src === "ot" ? 1600 : 220) && dn * hv[0] + de * hv[1] > 0)) n = i; else break; }     // OwnTracks: the car is replaying ~1 update behind
   const keep = T.slice(0, n), feats = trailLines(keep), last = keep[keep.length - 1];      // road-following for old gaps only; the car joins straight on
   if (last && meters(last, car) < 2500) { const f = feats[feats.length - 1], lc = f?.geometry.coordinates.at(-1);
     if (f && lc && lc[1] === last[0] && lc[0] === last[1]) f.geometry.coordinates.push([car[1], car[0]]);
@@ -4543,19 +4556,43 @@ function folTrail(c) {
     f.geometry.coordinates = sm.map(q => [q[1], q[0]]); }
   return feats;
 }
+/* OwnTracks sends a spot every ~200 m / 60 s (1 km on highways). Instead of guessing ahead (fast-slow-fast), replay their real path
+   one update behind: from where the car is now, along the road, to their newest spot, at a steady speed timed to arrive about when
+   the next update should come in. */
+function otSeg(f, now) {
+  const fix = [f.lat, f.lon], cur = FOL.cur ? [FOL.cur.lat, FOL.cur.lon] : fix, prev = FOL.otLast || cur, v = f.speed || 0;
+  const rx = Date.now();
+  const expect = Math.min(60000, Math.max(10000, (f.ot_mode === "hwy" ? 1000 : 200) / Math.max(v, 2) * 1000));   // when the next spot should come
+  if (FOL.otRx) { const gap = Math.min(150000, Math.max(8000, rx - FOL.otRx)); FOL.otIv = FOL.otIv ? FOL.otIv * .5 + gap * .5 : gap; }
+  FOL.otRx = rx; FOL.otLast = fix;
+  const iv = FOL.otIv ? FOL.otIv * .6 + expect * .4 : expect;
+  const pts = meters(cur, fix) < 3 ? [cur, cur] : [cur, fix], cum = cumDist(pts);
+  FOL.seg = { pts, cum, L: cum[cum.length - 1], t0: now, dur: meters(cur, fix) < 3 ? 0 : iv * 1.08, key: prev.join() + "|" + fix.join(), from: prev, to: fix, road: false };
+  if (meters(prev, fix) > 120) gapPath(prev, fix);              // ask for the road between their two spots (follows curves instead of cutting corners)
+}
+function otRoad(g, now) {                                     // the road path arrived: switch to it, keeping the time left
+  if (g.road || !g.dur || !GAPS.get(g.key)) return;
+  const k = Math.min(1, (now - g.t0) / g.dur); if (k > .5) { g.road = true; return; }
+  const R = GAPS.get(g.key), here = routeAt(g.pts, g.cum, k * g.L);
+  let bi = 0, bd = 1e9; for (let i = 0; i < R.length; i++) { const d = meters(here, R[i]); if (d < bd) { bd = d; bi = i; } }
+  const pts = [here, ...R.slice(bi + 1), g.to], cum = cumDist(pts), left = g.dur - (now - g.t0);
+  Object.assign(g, { pts, cum, L: cum[cum.length - 1], t0: now, dur: left, road: true });
+}
 function folClock() { $("#fDrv").textContent = FOL.since ? fmtDur((Date.now() - FOL.since) / 1000) : "–"; }
 setInterval(() => { if (FOL.id) folClock(); }, 15000);
 function folFrame() {
   FOL.raf = null; if (!FOL.id) return;
   if (performance.now() - (FOL.fT || 0) < (map.isMoving() ? 0 : 30)) { FOL.raf = requestAnimationFrame(folFrame); return; } FOL.fT = performance.now();
   const now = performance.now(), dt = Math.min(100, FOL.lastT ? now - FOL.lastT : 16); FOL.lastT = now;
-  if (FOL.f?.src === "ot") {                                   // OwnTracks: estimate, and blend smoothly into each new update
-    const e = estFix(FOL.f), bk = FOL.otFrom ? smoothStep(Math.min(1, (now - FOL.otT0) / 1500)) : 1, F = FOL.otFrom || e;
-    FOL.cur = { lat: F.lat + (e.lat - F.lat) * bk, lon: F.lon + (e.lon - F.lon) * bk, h: angLerp(F.h, e.h, bk) };
-    if (bk >= 1) FOL.otFrom = null;
-    folM.getElement().style.opacity = e.est ? .62 : 1;
-    if (now - (FOL.estT || 0) > 1000) { FOL.estT = now; const a = Math.round(e.age);
-      $("#fDest").textContent = (FOL.f.nav?.dest ? "Heading to " + FOL.f.nav.dest + " · " : "") + (e.est ? `Estimated · updated ${a < 60 ? a + "s" : Math.round(a / 60) + " min"} ago` : "Live via OwnTracks"); }
+  if (FOL.f?.src === "ot") {                                   // OwnTracks: steady replay of their real path, about one update behind
+    const g = FOL.seg;
+    if (g) { otRoad(g, now); const k = g.dur ? Math.min(1, (now - g.t0) / g.dur) : 1, a = k * g.L, q = routeAt(g.pts, g.cum, a), q2 = routeAt(g.pts, g.cum, Math.min(g.L, a + 10));
+      FOL.cur = { lat: q[0], lon: q[1], h: g.L > 5 && a < g.L - 1 ? bearing(q, q2) : (FOL.cur?.h ?? 0) }; }
+    const waiting = !g || now - g.t0 > g.dur + 4000;          // reached their last known spot and no newer one yet
+    folM.getElement().style.opacity = waiting && (FOL.f.speed || 0) > 1.5 ? .62 : 1;
+    if (now - (FOL.estT || 0) > 1000) { FOL.estT = now; const lag = Math.round((FOL.otIv || 45000) / 1000), a = Math.round((Date.now() - rxTime(FOL.f)) / 1000);
+      $("#fDest").textContent = (FOL.f.nav?.dest ? "Heading to " + FOL.f.nav.dest + " · " : "") +
+        (waiting && (FOL.f.speed || 0) > 1.5 ? `Waiting for their next update · last ${a < 60 ? a + "s" : Math.round(a / 60) + " min"} ago` : `Via OwnTracks · shown about ${lag < 60 ? lag + " s" : Math.round(lag / 60) + " min"} behind`); }
   } else {
   folM.getElement().style.opacity = 1;
   const k = Math.min(2, (now - FOL.t0) / FOL.dur), A = FOL.from, B = FOL.to;   // past 1 = keep rolling at the same speed until their next update
@@ -4660,9 +4697,23 @@ async function frInit() {
 
 frInit();
 setTimeout(() => document.body.classList.remove("booting"), 1500);
+/* "🏁 Elise finished a drive · 12.4 mi · 23 min · top 61 mph · to Target" → a card with the stats */
+function showDone(title, body) {
+  const who = title.replace(/^🏁\s*/, "").replace(/ finished a drive.*$/, "") || "Your friend", parts = body.split(" · ");
+  const get = rx => { const x = parts.find(q => rx.test(q)); return x ? x.replace(rx, "").trim() : ""; };
+  const mi = get(/\s*mi$/), min = get(/\s*min$/), top = (parts.find(q => /^top\s/.test(q)) || "").replace(/^top\s+|\s*mph$/g, ""), to = get(/^to\s+/);
+  const tile = (v, l) => v ? `<div class="dt"><b>${esc(v)}</b><span>${l}</span></div>` : "";
+  let el = $("#doneCard"); if (!el) { el = document.createElement("div"); el.id = "doneCard"; document.body.appendChild(el);
+    el.addEventListener("click", e => { if (e.target === el || e.target.closest(".dclose")) el.classList.remove("on"); }); }
+  el.innerHTML = `<div class="dcard"><div class="dflag">🏁</div><h3>${esc(who)} finished a drive</h3>${to ? `<p>to ${esc(to)}</p>` : ""}
+    <div class="dtiles">${tile(mi, "miles")}${tile(min ? (+min >= 60 ? Math.floor(min / 60) + "h " + (min % 60) + "m" : min + " min") : "", "driving")}${tile(top, "top mph")}</div>
+    <button class="dclose">Nice</button></div>`;
+  setOpen(false); requestAnimationFrame(() => el.classList.add("on"));
+}
 /* opened from a notification: ?follow=<friend> → follow their drive, ?cop=lat,lon → show the cop */
 async function openFromNotif(q) {
   const fid = q.get("follow"), cop = q.get("cop");
+  if (q.get("done")) return showDone(q.get("t") || "", q.get("b") || "");
   if (cop) { const [la, lo] = cop.split(",").map(Number); if (isFinite(la)) { setPane("live"); setOpen(false); map.flyTo({ center: [lo, la], zoom: 15, duration: 1200 }); FR.lastRep = 0; loadFriendReports(); } }
   if (fid && frOn()) {
     if (S.drive) return toast("info", "You're in Drive mode", "Exit Drive mode to follow them", 3000);
@@ -4674,7 +4725,7 @@ async function openFromNotif(q) {
     toast("info", "They're not driving anymore", "", 3000);
   }
 }
-{ const q = new URLSearchParams(location.search); if (q.get("follow") || q.get("cop")) { history.replaceState(null, "", location.pathname); setTimeout(() => openFromNotif(q), 800); } }
+{ const q = new URLSearchParams(location.search); if (q.get("follow") || q.get("cop") || q.get("done")) { history.replaceState(null, "", location.pathname); setTimeout(() => openFromNotif(q), 800); } }
 navigator.serviceWorker?.addEventListener?.("message", e => { if (e.data?.type === "open" && e.data.url) openFromNotif(new URL(e.data.url, location.href).searchParams); });
 /* ?drive=1 → open straight into Drive mode (for the CarPlay / Bluetooth shortcut) */
 if (new URLSearchParams(location.search).get("drive") === "1") {
