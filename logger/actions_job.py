@@ -17,6 +17,7 @@ import time
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import cams      # noqa: E402
+import trafficcams  # noqa: E402
 import crashes   # noqa: E402
 import fetch     # noqa: E402
 
@@ -52,6 +53,16 @@ def main():
                 shutil.copy2(src, cams_file)
         except Exception as e:
             notes.append(f"cameras skipped (kept the last list): {e}")
+
+    tc_index = PUB / "tc" / "index.json"
+    if os.environ.get("FORCE_CAMS") or age_hours(tc_index) > 20:     # traffic camera feeds: once a day
+        try:
+            notes.append(trafficcams.build())
+            if (PUB / "tc").exists():
+                shutil.rmtree(PUB / "tc")
+            shutil.copytree(trafficcams.OUT, PUB / "tc")
+        except Exception as e:
+            notes.append(f"traffic cameras skipped (kept the last list): {e}")
 
     for old in ("history.json",):                      # leftovers from the Waze logger
         (PUB / old).unlink(missing_ok=True)
