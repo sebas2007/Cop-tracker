@@ -328,6 +328,19 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .planning .meter{transform:none}
 @media(min-width:860px){.plan{left:12px;right:auto;width:420px;bottom:12px;border-radius:24px;border-bottom:1px solid var(--line)}}
 .pbody{overflow-y:auto;padding:18px 16px 8px;flex:1;scrollbar-width:none}
+.plan .handle{display:flex;height:22px;margin-bottom:-14px;position:relative;z-index:2}
+.plan{transition:transform .45s var(--ease),max-height .35s var(--ease)}
+.plan.mini .pbody>:not(#routeList):not(.rmini){display:none}
+.plan.mini .pbody{padding-top:8px;overflow:hidden}
+.plan.mini #routeList .rc:not(.on){display:none}
+.plan.mini #routeList .rc{margin-bottom:0}
+.plan.mini .rmini{display:block}
+.rmini{display:none;text-align:center;font-size:12px;color:var(--dim);margin:6px 0 -4px}
+.reta{padding:5px 9px;border-radius:12px;background:#2a2f3a;color:#fff;font:700 13px/1.15 inherit;box-shadow:0 4px 14px rgba(0,0,0,.45);
+  border:1.5px solid rgba(255,255,255,.18);cursor:pointer;white-space:nowrap;text-align:center}
+.reta small{display:block;font-size:10.5px;font-weight:600;opacity:.75}
+.reta.on{background:var(--blue);border-color:#fff;z-index:3}
+@media(min-width:860px){.plan .handle{display:none}}
 .phead{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
 .phead h2{margin:0;font-size:30px;letter-spacing:-.03em}
 .ft{background:var(--card2);border:1px solid var(--line);border-radius:20px;padding:6px 16px;margin-bottom:12px}
@@ -730,6 +743,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
 
 <!-- route planning -->
 <section class="plan glass" id="plan">
+  <div class="handle" id="phandle"><span></span></div>
   <div class="pbody">
     <div class="phead"><h2 class="g">Directions</h2><button class="xbtn" id="planX">✕</button></div>
     <div class="ft">
@@ -746,6 +760,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
     </div>
     <div class="h3"><span>Routes</span><span id="rCount"></span></div>
     <div id="routeList"></div>
+    <div class="rmini">Tap a route on the map to switch · swipe up for more</div>
   </div>
   <div class="gobar"><button class="go" id="goBtn" disabled><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg>Go <small id="goT"></small></button></div>
 </section>
@@ -791,7 +806,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v45";
+const APP_VERSION = "v46";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -874,6 +889,7 @@ function addData() {
     lay({ id: "jams", type: "line", source: "jams", layout: { "line-cap": "round", "line-join": "round" },
       paint: { "line-color": ["get", "c"], "line-width": ["interpolate", ["linear"], ["zoom"], 9, 2.5, 15, 7], "line-opacity": .9 } });
     lay({ id: "plan-alt", type: "line", source: "plan", filter: ["==", ["get", "k"], "alt"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#596173", "line-width": 7, "line-opacity": .85 } });
+    lay({ id: "plan-hit", type: "line", source: "plan", filter: ["==", ["get", "k"], "alt"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#000", "line-width": 34, "line-opacity": .01 } });
     lay({ id: "plan-case", type: "line", source: "plan", filter: ["==", ["get", "k"], "sel"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#0b2a6b", "line-width": 13 } });
     lay({ id: "plan-line", type: "line", source: "plan", filter: ["==", ["get", "k"], "sel"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#3d7bff", "line-width": 8 } });
     lay({ id: "planpts", type: "circle", source: "planpts", paint: { "circle-radius": 13, "circle-color": ["get", "c"], "circle-opacity": .15, "circle-stroke-width": 3, "circle-stroke-color": ["get", "c"] } }, true);
@@ -898,9 +914,9 @@ const popup = new maplibregl.Popup({ closeButton: false, offset: 14, maxWidth: "
 map.on("click", "jams", e => { const f = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>${esc(f.n)}</b><br>${f.t}`).addTo(map); });
 map.on("click", "alpr", e => { const f = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>License plate reader</b>${f.who ? "<br>" + esc(f.who) : ""}${f.by ? " · run by " + esc(f.by) : ""}<br>${f.dir ? "Faces " + esc(f.dir) : "<span style='color:var(--dim)'>Facing direction not mapped yet</span>"}<br><span style="color:var(--dim)">Logs plates, doesn't ticket · data © OpenStreetMap</span>`).addTo(map); });
 map.on("click", "cams", e => { const f = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>${f.red ? "Red light camera" : "Speed camera"}</b>${f.max ? "<br>Limit " + esc(f.max) : ""}`).addTo(map); });
-map.on("click", "plan-alt", e => selRoute(+e.features[0].properties.i));
+map.on("click", "plan-hit", e => { const i = +e.features[0].properties.i; if (i !== N.sel) selRoute(i, true); });
 map.on("click", "tcams", e => { e.preventDefault?.(); const f = e.features[0]; openCam({ ...f.properties, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] }); });
-["jams", "cams", "tcams", "alpr", "plan-alt"].forEach(l => { map.on("mouseenter", l, () => map.getCanvas().style.cursor = "pointer"); map.on("mouseleave", l, () => map.getCanvas().style.cursor = ""); });
+["jams", "cams", "tcams", "alpr", "plan-hit"].forEach(l => { map.on("mouseenter", l, () => map.getCanvas().style.cursor = "pointer"); map.on("mouseleave", l, () => map.getCanvas().style.cursor = ""); });
 map.on("click", e => { if (!S.drive && innerWidth < 860 && open && !document.body.classList.contains("planning")) setOpen(false); });
 /* long-press (or right-click) the map to drop a pin and get directions there */
 let lpT = null, lpPos = null;
@@ -2721,7 +2737,7 @@ async function ttTraffic(r) {                       // live traffic delay for TH
 
 /* ---- plan UI ---- */
 async function planTo(f) {
-  N.dest = f; N.routes = []; N.sel = 0; document.body.classList.add("planning"); stopPlay(); syncLayers();
+  N.dest = f; N.routes = []; N.sel = 0; setMini(false); document.body.classList.add("planning"); stopPlay(); syncLayers();
   $("#dName").textContent = f.name; $("#dAddr").textContent = f.addr || "";
   $("#ftStops").innerHTML = N.stops.map((st, i) => `<div class="ftsep"></div><div class="ftrow"><div class="d s">${i + 1}</div><div style="min-width:0"><b>${esc(st.name)}</b><span>${esc(st.addr || "")}</span></div><button class="rm" data-rs="${i}">×</button></div>`).join("");
   $$("#prefs [data-rp]").forEach(b => b.classList.toggle("on", b.dataset.rp === (C.routePref || "bal")));
@@ -2760,22 +2776,76 @@ function renderRoutes() {
       <div class="rf">${tags}</div></div><i class="radio"></i></div>`;
   }).join("");
   $("#goBtn").disabled = !rs.length; $("#goT").textContent = rs.length ? "· " + fmtDur(rs[N.sel].eta) : "";
-  drawPlan();
+  drawPlan(N.noFit);
 }
-function drawPlan() {
+let etaMs = [];
+function bubbleAt(r, others) {                     // the spot on this route that's farthest from the others, so bubbles don't stack
+  const g = r.geom; let best = g[Math.floor(g.length / 2)], bd = -1;
+  for (let i = Math.floor(g.length * .2); i < g.length * .8; i += Math.max(1, Math.floor(g.length / 60))) {
+    let m = 1e9; for (const o of others) { const q = (o.idx || (o.idx = new RIdx(o.geom))).near(g[i]); m = Math.min(m, q ? q.d : 1e9); }
+    if (m > bd) { bd = m; best = g[i]; } }
+  return best;
+}
+function drawEtas() {
+  etaMs.forEach(m => m.remove()); etaMs = [];
+  if (N.routes.length < 2) return;
+  const fastest = Math.min(...N.routes.map(x => x.eta));
+  N.routes.forEach((r, i) => {
+    const p = bubbleAt(r, N.routes.filter(x => x !== r)), e = document.createElement("div");
+    const d = Math.round((r.eta - fastest) / 60);
+    e.className = "reta" + (i === N.sel ? " on" : ""); e.innerHTML = `${fmtDur(r.eta)}${i === N.sel ? "" : `<small>${d > 0 ? "+" + d + " min" : "fastest"}</small>`}`;
+    e.onclick = ev => { ev.stopPropagation(); if (i !== N.sel) selRoute(i, true); };
+    etaMs.push(new maplibregl.Marker({ element: e, anchor: "bottom" }).setLngLat([p[1], p[0]]).addTo(map));
+  });
+}
+function planPad() {
+  const ph = document.querySelector("#plan").getBoundingClientRect().height;
+  return safePad(innerWidth < 860 ? { top: 90, bottom: Math.min(ph, innerHeight * .7) + 20, left: 40, right: 40 } : { top: 90, bottom: 40, left: 460, right: 40 });
+}
+function fitPlan(dur = 900) {
+  const b = new maplibregl.LngLatBounds(); N.routes.forEach(r => r.geom.forEach(p => b.extend([p[1], p[0]])));
+  if (!b.isEmpty()) map.fitBounds(b, { padding: planPad(), duration: dur, maxZoom: 16 });
+}
+function drawPlan(noFit) {
   const r = N.routes[N.sel]; if (!r) return;
   setSrc("plan", FC([...N.routes.map((x, i) => i === N.sel ? null : ln(x.geom, { k: "alt", i })).filter(Boolean), ln(r.geom, { k: "sel" })]));
   setSrc("planpts", FC([...r.cops.map(({ p }) => pt(p.lat, p.lon, { c: "#ff3b45" })), ...r.cams.map(({ c }) => pt(c.lat, c.lon, { c: "#fbbf24" }))]));
   if (!destM) { const e = document.createElement("div"); e.className = "dpin"; destM = new maplibregl.Marker({ element: e, anchor: "bottom", subpixelPositioning: true }); }
   destM.setLngLat([N.dest.lon, N.dest.lat]).addTo(map);
-  const b = new maplibregl.LngLatBounds(); r.geom.forEach(p => b.extend([p[1], p[0]]));
-  const ph = document.querySelector("#plan").getBoundingClientRect().height;
+  drawEtas();
   map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
-  map.fitBounds(b, { padding: safePad(innerWidth < 860 ? { top: 90, bottom: Math.min(ph, innerHeight * .7) + 20, left: 40, right: 40 } : { top: 90, bottom: 40, left: 460, right: 40 }), duration: 900, maxZoom: 16 });
+  if (!noFit) fitPlan();
 }
-function clearPlan() { setSrc("plan", FC()); setSrc("planpts", FC()); destM?.remove(); }
-function selRoute(i) { N.sel = i; renderRoutes(); }
-function closePlan() { document.body.classList.remove("planning"); clearPlan(); syncLayers(); }
+function clearPlan() { setSrc("plan", FC()); setSrc("planpts", FC()); destM?.remove(); etaMs.forEach(m => m.remove()); etaMs = []; }
+function selRoute(i, fromMap) { N.sel = i; N.noFit = !!fromMap; renderRoutes(); N.noFit = false; }
+function closePlan() { document.body.classList.remove("planning"); setMini(false); clearPlan(); syncLayers(); }
+function setMini(m) {
+  const pl = $("#plan"); if (innerWidth >= 860) m = false;
+  if (pl.classList.contains("mini") === m) return;
+  pl.classList.toggle("mini", m); if (!m) pl.querySelector(".pbody").scrollTop = 0;
+  if (N.routes.length && document.body.classList.contains("planning")) setTimeout(() => fitPlan(600), 380);
+}
+(() => {                                             // drag the handle / header / route card down to shrink, up to grow
+  const pl = $("#plan"); let d = null;
+  pl.addEventListener("touchstart", e => {
+    if (innerWidth >= 860) return; const t = e.touches[0], body = pl.querySelector(".pbody");
+    const top = !!e.target.closest("#phandle,.phead") || pl.classList.contains("mini") || body.scrollTop <= 0;
+    if (!top || e.target.closest(".prefs")) return;
+    d = { y0: t.clientY, on: false };
+  }, { passive: true });
+  pl.addEventListener("touchmove", e => {
+    if (!d) return; const dy = e.touches[0].clientY - d.y0;
+    if (!d.on) { if (Math.abs(dy) < 8) return; const mini = pl.classList.contains("mini");
+      if ((dy < 0 && !mini) || (dy > 0 && mini)) { d = null; return; } d.on = true; pl.classList.add("dragging"); }
+    pl.style.transform = `translateY(${Math.max(-40, Math.min(260, dy))}px)`; e.preventDefault();
+  }, { passive: false });
+  const end = e => { if (!d) return; const was = d; d = null; pl.classList.remove("dragging"); pl.style.transform = "";
+    if (!was.on) return; const dy = (e.changedTouches?.[0]?.clientY ?? was.y0) - was.y0;
+    if (dy > 60) setMini(true); else if (dy < -30) setMini(false); };
+  pl.addEventListener("touchend", end); pl.addEventListener("touchcancel", end);
+  $("#phandle").addEventListener("click", () => setMini(!pl.classList.contains("mini")));
+  pl.addEventListener("click", e => { if (pl.classList.contains("mini") && e.target.closest(".rmini")) setMini(false); });
+})();
 $("#routeList").onclick = e => { const c = e.target.closest(".rc"); if (c) selRoute(+c.dataset.r); };
 $("#planX").onclick = () => { closePlan(); N.stops = []; };
 $("#addStop").onclick = () => { N.pick = "stop"; openSearch(); };
