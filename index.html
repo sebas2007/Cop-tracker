@@ -708,7 +708,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
-const APP_VERSION = "v35";
+const APP_VERSION = "v36";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -766,6 +766,18 @@ function safePad(p) {               // never ask for more padding than the scree
   return { top: Math.floor(p.top * kv), bottom: Math.floor(p.bottom * kv), left: Math.floor(p.left * kh), right: Math.floor(p.right * kh) };
 }
 function setSrc(id, data) { D[id] = data; try { map.getSource(id)?.setData(data); } catch {} }
+/* live traffic colors from TomTom (free key). Tiles stop at zoom 14 and get stretched above that, to stay well inside the free daily limit. */
+function ttLayer(before) {
+  try {
+    if (map.getLayer("ttflow")) map.removeLayer("ttflow"); if (map.getSource("ttflow")) map.removeSource("ttflow");
+    if (!C.ttKey) return;
+    before ||= map.getLayer("jams") ? "jams" : map.getStyle().layers.find(l => l.type === "symbol")?.id;
+    map.addSource("ttflow", { type: "raster", tileSize: 256, minzoom: 6, maxzoom: 14, attribution: "Traffic © TomTom",
+      tiles: [`https://api.tomtom.com/traffic/map/4/tile/flow/relative0-dark/{z}/{x}/{y}.png?key=${encodeURIComponent(C.ttKey)}&thickness=6`] });
+    map.addLayer({ id: "ttflow", type: "raster", source: "ttflow", minzoom: 8, paint: { "raster-opacity": .85, "raster-fade-duration": 200 } }, before);
+    syncLayers();
+  } catch (e) { console.warn("traffic layer", e); }
+}
 function addData() {
   try {
     const before = map.getStyle().layers.find(l => l.type === "symbol")?.id;
@@ -775,6 +787,7 @@ function addData() {
     lay({ id: "heat", type: "heatmap", source: "heat", maxzoom: 17, paint: { "heatmap-weight": ["get", "w"],
       "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 8, .5, 15, 1.6], "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 8, 12, 12, 24, 15, 40],
       "heatmap-opacity": .85, "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(0,0,0,0)", .2, "#5b21b6", .45, "#db2777", .7, "#ff5a36", 1, "#ffd166"] } });
+    ttLayer(before);
     lay({ id: "jams", type: "line", source: "jams", layout: { "line-cap": "round", "line-join": "round" },
       paint: { "line-color": ["get", "c"], "line-width": ["interpolate", ["linear"], ["zoom"], 9, 2.5, 15, 7], "line-opacity": .9 } });
     lay({ id: "plan-alt", type: "line", source: "plan", filter: ["==", ["get", "k"], "alt"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#596173", "line-width": 7, "line-opacity": .85 } });
@@ -1115,7 +1128,7 @@ function isAhead(pt) {
 }
 function syncLayers() {
   const planning = document.body.classList.contains("planning"), pred = S.pane === "predict" && !S.drive && !planning, vis = (id, on) => { try { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none"); } catch {} };
-  vis("heat", pred || (C.heatLive && !S.drive && !planning)); vis("jams", C.traffic && !pred); vis("cams", C.cams && !pred); vis("alpr", C.alpr && !pred); vis("alprcone", C.alpr && !pred);
+  vis("heat", pred || (C.heatLive && !S.drive && !planning)); vis("jams", C.traffic && !pred); vis("ttflow", C.traffic && !pred); vis("cams", C.cams && !pred); vis("alpr", C.alpr && !pred); vis("alprcone", C.alpr && !pred);
   for (const id in markers) markers[id].getElement().style.display = C.cops && !pred ? "" : "none";
   for (const id in hzMarkers) hzMarkers[id].getElement().style.display = C.hazards && !pred ? "" : "none";
 }
@@ -1252,7 +1265,8 @@ function render() {
     const lc = ["#fde047", "#fde047", "#fbbf24", "#fb923c", "#f43f5e", "#be123c"];
     $("#jamList").innerHTML = jams.slice(0, 60).map(j => `<div class="row" data-ll="${j.line[Math.floor(j.line.length / 2)].join(",")}"><div class="lvl num" style="background:${lc[Math.min(5, j.level || 0)]}">${j.mph}</div>
       <div class="mid"><div class="a">${where(j)}</div><div class="b">${town(j) ? town(j) + " · " : ""}${(j.length / 1609).toFixed(1)} mi slow${me ? " · " + miles(me, j.line[0]).toFixed(1) + " mi away" : ""}</div></div>
-      <div class="end num">${j.delay < 0 ? "Closed" : "+" + Math.round(j.delay / 60) + "m"}</div></div>`).join("") || `<div class="empty"><b>Roads are moving</b>No slowdowns reported.</div>`;
+      <div class="end num">${j.delay < 0 ? "Closed" : "+" + Math.round(j.delay / 60) + "m"}</div></div>`).join("") || (C.ttKey ? `<div class="empty"><b>Live traffic is on the map</b>Colors from TomTom: green moving, orange slow, red jammed.</div>`
+        : `<div class="empty"><b>No live traffic yet</b>Add a free TomTom key in Settings → TomTom live traffic to see traffic colors on the map.</div>`);
   }
 }
 
@@ -1735,7 +1749,7 @@ function renderSettings() {
     <div class="set col"><div class="top2"><div class="ic" style="background:rgba(61,123,255,.18)">🧭</div><div class="lb"><b>Route style</b><span>How the app picks your route</span></div></div>${CHIPS("routePref", [["fast", "Fastest"], ["bal", "Smart"], ["avoid", "Avoid cops"]])}</div>
     ${TOG("noHwy", "🛣️", "rgba(255,255,255,.08)", "Avoid highways", "")}
     ${TOG("noToll", "💵", "rgba(255,255,255,.08)", "Avoid tolls", "")}
-    <div class="set col"><div class="top2"><div class="ic" style="background:rgba(52,211,153,.16)">🚦</div><div class="lb"><b>TomTom live traffic</b><span>Optional free key from developer.tomtom.com. Used ${N.tt.d === new Date().toDateString() ? N.tt.n : 0}/${C.ttCap} times today (about 5–10 per trip).</span></div></div>
+    <div class="set col"><div class="top2"><div class="ic" style="background:rgba(52,211,153,.16)">🚦</div><div class="lb"><b>TomTom live traffic</b><span>Free key from developer.tomtom.com: live traffic colors on the map + traffic-aware route times. Route checks used ${N.tt.d === new Date().toDateString() ? N.tt.n : 0}/${C.ttCap} times today (about 5–10 per trip).</span></div></div>
       <div class="sbox" style="height:44px"><input id="ttKey" type="password" placeholder="Paste TomTom API key" value="${esc(C.ttKey)}" autocomplete="off"></div></div>
   </div>
   <div class="h3"><span>Drive mode</span></div>
@@ -1781,7 +1795,7 @@ $("#settingsBody").addEventListener("click", async e => {
     renderSettings();
   }
 });
-$("#settingsBody").addEventListener("change", e => { if (e.target.id === "ttKey") { C.ttKey = e.target.value.trim(); saveC(); toast("info", C.ttKey ? "TomTom key saved" : "TomTom key removed", C.ttKey ? "Live traffic is on for route planning." : "Using free traffic data only.", 3000); } });
+$("#settingsBody").addEventListener("change", e => { if (e.target.id === "ttKey") { C.ttKey = e.target.value.trim(); saveC(); ttLayer(); toast("info", C.ttKey ? "TomTom key saved" : "TomTom key removed", C.ttKey ? "Live traffic is on for route planning." : "Using free traffic data only.", 3000); } });
 $("#settingsBody").addEventListener("input", e => {
   if (e.target.id !== "rad") return; C.radius = +e.target.value; saveC();
   e.target.style.setProperty("--p", ((C.radius - .5) / 4.5 * 100) + "%"); $("#radV").textContent = C.radius + " mi";
