@@ -285,6 +285,21 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .sr .t b{display:block;font-size:16px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sr .t span{display:block;font-size:13px;color:var(--dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sr .km{font-size:13px;color:var(--faint);font-weight:600;white-space:nowrap}
+.saved{display:flex;gap:6px;overflow-x:auto;padding:6px 2px 8px;scrollbar-width:none;flex:none}.saved::-webkit-scrollbar{display:none}
+.sv{flex:none;width:70px;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;color:inherit;position:relative;padding:2px 0;cursor:pointer;font:inherit}
+.sv i{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-style:normal;background:var(--card3);transition:transform .15s}
+.sv:active i{transform:scale(.9)}
+.sv.home i{background:rgba(61,123,255,.22)}.sv.work i{background:rgba(251,146,60,.22)}.sv.fav i{background:rgba(244,63,94,.18)}
+.sv.unset i{background:none;border:1.5px dashed rgba(255,255,255,.28);opacity:.75}
+.sv b{font-size:12px;font-weight:650;max-width:70px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv small{font-size:11px;color:var(--faint);margin-top:-3px;max-width:70px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv .rm{position:absolute;top:0;right:7px;width:21px;height:21px;border-radius:50%;background:#ef4444;color:#fff;font-size:12px;font-weight:800;display:none;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.saved.edit .sv:not(.unset) .rm{display:grid}.saved.edit .sv:not(.unset) i{animation:svwig .3s ease-in-out infinite alternate}
+@keyframes svwig{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
+.sv.ed i{background:none;border:1.5px solid rgba(255,255,255,.18);font-size:17px}
+.sr .hrt{width:36px;height:36px;margin:-6px -6px -6px 0;border:0;background:none;font-size:20px;line-height:1;color:var(--faint);flex:none;cursor:pointer;transition:transform .15s}
+.sr .hrt.on{color:#f43f5e}.sr .hrt:active{transform:scale(1.3)}
+.pickbar{margin:4px 2px 6px;padding:10px 12px;border-radius:12px;background:rgba(61,123,255,.14);color:#cfe0ff;font-size:13px;font-weight:600}
 .shint{padding:30px 10px;text-align:center;color:var(--dim);font-size:14px}
 
 /* plan sheet */
@@ -380,6 +395,7 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
   border:2.5px solid #111;box-shadow:0 6px 18px rgba(0,0,0,.5),0 0 0 2px #fff;text-align:center;display:none;line-height:1;font-family:"Inter Variable",sans-serif}
 .slim small{display:block;font-size:8.5px;font-weight:800;letter-spacing:.04em;line-height:1.05}
 .slim b{display:block;font-size:26px;font-weight:800;margin-top:2px;letter-spacing:-.02em}
+.slim.est{background:#e9ecf2;box-shadow:inset 0 0 0 2px #9aa3b2}.slim.est small{color:#5b6472}.slim.est b::before{content:"~";font-size:.6em;vertical-align:.35em;margin-right:1px;opacity:.6}
 .drive.haslimit .slim{display:block;animation:tin .4s var(--ease)}
 .slim.over{animation:overpulse 1s infinite}
 @keyframes overpulse{50%{box-shadow:0 0 0 6px rgba(255,59,69,.65),0 6px 18px rgba(0,0,0,.5)}}
@@ -420,6 +436,7 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 .hchips .ftag{font-size:13px;padding:5px 9px;white-space:nowrap}
 .hchips .ftag.hot{background:var(--red);color:#fff;animation:sirenbg 1s infinite}
 .hchips .ftag.cam.hot{background:var(--cam);color:#000;animation:none}
+.hchips .ftag.wx{background:rgba(96,165,250,.14);color:#cfe3ff}.hchips .ftag.wx.bad{background:rgba(251,191,36,.2);color:#fde68a}
 .hchip{height:28px;padding:0 11px;border-radius:9px;background:var(--card3);font-size:13px;font-weight:600;white-space:nowrap}
 .hchip.sim{margin-left:auto}
 @media(min-width:860px){.hud{left:auto;width:420px}}
@@ -433,9 +450,9 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 .c3 .bx .t{width:100%;height:100%}
 .c3 .bx .f,.c3 .bx .k{width:100%;transform-origin:0 0}
 .c3 .bx .l,.c3 .bx .r{height:100%;transform-origin:0 0}
-.c3 .body .t{background:linear-gradient(90deg,#2558e0,#5f90ff 50%,#2558e0);border-radius:11px 11px 8px 8px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.6),inset 0 8px 0 -6px rgba(255,255,255,.25)}
-.c3 .body .l,.c3 .body .r{background:linear-gradient(#2350c9,#173a99)}
-.c3 .body .f,.c3 .body .k{background:linear-gradient(#2d62ea,#1d47b8)}
+.c3 .body .t,.c3 .bedw .t{background:linear-gradient(90deg,var(--cd,#2558e0),var(--cl,#5f90ff) 50%,var(--cd,#2558e0));border-radius:11px 11px 8px 8px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.6),inset 0 8px 0 -6px rgba(255,255,255,.25)}
+.c3 .body .l,.c3 .body .r,.c3 .bedw i{background:linear-gradient(var(--cd,#2350c9),var(--ck,#173a99))}
+.c3 .body .f,.c3 .body .k{background:linear-gradient(var(--cm,#2d62ea),var(--cd,#1d47b8))}
 .c3 .body .f::before,.c3 .body .f::after{content:"";position:absolute;top:2px;width:6px;height:3px;border-radius:1.5px;background:#fffbe6}
 .c3 .body .f::before{left:3px}.c3 .body .f::after{right:3px}
 .c3 .body .k::before,.c3 .body .k::after{content:"";position:absolute;top:2px;width:6px;height:2.5px;border-radius:1.5px;background:#ff3348}
@@ -444,8 +461,41 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 .c3 .cab .l,.c3 .cab .r{background:linear-gradient(#1d3363,#0a1226)}
 .c3 .cab .f{background:linear-gradient(#7f9ad6,#1a2a50 60%,#0b1226)}
 .c3 .cab .k{background:linear-gradient(#4f69a3,#0b1226)}
-.c3 .roof i{display:none}.c3 .roof .t{display:block;background:linear-gradient(90deg,#2f63ee,#79a2ff 50%,#2f63ee);border-radius:5px;box-shadow:0 0 0 1px rgba(255,255,255,.35)}
+.c3 .roof i{display:none}.c3 .roof .t{display:block;background:linear-gradient(90deg,var(--cm,#2f63ee),var(--cl,#79a2ff) 50%,var(--cm,#2f63ee));border-radius:5px;box-shadow:0 0 0 1px rgba(255,255,255,.35)}
 .c3 .whl i{background:#0b0c10}
+.c3 .spl i{background:linear-gradient(var(--cm),var(--ck))}.c3 .spl .t{background:linear-gradient(90deg,var(--cd),var(--cl) 50%,var(--cd));border-radius:2px}
+.c3 .spp i{background:#15171d}.c3 .bed .t{background:#14161c;border-radius:2px}.c3 .bed i:not(.t){display:none}
+.c3 .stripe .t{background:linear-gradient(90deg,transparent 38%,rgba(255,255,255,.85) 38% 46%,transparent 46% 54%,rgba(255,255,255,.85) 54% 62%,transparent 62%)}.c3 .stripe i:not(.t){display:none}
+/* the unicorn: stands up facing the screen, gallops when moving */
+.car.uni{perspective:none}
+.uni3{position:absolute;left:-22px;top:-6px;width:84px;height:74px;transform-origin:50% 88%;transform:scale(calc(var(--sc,.6) * 1.25)) scaleX(var(--fx,1))}
+.uni3 .ush{position:absolute;left:14px;top:58px;width:56px;height:14px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.5),transparent)}
+.uni3 svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.uni3 .ub{animation:ubob .9s ease-in-out infinite paused}
+.uni3 .mane path,.uni3 .tail path{transform-box:fill-box;animation:uwave 1.6s ease-in-out infinite}
+.uni3 .mane path{transform-origin:0% 0%}.uni3 .tail path{transform-origin:100% 0%}
+.uni3 .mane path:nth-child(2),.uni3 .tail path:nth-child(2){animation-delay:-.25s}.uni3 .mane path:nth-child(3),.uni3 .tail path:nth-child(3){animation-delay:-.5s}
+.uni3 .mane path:nth-child(4),.uni3 .tail path:nth-child(4){animation-delay:-.75s}.uni3 .mane path:nth-child(5),.uni3 .tail path:nth-child(5){animation-delay:-1s}
+.uni3 .leg{transform-box:fill-box;transform-origin:50% 0%}
+.uni3 .spk{opacity:0}
+.car.mv .uni3 .ub{animation-play-state:running}
+.car.mv .uni3 .mane path,.car.mv .uni3 .tail path{animation-name:uwavef;animation-duration:.55s}
+.car.mv .uni3 .l1,.car.mv .uni3 .l3{animation:ugal .45s ease-in-out infinite}
+.car.mv .uni3 .l2,.car.mv .uni3 .l4{animation:ugal .45s ease-in-out infinite reverse}
+.car.mv .uni3 .spk{animation:uspk 1.2s linear infinite}.car.mv .uni3 .spk:nth-of-type(2){animation-delay:-.4s}.car.mv .uni3 .spk:nth-of-type(3){animation-delay:-.8s}
+@keyframes ubob{50%{transform:translateY(-3px)}}
+@keyframes uwave{50%{transform:rotate(7deg) skewX(4deg)}}
+@keyframes uwavef{0%{transform:rotate(-6deg) skewX(-8deg)}50%{transform:rotate(10deg) skewX(10deg)}100%{transform:rotate(-6deg) skewX(-8deg)}}
+@keyframes ugal{0%{transform:rotate(28deg)}50%{transform:rotate(-26deg)}100%{transform:rotate(28deg)}}
+@keyframes uspk{0%{opacity:0;transform:translate(0,0) scale(.4)}20%{opacity:1}100%{opacity:0;transform:translate(-26px,-10px) scale(1.1)}}
+/* settings: car picker */
+.carprev{height:120px;display:grid;place-items:center;border-radius:16px;background:radial-gradient(circle at 50% 60%,rgba(61,123,255,.14),transparent 70%);margin:4px 0 10px;position:relative;overflow:hidden}
+.carprev .car{position:relative;--sc:1.05;--rx:52deg;animation:none}
+.carprev .c3{animation:cspin 8s linear infinite}
+@keyframes cspin{to{transform:scale(var(--sc)) rotateX(var(--rx)) rotateZ(360deg)}}
+.swatches{display:flex;flex-wrap:wrap;gap:9px;margin-top:4px}
+.sw{width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.18);cursor:pointer;padding:0}
+.sw.on{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.25)}
 .nmenu{position:fixed;z-index:850;left:0;right:0;bottom:0;max-height:72vh;border-radius:28px 28px 0 0;border-bottom:0;padding:18px 16px calc(14px + var(--sb));
   display:flex;flex-direction:column;transform:translateY(105%);transition:transform .45s var(--ease)}
 .menu .nmenu{transform:none}
@@ -596,7 +646,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
 
   <div class="pane" id="p-predict">
     <div class="chips" id="days"><button class="chip on" data-d="all">All days</button><button class="chip" data-d="wk">Weekdays</button><button class="chip" data-d="we">Weekends</button></div>
-    <div class="chips" id="minS"><button class="chip on" data-m="1">Any</button><button class="chip" data-m="3">3+ sightings</button><button class="chip" data-m="5">5+ sightings</button></div>
+    <div class="chips" id="minS"><button class="chip" data-hl="hot">🔥 Hotspots</button><button class="chip" data-hl="busy">Busy spots</button><button class="chip" data-hl="all">Everything</button></div>
     <div class="clockwrap">
       <svg id="clock" viewBox="-114 -114 228 228"></svg>
       <div class="side">
@@ -648,6 +698,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
     <button data-t="amenity=cafe">☕ Coffee</button><button data-t="amenity=parking">🅿️ Parking</button><button data-t="shop=supermarket">🛒 Groceries</button>
     <button data-t="amenity=pharmacy">💊 Pharmacy</button><button data-t="amenity=charging_station">🔌 EV charging</button>
   </div>
+  <div class="saved" id="saved"></div>
   <div class="sres" id="sres"></div>
 </section>
 
@@ -684,7 +735,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
   <div class="hmid"><div class="h1 g num" id="hTop">–</div><div class="h2" id="hSub"></div></div>
   <button class="hb" id="hudMore" title="Route"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <button class="hb x" id="hudExit" title="End">✕</button>
-  <div class="hchips"><span class="ftag cop" id="hCop">🚨 –</span><span class="ftag cam" id="hCam" style="display:none">📷</span>
+  <div class="hchips"><span class="ftag cop" id="hCop">🚨 –</span><span class="ftag cam" id="hCam" style="display:none">📷</span><span class="ftag wx" id="hWx" style="display:none"></span>
     <span style="margin-left:auto"></span><button class="hchip" id="hudVoice">🔈</button></div>
 </div>
 
@@ -708,7 +759,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
-const APP_VERSION = "v36";
+const APP_VERSION = "v38";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -720,7 +771,7 @@ const CARTO_KEY = "cb1_5mu5_1_ac224bca8f30ed6ccdca75e3";
 /* ---------- settings (saved on this device) ---------- */
 const DEF = { theme: "dark", cops: true, traffic: true, cams: true, alpr: true, alertAlpr: false, share: true, heatLive: false, maxAge: 120,
   alertCops: true, radius: 2, alertCams: true, camDist: .3, sound: true, voice: false, follow: true, wake: true, b3d: true, terrain: false,
-  routePref: "bal", noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, pred: true, ttKey: "", ttCap: 200 };
+  routePref: "bal", noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, pred: true, hotLvl: "hot", carStyle: "sedan", carColor: "#3f74ff", ttKey: "", ttCap: 200 };
 const store = { get(k, d) { try { const v = localStorage.getItem("liheat." + k); return v ? JSON.parse(v) : d; } catch { return d; } },
                 set(k, v) { try { localStorage.setItem("liheat." + k, JSON.stringify(v)); } catch {} } };
 const C = Object.assign({}, DEF, store.get("settings", {}));
@@ -785,8 +836,8 @@ function addData() {
     const lay = (def, top) => { if (!map.getLayer(def.id)) map.addLayer(def, top ? undefined : before); };
     ["heat", "jams", "plan", "planpts", "cams", "alpr", "alprcone", "frroutes", "drivepath", "folroute", "foltrail"].forEach(src);
     lay({ id: "heat", type: "heatmap", source: "heat", maxzoom: 17, paint: { "heatmap-weight": ["get", "w"],
-      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 8, .5, 15, 1.6], "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 8, 12, 12, 24, 15, 40],
-      "heatmap-opacity": .85, "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(0,0,0,0)", .2, "#5b21b6", .45, "#db2777", .7, "#ff5a36", 1, "#ffd166"] } });
+      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 7, .25, 10, .6, 15, 1.6], "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 6, 4, 9, 9, 12, 22, 15, 40],
+      "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 6, 0, 8, .35, 10, .7, 12, .85], "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(0,0,0,0)", .2, "#5b21b6", .45, "#db2777", .7, "#ff5a36", 1, "#ffd166"] } });
     ttLayer(before);
     lay({ id: "jams", type: "line", source: "jams", layout: { "line-cap": "round", "line-join": "round" },
       paint: { "line-color": ["get", "c"], "line-width": ["interpolate", ["linear"], ["zoom"], 9, 2.5, 15, 7], "line-opacity": .9 } });
@@ -909,7 +960,7 @@ function cellsFromHist(rows) {
 async function loadHist() {
   if (!S.demo) {
     try { const h = await getJSON(GH + "hotspots.json");
-      S.cells = h.cells.map(c => ({ lat: c[0], lon: c[1], street: c[2], city: c[3], wk: c[4], we: c[5], aw: c[6] })); S.histTotal = h.total; S.histSince = h.since; S.histSrc = h.source || ""; }
+      S.cells = h.cells.map(c => ({ lat: c[0], lon: c[1], street: c[2], city: c[3], wk: c[4], we: c[5], aw: c[6], st: c[7] })); S.histTotal = h.total; S.histSince = h.since; S.histSrc = h.source || ""; }
     catch { try { const rows = parseHist(await getJSON(GH + "history.json")); S.cells = cellsFromHist(rows); S.histTotal = rows.length; S.histSince = rows[0]?.first; }
       catch { if (!S.cells?.length) demo(); } }
   }
@@ -1084,7 +1135,7 @@ function drawCams() {
 /* ---------- map drawing ---------- */
 function drawMap() {
   const LC = ["#fde047", "#fde047", "#fbbf24", "#fb923c", "#f43f5e", "#be123c"];
-  setSrc("jams", FC((S.demo || liveAge() <= 30 ? S.live?.jams || [] : []).map(j => ln(j.line, { c: LC[Math.min(5, j.level || 0)], n: j.street || "Traffic", t: `${j.mph} mph · ${j.delay < 0 ? "closed" : "+" + Math.round(j.delay / 60) + " min"}` }))));
+  setSrc("jams", FC(allJams().map(j => ln(j.line, { c: LC[Math.min(5, j.level || 0)], n: j.street || "Traffic", t: `${j.mph != null ? j.mph + " mph · " : j.desc ? j.desc + " · " : ""}${j.delay < 0 ? "closed" : "+" + Math.round(j.delay / 60) + " min"}` }))));
   const keep = new Set();
   for (const p of livePolice()) {
     keep.add(p.id); const old = Date.now() - p.pub > 45 * 6e4;
@@ -1100,6 +1151,47 @@ function drawMap() {
   for (const id in markers) if (!keep.has(id)) { markers[id].remove(); delete markers[id]; }
   drawHaz(); syncLayers();
 }
+/* ---------- TomTom traffic incidents (same free key as the traffic colors) ----------
+   Slowdowns with their delay, accidents, closures, road work, broken-down cars, ice/fog/flooding.
+   Refreshed every 3 min while driving or on the Traffic tab, every 10 min otherwise; capped per day. */
+S.tt = { t: 0, at: null, jams: [], hazards: [], busy: false };
+const ttFresh = () => S.tt.t && Date.now() - S.tt.t < 20 * 6e4;
+const allJams = () => [...(S.demo || liveAge() <= 30 ? S.live?.jams || [] : []), ...(ttFresh() ? S.tt.jams : [])];
+const TTCAT = { 1: ["ACCIDENT", "ACCIDENT_MINOR"], 2: ["HAZARD", "HAZARD_WEATHER_FOG"], 3: ["HAZARD", ""], 5: ["HAZARD", "HAZARD_ON_ROAD_ICE"], 7: ["HAZARD", "HAZARD_ON_ROAD_LANE_CLOSED"],
+  8: ["ROAD_CLOSED", ""], 9: ["HAZARD", "HAZARD_ON_ROAD_CONSTRUCTION"], 11: ["HAZARD", "HAZARD_WEATHER_FLOOD"], 14: ["HAZARD", "HAZARD_ON_ROAD_CAR_STOPPED"] };
+async function ttIncidents(force) {
+  if (!C.ttKey || S.tt.busy || document.hidden) return;
+  const c = S.me || (() => { const m = map.getCenter(); return [m.lat, m.lng]; })();
+  const every = (S.drive || S.pane === "traffic" ? 3 : 10) * 6e4, moved = !S.tt.at || miles(S.tt.at, c) > 12;
+  if (!force && !moved && Date.now() - S.tt.t < every) return;
+  if (force && !moved && Date.now() - S.tt.t < 6e4) return;                       // tapping the tab again: no need
+  const day = new Date().toDateString(), cnt = store.get("ttInc", {}); if (cnt.d !== day) { cnt.d = day; cnt.n = 0; }
+  if (cnt.n >= 400) return; cnt.n++; store.set("ttInc", cnt);                      // stay well inside the free plan
+  S.tt.busy = true;
+  try {
+    const bb = [c[1] - .45, c[0] - .35, c[1] + .45, c[0] + .35].map(v => v.toFixed(4)).join(",");   // about 50 x 50 miles
+    const fields = "{incidents{type,geometry{type,coordinates},properties{id,iconCategory,magnitudeOfDelay,events{description},startTime,from,to,length,delay,roadNumbers}}}";
+    const j = await getJ(`https://api.tomtom.com/traffic/services/5/incidentDetails?key=${encodeURIComponent(C.ttKey)}&bbox=${bb}&fields=${encodeURIComponent(fields)}&language=en-US&timeValidityFilter=present`, null, 12000);
+    const jams = [], hz = [];
+    for (const f of j?.incidents || []) {
+      const pr = f.properties || {}, g = f.geometry || {}, cat = pr.iconCategory;
+      const pts = (g.type === "LineString" ? g.coordinates : g.type === "Point" ? [g.coordinates] : []).map(([lon, lat]) => [+(+lat).toFixed(5), +(+lon).toFixed(5)]);
+      if (!pts.length) continue;
+      const road = (pr.roadNumbers || [])[0] || pr.from || "", desc = pr.events?.[0]?.description || "", pub = Date.parse(pr.startTime) || Date.now();
+      const closed = cat === 8;
+      if ((cat === 6 || pr.delay > 60 || closed) && pts.length > 1)
+        jams.push({ id: "tt" + pr.id, line: pts, level: [2, 2, 3, 4, 5][pr.magnitudeOfDelay ?? 0] ?? 2, mph: null, delay: closed ? -1 : pr.delay || 0,
+          street: road, city: "", desc: [desc, pr.to ? "toward " + pr.to : ""].filter(Boolean).join(" ").slice(0, 70), length: pr.length || 0 });
+      const t = TTCAT[cat];
+      if (t) { const m = pts[Math.floor(pts.length / 2)];
+        hz.push({ id: "tt" + pr.id, lat: m[0], lon: m[1], type: t[0], sub: t[1], street: road, city: pr.to ? "toward " + pr.to : "", pub: Math.min(pub, Date.now()), thumbs: 0 }); }
+    }
+    S.tt = { t: Date.now(), at: c, jams, hazards: hz, busy: false };
+    try { drawMap(); render(); } catch (e) { console.warn("tt draw", e); }
+  } catch (e) { S.tt.busy = false; console.info("TomTom incidents unavailable", e?.message || e); }
+}
+setInterval(() => ttIncidents(), 60000);
+
 /* ---------- hazards: accidents, objects on the road, stopped cars, closures (from the logger) ---------- */
 const HZ = {
   ACCIDENT: { ico: "💥", c: "#ff6b3d", name: "Accident" }, HAZARD: { ico: "⚠️", c: "#fbbf24", name: "Hazard" }, ROAD_CLOSED: { ico: "⛔", c: "#ef4444", name: "Road closed" } };
@@ -1109,7 +1201,7 @@ const HZSUB = { ACCIDENT_MAJOR: "Major accident", ACCIDENT_MINOR: "Minor acciden
   HAZARD_WEATHER_FOG: "Fog", HAZARD_WEATHER_FLOOD: "Flooding", HAZARD_WEATHER_HEAVY_SNOW: "Heavy snow", HAZARD_ON_SHOULDER_ANIMALS: "Animals on shoulder",
   ROAD_CLOSED_CONSTRUCTION: "Closed for construction", ROAD_CLOSED_EVENT: "Closed for an event", ROAD_CLOSED_HAZARD: "Closed: hazard" };
 const hzName = h => HZSUB[h.sub] || HZ[h.type]?.name || "Hazard";
-const liveHaz = () => (S.live?.hazards || []).filter(h => Date.now() - h.pub < 3 * 3600e3);
+const liveHaz = () => [...(S.live?.hazards || []).filter(h => Date.now() - h.pub < 3 * 3600e3), ...(ttFresh() ? S.tt.hazards : [])];
 const hzMarkers = {};
 function drawHaz() {
   const keep = new Set();
@@ -1144,14 +1236,51 @@ function cellN(c, hour, day) {          // reports in this cell for a time slot 
   if (day !== "wk") n += hour < 0 ? sum(c.we) : c.we[hour];
   return n;
 }
-function hourCounts() { const out = Array(24).fill(0); for (const c of S.cells || []) for (let h = 0; h < 24; h++) out[h] += (S.day !== "we" ? c.wk[h] : 0) + (S.day !== "wk" ? c.we[h] : 0); return out; }
-function slotCells() { return (S.cells || []).map(c => ({ c, n: cellN(c, S.hour, S.day) })).filter(x => x.n >= Math.max(1, S.minN)); }
+function hourCounts() { const out = Array(24).fill(0); for (const c of hotCells()) for (let h = 0; h < 24; h++) out[h] += (S.day !== "we" ? c.wk[h] : 0) + (S.day !== "wk" ? c.we[h] : 0); return out; }
+/* hotspot rule: 5+ reports a month on average, or 5+ in the last 30 days, or 2+ in the last 7 days.
+   "Busy" relaxes it to 2+ a month; "Everything" shows every spot with a report. */
+const HOT = { hot: [5, 5, 2], busy: [2, 2, 2], all: [0, 0, 0] };
+function passHot(c) {
+  const t = HOT[C.hotLvl] || HOT.hot; if (!t[0]) return true;
+  if (!c.st) { const n = sum(c.wk) + sum(c.we); return n >= t[0] * 3; }                  // older data without dates: 3 months' worth
+  const [pm, n30, n7] = c.st; return pm >= t[0] || n30 >= t[1] || n7 >= t[2];
+}
+const hotWhy = s => { const t = s.st; if (!t) return s.n + " report" + (s.n > 1 ? "s" : "");
+  return t[0] >= 2 ? Math.round(t[0]) + " a month" : t[2] >= 2 ? t[2] + " this week" : t[1] >= 2 ? t[1] + " this month" : "rare"; };
+let hotMemo = { src: null, lvl: "", list: [] };
+function hotCells() {
+  if (hotMemo.src !== S.cells || hotMemo.lvl !== C.hotLvl) hotMemo = { src: S.cells, lvl: C.hotLvl, list: (S.cells || []).filter(passHot) };
+  return hotMemo.list;
+}
+function slotCells() { return hotCells().map(c => ({ c, n: cellN(c, S.hour, S.day) })).filter(x => x.n >= Math.max(1, S.minN)); }
 function drawHeat() { setSrc("heat", FC(slotCells().map(({ c, n }) => pt(c.lat, c.lon, { w: Math.min(6, n * c.aw * .6) })))); }
 function spots() {
   if (cache) return cache;
-  return cache = slotCells().map(({ c, n }) => ({ n, w: n * c.aw, lat: c.lat, lon: c.lon, street: c.street || "Unnamed road", city: c.city }))
+  const ctr = map.getCenter(), at = [ctr.lat, ctr.lng], r = Math.max(8, Math.min(60, 25 * Math.pow(2, 11 - map.getZoom())));   // miles, grows as you zoom out
+  return cache = slotCells().filter(({ c }) => miles(at, [c.lat, c.lon]) <= r).map(({ c, n }) => ({ n, w: n * c.aw, lat: c.lat, lon: c.lon, street: c.street || "Unnamed road", city: c.city, st: c.st, mine: c.mine }))
     .sort((a, b) => b.w - a.w).slice(0, 12);
 }
+/* ===== weather on the drive bar (Open-Meteo: free, no key) ===== */
+const WXC = c => c === 0 ? ["☀️", "Clear"] : c <= 2 ? ["🌤️", "Partly cloudy"] : c === 3 ? ["☁️", "Cloudy"] : c <= 48 ? ["🌫️", "Fog"] : c <= 57 ? ["🌦️", "Drizzle"]
+  : c <= 67 ? ["🌧️", "Rain"] : c <= 77 ? ["🌨️", "Snow"] : c <= 82 ? ["🌧️", "Showers"] : c <= 86 ? ["🌨️", "Snow showers"] : ["⛈️", "Storms"];
+let WX = { t: 0, at: null, warned: 0 };
+async function loadWx() {
+  if (!S.drive || !S.me || document.hidden) return;
+  if (WX.t && Date.now() - WX.t < 15 * 6e4 && WX.at && miles(WX.at, S.me) < 15) return;
+  WX.t = Date.now(); WX.at = S.me;
+  try {
+    const j = await getJ(`https://api.open-meteo.com/v1/forecast?latitude=${S.me[0].toFixed(3)}&longitude=${S.me[1].toFixed(3)}&current=temperature_2m,weather_code,precipitation,wind_speed_10m,visibility&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto`, null, 8000);
+    const c = j.current || {}, [ic, name] = WXC(c.weather_code ?? 0), t = Math.round(c.temperature_2m);
+    const icy = t <= 34 && (c.precipitation > 0 || (c.weather_code >= 51 && c.weather_code <= 86)), fog = (c.visibility ?? 1e5) < 800 || (c.weather_code >= 45 && c.weather_code <= 48);
+    const wet = c.precipitation > 0 || (c.weather_code >= 51 && c.weather_code <= 99), windy = c.wind_speed_10m >= 30;
+    WX = { ...WX, ic, name, t, bad: icy ? "Icy roads possible" : fog ? "Low visibility" : c.weather_code >= 95 ? "Thunderstorms" : wet ? "Wet roads" : windy ? "Strong wind" : "" };
+    const el = $("#hWx"); el.style.display = ""; el.textContent = `${ic} ${t}°${WX.bad ? " · " + WX.bad : ""}`; el.classList.toggle("bad", !!WX.bad);
+    if (WX.bad && Date.now() - WX.warned > 45 * 6e4 && (icy || fog || c.weather_code >= 95)) { WX.warned = Date.now();
+      toast("warn", `${ic} ${WX.bad}`, `${name}, ${t}°F. Give yourself extra room.`, 5000); if (C.voice) say(WX.bad + ". Drive carefully."); }
+  } catch (e) { WX.t = Date.now() - 12 * 6e4; }                       // try again in ~3 min
+}
+setInterval(() => { if (S.drive) loadWx(); else { const el = $("#hWx"); if (el) el.style.display = "none"; } }, 30000);
+
 /* ===== predicted police spots in Drive mode =====
    For the current hour (and the hours next to it), score every hotspot cell near you:
    crash reports (city open data) + your groups' cop reports (each counts 3x, merged in mergeCells). */
@@ -1159,7 +1288,7 @@ let predM = {}, predList = [], predT = 0;
 const fmtMiTxt = d => d < .1 ? Math.round(d * 5280 / 50) * 50 + " ft" : d.toFixed(1) + " mi";
 function predictNow(me, km = 8) {
   const now = Date.now(), h = nyHour(now), we = nyWE(now), k = we ? "we" : "wk", out = [];
-  for (const c of S.cells || []) {
+  for (const c of hotCells()) {
     if (Math.abs(c.lat - me[0]) > km / 111 || Math.abs(c.lon - me[1]) > km / 85) continue;
     const a = c[k] || [], n = (a[h] || 0) + .5 * ((a[(h + 23) % 24] || 0) + (a[(h + 1) % 24] || 0));   // smooth over nearby hours
     const sc = n * (c.aw || .4); if (sc < 1.2) continue;
@@ -1168,7 +1297,7 @@ function predictNow(me, km = 8) {
   return out.sort((a, b) => b.sc - a.sc).slice(0, 8);
 }
 function drawPred() {
-  const on = S.drive && C.pred && S.me && !S.demo && (S.cells || []).length;
+  const on = S.drive && C.pred && S.me && !S.demo && hotCells().length;
   predList = on ? predictNow(S.me) : [];
   const keep = new Set(), top = predList[0]?.sc || 1;
   for (const p of predList) { const id = p.lat.toFixed(4) + "," + p.lon.toFixed(4); keep.add(id); p.hi = p.sc >= Math.max(3, top * .6);
@@ -1255,17 +1384,17 @@ function render() {
     const sp = spots(), top = sp[0]?.w || 1;
     $("#logN").textContent = S.histTotal ? S.histTotal.toLocaleString() + (S.histSrc === "crashes" ? " crash reports" : " logged") + (S.histSince ? " · " + Math.max(1, Math.round((Date.now() - S.histSince) / 864e5)) + " days" : "") : "";
     $("#spotList").innerHTML = sp.map((s, i) => `<div class="row" data-ll="${s.lat},${s.lon}"><div class="badge rank g">${i + 1}</div>
-      <div class="mid"><div class="a">${esc(s.street)}</div><div class="b">${esc(s.city || "")}${s.city ? " · " : ""}${s.n} report${s.n > 1 ? "s" : ""}${me ? " · " + miles(me, [s.lat, s.lon]).toFixed(1) + " mi away" : ""}</div><div class="bar"><i style="width:${Math.round(s.w / top * 100)}%"></i></div></div></div>`).join("")
-      || `<div class="empty"><b>Still learning</b>Not enough repeat sightings yet. Try a lower filter, or give the logger a few weeks.</div>`;
+      <div class="mid"><div class="a">${esc(s.street)}</div><div class="b">${esc(s.city || "")}${s.city ? " · " : ""}${hotWhy(s)}${s.mine ? " · 👥" : ""}${me ? " · " + miles(me, [s.lat, s.lon]).toFixed(1) + " mi away" : ""}</div><div class="bar"><i style="width:${Math.round(s.w / top * 100)}%"></i></div></div></div>`).join("")
+      || `<div class="empty"><b>No hotspots here${C.hotLvl === "all" ? " yet" : ""}</b>${C.hotLvl === "hot" ? "A spot becomes a hotspot with 5+ reports a month, or 2+ in a week. Try “Busy spots”, or keep reporting cops here." : C.hotLvl === "busy" ? "No spot here has 2+ reports a month yet. Try “Everything”." : "No reports in this area yet. Crash data covers Indianapolis + NYC; everywhere else fills in as your groups report cops."}</div>`;
   }
   if (S.pane === "traffic") {
-    const jams = [...(S.demo || liveAge() <= 30 ? S.live?.jams || [] : [])].sort((a, b) => (b.delay || 0) - (a.delay || 0));
+    const jams = [...allJams()].sort((a, b) => (b.delay || 0) - (a.delay || 0));
     const tot = jams.reduce((s, j) => s + Math.max(0, j.delay || 0), 0);
     $("#tDelay").textContent = (tot >= 3600 ? (tot / 3600).toFixed(1) + " hr" : Math.round(tot / 60) + " min"); $("#tJams").textContent = jams.length;
     const lc = ["#fde047", "#fde047", "#fbbf24", "#fb923c", "#f43f5e", "#be123c"];
-    $("#jamList").innerHTML = jams.slice(0, 60).map(j => `<div class="row" data-ll="${j.line[Math.floor(j.line.length / 2)].join(",")}"><div class="lvl num" style="background:${lc[Math.min(5, j.level || 0)]}">${j.mph}</div>
-      <div class="mid"><div class="a">${where(j)}</div><div class="b">${town(j) ? town(j) + " · " : ""}${(j.length / 1609).toFixed(1)} mi slow${me ? " · " + miles(me, j.line[0]).toFixed(1) + " mi away" : ""}</div></div>
-      <div class="end num">${j.delay < 0 ? "Closed" : "+" + Math.round(j.delay / 60) + "m"}</div></div>`).join("") || (C.ttKey ? `<div class="empty"><b>Live traffic is on the map</b>Colors from TomTom: green moving, orange slow, red jammed.</div>`
+    $("#jamList").innerHTML = jams.slice(0, 60).map(j => `<div class="row" data-ll="${j.line[Math.floor(j.line.length / 2)].join(",")}"><div class="lvl num" style="background:${lc[Math.min(5, j.level || 0)]}">${j.mph != null ? j.mph : j.delay < 0 ? "⛔" : Math.max(1, Math.round(j.delay / 60))}</div>
+      <div class="mid"><div class="a">${where(j)}</div><div class="b">${j.desc ? esc(j.desc) + " · " : town(j) ? town(j) + " · " : ""}${(j.length / 1609).toFixed(1)} mi${me ? " · " + miles(me, j.line[0]).toFixed(1) + " mi away" : ""}</div></div>
+      <div class="end num">${j.delay < 0 ? "Closed" : "+" + Math.round(j.delay / 60) + "m"}</div></div>`).join("") || (C.ttKey ? `<div class="empty"><b>${S.tt.t ? "Roads are moving" : "Checking traffic…"}</b>${S.tt.t ? "No slowdowns within about 25 miles. Traffic colors are on the map." : "Loading slowdowns from TomTom."}</div>`
         : `<div class="empty"><b>No live traffic yet</b>Add a free TomTom key in Settings → TomTom live traffic to see traffic colors on the map.</div>`);
   }
 }
@@ -1328,6 +1457,18 @@ function parseLimit(v) {
   if (!v) return null; const m = String(v).match(/(\d+)\s*(mph)?/i); if (!m) return null;
   return m[2] ? +m[1] : Math.round(+m[1] * .621371 / 5) * 5;          // no unit = km/h
 }
+/* estimated limit when the road has no posted limit in the map data: typical limits for that kind of road and state */
+function estLimit(t, me) {
+  const hw = (t.highway || "").replace(/_link$/, ""), link = /_link$/.test(t.highway || ""), [la, lo] = me;
+  const nyc = la > 40.49 && la < 40.92 && lo > -74.27 && lo < -73.68;
+  const ind = la > 37.7 && la < 41.8 && lo > -88.1 && lo < -84.78, indyMetro = la > 39.63 && la < 39.93 && lo > -86.33 && lo < -85.93;
+  if (link) return hw === "motorway" || hw === "trunk" ? 35 : 25;
+  if (nyc) return hw === "motorway" ? 50 : hw === "trunk" ? 40 : 25;                                   // NYC: 25 unless posted
+  const T = ind ? { motorway: indyMetro ? 55 : 70, trunk: indyMetro ? 45 : 55, primary: indyMetro ? 40 : 50, secondary: indyMetro ? 35 : 45, tertiary: 30, unclassified: 30, residential: 30, road: 30, living_street: 15 }
+    : { motorway: 55, trunk: 45, primary: 40, secondary: 35, tertiary: 30, unclassified: 30, residential: 30, road: 30, living_street: 15 };
+  if (t.maxspeed === "signals" || t.maxspeed === "none") return null;
+  return T[hw] || null;
+}
 async function updateLimit() {
   if (!S.drive || !C.speedLimit || !S.me || limBusy) return;
   if (S.limAt && miles(S.limAt, S.me) < .2 && Date.now() - (S.limT || 0) < 60000) return;   // same stretch of road
@@ -1337,7 +1478,7 @@ async function updateLimit() {
   try {
     let j = limCache.get(key), fresh = false;
     if (!j) { fresh = true;
-      const q = `[out:json][timeout:10];way(around:60,${me[0].toFixed(5)},${me[1].toFixed(5)})["highway"]["maxspeed"];out tags geom 12;`;
+      const q = `[out:json][timeout:10];way(around:50,${me[0].toFixed(5)},${me[1].toFixed(5)})["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|road)(_link)?$"];out tags geom 16;`;
       j = await overpass(q, null, 7000);   // throws if every server is busy: keep the last value
       limCache.set(key, j); if (limCache.size > 300) limCache.delete(limCache.keys().next().value);
     }
@@ -1349,9 +1490,10 @@ async function updateLimit() {
       let ang = 0; if (hd != null && (S.speed || 0) > 3) { const a = Math.abs(((brg - hd + 540) % 360) - 180); ang = Math.min(a, 180 - a); }   // roads go both ways
       const navName = N.nav ? (N.nav.r.steps[curStep(N.nav)]?.name || "") : "";
       const score = dmin + ang * 1.2 - (navName && w.tags.name === navName ? 25 : 0);
-      if (dmin < 45 && (!best || score < best.score)) best = { score, lim: parseLimit(w.tags.maxspeed) };
+      const posted = parseLimit(w.tags.maxspeed), lim = posted || estLimit(w.tags, me);
+      if (lim && dmin < 45 && (!best || score - (posted ? 6 : 0) < best.score)) best = { score: score - (posted ? 6 : 0), lim, est: !posted };   // a posted sign wins a close tie
     }
-    if (best) S.limit = best.lim; else if (fresh) S.limit = null; else { limCache.delete(key); S.limT = 0; }
+    if (best) { S.limit = best.lim; S.limitEst = best.est; } else if (fresh) { S.limit = null; S.limitEst = false; } else { limCache.delete(key); S.limT = 0; }
   } catch { /* keep the last value */ }
   limBusy = false; renderHud();
 }
@@ -1359,10 +1501,11 @@ function renderHud() {
   const me = S.me, mph = S.speed != null ? Math.round(S.speed * 2.237) : null;
   $("#spV").textContent = mph ?? "–";
   $("#spArc").setAttribute("stroke-dasharray", `${Math.min(1, (mph || 0) / 90) * 132} 200`);
-  const lim = C.speedLimit ? S.limit : null, over = lim && mph > lim + 7, near = lim && mph > lim && !over;
+  const lim = C.speedLimit ? S.limit : null, over = lim && mph > lim + (S.limitEst ? 10 : 7), near = lim && mph > lim + (S.limitEst ? 3 : 0) && !over;
   $("#spArc").style.stroke = over ? "var(--red)" : near ? "var(--warn)" : lim ? "var(--good)" : "var(--accent)";
   $(".hspd").classList.toggle("over", !!over); $(".hspd").classList.toggle("near", !!near);
   document.body.classList.toggle("haslimit", !!lim); $("#slimV").textContent = lim || "–"; $("#slim").classList.toggle("over", !!over);
+  $("#slim").classList.toggle("est", !!(lim && S.limitEst)); $("#slim small").innerHTML = lim && S.limitEst ? "EST.<br>LIMIT" : "SPEED<br>LIMIT";
   const hh = $("#hud").offsetHeight; if (hh) { hudH = hh; document.documentElement.style.setProperty("--hudh", hh + "px"); }
   const nc = me ? nearest(livePolice(), me) : null, nm = me && C.cams ? nearest(S.cams, me) : null;
   const cop = $("#hCop"), cam = $("#hCam");
@@ -1387,6 +1530,7 @@ function setDrive(on) {
   const safe = fn => { try { fn(); } catch (e) { console.warn("drive toggle step failed", e); } };   // one failing step must never trap you in Drive mode
   if (!on && wasDriving) { safe(finishTrip); if (FR.shareOn) safe(stopShare); }
   safe(drawPred);
+  if (on) setTimeout(() => safe(loadWx), 1500);
   safe(closeMenu);
   POSE.cur = null; POSE.t0 = 0; focusing = false; lastFocus = null; focusUntil = 0; overviewUntil = 0;
   if (on) { unlockAudio(); if (S.watch === null && !S.sim) startLocate(); if (C.wake) setWake(true); renderHud();
@@ -1414,9 +1558,57 @@ const cbox = (cls, x, y, z, w, l, h) => `<div class="bx ${cls}" style="left:${x}
 const CAR3D = `<div class="c3"><div class="shd"></div>
   ${cbox("whl", -2, 10, 0, 5, 13, 9)}${cbox("whl", 31, 10, 0, 5, 13, 9)}${cbox("whl", -2, 52, 0, 5, 13, 9)}${cbox("whl", 31, 52, 0, 5, 13, 9)}
   ${cbox("body", 0, 0, 3, 34, 76, 7)}${cbox("cab", 4, 24, 11, 26, 30, 8)}${cbox("roof", 6, 30, 19.2, 22, 18, 0.6)}</div>`;
+/* ---------- your car (Settings → Your car): style + color ---------- */
+const WH = (y1, y2, d = 9, w = 5, l = 13) => cbox("whl", -2, y1, 0, w, l, d) + cbox("whl", 31, y1, 0, w, l, d) + cbox("whl", -2, y2, 0, w, l, d) + cbox("whl", 31, y2, 0, w, l, d);
+const SHAPES = {
+  sedan: () => WH(10, 52) + cbox("body", 0, 0, 3, 34, 76, 7) + cbox("cab", 4, 24, 11, 26, 30, 8) + cbox("roof", 6, 30, 19.2, 22, 18, .6),
+  suv: () => WH(9, 53, 11, 5, 14) + cbox("body", 0, 0, 4, 34, 76, 9) + cbox("cab", 3, 17, 13, 28, 49, 10) + cbox("roof", 5, 21, 23.2, 24, 41, .6),
+  sports: () => WH(11, 54, 8, 5, 12) + cbox("body", 0, 2, 2.5, 34, 72, 5.5) + cbox("stripe", 0, 2, 8.05, 34, 72, .1) + cbox("cab", 5, 30, 8, 24, 21, 5.5)
+    + cbox("roof", 7, 33, 13.6, 20, 13, .5) + cbox("spp", 8, 68, 8, 2, 2, 4) + cbox("spp", 24, 68, 8, 2, 2, 4) + cbox("spl", 0, 66, 12, 34, 6, 1.4),
+  pickup: () => WH(10, 56, 10) + cbox("body", 0, 0, 3, 34, 78, 8) + cbox("cab", 3, 15, 11, 28, 24, 10) + cbox("roof", 5, 18, 21.2, 24, 18, .6)
+    + cbox("bed", 2, 42, 11.05, 30, 33, .1) + cbox("bedw", 0, 42, 11, 2, 35, 4) + cbox("bedw", 32, 42, 11, 2, 35, 4) + cbox("bedw", 0, 75, 11, 34, 3, 4),
+};
+const CARCOLORS = [["#3f74ff", "Blue"], ["#e5323b", "Red"], ["#2b2f38", "Black"], ["#e8ecf2", "White"], ["#9aa3b2", "Silver"], ["#22b45a", "Green"],
+  ["#8b5cf6", "Purple"], ["#ff7a1a", "Orange"], ["#ff5fa8", "Pink"], ["#f5c518", "Yellow"]];
+function shade(hex, f) {                       // f > 0 lighter, f < 0 darker
+  const n = parseInt(hex.slice(1), 16), ch = [n >> 16, n >> 8 & 255, n & 255].map(v => Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f)));
+  return "#" + ch.map(v => Math.max(0, Math.min(255, v)).toString(16).padStart(2, "0")).join("");
+}
+const carVars = c => `--cm:${c};--cl:${shade(c, .3)};--cd:${shade(c, -.22)};--ck:${shade(c, -.45)}`;
+const UNI = c => `<div class="uni3"><div class="ush"></div><svg viewBox="0 0 120 100">
+  <defs><linearGradient id="uhorn" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#f7c948"/><stop offset=".5" stop-color="#fff3b0"/><stop offset="1" stop-color="#f0a830"/></linearGradient>
+    <linearGradient id="ubody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${shade(c, .45)}"/><stop offset="1" stop-color="${shade(c, -.12)}"/></linearGradient></defs>
+  <path class="spk" d="M14 40l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fff6a8"/><path class="spk" d="M10 30l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z" fill="#c4b5fd"/>
+  <path class="spk" d="M18 52l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z" fill="#f9a8d4"/>
+  <g class="ub">
+    <g class="leg l2"><path d="M40 58h7v24c0 2-1 3-3.5 3S40 84 40 82z" fill="${shade(c, -.2)}"/><rect x="39.5" y="81" width="8" height="5" rx="2" fill="#a78bfa"/></g>
+    <g class="leg l4"><path d="M71 58h7v24c0 2-1 3-3.5 3S71 84 71 82z" fill="${shade(c, -.2)}"/><rect x="70.5" y="81" width="8" height="5" rx="2" fill="#a78bfa"/></g>
+    <g class="tail"><path d="M33 47c-10 2-16 9-19 19 7-4 12-9 19-13z" fill="#f472b6"/><path d="M33 47c-8 5-12 12-12 22 5-6 9-11 13-16z" fill="#fb923c"/>
+      <path d="M33 47c-12-1-20 4-25 12 8-2 15-5 24-7z" fill="#facc15"/><path d="M34 48c-6 6-7 14-4 23 3-8 5-14 6-19z" fill="#4ade80"/><path d="M33 46c-11-5-20-3-27 3 9 1 17 1 26 0z" fill="#60a5fa"/></g>
+    <ellipse cx="58" cy="50" rx="27" ry="15" fill="url(#ubody)" stroke="${shade(c, -.3)}" stroke-width="1.2"/>
+    <g class="leg l1"><path d="M44 58h7v24c0 2-1 3-3.5 3S44 84 44 82z" fill="url(#ubody)" stroke="${shade(c, -.3)}" stroke-width="1"/><rect x="43.5" y="81" width="8" height="5" rx="2" fill="#8b5cf6"/></g>
+    <g class="leg l3"><path d="M67 58h7v24c0 2-1 3-3.5 3S67 84 67 82z" fill="url(#ubody)" stroke="${shade(c, -.3)}" stroke-width="1"/><rect x="66.5" y="81" width="8" height="5" rx="2" fill="#8b5cf6"/></g>
+    <path d="M73 42c3-12 8-22 15-27l10 6c-3 9-9 17-15 26z" fill="url(#ubody)" stroke="${shade(c, -.3)}" stroke-width="1.2"/>
+    <path d="M86 13c5-3 12-2 16 2l9 12c2 3 0 7-4 7l-10-1c-5-1-10-5-12-10z" fill="url(#ubody)" stroke="${shade(c, -.3)}" stroke-width="1.2"/>
+    <path d="M94 10l13-17 -6 21z" fill="url(#uhorn)" stroke="#d99a1e" stroke-width=".8"/><path d="M97 7l6-3M99 3l5-2" stroke="#d99a1e" stroke-width=".8"/>
+    <path d="M90 11l1-8 5 7z" fill="${shade(c, .2)}" stroke="${shade(c, -.3)}" stroke-width="1"/>
+    <circle cx="99" cy="18" r="2.4" fill="#2e1065"/><circle cx="99.8" cy="17.2" r=".8" fill="#fff"/><circle cx="108" cy="27" r="1" fill="#7c3aed" opacity=".6"/>
+    <ellipse cx="101" cy="24" rx="3" ry="1.8" fill="#f9a8d4" opacity=".7"/>
+    <g class="mane"><path d="M89 10c-8 2-12 9-14 18 4-3 9-7 14-12z" fill="#f472b6"/><path d="M86 15c-7 4-10 11-11 20 4-4 8-8 12-14z" fill="#fb923c"/>
+      <path d="M83 21c-6 4-9 11-9 19 3-4 7-8 11-13z" fill="#facc15"/><path d="M80 27c-5 4-7 10-7 17 3-4 6-7 9-11z" fill="#4ade80"/><path d="M92 8c-3-2-7-2-9 0 3 1 5 2 7 4z" fill="#60a5fa"/></g>
+  </g></svg></div>`;
+const carHTML = () => C.carStyle === "unicorn" ? UNI(C.carColor === "#3f74ff" ? "#ffffff" : C.carColor)
+  : `<div class="c3" style="${carVars(C.carColor || "#3f74ff")}"><div class="shd"></div>${(SHAPES[C.carStyle] || SHAPES.sedan)()}</div>`;
+function applyCar() {
+  if (carM) { const e = carM.getElement(); e.className = "car" + (C.carStyle === "unicorn" ? " uni" : ""); e.innerHTML = carHTML(); carPose(carM, carH || 0); }
+  const pv = $("#carPrev"); if (pv) pv.innerHTML = `<div class="car${C.carStyle === "unicorn" ? " uni mv" : ""}">${carHTML()}</div>`;
+}
 function carPose(m, h) { const e = m.getElement(), z = map.getZoom();
   e.style.setProperty("--sc", Math.max(.16, Math.min(.66, .16 + (z - 10) * .085)).toFixed(3));   // shrinks as you zoom out (tiny at city view)
-  e.style.setProperty("--rx", map.getPitch().toFixed(2) + "deg"); e.style.setProperty("--rz", (h - map.getBearing()).toFixed(2) + "deg"); }
+  const rz = h - map.getBearing(); e.style.setProperty("--rx", map.getPitch().toFixed(2) + "deg"); e.style.setProperty("--rz", rz.toFixed(2) + "deg");
+  if (e.classList.contains("uni")) { const r = ((rz % 360) + 360) % 360; e.style.setProperty("--fx", r > 190 && r < 350 ? -1 : 1);
+    const now = performance.now(), ll = m.getLngLat(); if (!e._p || now - e._p.t > 350) {
+      if (e._p) e.classList.toggle("mv", meters([ll.lat, ll.lng], [e._p.lat, e._p.lng]) > .6); e._p = { t: now, lat: ll.lat, lng: ll.lng }; } } }
 const CAR = `<svg viewBox="0 0 48 88"><defs>
   <linearGradient id="cb" x1="0" x2="1"><stop offset="0" stop-color="#1e4fd6"/><stop offset=".22" stop-color="#3f74ff"/><stop offset=".5" stop-color="#6b97ff"/><stop offset=".78" stop-color="#3f74ff"/><stop offset="1" stop-color="#1e4fd6"/></linearGradient>
   <linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1730"/><stop offset="1" stop-color="#22355f"/></linearGradient>
@@ -1433,7 +1625,7 @@ const CAR = `<svg viewBox="0 0 48 88"><defs>
 
 async function ensureDM() {
   if (carM) return;
-  const st = S.me || ref(), el = document.createElement("div"); el.className = "car"; el.innerHTML = CAR3D;
+  const st = S.me || ref(), el = document.createElement("div"); el.className = "car" + (C.carStyle === "unicorn" ? " uni" : ""); el.innerHTML = carHTML();
   carM = new maplibregl.Marker({ element: el, rotationAlignment: "viewport", pitchAlignment: "viewport", anchor: "center", subpixelPositioning: true }).setLngLat([st[1], st[0]]).addTo(map);
   const pause = e => { const o = e.originalEvent; if (!o || !S.drive || !/touch|mouse|wheel|pointer/.test(o.type || "")) return;
     follow3d = false; userAt = Date.now(); document.body.classList.add("paused"); };
@@ -1752,6 +1944,13 @@ function renderSettings() {
     <div class="set col"><div class="top2"><div class="ic" style="background:rgba(52,211,153,.16)">🚦</div><div class="lb"><b>TomTom live traffic</b><span>Free key from developer.tomtom.com: live traffic colors on the map + traffic-aware route times. Route checks used ${N.tt.d === new Date().toDateString() ? N.tt.n : 0}/${C.ttCap} times today (about 5–10 per trip).</span></div></div>
       <div class="sbox" style="height:44px"><input id="ttKey" type="password" placeholder="Paste TomTom API key" value="${esc(C.ttKey)}" autocomplete="off"></div></div>
   </div>
+  <div class="h3"><span>Your car</span></div>
+  <div class="group"><div class="set col">
+    <div class="carprev" id="carPrev"></div>
+    ${CHIPS("carStyle", [["sedan", "🚗 Sedan"], ["suv", "🚙 SUV"], ["sports", "🏎️ Sports"], ["pickup", "🛻 Pickup"], ["unicorn", "🦄 Unicorn"]])}
+    <div class="lb" style="margin-top:6px"><span>Color</span></div>
+    <div class="swatches">${CARCOLORS.map(([c, n]) => `<button class="sw${C.carColor === c ? " on" : ""}" data-col="${c}" title="${n}" aria-label="${n}" style="background:${c}"></button>`).join("")}</div>
+  </div></div>
   <div class="h3"><span>Drive mode</span></div>
   <div class="group">
     ${TOG("b3d", "🏙️", "rgba(61,123,255,.18)", "3D buildings", "Real building heights in Drive mode")}
@@ -1765,6 +1964,7 @@ function renderSettings() {
     <b>Hotspots:</b> ${(S.histTotal || 0).toLocaleString()} ${S.histSrc === "crashes" ? "official crash reports (Indianapolis + NYC open data; police respond to every one)" : "police sightings"}, plus your groups' cop reports${S.histSince ? " over " + Math.max(1, Math.round((Date.now() - S.histSince) / 864e5)) + " days" : ""}<br>
     <b>Cameras:</b> OpenStreetMap community data. It can be incomplete, so don't rely on it alone.<br>
     Cop reports come from people in your groups and can be wrong or out of date.<br><b>App version:</b> ${APP_VERSION}</div>`;
+  applyCar();
 }
 $("#settingsBody").addEventListener("click", async e => {
   const t = e.target.closest("[data-t]"), ch = e.target.closest("[data-c]");
@@ -1777,8 +1977,11 @@ $("#settingsBody").addEventListener("click", async e => {
     if (k === "speedLimit") renderHud();
     if (k === "follow") { follow3d = C.follow; document.body.classList.toggle("paused", S.drive && !C.follow); }
     syncLayers(); render(); return; }
+  const sw = e.target.closest("[data-col]");
+  if (sw) { C.carColor = sw.dataset.col; saveC(); $$(".sw").forEach(x => x.classList.toggle("on", x === sw)); applyCar(); return; }
   if (ch) { const k = ch.dataset.c, v = isNaN(+ch.dataset.v) ? ch.dataset.v : +ch.dataset.v; C[k] = v; saveC();
     ch.parentNode.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === ch));
+    if (k === "carStyle") applyCar();
     if (k === "theme") applyTheme(); if (k === "maxAge") { drawMap(); render(); } return; }
   const id = e.target.closest("button")?.id;
   if (id === "testA") { unlockAudio(); toast("cop", "Police 1.2 mi away", "Test alert · Sunrise Hwy · hidden", 5000); beep("cop"); say("Police reported, 1.2 miles away"); }
@@ -1809,6 +2012,7 @@ function setPane(p) {
   btns.forEach(x => x.classList.toggle("on", x === b));
   $$(".pane").forEach(x => x.classList.toggle("on", x.id === "p-" + p));
   if (p !== "predict") stopPlay();
+  if (p === "traffic") ttIncidents(true);
   if (p === "settings") renderSettings(); else if (p === "friends") { renderFriends(); loadMeetups(); pushCheck(); } else render();
   if (p === "predict" && frOn()) { const c = S.me || ref(); loadAreaHotspots(c); }
   syncLayers(); if (!open) setOpen(true);
@@ -1826,8 +2030,9 @@ $("#clock").onclick = e => { const p = e.target.closest("path"); stopPlay(); set
 function setHour(h) { S.hour = h; cache = null; drawHeat(); render(); }
 $("#days").onclick = e => { const b = e.target.closest("button"); if (!b) return; S.day = b.dataset.d;
   $$("#days .chip").forEach(x => x.classList.toggle("on", x === b)); cache = null; drawHeat(); render(); };
-$("#minS").onclick = e => { const b = e.target.closest("button"); if (!b) return; S.minN = +b.dataset.m;
-  $$("#minS .chip").forEach(x => x.classList.toggle("on", x === b)); cache = null; drawHeat(); render(); };
+$("#minS").onclick = e => { const b = e.target.closest("button"); if (!b) return; C.hotLvl = b.dataset.hl; saveC();
+  $$("#minS .chip").forEach(x => x.classList.toggle("on", x === b)); cache = null; hotCache.t = 0; drawHeat(); render(); };
+$$("#minS .chip").forEach(x => x.classList.toggle("on", x.dataset.hl === (C.hotLvl || "hot")));
 function stopPlay() { if (!S.playing) return; clearInterval(S.playing); S.playing = null; $("#playT").textContent = "Play 24h"; $("#playI").innerHTML = '<path d="M7 4l13 8-13 8z"/>'; }
 $("#play").onclick = () => { if (S.playing) return stopPlay();
   $("#playT").textContent = "Pause"; $("#playI").innerHTML = '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>';
@@ -1944,16 +2149,54 @@ function stepText(s) {
 
 /* ---- search (Photon, free) ---- */
 let sTimer = null, sAbort = null;
-function openSearch() { searchMode = "auto"; paintSearchArea(); document.body.classList.add("searching"); setTimeout(() => $("#q").focus(), 350); if (!$("#q").value) showRecent(); }
-function closeSearch() { document.body.classList.remove("searching"); $("#q").blur(); }
+function openSearch() { searchMode = "auto"; paintSearchArea(); document.body.classList.add("searching"); $("#saved").classList.remove("edit"); renderSaved(); setTimeout(() => $("#q").focus(), 350); if (!$("#q").value) showRecent(); }
+function closeSearch() { document.body.classList.remove("searching"); $("#q").blur(); if (N.pick === "home" || N.pick === "work") N.pick = null; $("#q").placeholder = "Where to?"; }
 function placeLine(p) { const a = [[p.housenumber, p.street].filter(Boolean).join(" "), p.city || p.county, p.state, p.postcode].filter(Boolean); return a.join(", "); }
+/* ---------- saved places: Home, Work and ❤️ favorites (kept on this phone) ---------- */
+const PL = () => Object.assign({ home: null, work: null, favs: [] }, store.get("places", {}));
+const samePlace = (a, b) => a && b && meters([a.lat, a.lon], [b.lat, b.lon]) < 40;
+const isFav = f => PL().favs.some(x => samePlace(x, f));
+const slim = f => ({ name: f.name, addr: f.addr || "", lat: +f.lat, lon: +f.lon });
+function toggleFav(f) {
+  const P = PL(), on = isFav(f);
+  P.favs = on ? P.favs.filter(x => !samePlace(x, f)) : [slim(f), ...P.favs].slice(0, 30);
+  store.set("places", P); renderSaved(); toast("info", on ? "Removed from favorites" : "❤️ Saved to favorites", esc(f.name), 2200); return !on;
+}
+function startPick(kind) {
+  N.pick = kind; $("#q").value = ""; $("#sbox").classList.remove("hasq");
+  $("#q").placeholder = kind === "home" ? "Search your home address" : "Search your work address"; $("#q").focus(); showRecent();
+}
+function renderSaved() {
+  const el = $("#saved"); if (!el) return;
+  const P = PL(), me = ref(), dist = f => { const d = miles(me, [f.lat, f.lon]); return d < 100 ? d.toFixed(1) + " mi" : Math.round(d) + " mi"; };
+  const item = (k, cls, ic, name, f) => `<button class="sv ${cls}${f ? "" : " unset"}" data-sv="${k}"><i>${ic}</i><span class="rm">✕</span><b>${esc(name)}</b><small>${f ? dist(f) : "Add"}</small></button>`;
+  el.innerHTML = item("home", "home", "🏠", "Home", P.home) + item("work", "work", "💼", "Work", P.work)
+    + P.favs.map((f, i) => item("f" + i, "fav", "❤️", f.name, f)).join("")
+    + (P.home || P.work || P.favs.length ? `<button class="sv ed" data-sv="edit"><i>${el.classList.contains("edit") ? "✓" : "✎"}</i><b>${el.classList.contains("edit") ? "Done" : "Edit"}</b><small>&nbsp;</small></button>` : "");
+}
+function goPlace(f) { closeSearch(); N.stops = []; planTo(slim(f)); }
+$("#saved").onclick = e => {
+  const b = e.target.closest("[data-sv]"); if (!b) return; const k = b.dataset.sv, P = PL(), el = $("#saved"), editing = el.classList.contains("edit");
+  if (k === "edit") { el.classList.toggle("edit"); renderSaved(); return; }
+  const f = k === "home" ? P.home : k === "work" ? P.work : P.favs[+k.slice(1)];
+  if (editing && f && e.target.closest(".rm")) {
+    if (k === "home" || k === "work") P[k] = null; else P.favs.splice(+k.slice(1), 1);
+    store.set("places", P); if (!P.home && !P.work && !P.favs.length) el.classList.remove("edit"); renderSaved(); return; }
+  if (!f || (editing && (k === "home" || k === "work"))) { el.classList.remove("edit"); startPick(k === "work" ? "work" : "home"); return; }
+  if (editing) return;
+  if (typeof N.pick === "string" && N.pick.startsWith("meetup:")) { sList = [f]; const r = document.createElement("div"); r.className = "sr"; r.dataset.i = 0; $("#sres").appendChild(r); r.click(); return; }
+  if (N.pick === "stop") { N.pick = null; closeSearch(); N.stops.push(slim(f)); if (N.nav) reroute(true); else if (N.dest) planTo(N.dest); return; }
+  goPlace(f);
+};
 function resRow(f, i, rec) {
-  const me = ref(), d = miles(me, [f.lat, f.lon]);
-  return `<div class="sr" data-i="${i}"><div class="pin${rec ? " rec" : ""}">${rec ? "🕘" : "📍"}</div><div class="t"><b>${esc(f.name)}</b><span>${esc(f.addr)}</span></div><div class="km">${d < 100 ? d.toFixed(1) : Math.round(d)} mi</div></div>`;
+  const me = ref(), d = miles(me, [f.lat, f.lon]), fav = isFav(f);
+  return `<div class="sr" data-i="${i}"><div class="pin${rec ? " rec" : ""}">${rec ? "🕘" : "📍"}</div><div class="t"><b>${esc(f.name)}</b><span>${esc(f.addr)}</span></div><div class="km">${d < 100 ? d.toFixed(1) : Math.round(d)} mi</div><button class="hrt${fav ? " on" : ""}" data-h="${i}" aria-label="Favorite">${fav ? "♥" : "♡"}</button></div>`;
 }
 let sList = [];
-function showRecent() { sList = store.get("recent", []); $("#sres").innerHTML = sList.length ? `<div class="h3" style="margin-top:12px"><span>Recent</span></div>` + sList.map((f, i) => resRow(f, i, 1)).join("")
-  : `<div class="shint">Search for an address or a place.<br>Search is free and needs no API key.</div>`; }
+function showRecent() { sList = store.get("recent", []);
+  const pick = N.pick === "home" || N.pick === "work" ? `<div class="pickbar">${N.pick === "home" ? "🏠 Pick your home: search the address, then tap it." : "💼 Pick your work: search the address, then tap it."}</div>` : "";
+  $("#sres").innerHTML = pick + (sList.length ? `<div class="h3" style="margin-top:12px"><span>Recent</span></div>` + sList.map((f, i) => resRow(f, i, 1)).join("")
+  : `<div class="shint">Search for an address or a place.<br>Tap ♡ on any result to save it here.</div>`); }
 /* search around you, or around wherever the map is (auto: map area if you've moved the map 3+ mi away from you) */
 let searchMode = "auto";
 function searchModeNow() { if (searchMode !== "auto") return searchMode; const c = map.getCenter();
@@ -2093,7 +2336,12 @@ $("#schips").onclick = e => { const b = e.target.closest("[data-t]"); if (!b) re
   $("#q").value = label; $("#sbox").classList.add("hasq"); $$("#schips button").forEach(x => x.classList.toggle("on", x === b)); nearby(b.dataset.t, label); };
 $("#sres").onclick = e => {
   if (e.target.closest("[data-retry]")) { NEARC.clear(); const on = $("#schips button.on"), q = $("#q").value.trim(); if (on) nearby(on.dataset.t, on.textContent.replace(/^\S+\s/, "")); else if (q.length >= 2) doSearch(q); return; }
+  const hb = e.target.closest(".hrt");
+  if (hb) { e.stopPropagation(); const on = toggleFav(sList[+hb.dataset.h]); hb.classList.toggle("on", on); hb.textContent = on ? "♥" : "♡"; return; }
   const r = e.target.closest(".sr"); if (!r) return; const f = sList[+r.dataset.i];
+  if (N.pick === "home" || N.pick === "work") { const P = PL(), k = N.pick; P[k] = slim(f); store.set("places", P); N.pick = null;
+    $("#q").value = ""; $("#q").placeholder = "Where to?"; $("#sbox").classList.remove("hasq"); $$("#schips button").forEach(x => x.classList.remove("on"));
+    renderSaved(); showRecent(); toast("info", k === "home" ? "🏠 Home saved" : "💼 Work saved", esc(f.name), 2500); return; }
   const rec = [f, ...store.get("recent", []).filter(x => x.name !== f.name || x.lat !== f.lat)].slice(0, 8); store.set("recent", rec);
   closeSearch();
   if (typeof N.pick === "string" && N.pick.startsWith("meetup:")) { const code = N.pick.slice(7); N.pick = null;
@@ -2129,7 +2377,7 @@ let hotCache = { t: 0, list: [] };
 function hotNow() {                   // likely spots right now (this hour +/- 1, any day), used to score routes
   if (Date.now() - hotCache.t < 6e5) return hotCache.list;
   const h = nyHour(Date.now()), hs = [(h + 23) % 24, h, (h + 1) % 24];
-  hotCache = { t: Date.now(), list: (S.cells || []).map(c => ({ lat: c.lat, lon: c.lon, n: hs.reduce((a, x) => a + c.wk[x] + c.we[x], 0) })).filter(c => c.n >= 3) };
+  hotCache = { t: Date.now(), list: hotCells().map(c => ({ lat: c.lat, lon: c.lon, n: hs.reduce((a, x) => a + c.wk[x] + c.we[x], 0) })).filter(c => c.n >= 3) };
   return hotCache.list;
 }
 function scoreRoute(r) {
@@ -2141,7 +2389,7 @@ function scoreRoute(r) {
   r.cams = S.cams.map(c => ({ c, n: hit(c.lat, c.lon, 45) })).filter(x => x.n);
   r.hot = hotNow().filter(h => hit(h.lat, h.lon, 150)).length;
   r.jam = 0;                                          // Waze jams (from the logger) that sit on this route
-  for (const j of (S.demo || liveAge() <= 30 ? S.live?.jams || [] : [])) { if (!(j.delay > 0)) continue; const pts = j.line.filter((_, i) => i % Math.max(1, Math.floor(j.line.length / 6)) === 0);
+  for (const j of allJams()) { if (!(j.delay > 0)) continue; const pts = j.line.filter((_, i) => i % Math.max(1, Math.floor(j.line.length / 6)) === 0);
     if (pts.filter(p => hit(p[0], p[1], 35)).length / pts.length >= .6) r.jam += j.delay; }
   r.haz = liveHaz().filter(h => h.type !== "HAZARD" || /CONSTRUCTION|LANE_CLOSED|CAR_STOPPED/.test(h.sub)).map(h => ({ h, n: hit(h.lat, h.lon, 40) })).filter(x => x.n);
   const hazDelay = r.haz.reduce((a, { h }) => a + (h.type === "ROAD_CLOSED" ? 1200 : h.type === "ACCIDENT" ? 240 : 60), 0);
@@ -2436,7 +2684,7 @@ function trackDrive() {
   const lp = T.path[T.path.length - 1];
   if (!lp || meters(lp, S.me) > 60) { T.path.push([r5(S.me[0]), r5(S.me[1])]); if (T.path.length > 400) T.path = T.path.filter((_, i) => i % 2 === 0 || i === T.path.length - 1); }
   DRV.last = { lat: S.me[0], lon: S.me[1], sp, t: now };
-  const lim = S.limit, mph = sp * 2.237;
+  const lim = S.limitEst ? null : S.limit, mph = sp * 2.237;
   if (lim && mph > lim + 10) { if (!overSince) overSince = now; else if (now - overSince > 6000) day.clean = false; } else overSince = 0;
   for (const p of livePolice()) if (meters(S.me, [p.lat, p.lon]) < 200) { if (!day.cops.includes(p.id)) day.cops.push(p.id); if (!T.cops.includes(p.id)) T.cops.push(p.id); }   // cops you drove past
   const keys = Object.keys(DRV.days).sort(); while (keys.length > 70) delete DRV.days[keys.shift()];
@@ -2801,7 +3049,7 @@ async function loadAreaHotspots(c) {
   if (!frOn() || !c) return; const k = Math.round(c[0] / .25) + ":" + Math.round(c[1] / .25);
   if (areaDone[k] && Date.now() - areaDone[k] < 30 * 6e4) return; areaDone[k] = Date.now();
   const rows = await rpc("hotspots_near", { p_lat: c[0], p_lon: c[1], p_km: 25 }).catch(() => null); if (!rows) { delete areaDone[k]; return; }
-  for (const r of rows) areaCells.set(Math.round(r[0] / .004) + ":" + Math.round(r[1] / .004), { lat: r[0], lon: r[1], street: r[2], city: r[3], wk: r[4], we: r[5], aw: r[6] });
+  for (const r of rows) areaCells.set(Math.round(r[0] / .004) + ":" + Math.round(r[1] / .004), { lat: r[0], lon: r[1], street: r[2], city: r[3], wk: r[4], we: r[5], aw: r[6], st: r[7], mine: 1 });
   mergeCells();
 }
 function mergeCells() {
@@ -2809,10 +3057,10 @@ function mergeCells() {
   for (const c of S.cellsBase || []) m.set(Math.round(c.lat / .004) + ":" + Math.round(c.lon / .004), c);
   for (const [k, c] of areaCells) { const b = m.get(k);
     m.set(k, !b ? c : { ...b, street: c.street || b.street, city: c.city || b.city, wk: b.wk.map((v, i) => v + 3 * (c.wk[i] || 0)), we: b.we.map((v, i) => v + 3 * (c.we[i] || 0)),
-      aw: Math.max(b.aw, c.aw) }); }
+      aw: Math.max(b.aw, c.aw), st: b.st && c.st ? b.st.map((v, i) => +v + +(c.st[i] || 0)) : b.st || c.st, mine: 1 }); }
   S.cells = [...m.values()]; cache = null; hotCache.t = 0; drawHeat(); render();
 }
-map.on("moveend", () => { if (S.pane === "predict" && map.getZoom() >= 9) { const c = map.getCenter(); loadAreaHotspots([c.lat, c.lng]); } });
+map.on("moveend", () => { if (S.pane === "predict") { cache = null; render(); } if (S.pane === "predict" && map.getZoom() >= 9) { const c = map.getCenter(); loadAreaHotspots([c.lat, c.lng]); } });
 
 
 /* ===== OwnTracks friends: estimate where they are between updates =====
@@ -3029,7 +3277,7 @@ function otStatusHTML() {
   return `<div class="otst ok" id="otSt">✓ Connected · OwnTracks last checked in ${m < 1 ? "just now" : m < 60 ? m + " min ago" : Math.round(m / 60) + " h ago"}</div>`;
 }
 async function otCheck() { try { const t = await rpc("my_ot_status"); if (t !== FR.otPing) { FR.otPing = t; const el = $("#otSt"); if (el) el.outerHTML = otStatusHTML(); const a = $("#otLink"); if (a && t) a.textContent = "Reconnect OwnTracks"; } } catch {} }
-setInterval(() => { if (S.pane === "friends" && FR.otUrl) otCheck(); }, 8000);
+setInterval(() => { if (S.pane === "friends" && FR.otUrl && !document.hidden) otCheck(); }, 8000);
 function otCard() {
   return `<div class="fr-card"><h4>🛰️ Auto-share drives</h4>
     <p>Friends see you driving even when LI Heat is closed and your phone is locked, using the free <b>OwnTracks</b> app.
@@ -3069,7 +3317,7 @@ async function frInit() {
     else if (FR.pendingJoin) { setPane("friends"); toast("info", "You're invited!", "Pick a name to join the group", 3500); }
   } catch (e) { FR.err = e.message; }
   frTick(); setInterval(() => frTick(), 5000);
-  setInterval(() => { if (S.pane === "friends") loadBoard(); }, 60000);
+  setInterval(() => { if (S.pane === "friends" && !document.hidden) loadBoard(); }, 60000);
 }
 
 frInit();
@@ -3097,7 +3345,14 @@ if (new URLSearchParams(location.search).get("drive") === "1") {
   let tries = 0; const wait = () => (map.isStyleLoaded() || ++tries > 8) ? setTimeout(go, 400) : setTimeout(wait, 250); wait();
 }
 loadCamPack().finally(() => loadCams().catch(() => {}));        // LI/NYC pack from the logger, then the area around your last spot; the rest loads as you move the map
-setInterval(loadLive, 6e4); setInterval(loadHist, 6e5); setInterval(render, 3e4);
+/* battery: skip background refreshes while the app is in the background; catch up the moment it's opened again */
+const whenSeen = fn => () => { if (!document.hidden) fn(); };
+setInterval(whenSeen(loadLive), 6e4); setInterval(whenSeen(loadHist), 6e5); setInterval(whenSeen(render), 3e4);
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (Date.now() - hiddenAt > 30000) { loadLive(); ttIncidents(); if (Date.now() - hiddenAt > 6e5) loadHist(); }
+});
 </script>
 </body>
 </html>
