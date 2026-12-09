@@ -481,6 +481,14 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 .c3 .cab .k{background:linear-gradient(#4f69a3,#0b1226)}
 .c3 .roof i{display:none}.c3 .roof .t{display:block;background:linear-gradient(90deg,var(--cm,#2f63ee),var(--cl,#79a2ff) 50%,var(--cm,#2f63ee));border-radius:5px;box-shadow:0 0 0 1px rgba(255,255,255,.35)}
 .c3 .whl i{background:#0b0c10}
+.c3 .whl .l,.c3 .whl .r{background:radial-gradient(circle,var(--rim,#c9ced8) 0 30%,#3a3d44 31% 38%,#0b0c10 40%)}
+.c3 .glow{position:absolute;left:-18px;top:-14px;width:70px;height:104px;border-radius:45%;background:radial-gradient(closest-side,var(--glow) 0,var(--glow) 45%,color-mix(in srgb,var(--glow) 55%,transparent) 70%,transparent);
+  box-shadow:0 0 18px 6px color-mix(in srgb,var(--glow) 60%,transparent);transform:translateZ(.5px);filter:blur(3px) saturate(1.4);animation:glowp 2.2s ease-in-out infinite}
+@keyframes glowp{50%{opacity:.6}}
+.uni3.deer .nose{filter:drop-shadow(0 0 4px #ff3030);animation:dnose 1.1s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes dnose{50%{filter:drop-shadow(0 0 9px #ff2a2a) drop-shadow(0 0 3px #fff);transform:scale(1.15)}}
+.uni3.cow .tail path{transform-origin:90% 5%;animation:cswish 2.4s ease-in-out infinite}.car.mv .uni3.cow .tail path{animation-duration:1s}
+@keyframes cswish{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(14deg)}}
 .c3 .spl i{background:linear-gradient(var(--cm),var(--ck))}.c3 .spl .t{background:linear-gradient(90deg,var(--cd),var(--cl) 50%,var(--cd));border-radius:2px}
 .c3 .spp i{background:#15171d}.c3 .bed .t{background:#14161c;border-radius:2px}.c3 .bed i:not(.t){display:none}
 .c3 .stripe .t{background:linear-gradient(90deg,transparent 38%,rgba(255,255,255,.85) 38% 46%,transparent 46% 54%,rgba(255,255,255,.85) 54% 62%,transparent 62%)}.c3 .stripe i:not(.t){display:none}
@@ -783,7 +791,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v43";
+const APP_VERSION = "v44";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -795,7 +803,7 @@ const CARTO_KEY = "cb1_5mu5_1_ac224bca8f30ed6ccdca75e3";
 /* ---------- settings (saved on this device) ---------- */
 const DEF = { theme: "dark", cops: true, traffic: true, cams: true, alpr: true, alertAlpr: false, share: true, heatLive: false, maxAge: 120,
   alertCops: true, radius: 2, alertCams: true, camDist: .3, sound: true, voice: false, follow: true, wake: true, b3d: true, terrain: false,
-  routePref: "bal", noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, pred: true, tcam: true, aiWatch: true, hotLvl: "hot", carStyle: "sedan", carColor: "#3f74ff", ttKey: "", ttCap: 200 };
+  routePref: "bal", noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, pred: true, tcam: true, aiWatch: true, hotLvl: "hot", carStyle: "sedan", carColor: "#3f74ff", carGlow: "", carRims: "silver", ttKey: "", ttCap: 200 };
 const store = { get(k, d) { try { const v = localStorage.getItem("liheat." + k); return v ? JSON.parse(v) : d; } catch { return d; } },
                 set(k, v) { try { localStorage.setItem("liheat." + k, JSON.stringify(v)); } catch {} } };
 const C = Object.assign({}, DEF, store.get("settings", {}));
@@ -1751,11 +1759,58 @@ const UNI = c => `<div class="uni3"><div class="ush"></div><svg viewBox="0 0 120
     <g class="mane"><path d="M89 10c-8 2-12 9-14 18 4-3 9-7 14-12z" fill="#f472b6"/><path d="M86 15c-7 4-10 11-11 20 4-4 8-8 12-14z" fill="#fb923c"/>
       <path d="M83 21c-6 4-9 11-9 19 3-4 7-8 11-13z" fill="#facc15"/><path d="M80 27c-5 4-7 10-7 17 3-4 6-7 9-11z" fill="#4ade80"/><path d="M92 8c-3-2-7-2-9 0 3 1 5 2 7 4z" fill="#60a5fa"/></g>
   </g></svg></div>`;
-const carHTML = () => C.carStyle === "unicorn" ? UNI(C.carColor === "#3f74ff" ? "#ffffff" : C.carColor)
-  : `<div class="c3" style="${carVars(C.carColor || "#3f74ff")}"><div class="shd"></div>${(SHAPES[C.carStyle] || SHAPES.sedan)()}</div>`;
+/* 🦌 reindeer: glowing red nose, antlers, red collar with a gold bell */
+const DEER = () => `<div class="uni3 deer"><div class="ush"></div><svg viewBox="0 0 120 100">
+  <defs><linearGradient id="dbody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9743f"/><stop offset="1" stop-color="#7a4f26"/></linearGradient>
+    <radialGradient id="dnose"><stop offset="0" stop-color="#ffb3b3"/><stop offset=".45" stop-color="#ff2a2a"/><stop offset="1" stop-color="#b30000"/></radialGradient></defs>
+  <path class="spk" d="M14 40l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fff"/><path class="spk" d="M10 30l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z" fill="#ffe08a"/>
+  <path class="spk" d="M18 52l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z" fill="#fff"/>
+  <g class="ub">
+    <g class="leg l2"><path d="M40 58h6v24c0 2-1 3-3 3s-3-1-3-3z" fill="#6b4421"/><rect x="39.5" y="81" width="7" height="5" rx="2" fill="#2b1a0c"/></g>
+    <g class="leg l4"><path d="M71 58h6v24c0 2-1 3-3 3s-3-1-3-3z" fill="#6b4421"/><rect x="70.5" y="81" width="7" height="5" rx="2" fill="#2b1a0c"/></g>
+    <g class="tail"><path d="M33 44c-6-1-9 2-9 6 4 0 7-2 9-4z" fill="#f4eadc"/></g>
+    <ellipse cx="58" cy="50" rx="27" ry="14.5" fill="url(#dbody)" stroke="#5a3a1b" stroke-width="1.2"/>
+    <ellipse cx="60" cy="57" rx="17" ry="5.5" fill="#e9d6b8" opacity=".85"/>
+    <g class="leg l1"><path d="M44 58h6v24c0 2-1 3-3 3s-3-1-3-3z" fill="url(#dbody)" stroke="#5a3a1b" stroke-width="1"/><rect x="43.5" y="81" width="7" height="5" rx="2" fill="#2b1a0c"/></g>
+    <g class="leg l3"><path d="M67 58h6v24c0 2-1 3-3 3s-3-1-3-3z" fill="url(#dbody)" stroke="#5a3a1b" stroke-width="1"/><rect x="66.5" y="81" width="7" height="5" rx="2" fill="#2b1a0c"/></g>
+    <path d="M73 42c3-11 8-20 14-25l10 6c-3 8-8 16-14 24z" fill="url(#dbody)" stroke="#5a3a1b" stroke-width="1.2"/>
+    <path d="M75 37c4 3 9 4 13 2l-1 4c-5 2-10 1-14-2z" fill="#d32f2f"/><circle cx="82" cy="43" r="3" fill="#f5c518" stroke="#b8860b" stroke-width=".8"/>
+    <path d="M86 14c5-3 12-2 16 2l8 11c2 3 0 7-4 7l-10-1c-5-1-10-5-12-10z" fill="url(#dbody)" stroke="#5a3a1b" stroke-width="1.2"/>
+    <g fill="none" stroke="#d9b382" stroke-width="2.6" stroke-linecap="round"><path d="M93 11c-2-7-1-13 3-18"/><path d="M95 1c3-2 6-2 8-1"/><path d="M94 5c-4-2-7-1-9 1"/>
+      <path d="M88 12c-4-5-8-8-13-9"/><path d="M80 4c-1-3 0-6 2-8"/><path d="M84 7c-4 0-6 2-7 4"/></g>
+    <path d="M89 14l-4-6 7 3z" fill="#8b5a2b" stroke="#5a3a1b" stroke-width=".8"/>
+    <circle cx="99" cy="19" r="2.3" fill="#1b0f05"/><circle cx="99.7" cy="18.3" r=".7" fill="#fff"/>
+    <circle class="nose" cx="110" cy="27" r="4.2" fill="url(#dnose)"/>
+  </g></svg></div>`;
+/* 🐄 cow: black spots, pink snout, little horns, cowbell, swishing tail */
+const COW = () => `<div class="uni3 cow"><div class="ush"></div><svg viewBox="0 0 120 100">
+  <defs><clipPath id="cbclip"><ellipse cx="58" cy="50" rx="27" ry="15"/></clipPath></defs>
+  <g class="ub">
+    <g class="leg l2"><path d="M40 58h7v24c0 2-1 3-3.5 3S40 84 40 82z" fill="#d9d9d9"/><rect x="39.5" y="81" width="8" height="5" rx="2" fill="#222"/></g>
+    <g class="leg l4"><path d="M71 58h7v24c0 2-1 3-3.5 3S71 84 71 82z" fill="#d9d9d9"/><rect x="70.5" y="81" width="8" height="5" rx="2" fill="#222"/></g>
+    <g class="tail"><path d="M32 45c-7 4-10 12-9 21" fill="none" stroke="#e8e8e8" stroke-width="2.2" stroke-linecap="round"/><path d="M20 64c1 5 5 6 6 2-1-3-4-4-6-2z" fill="#222"/></g>
+    <ellipse cx="58" cy="50" rx="27" ry="15" fill="#fafafa" stroke="#9a9a9a" stroke-width="1.2"/>
+    <g clip-path="url(#cbclip)" fill="#1f1f1f"><path d="M38 36c8-2 14 4 11 11-3 6-12 5-15-1-2-4 0-9 4-10z"/><path d="M62 52c6-3 13 0 13 6s-8 9-13 6c-4-2-5-9 0-12z"/><path d="M70 34c5 0 9 3 8 7-2 3-7 3-10 1-2-3-1-7 2-8z"/></g>
+    <path d="M52 63c3 4 9 4 12 0" fill="#f6a5b8" stroke="#d77a91" stroke-width=".8"/>
+    <g class="leg l1"><path d="M44 58h7v24c0 2-1 3-3.5 3S44 84 44 82z" fill="#f5f5f5" stroke="#9a9a9a" stroke-width="1"/><rect x="43.5" y="81" width="8" height="5" rx="2" fill="#222"/></g>
+    <g class="leg l3"><path d="M67 58h7v24c0 2-1 3-3.5 3S67 84 67 82z" fill="#f5f5f5" stroke="#9a9a9a" stroke-width="1"/><rect x="66.5" y="81" width="8" height="5" rx="2" fill="#222"/></g>
+    <path d="M74 44c3-9 7-16 13-20l9 7c-3 7-7 13-13 19z" fill="#fafafa" stroke="#9a9a9a" stroke-width="1.2"/>
+    <path d="M77 40c4 3 9 4 13 2l-1 3c-5 2-10 1-13-2z" fill="#3b82f6"/><path d="M80 44h6l1 6h-8z" fill="#f5c518" stroke="#b8860b" stroke-width=".8"/>
+    <path d="M86 18c5-4 13-3 17 2l5 9c2 4-1 8-5 8l-9-1c-6-1-10-5-11-10z" fill="#fafafa" stroke="#9a9a9a" stroke-width="1.2"/>
+    <path d="M88 19c3-2 7-2 9 0-1 4-5 6-9 5z" fill="#1f1f1f"/>
+    <ellipse cx="105" cy="31" rx="6" ry="4.5" fill="#f6a5b8" stroke="#d77a91" stroke-width="1"/><circle cx="103.3" cy="31" r=".9" fill="#a3485f"/><circle cx="106.8" cy="31" r=".9" fill="#a3485f"/>
+    <path d="M90 16l-3-6c3 0 5 2 5 4z M97 15l1-6c2 1 3 3 2 5z" fill="#f2e3c6" stroke="#c9b48a" stroke-width=".7"/>
+    <path d="M86 21l-8-3 3 6z" fill="#fafafa" stroke="#9a9a9a" stroke-width=".9"/>
+    <circle cx="98" cy="23" r="2.2" fill="#111"/><circle cx="98.7" cy="22.3" r=".7" fill="#fff"/>
+  </g></svg></div>`;
+const ANIMALS = { unicorn: () => UNI(C.carColor === "#3f74ff" ? "#ffffff" : C.carColor), reindeer: DEER, cow: COW };
+const isAnimal = () => !!ANIMALS[C.carStyle];
+const RIMS = { silver: "#c9ced8", black: "#2a2d34", gold: "#e0b84a", red: "#e5323b" };
+const carHTML = () => isAnimal() ? ANIMALS[C.carStyle]()
+  : `<div class="c3" style="${carVars(C.carColor || "#3f74ff")};--rim:${RIMS[C.carRims] || RIMS.silver}${C.carGlow ? ";--glow:" + C.carGlow : ""}"><div class="shd"></div>${C.carGlow ? '<div class="glow"></div>' : ""}${(SHAPES[C.carStyle] || SHAPES.sedan)()}</div>`;
 function applyCar() {
-  if (carM) { const e = carM.getElement(); e.className = "car" + (C.carStyle === "unicorn" ? " uni" : ""); e.innerHTML = carHTML(); carPose(carM, carH || 0); }
-  const pv = $("#carPrev"); if (pv) pv.innerHTML = `<div class="car${C.carStyle === "unicorn" ? " uni mv" : ""}">${carHTML()}</div>`;
+  if (carM) { const e = carM.getElement(); e.className = "car" + (isAnimal() ? " uni" : ""); e.innerHTML = carHTML(); carPose(carM, carH || 0); }
+  const pv = $("#carPrev"); if (pv) pv.innerHTML = `<div class="car${isAnimal() ? " uni mv" : ""}">${carHTML()}</div>`;
 }
 function carPose(m, h) { const e = m.getElement(), z = map.getZoom();
   e.style.setProperty("--sc", Math.max(.16, Math.min(.66, .16 + (z - 10) * .085)).toFixed(3));   // shrinks as you zoom out (tiny at city view)
@@ -1779,7 +1834,7 @@ const CAR = `<svg viewBox="0 0 48 88"><defs>
 
 async function ensureDM() {
   if (carM) return;
-  const st = S.me || ref(), el = document.createElement("div"); el.className = "car" + (C.carStyle === "unicorn" ? " uni" : ""); el.innerHTML = carHTML();
+  const st = S.me || ref(), el = document.createElement("div"); el.className = "car" + (isAnimal() ? " uni" : ""); el.innerHTML = carHTML();
   carM = new maplibregl.Marker({ element: el, rotationAlignment: "viewport", pitchAlignment: "viewport", anchor: "center", subpixelPositioning: true }).setLngLat([st[1], st[0]]).addTo(map);
   const pause = e => { const o = e.originalEvent; if (!o || !S.drive || !/touch|mouse|wheel|pointer/.test(o.type || "")) return;
     follow3d = false; userAt = Date.now(); document.body.classList.add("paused"); };
@@ -2103,9 +2158,15 @@ function renderSettings() {
   <div class="h3"><span>Your car</span></div>
   <div class="group"><div class="set col">
     <div class="carprev" id="carPrev"></div>
-    ${CHIPS("carStyle", [["sedan", "🚗 Sedan"], ["suv", "🚙 SUV"], ["sports", "🏎️ Sports"], ["pickup", "🛻 Pickup"], ["unicorn", "🦄 Unicorn"]])}
-    <div class="lb" style="margin-top:6px"><span>Color</span></div>
-    <div class="swatches">${CARCOLORS.map(([c, n]) => `<button class="sw${C.carColor === c ? " on" : ""}" data-col="${c}" title="${n}" aria-label="${n}" style="background:${c}"></button>`).join("")}</div>
+    ${CHIPS("carStyle", [["sedan", "🚗 Sedan"], ["suv", "🚙 SUV"], ["sports", "🏎️ Sports"], ["pickup", "🛻 Pickup"], ["unicorn", "🦄 Unicorn"], ["reindeer", "🦌 Reindeer"], ["cow", "🐄 Cow"]])}
+    <div class="carx" style="${isAnimal() && C.carStyle !== "unicorn" ? "display:none" : ""}"><div class="lb" style="margin-top:6px"><span>${C.carStyle === "unicorn" ? "Unicorn color" : "Color"}</span></div>
+    <div class="swatches">${CARCOLORS.map(([c, n]) => `<button class="sw${C.carColor === c ? " on" : ""}" data-col="${c}" title="${n}" aria-label="${n}" style="background:${c}"></button>`).join("")}</div></div>
+    <div class="carx" style="${isAnimal() ? "display:none" : ""}">
+      <div class="lb" style="margin-top:12px"><span>Underglow lights</span></div>
+      ${CHIPS("carGlow", [["", "Off"], ["#3b82f6", "🔵 Blue"], ["#ec4899", "🩷 Pink"], ["#22c55e", "🟢 Green"], ["#a855f7", "🟣 Purple"], ["#f97316", "🟠 Orange"]])}
+      <div class="lb"><span>Rims</span></div>
+      ${CHIPS("carRims", [["silver", "Silver"], ["black", "Black"], ["gold", "Gold"], ["red", "Red"]])}
+    </div>
   </div></div>
   <div class="h3"><span>Drive mode</span></div>
   <div class="group">
@@ -2139,7 +2200,8 @@ $("#settingsBody").addEventListener("click", async e => {
   if (sw) { C.carColor = sw.dataset.col; saveC(); $$(".sw").forEach(x => x.classList.toggle("on", x === sw)); applyCar(); return; }
   if (ch) { const k = ch.dataset.c, v = isNaN(+ch.dataset.v) ? ch.dataset.v : +ch.dataset.v; C[k] = v; saveC();
     ch.parentNode.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === ch));
-    if (k === "carStyle") applyCar();
+    if (k === "carStyle") { applyCar(); const sp = $("#settingsBody").closest(".scroll") || $("#settingsBody").parentElement, y = sp.scrollTop; renderSettings(); sp.scrollTop = y; }
+    if (k === "carGlow" || k === "carRims") applyCar();
     if (k === "theme") applyTheme(); if (k === "maxAge") { drawMap(); render(); } return; }
   const id = e.target.closest("button")?.id;
   if (id === "testA") { unlockAudio(); toast("cop", "Police 1.2 mi away", "Test alert · Sunrise Hwy · hidden", 5000); beep("cop"); say("Police reported, 1.2 miles away"); }
