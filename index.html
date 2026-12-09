@@ -861,7 +861,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v51";
+const APP_VERSION = "v52";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -968,7 +968,7 @@ function addData() {
     lay({ id: "alpr", type: "circle", source: "alpr", minzoom: 10, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 2, 13, 4, 17, 7.5],
       "circle-color": "#a78bfa", "circle-stroke-color": "#0d0e12", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 10, .8, 15, 2] } }, true);
     lay({ id: "tcams", type: "circle", source: "tcams", minzoom: 8, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 2.5, 12, 5, 16, 9],
-      "circle-color": ["case", ["!=", ["get", "v"], ""], "#c084fc", "#22d3ee"], "circle-stroke-color": "#0b1220", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 8, .8, 14, 2],
+      "circle-color": "#3b82f6", "circle-stroke-color": "#0b1220", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 8, .8, 14, 2],
       "circle-opacity": ["interpolate", ["linear"], ["zoom"], 8, .7, 11, 1] } }, true);
     lay({ id: "cams", type: "circle", source: "cams", minzoom: 9, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 2.5, 13, 5, 17, 9],
       "circle-color": ["get", "c"], "circle-stroke-color": "#0d0e12", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 9, 1, 15, 2.5] } }, true);
@@ -2157,6 +2157,19 @@ $("#mAdd").onclick = () => { closeMenu(); N.pick = "stop"; openSearch(); };
 $("#mEnd").onclick = () => { closeMenu(); stopSim(); endNav(); setDrive(false); toast("info", "Route ended", "", 2000); };
 $("#mStops").onclick = e => { const b = e.target.closest("[data-rs]"); if (!b) return; N.stops.splice(+b.dataset.rs, 1); closeMenu(); reroute(true); };
 
+/* tap the "All clear / 2 cops nearby" pill: show those police reports on the map (you + them in view) */
+$("#meter").style.cursor = "pointer";
+$("#meter").onclick = () => {
+  const live = livePolice(), me = S.me;
+  let pts = me ? live.filter(p => miles(me, [p.lat, p.lon]) <= 5) : live.filter(p => map.getBounds().contains([p.lon, p.lat]));
+  if (!pts.length && live.length) { const c = me || ref(); pts = [...live].sort((a, b) => miles(c, [a.lat, a.lon]) - miles(c, [b.lat, b.lon])).slice(0, 3); }
+  if (!pts.length) return toast("info", "No police reports right now", "Nothing reported nearby.", 2500);
+  const b = new maplibregl.LngLatBounds(); pts.forEach(p => b.extend([p.lon, p.lat])); if (me) b.extend([me[1], me[0]]);
+  if (S.drive) { follow3d = false; document.body.classList.add("paused"); userAt = Date.now(); }
+  setOpen(false); map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+  map.fitBounds(b, { padding: safePad({ top: 140, bottom: 240, left: 50, right: 50 }), maxZoom: 15, duration: 1000 });
+  toast("info", `${pts.length} police report${pts.length > 1 ? "s" : ""}`, pts.slice(0, 3).map(p => `${where(p)} · ${ago(p.pub)}${p.src ? " · " + p.src : ""}`).join("<br>"), 4500);
+};
 $("#driveBtn").onclick = () => setDrive(true);
 $("#hudExit").onclick = () => setDrive(false);
 $("#hudVoice").onclick = () => { C.voice = !C.voice; saveC(); $("#hudVoice").textContent = C.voice ? "🔊" : "🔈";
