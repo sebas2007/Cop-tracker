@@ -1,4 +1,6 @@
-// LI Heat "ny511" Edge Function: live 511NY crashes, disabled vehicles, closures and roadwork for the map.
+// LI Heat "ny511" Edge Function: live 511 police activity, crashes, disabled vehicles, closures and roadwork for the map.
+// New York (hub login) plus any state whose 511 key is in Supabase secrets:
+//   GA511_KEY, WI511_KEY, UT511_KEY, LA511_KEY, ID511_KEY, AK511_KEY, OHGO_KEY, WSDOT_KEY (same keys as the GitHub secrets)
 // Sources (any that are set up are used, merged, duplicates dropped):
 //   1. NYSDOT CARS data hub (Castle Rock): data/feu-g.xml (all events) + data/waze/cifs.xml (Waze closure/incident feed)
 //      → Supabase secrets NY511_USER and NY511_PASS (the same hub login as the GitHub secrets)
@@ -8,7 +10,6 @@
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "GET, OPTIONS" };
 const HUB = "https://nysdot.carsprogram.org/hub/";
 type Ev = { id: string; type: string; sub: string; lat: number; lon: number; road: string; dir: string; desc: string; lanes: string; sev: string; planned: boolean; pub: number; src: string };
-let cache: { t: number; ev: Ev[]; stat: Record<string, string> } | null = null;
 
 const num = (v: unknown) => { const n = Number(v); return isFinite(n) ? n : null; };
 const deg = (v: unknown) => { const n = num(v); return n == null ? null : Math.abs(n) > 1000 ? n / 1e6 : n; };
@@ -19,9 +20,10 @@ const tags = (b: string, n: string) => [...b.matchAll(rx(n, "g"))].map(m => unx(
 
 function kind(t: string): [string, string] {
   t = t.toLowerCase();
-  if (/\bpolice\b|law enforcement|speed trap/.test(t)) return ["POLICE", ""];
+  // a crash with "police on scene" is a crash; only police activity on its own is police
   if (/crash|accident|collision|overturn|rollover/.test(t)) return ["ACCIDENT", /major|serious|multi|fatal/.test(t) ? "ACCIDENT_MAJOR" : "ACCIDENT_MINOR"];
-  if (/road_closed|road closed|closed in both|all lanes (closed|blocked)|closure/.test(t)) return ["ROAD_CLOSED", ""];
+  if (/\bpolice\b|law enforcement|speed trap/.test(t)) return ["POLICE", ""];
+  if (/road_closed|road closed|closed in both|all lanes (closed|blocked)|full closure|road closure|ramp closure|bridge closure|\bclosed\b/.test(t) && !/lane clos|shoulder clos|lanes? (is |are )?closed/.test(t)) return ["ROAD_CLOSED", ""];
   if (/construction|roadwork|road work|maintenance|paving|work zone|bridge work/.test(t) && !/disabled|stalled|crash/.test(t)) return ["HAZARD", "HAZARD_ON_ROAD_CONSTRUCTION"];
   if (/disabled|stalled|stopped vehicle|car_stopped|\btow(ing|ed)?\b|tow truck/.test(t)) return ["HAZARD", "HAZARD_ON_SHOULDER_CAR_STOPPED"];
   if (/debris|object|animal|pothole/.test(t)) return ["HAZARD", "HAZARD_ON_ROAD_OBJECT"];
@@ -77,30 +79,82 @@ export function parseCifs(x: string): Ev[] {
   }
   return out;
 }
-async function apiKey(): Promise<Ev[]> {
-  const key = Deno.env.get("NY511_KEY"); if (!key) throw new Error("no key");
-  const r = await fetch(`https://511ny.org/api/getevents?key=${key}&format=json`, { signal: AbortSignal.timeout(15000) });
-  if (!r.ok) throw new Error("511ny api " + r.status);
-  return ((await r.json()) as Record<string, unknown>[]).map(e => {
-    const lat = num(e.Latitude), lon = num(e.Longitude); if (lat == null || lon == null) return null;
-    const [type, sub] = kind(`${e.EventType ?? ""} ${e.EventSubType ?? ""} ${e.Description ?? ""}`);
-    return { id: "ny" + (e.ID ?? e.Id), type, sub, lat, lon, road: String(e.RoadwayName ?? ""), dir: String(e.DirectionOfTravel ?? ""), desc: String(e.Description ?? "").slice(0, 220),
-      lanes: String(e.LanesAffected ?? ""), sev: String(e.Severity ?? ""), planned: PLANNED.test(`${e.EventType} ${e.EventSubType}`), pub: when(String(e.LastUpdated ?? e.Reported ?? "")) ?? Date.now(), src: "511NY" } as Ev;
-  }).filter(Boolean) as Ev[];
+// Unix seconds (IBI 511), "/Date(…)/" (WSDOT), or a date string
+const tm = (v: unknown): number | null => { if (typeof v === "number") return v < 1e11 ? v * 1000 : v; const s = String(v ?? ""); const m = s.match(/Date\((\d+)/); if (m) return +m[1];
+  if (/^\d{9,13}$/.test(s)) return +s < 1e11 ? +s * 1000 : +s; return s ? when(s) : null; };
+// IBI 511 sites (same software): /api/v2/get/event, older ones /api/getevents
+function ibi(base: string, env: string, label: string) {
+  return async (): Promise<Ev[]> => {
+    const key = Deno.env.get(env); if (!key) throw new Error("no key");
+    let d: unknown = null, last: unknown = null;
+    for (const p of [`/api/v2/get/event?key=${key}&format=json`, `/api/getevents?key=${key}&format=json`]) {
+      try { const r = await fetch(base + p, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error(`${r.status}`); d = await r.json(); break; } catch (e) { last = e; } }
+    if (!Array.isArray(d)) throw last ?? new Error("bad answer");
+    return (d as Record<string, unknown>[]).map(e => {
+      const lat = num(e.Latitude), lon = num(e.Longitude); if (!lat || !lon) return null;
+      // judged by sub-type + description: the category "accidentsAndIncidents" would make everything a crash
+      const head = `${e.EventSubType ?? ""} ${e.Description ?? ""}`;
+      let [type, sub] = kind(head); if (type === "HAZARD" && !sub && /roadwork/i.test(String(e.EventType ?? ""))) sub = "HAZARD_ON_ROAD_CONSTRUCTION";
+      if (type === "HAZARD" && !sub && /closures/i.test(String(e.EventType ?? "")) && e.IsFullClosure) type = "ROAD_CLOSED";
+      return { id: label.slice(0, 2) + (e.ID ?? e.Id ?? `${lat},${lon}`), type, sub, lat, lon, road: String(e.RoadwayName ?? ""), dir: String(e.DirectionOfTravel ?? ""), desc: String(e.Description ?? "").slice(0, 220),
+        lanes: String(e.LanesAffected ?? ""), sev: String(e.Severity ?? ""), planned: /roadwork/i.test(String(e.EventType ?? "")) || PLANNED.test(head),
+        pub: tm(e.LastUpdated ?? e.Reported ?? e.StartDate) ?? Date.now(), src: label } as Ev;
+    }).filter(Boolean) as Ev[];
+  };
 }
-async function load() {
-  const stat: Record<string, string> = {}, all: Ev[] = [];
-  const jobs: [string, () => Promise<Ev[]>][] = [["feu-g", async () => parseFeu(await hub("data/feu-g.xml"))], ["waze-cifs", async () => parseCifs(await hub("data/waze/cifs.xml"))], ["api", apiKey]];
-  for (const [n, fn] of jobs) { try { const e = await fn(); all.push(...e); stat[n] = String(e.length); } catch (e) { stat[n] = "off: " + String(e).slice(0, 60); } }
-  const out: Ev[] = [];                                  // the same crash from two feeds → keep one (hub events first)
-  for (const e of all) if (!out.some(o => o.type === e.type && Math.abs(o.lat - e.lat) < .0015 && Math.abs(o.lon - e.lon) < .002)) out.push(e);
-  return { ev: out, stat };
+// Ohio OHGO incidents (OHGO_KEY)
+async function ohgo(): Promise<Ev[]> {
+  const key = Deno.env.get("OHGO_KEY"); if (!key) throw new Error("no key");
+  const r = await fetch("https://publicapi.ohgo.com/api/v1/incidents?page-all=true", { headers: { Authorization: "APIKEY " + key }, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error("ohgo " + r.status);
+  const j = await r.json() as { results?: Record<string, unknown>[] };
+  return (j.results ?? []).map(e => { const lat = num(e.latitude), lon = num(e.longitude); if (!lat || !lon) return null;
+    const head = `${e.category ?? ""} ${e.description ?? ""}`; const [type, sub] = kind(head);
+    return { id: "oh" + e.id, type, sub, lat, lon, road: String(e.routeName ?? e.location ?? ""), dir: String(e.direction ?? ""), desc: String(e.description ?? e.location ?? "").slice(0, 220), lanes: String(e.roadStatus ?? ""), sev: "",
+      planned: PLANNED.test(head), pub: Date.now(), src: "Ohio OHGO" } as Ev; }).filter(Boolean) as Ev[];
+}
+// Washington WSDOT highway alerts (WSDOT_KEY)
+async function wsdot(): Promise<Ev[]> {
+  const key = Deno.env.get("WSDOT_KEY"); if (!key) throw new Error("no key");
+  const r = await fetch(`https://wsdot.wa.gov/Traffic/api/HighwayAlerts/HighwayAlertsREST.svc/GetAlertsAsJson?AccessCode=${key}`, { signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error("wsdot " + r.status);
+  return ((await r.json()) as Record<string, any>[]).map(e => { const L = e.StartRoadwayLocation ?? {}, lat = num(L.Latitude), lon = num(L.Longitude); if (!lat || !lon) return null;
+    const head = `${e.EventCategory ?? ""} ${e.HeadlineDescription ?? ""}`; const [type, sub] = kind(head);
+    return { id: "wa" + e.AlertID, type, sub, lat, lon, road: String(L.RoadName ?? ""), dir: String(L.Direction ?? ""), desc: String(e.HeadlineDescription ?? "").slice(0, 220), lanes: "", sev: String(e.Priority ?? ""),
+      planned: PLANNED.test(head) || /maintenance|construction/i.test(String(e.EventCategory ?? "")), pub: tm(e.LastUpdatedTime ?? e.StartTime) ?? Date.now(), src: "Washington WSDOT" } as Ev; }).filter(Boolean) as Ev[];
+}
+// [name, area it covers (minLon,minLat,maxLon,maxLat), loader]; a source is only asked when the map is looking at its area
+const SRC: [string, number[], () => Promise<Ev[]>][] = [
+  ["feu-g", [-80, 38.8, -71.7, 45.1], async () => parseFeu(await hub("data/feu-g.xml"))],          // NY + NJ/CT (TRANSCOM)
+  ["waze-cifs", [-80, 40.4, -71.7, 45.1], async () => parseCifs(await hub("data/waze/cifs.xml"))],
+  ["ny-api", [-80, 40.4, -71.7, 45.1], ibi("https://511ny.org", "NY511_KEY", "511NY")],
+  ["Georgia", [-85.7, 30.3, -80.8, 35.1], ibi("https://511ga.org", "GA511_KEY", "Georgia 511")],
+  ["Wisconsin", [-92.9, 42.4, -86.2, 47.1], ibi("https://511wi.gov", "WI511_KEY", "Wisconsin 511")],
+  ["Utah", [-114.1, 36.9, -109, 42.1], ibi("https://udottraffic.utah.gov", "UT511_KEY", "Utah UDOT")],
+  ["Louisiana", [-94.1, 28.9, -88.8, 33.1], ibi("https://511la.org", "LA511_KEY", "Louisiana 511")],
+  ["Idaho", [-117.3, 41.9, -111, 49.1], ibi("https://511.idaho.gov", "ID511_KEY", "Idaho 511")],
+  ["Alaska", [-180, 51, -129, 72], ibi("https://511.alaska.gov", "AK511_KEY", "Alaska 511")],
+  ["Ohio", [-84.9, 38.4, -80.5, 42.4], ohgo],
+  ["Washington", [-124.9, 45.5, -116.9, 49.1], wsdot],
+];
+const C: Record<string, { t: number; ev: Ev[]; stat: string }> = {};
+const hit = (a: number[], b: number[]) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
+async function src(n: string, fn: () => Promise<Ev[]>) {
+  const c = C[n]; if (c && Date.now() - c.t < (c.stat.startsWith("off: no") ? 600000 : 60000)) return c;
+  try { const ev = await fn(); C[n] = { t: Date.now(), ev, stat: String(ev.length) }; }
+  catch (e) { C[n] = { t: Date.now(), ev: c?.ev ?? [], stat: "off: " + String(e).replace(/^Error: /, "").slice(0, 60) }; }   // keep the last good copy
+  return C[n];
 }
 if (typeof Deno !== "undefined" && Deno.serve) Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
-  try { if (!cache || Date.now() - cache.t > 60000) { const r = await load(); if (r.ev.length || !cache) cache = { t: Date.now(), ...r }; } }
-  catch (e) { if (!cache) return new Response(JSON.stringify({ error: String(e).slice(0, 120) }), { status: 502, headers: { ...CORS, "Content-Type": "application/json" } }); }
-  const u = new URL(req.url), b = (u.searchParams.get("bbox") || "").split(",").map(Number);   // minLon,minLat,maxLon,maxLat
-  const ev = b.length === 4 && b.every(isFinite) ? cache!.ev.filter(e => e.lon >= b[0] && e.lon <= b[2] && e.lat >= b[1] && e.lat <= b[3]) : cache!.ev;
-  return new Response(JSON.stringify({ t: cache!.t, stat: cache!.stat, ev }), { headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "max-age=30" } });
+  const u = new URL(req.url), b = (u.searchParams.get("bbox") || "").split(",").map(Number), box = b.length === 4 && b.every(isFinite) ? b : null;   // minLon,minLat,maxLon,maxLat
+  const want = SRC.filter(s => !box || hit(s[1], box));
+  const got = await Promise.all(want.map(s => src(s[0], s[2])));
+  const stat: Record<string, string> = {}, out: Ev[] = [];
+  want.forEach((s, i) => stat[s[0]] = got[i].stat);
+  for (const g of got) for (const e of g.ev) {                       // the same crash from two feeds → keep one (hub events first)
+    if (box && !(e.lon >= box[0] && e.lon <= box[2] && e.lat >= box[1] && e.lat <= box[3])) continue;
+    if (!out.some(o => o.type === e.type && Math.abs(o.lat - e.lat) < .0015 && Math.abs(o.lon - e.lon) < .002)) out.push(e);
+  }
+  return new Response(JSON.stringify({ t: Date.now(), stat, ev: out }), { headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "max-age=30" } });
 });
