@@ -765,6 +765,8 @@ body.nosignal .nosig{display:block}
 #offCancel{background:var(--card2);color:var(--text)}#offGo{background:#22b07d;color:#fff}#offGo:disabled{opacity:.45}
 .offrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.offrow>div{flex:1;min-width:0}.offrow b{display:block;font-size:13.5px}.offrow span{font-size:12px;color:var(--dim)}
 .offnote{font-size:12.5px;color:var(--dim);margin:6px 0 0}
+.offrow .ttbtn{height:34px;padding:0 11px;font-size:13px}.offrow .offshow{background:var(--card2);color:var(--text)}
+#offName{width:100%;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--text);font:600 15px system-ui;padding:0 12px;margin-bottom:10px;box-sizing:border-box}
 .zf .copm{width:22px;height:22px;border-width:2px} .zf .copm::after{width:12px;height:5px} .zm .copm{width:25px;height:25px}
 .camm{width:24px;height:24px;border-radius:8px;background:#16181e;border:2px solid var(--cam);display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.6)}
 .camm svg{width:13px;height:13px;fill:var(--cam)}
@@ -952,7 +954,7 @@ body.nosignal .nosig{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v65";
+const APP_VERSION = "v66";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1900,8 +1902,9 @@ $("#pNow").onclick = () => { stopPlay(); setHour(new Date().getHours()); };
 const OFF = { areas: store.get("offAreas", []), busy: false, abort: null };
 function offListHTML() {
   if (!("caches" in window)) return `<p class="offnote">Offline maps need the app opened from the home screen.</p>`;
-  return OFF.areas.map((a, i) => `<div class="offrow"><div><b>${esc(a.name)}</b><span>${a.n.toLocaleString()} tiles · ~${Math.max(1, Math.round(a.mb))} MB · ${new Date(a.t).toLocaleDateString([], { month: "short", day: "numeric" })}</span></div>
-    <button class="ttbtn bad" data-offdel="${i}">Delete</button></div>`).join("");
+  if (!OFF.areas.length) return `<p class="offnote">No saved areas yet.</p>`;
+  return OFF.areas.map((a, i) => `<div class="offrow"><div><b>${esc(a.name)}</b><span>${a.n.toLocaleString()} tiles · ${a.mb < 1 ? "<1" : Math.round(a.mb)} MB · saved ${new Date(a.t).toLocaleDateString([], { month: "short", day: "numeric" })}</span></div>
+    <button class="ttbtn offshow" data-offshow="${i}">Show</button><button class="ttbtn bad" data-offdel="${i}">Delete</button></div>`).join("");
 }
 function tileXY(lat, lon, z) { const n = 2 ** z, x = Math.floor((lon + 180) / 360 * n), r = lat * Math.PI / 180;
   return [Math.min(n - 1, Math.max(0, x)), Math.min(n - 1, Math.max(0, Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n)))]; }
@@ -1917,7 +1920,7 @@ function offPlan() {                                  // every tile URL the map 
   if (typeof st.sprite === "string") for (const e of ["", "@2x"]) for (const t of [".json", ".png"]) urls.push(st.sprite + e + t);
   if (st.glyphs) { const fonts = new Set(); st.layers.forEach(l => { const f = l.layout?.["text-font"]; if (Array.isArray(f) && f.every(x => typeof x === "string")) fonts.add(f.join(",")); });
     fonts.forEach(f => ["0-255", "256-511", "8192-8447"].forEach(r => urls.push(st.glyphs.replace("{fontstack}", encodeURIComponent(f)).replace("{range}", r)))); }
-  const name = (() => { const c = map.getCenter(); return `Area near ${c.lat.toFixed(2)}, ${c.lng.toFixed(2)}`; })();
+  const typed = ($("#offName")?.value || "").trim(), name = typed || `Saved area ${OFF.areas.length + 1}`;
   return { urls, name, bbox: [W, S_, E, N] };
 }
 function offInfo() { const P = offPlan(), mb = P.urls.length * .028;
@@ -1927,7 +1930,7 @@ function offOpen() {
   setOpen(false); document.body.classList.add("offpick");
   let el = $("#offPick"); if (!el) { el = document.createElement("div"); el.id = "offPick";
     el.innerHTML = `<div id="offBox"><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div>
-      <div class="offbar"><div id="offInfo"></div><div class="offprog"><i id="offProg"></i></div><div class="offbtns"><button class="ttbtn" id="offCancel">Cancel</button><button class="ttbtn ok" id="offGo">Download</button></div></div>`;
+      <div class="offbar"><input id="offName" maxlength="40" placeholder="Name this area (e.g. Home, Work, Montauk)"><div id="offInfo"></div><div class="offprog"><i id="offProg"></i></div><div class="offbtns"><button class="ttbtn" id="offCancel">Cancel</button><button class="ttbtn ok" id="offGo">Download</button></div></div>`;
     document.body.appendChild(el);
     // drag a corner: the box grows/shrinks from the opposite corner
     el.querySelectorAll("#offBox i").forEach(h => h.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); h.setPointerCapture(e.pointerId);
@@ -1942,7 +1945,7 @@ function offOpen() {
     $("#offGo").onclick = offDownload;
     map.on("moveend", () => { if (document.body.classList.contains("offpick") && !OFF.busy) offInfo(); }); }
   Object.assign($("#offBox").style, { left: innerWidth * .12 + "px", top: innerHeight * .2 + "px", width: innerWidth * .76 + "px", height: innerHeight * .42 + "px" });
-  $("#offProg").style.width = "0"; offInfo();
+  $("#offProg").style.width = "0"; $("#offName").value = ""; offInfo();
 }
 function offClose() { document.body.classList.remove("offpick"); OFF.busy = false; }
 async function offDownload() {
@@ -1955,10 +1958,19 @@ async function offDownload() {
   await Promise.all(Array.from({ length: 6 }, work));
   if (OFF.abort.signal.aborted) { await caches.delete(id); return; }
   OFF.areas.push({ id, name: P.name, bbox: P.bbox, n: done - bad, mb: bytes / 1048576, t: Date.now() }); store.set("offAreas", OFF.areas);
-  offClose(); toast("info", "Area saved for offline", `${(done - bad).toLocaleString()} tiles · ${(bytes / 1048576).toFixed(1)} MB${bad ? ` · ${bad} couldn't download` : ""}`, 4000);
+  const L = $("#offList"); if (L) L.innerHTML = offListHTML();
+  offClose(); toast("info", `"${P.name}" saved for offline`, `${(done - bad).toLocaleString()} tiles · ${(bytes / 1048576).toFixed(1)} MB${bad ? ` · ${bad} couldn't download` : ""}`, 4000);
 }
 document.addEventListener("click", async e => {
   if (e.target.id === "offAdd") { if (!("caches" in window)) return toast("warn", "Not available here", "Open LI Heat from your home screen to save maps", 3500); offOpen(); }
+  const sh = e.target.closest("[data-offshow]"); if (sh) { const a = OFF.areas[+sh.dataset.offshow]; if (!a?.bbox) return;   // draw the saved box on the map
+    const [W, S_, E, N] = a.bbox, ring = [[W, S_], [E, S_], [E, N], [W, N], [W, S_]];
+    if (!map.getSource("offarea")) map.addSource("offarea", { type: "geojson", data: FC() });
+    setSrc("offarea", FC([{ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ring] } }]));
+    if (!map.getLayer("offarea")) { map.addLayer({ id: "offarea-fill", type: "fill", source: "offarea", paint: { "fill-color": "#34d399", "fill-opacity": .08 } });
+      map.addLayer({ id: "offarea", type: "line", source: "offarea", paint: { "line-color": "#34d399", "line-width": 2.5, "line-dasharray": [2, 1.5] } }); }
+    setOpen(false); map.fitBounds([[W, S_], [E, N]], { padding: safePad({ top: 90, bottom: 120, left: 30, right: 30 }), duration: 800 });
+    toast("info", a.name, "Saved for offline · shown in green", 3000); clearTimeout(OFF.hideT); OFF.hideT = setTimeout(() => setSrc("offarea", FC()), 12000); return; }
   const d = e.target.closest("[data-offdel]"); if (d) { const a = OFF.areas[+d.dataset.offdel]; if (!a) return; await caches.delete(a.id); OFF.areas.splice(+d.dataset.offdel, 1); store.set("offAreas", OFF.areas); $("#offList").innerHTML = offListHTML(); toast("info", "Offline area deleted", "", 1800); }
 });
 
