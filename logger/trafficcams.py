@@ -12,6 +12,11 @@ Sources (ported from the OSIRIS camera modules):
   Caltrans (12 districts, live video), North Carolina DOT (live video)             no key
   NYC DOT (all 5 boroughs)                                                          no key
   511NY data hub (NY State incl. Long Island)            NY511_USER / NY511_PASS secrets
+  State 511 developer APIs (same system in every state, free key each):
+    Georgia GA511_KEY, Wisconsin WI511_KEY, Utah UT511_KEY, Louisiana LA511_KEY,
+    Idaho ID511_KEY, Alaska AK511_KEY, New York NY511_KEY (adds live video links)
+  Ohio OHGO   OHGO_KEY            Washington WSDOT   WSDOT_KEY
+  A missing key just skips that state.
 """
 import base64
 import collections
@@ -104,7 +109,7 @@ def kentucky():
 
 
 def minnesota():
-    d = get("https://iris.dot.state.mn.us/iris/api/camera_pub")
+    d = get("https://data.dot.state.mn.us/iris/camera_pub")
     return [cam(c.get("lat"), c.get("lon"), c.get("name"), c.get("pub_url"), "", "MnDOT") for c in d or []]
 
 
@@ -127,14 +132,24 @@ def caltrans():
 
 
 def north_carolina():
-    d = get("https://services.arcgis.com/NuWFvHYDMVmmxMeM/ArcGIS/rest/services/NCDOT_Cameras/FeatureServer/0/query?where=1%3D1&outFields=*&f=json&resultRecordCount=2000")
-    out = []
-    for f in d.get("features", []):
-        a = f.get("attributes") or {}
-        if a.get("cameraStatus") and a["cameraStatus"] not in ("Active", "Online", "Enabled"):
-            continue
-        img = a.get("snapshotAddress") or (f"https://cfms.services.ncdot.gov/snapshots/chan-{a['cameraId']}_l.jpg" if a.get("cameraId") else "")
-        out.append(cam(a.get("latitude"), a.get("longitude"), a.get("locationName") or a.get("name"), img, a.get("videoHlsUri") or "", "NCDOT"))
+    out, off = [], 0
+    while True:
+        d = get("https://services.arcgis.com/NuWFvHYDMVmmxMeM/ArcGIS/rest/services/NCDOT_Cameras/FeatureServer/0/query"
+                f"?where=1%3D1&outFields=*&f=json&resultRecordCount=2000&resultOffset={off}")
+        feats = d.get("features", [])
+        for f in feats:
+            a = {k.lower(): v for k, v in (f.get("attributes") or {}).items()}     # NCDOT capitalizes field names (CameraStatus, ImageUrl…)
+            st = str(a.get("camerastatus") or "")
+            if st and not st.lower().startswith(("active", "online", "enabled")):
+                continue
+            if str(a.get("imagestatus") or "").lower() in ("old", "stale", "offline"):
+                continue
+            img = a.get("imageurl") or a.get("snapshotaddress") or (f"https://cfms.services.ncdot.gov/snapshots/chan-{a['cameraid']}_h.jpg" if a.get("cameraid") else "")
+            out.append(cam(a.get("latitude"), a.get("longitude"), " · ".join(x for x in (a.get("highway"), a.get("locationname") or a.get("description")) if x),
+                           img, a.get("videohlsuri") or "", "NCDOT"))
+        if len(feats) < 2000 or not d.get("exceededTransferLimit", len(feats) == 2000):
+            break
+        off += 2000
     return out
 
 
@@ -184,6 +199,79 @@ def ny511():
     return out
 
 
+# ---------- keyed state APIs (free keys, stored as GitHub secrets) ----------
+IBI = {  # state 511 sites that all run the same software: one adapter for all of them
+    "Georgia": ("https://511ga.org", "GA511_KEY"),
+    "Wisconsin": ("https://511wi.gov", "WI511_KEY"),
+    "Utah": ("https://udottraffic.utah.gov", "UT511_KEY"),
+    "Louisiana": ("https://511la.org", "LA511_KEY"),
+    "Idaho": ("https://511.idaho.gov", "ID511_KEY"),
+    "Alaska": ("https://511.alaska.gov", "AK511_KEY"),
+    "New York 511": ("https://511ny.org", "NY511_KEY"),
+}
+
+
+class NoKey(Exception):
+    pass
+
+
+def ibi511(state):
+    base, env = IBI[state]
+    key = os.environ.get(env, "").strip()
+    if not key:
+        raise NoKey(env)
+    d = None
+    for path in (f"/api/v2/get/cameras?key={key}&format=json", f"/api/getcameras?key={key}&format=json"):
+        try:
+            d = get(base + path, 90)
+            break
+        except Exception as e:
+            last = e
+    if d is None:
+        raise last
+    out = []
+    for c in d if isinstance(d, list) else []:
+        lat, lon = c.get("Latitude"), c.get("Longitude")
+        name = c.get("Name") or c.get("Location") or " ".join(x for x in (c.get("Roadway") or c.get("RoadwayName"), c.get("Direction") or c.get("DirectionOfTravel")) if x)
+        views = c.get("Views") or [c]                           # newer answer: one camera with several views; older: flat
+        for v in views:
+            if str(v.get("Status", "Enabled")).lower() == "disabled":
+                continue
+            img = f"{base}/map/Cctv/{v.get('Id')}" if v.get("Id") is not None else v.get("Url", "")   # the snapshot picture
+            desc = v.get("Description") if v.get("Description") not in (None, "", "N/A") else ""
+            out.append(cam(lat, lon, f"{name} {('· ' + desc) if desc and len(views) > 1 else ''}".strip(), img, v.get("VideoUrl") or "", state))
+    return out
+
+
+def ohgo():
+    key = os.environ.get("OHGO_KEY", "").strip()
+    if not key:
+        raise NoKey("OHGO_KEY")
+    d = get(f"https://publicapi.ohgo.com/api/v1/cameras?api-key={key}&page-all=true", 90)
+    out = []
+    for c in d.get("results", []) if isinstance(d, dict) else d:
+        name = c.get("location") or c.get("description") or "Ohio camera"
+        for v in c.get("cameraViews") or []:
+            img = v.get("largeUrl") or v.get("smallUrl") or ""
+            out.append(cam(c.get("latitude"), c.get("longitude"), f"{name} · {v.get('direction')}" if v.get("direction") else name, img, "", "Ohio OHGO"))
+    return out
+
+
+def wsdot():
+    key = os.environ.get("WSDOT_KEY", "").strip()
+    if not key:
+        raise NoKey("WSDOT_KEY")
+    d = get(f"https://wsdot.wa.gov/Traffic/api/HighwayCameras/HighwayCamerasREST.svc/GetCamerasAsJson?AccessCode={key}", 90)
+    out = []
+    for c in d:
+        if c.get("IsActive") is False:
+            continue
+        loc = c.get("CameraLocation") or {}
+        out.append(cam(loc.get("Latitude") or c.get("DisplayLatitude"), loc.get("Longitude") or c.get("DisplayLongitude"),
+                       c.get("Title"), c.get("ImageURL"), "", "Washington WSDOT"))
+    return out
+
+
 def drop_dead(cams, src_names=("Indiana DOT",)):
     """Some states answer every broken camera with the same "stream not available" picture.
     Download each picture once (daily) and drop cameras that fail or send a placeholder shared by 5+ cameras."""
@@ -205,16 +293,19 @@ def drop_dead(cams, src_names=("Indiana DOT",)):
 
 
 SOURCES = [("OpenTrafficCamMap", otcm), ("NYC DOT", nyc), ("511NY", ny511), ("Oregon", oregon), ("Virginia", virginia),
-           ("Massachusetts", massachusetts), ("Kentucky", kentucky), ("Minnesota", minnesota), ("Caltrans", caltrans), ("North Carolina", north_carolina)]
+           ("Massachusetts", massachusetts), ("Kentucky", kentucky), ("Minnesota", minnesota), ("Caltrans", caltrans), ("North Carolina", north_carolina),
+           *[(st, (lambda st=st: ibi511(st))) for st in IBI], ("Ohio OHGO", ohgo), ("Washington WSDOT", wsdot)]
 
 
 def build():
-    cams, counts, errors = [], {}, []
+    cams, counts, errors, nokey = [], {}, [], []
     for name, fn in SOURCES:
         try:
             got = [c for c in fn() if c]
             cams += got
             counts[name] = len(got)
+        except NoKey as e:
+            nokey.append(str(e))
         except Exception as e:
             errors.append(f"{name}: {str(e)[:90] or e.__class__.__name__}")
     if not cams:
@@ -226,6 +317,11 @@ def build():
     except Exception as e:
         errors.append(f"offline check: {e}")
     # the same camera listed by two sources (e.g. NYC DOT + 511NY): keep the one with live video, else the first
+    vid_at = {}                                                  # spots that have a live-video camera, by source
+    for c in cams:
+        if c[4]:
+            vid_at.setdefault((round(c[0], 4), round(c[1], 4)), set()).add(c[5])
+    cams = [c for c in cams if c[4] or not (vid_at.get((round(c[0], 4), round(c[1], 4)), set()) - {c[5]})]
     seen, uniq = {}, []
     for c in sorted(cams, key=lambda c: not c[4]):
         k = (round(c[0], 4), round(c[1], 4), c[3].split("?")[0] or c[4])
@@ -242,7 +338,7 @@ def build():
     for k, v in tiles.items():
         (OUT / f"{k}.json").write_text(json.dumps(v, separators=(",", ":")))
     (OUT / "index.json").write_text(json.dumps({"t": int(time.time() * 1000), "tile": TILE, "tiles": {k: len(v) for k, v in tiles.items()},
-                                                "sources": counts, "errors": errors}, separators=(",", ":")))
+                                                "sources": counts, "errors": errors, "no_key": nokey}, separators=(",", ":")))
     video = sum(1 for c in uniq if c[4])
     msg = f"traffic cameras: {len(uniq):,} ({video:,} with live video) · " + ", ".join(f"{k} {v:,}" for k, v in counts.items())
     return msg + (f" · failed: {'; '.join(errors)}" if errors else "")
