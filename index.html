@@ -741,7 +741,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
       <div class="ftrow add" id="addStop"><div class="d">+</div><div>Add Stop</div></div>
     </div>
     <div class="prefs" id="prefs">
-      <button class="chip" data-rp="fast">⚡ Fastest</button><button class="chip" data-rp="bal">✨ Smart</button><button class="chip" data-rp="avoid">🚨 Avoid cops</button>
+      <button class="chip" data-rp="bal">✨ Smart</button><button class="chip" data-rp="fast">⚡ Fastest</button><button class="chip" data-rp="traffic">🚦 Least traffic</button><button class="chip" data-rp="fuel">⛽ Least fuel</button><button class="chip" data-rp="avoid">🚨 Avoid cops</button>
       <div class="sep"></div><button class="chip" data-x="noHwy">No highways</button><button class="chip" data-x="noToll">No tolls</button>
     </div>
     <div class="h3"><span>Routes</span><span id="rCount"></span></div>
@@ -791,7 +791,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v44";
+const APP_VERSION = "v45";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -803,7 +803,7 @@ const CARTO_KEY = "cb1_5mu5_1_ac224bca8f30ed6ccdca75e3";
 /* ---------- settings (saved on this device) ---------- */
 const DEF = { theme: "dark", cops: true, traffic: true, cams: true, alpr: true, alertAlpr: false, share: true, heatLive: false, maxAge: 120,
   alertCops: true, radius: 2, alertCams: true, camDist: .3, sound: true, voice: false, follow: true, wake: true, b3d: true, terrain: false,
-  routePref: "bal", noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, pred: true, tcam: true, aiWatch: true, hotLvl: "hot", carStyle: "sedan", carColor: "#3f74ff", carGlow: "", carRims: "silver", ttKey: "", ttCap: 200 };
+  routePref: "bal", mpg: 30, noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, pred: true, tcam: true, aiWatch: true, hotLvl: "hot", carStyle: "sedan", carColor: "#3f74ff", carGlow: "", carRims: "silver", ttKey: "", ttCap: 200 };
 const store = { get(k, d) { try { const v = localStorage.getItem("liheat." + k); return v ? JSON.parse(v) : d; } catch { return d; } },
                 set(k, v) { try { localStorage.setItem("liheat." + k, JSON.stringify(v)); } catch {} } };
 const C = Object.assign({}, DEF, store.get("settings", {}));
@@ -2149,7 +2149,8 @@ function renderSettings() {
   </div>
   <div class="h3"><span>Navigation</span></div>
   <div class="group">
-    <div class="set col"><div class="top2"><div class="ic" style="background:rgba(61,123,255,.18)">🧭</div><div class="lb"><b>Route style</b><span>How the app picks your route</span></div></div>${CHIPS("routePref", [["fast", "Fastest"], ["bal", "Smart"], ["avoid", "Avoid cops"]])}</div>
+    <div class="set col"><div class="top2"><div class="ic" style="background:rgba(61,123,255,.18)">🧭</div><div class="lb"><b>Route style</b><span>How the app picks your route</span></div></div>${CHIPS("routePref", [["bal", "Smart"], ["fast", "Fastest"], ["traffic", "Least traffic"], ["fuel", "Least fuel"], ["avoid", "Avoid cops"]])}</div>
+    <div class="set col"><div class="top2"><div class="ic" style="background:rgba(52,211,153,.16)">⛽</div><div class="lb"><b>Your car's MPG</b><span>Used for the fuel estimate on each route</span></div></div>${CHIPS("mpg", [[18, "18"], [24, "24"], [30, "30"], [38, "38"], [50, "50+"]])}</div>
     ${TOG("noHwy", "🛣️", "rgba(255,255,255,.08)", "Avoid highways", "")}
     ${TOG("noToll", "💵", "rgba(255,255,255,.08)", "Avoid tolls", "")}
     <div class="set col"><div class="top2"><div class="ic" style="background:rgba(52,211,153,.16)">🚦</div><div class="lb"><b>TomTom live traffic</b><span>Free key from developer.tomtom.com: live traffic colors on the map + traffic-aware route times. Route checks used ${N.tt.d === new Date().toDateString() ? N.tt.n : 0}/${C.ttCap} times today (about 5–10 per trip).</span></div></div>
@@ -2581,15 +2582,93 @@ function parseOSRM(rt) {
   return { geom, steps, legEnds, dist: rt.distance, dur: rt.duration };
 }
 const tripPts = () => [...N.stops.map(s => [s.lat, s.lon]), [N.dest.lat, N.dest.lon]];
-async function osrm(from, pts, hd) {
+async function osrmOnly(from, pts, hd) {
   const all = [from, ...pts];
   let url = `${OSRM}${all.map(p => p[1].toFixed(6) + "," + p[0].toFixed(6)).join(";")}?alternatives=${pts.length > 1 ? "false" : "3"}&steps=true&geometries=geojson&overview=full`;
   if (hd != null) url += `&bearings=${Math.round((hd + 360) % 360)},60${";".repeat(pts.length)}`;
-  const ex = [C.noHwy && "motorway", C.noToll && "toll"].filter(Boolean).join(",");
-  let r = ex ? await fetch(url + "&exclude=" + ex).catch(() => null) : null;
-  if (!r || !r.ok) r = await fetch(url);
+  const r = await fetch(url);
   const j = await r.json(); if (j.code !== "Ok" || !j.routes?.length) throw new Error(j.message || "No route");
   return j.routes.map(parseOSRM);
+}
+
+/* ---- Valhalla (free, openstreetmap.de): real "avoid highways / tolls" and a shortest-distance mode ---- */
+const VAL = "https://valhalla1.openstreetmap.de/route?json=";
+function dec6(str) {                                   // polyline6 -> [[lat, lon]]
+  const out = []; let i = 0, lat = 0, lon = 0;
+  while (i < str.length) { for (const k of [0, 1]) { let b, sh = 0, v = 0; do { b = str.charCodeAt(i++) - 63; v |= (b & 31) << sh; sh += 5; } while (b >= 32);
+    const d = v & 1 ? ~(v >> 1) : v >> 1; if (k) lon += d; else lat += d; } out.push([lat / 1e6, lon / 1e6]); }
+  return out;
+}
+const VTYPE = { 1: ["depart", ""], 2: ["depart", "right"], 3: ["depart", "left"], 4: ["arrive", ""], 5: ["arrive", "right"], 6: ["arrive", "left"],
+  7: ["new name", "straight"], 8: ["continue", "straight"], 9: ["turn", "slight right"], 10: ["turn", "right"], 11: ["turn", "sharp right"],
+  12: ["turn", "uturn"], 13: ["turn", "uturn"], 14: ["turn", "sharp left"], 15: ["turn", "left"], 16: ["turn", "slight left"],
+  17: ["on ramp", "straight"], 18: ["on ramp", "right"], 19: ["on ramp", "left"], 20: ["off ramp", "slight right"], 21: ["off ramp", "slight left"],
+  22: ["fork", "straight"], 23: ["fork", "slight right"], 24: ["fork", "slight left"], 25: ["merge", "straight"],
+  26: ["roundabout", "straight"], 27: ["exit roundabout", "straight"], 37: ["merge", "slight right"], 38: ["merge", "slight left"] };
+function parseVal(trip) {
+  const geom = [], steps = [], legEnds = []; let acc = 0;
+  trip.legs.forEach((leg, li) => {
+    const g = dec6(leg.shape); geom.push(...(geom.length ? g.slice(1) : g));
+    for (const m of leg.maneuvers) {
+      const [type, mod] = VTYPE[m.type] || ["continue", "straight"], sg = m.sign || {}, tx = a => (a || []).map(e => e.text).join(", ");
+      const nm = (m.street_names || m.begin_street_names || [])[0] || "", isRef = /^(I|US|NY|IN|CR|SR|Route|Rte)[ -]?\d/i.test(nm);
+      steps.push({ type, mod, exit: m.roundabout_exit_count, name: isRef ? "" : nm, ref: isRef ? nm : "",
+        dest: tx(sg.exit_toward_elements) || tx(sg.exit_branch_elements), exits: (sg.exit_number_elements || []).map(e => e.text).join(";"),
+        lanes: null, start: acc, dist: m.length * 1609.34, leg: li });
+      acc += m.length * 1609.34;
+    }
+    legEnds.push(acc);
+  });
+  return { geom, steps, legEnds, dist: trip.summary.length * 1609.34, dur: trip.summary.time, src: "val", hwy: trip.summary.has_highway, toll: trip.summary.has_toll };
+}
+async function valhalla(from, pts, hd, o = {}) {
+  const auto = { ...(C.noHwy ? { use_highways: 0 } : {}), ...(C.noToll ? { use_tolls: 0 } : {}), ...(o.shortest ? { shortest: true } : {}) };
+  const locs = [from, ...pts].map((p, i) => ({ lat: +p[0].toFixed(6), lon: +p[1].toFixed(6), ...(i === 0 && hd != null ? { heading: Math.round((hd + 360) % 360), heading_tolerance: 60 } : {}) }));
+  const body = { locations: locs, costing: "auto", costing_options: { auto }, directions_options: { units: "miles" }, ...(pts.length === 1 && !o.shortest ? { alternates: 2 } : {}) };
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
+  try {
+    const r = await fetch(VAL + encodeURIComponent(JSON.stringify(body)), { signal: ctl.signal }), j = await r.json();
+    if (!j.trip) throw new Error(j.error || "No route");
+    return [j.trip, ...(j.alternates || []).map(a => a.trip)].map(t => { const x = parseVal(t); x.short = !!o.shortest; return x; });
+  } finally { clearTimeout(tm); }
+}
+function sameRoute(a, b) {                             // two options that are basically the same road
+  if (Math.abs(a.dist - b.dist) / Math.max(a.dist, b.dist) > .04) return false;
+  const ia = a.idx || (a.idx = new RIdx(a.geom)), st = Math.max(1, Math.floor(b.geom.length / 25)); let n = 0, k = 0;
+  for (let i = 0; i < b.geom.length; i += st) { k++; const q = ia.near(b.geom[i]); if (q && q.d < 40) n++; }
+  return n / k > .9;
+}
+// all route options: OSRM for normal driving, Valhalla when avoiding roads, plus a shortest-distance option for fuel
+async function osrm(from, pts, hd, full) {
+  const avoid = C.noHwy || C.noToll, wantShort = full || C.routePref === "fuel";
+  const jobs = [avoid ? valhalla(from, pts, hd) : osrmOnly(from, pts, hd)];
+  if (wantShort) jobs.push(valhalla(from, pts, hd, { shortest: true }));
+  if (full && !avoid) jobs.push(valhalla(from, pts, hd));            // a second opinion often finds a different road
+  const got = await Promise.allSettled(jobs);
+  let rs = got.flatMap(g => g.status === "fulfilled" ? g.value : []);
+  if (!rs.length && avoid) {                                            // Valhalla down: still give a route, but say so
+    rs = await osrmOnly(from, pts, hd); rs.forEach(r => r.avoidFail = true);
+    toast("warn", "Couldn't avoid " + (C.noHwy ? "highways" : "tolls") + " right now", "The avoid-roads server didn't answer, so this is the normal route.", 4500);
+  }
+  if (!rs.length) throw (got.find(g => g.status === "rejected")?.reason || new Error("No route"));
+  if (C.noHwy) { const ok = rs.filter(r => r.hwy !== true); if (ok.length) rs = ok; }
+  const out = []; for (const r of rs) if (!out.some(o => sameRoute(o, r))) out.push(r);
+  return out.slice(0, 5);
+}
+
+/* ---- fuel estimate: distance / mpg, adjusted for how fast the road is, plus idling in traffic ---- */
+function fuelGal(r) {
+  const mi = r.dist / 1609.34, v = mi / Math.max(60, r.dur) * 3600;          // average moving speed, mph
+  const k = v < 15 ? .55 : v < 25 ? .7 : v < 35 ? .84 : v < 50 ? 1 : v < 60 ? 1.03 : v < 68 ? .96 : .88;
+  const stops = r.steps.filter(s => s.type === "turn" || s.type === "end of road").length;
+  return mi / ((C.mpg || 30) * k) + (r.traffic || 0) / 3600 * .45 + stops * .004;
+}
+function rankRoutes(rs) {
+  rs.forEach(scoreRoute);
+  const fastest = Math.min(...rs.map(r => r.eta));
+  for (const r of rs) if (r.eta > fastest * 1.6) r.score += (r.eta - fastest * 1.6) * 3;   // never pick a crazy detour
+  rs.sort((a, b) => a.score - b.score);
+  return rs;
 }
 
 /* ---- our engine: score each route ---- */
@@ -2615,8 +2694,12 @@ function scoreRoute(r) {
   const hazDelay = r.haz.reduce((a, { h }) => a + (h.type === "ROAD_CLOSED" ? 1200 : h.type === "ACCIDENT" ? 240 : 60), 0);
   r.traffic = (r.tt != null ? r.tt : r.jam) + (r.tt != null ? 0 : hazDelay * .5);            // TomTom traffic delay beats our estimate when we have it
   r.eta = r.dur + r.traffic;
-  const P = { fast: [0, 0, 0], bal: [90, 25, 20], avoid: [420, 45, 90] }[C.routePref] || [90, 25, 20];
-  r.score = r.eta + r.cops.reduce((a, x) => a + conf(x.p), 0) * P[0] + r.cams.length * P[1] + r.hot * P[2] + hazDelay * .5;
+  r.gal = fuelGal(r);
+  const pref = C.routePref || "bal", P = { fast: [0, 0, 0], traffic: [0, 0, 0], fuel: [0, 0, 0], bal: [90, 25, 20], avoid: [420, 45, 90] }[pref] || [90, 25, 20];
+  const base = pref === "traffic" ? r.eta + r.traffic * 2 + hazDelay          // dodge slowdowns even if the clean road is a bit longer
+    : pref === "fuel" ? r.eta * .3 + r.gal * 2400                            // 0.1 gal ~ worth 4 min
+    : r.eta;
+  r.score = base + r.cops.reduce((a, x) => a + conf(x.p), 0) * P[0] + r.cams.length * P[1] + r.hot * P[2] + hazDelay * .5;
   return r;
 }
 
@@ -2646,21 +2729,25 @@ async function planTo(f) {
   $("#routeList").innerHTML = `<div class="rload"><i></i>Finding the best routes…</div>`; $("#goBtn").disabled = true; $("#rCount").textContent = "";
   clearPlan();
   try {
-    const from = S.me || ref(), rs = await osrm(from, tripPts(), S.speed > 4 && !S.sim ? S.heading : null);
-    rs.forEach(scoreRoute); rs.sort((a, b) => a.score - b.score);
+    const from = S.me || ref(), rs = await osrm(from, tripPts(), S.speed > 4 && !S.sim ? S.heading : null, true);
+    rankRoutes(rs);
     N.routes = rs; renderRoutes();
     // load cameras along every option, then re-rank so camera counts are right
     Promise.all(rs.map(r => { const seen = new Set(), t = []; for (let i = 0; i < r.geom.length; i += 3) { const k = tKey(Math.floor(r.geom[i][0] / CT), Math.floor(r.geom[i][1] / CT)); if (!seen.has(k)) { seen.add(k); t.push(k.split(":").map(Number)); } } return t; }))
-      .then(all => loadTiles([...new Map(all.flat().map(t => [tKey(...t), t])).values()].slice(0, 120))).then(n => { if (n > 0 && N.routes === rs && !N.nav) { rs.forEach(scoreRoute); rs.sort((a, b) => a.score - b.score); renderRoutes(); } }).catch(() => {});
-    if (C.ttKey) { await Promise.all(rs.slice(0, 2).map(ttTraffic)); rs.forEach(scoreRoute); rs.sort((a, b) => a.score - b.score); N.routes = rs; renderRoutes(); }
+      .then(all => loadTiles([...new Map(all.flat().map(t => [tKey(...t), t])).values()].slice(0, 120))).then(n => { if (n > 0 && N.routes === rs && !N.nav) { rankRoutes(rs); renderRoutes(); } }).catch(() => {});
+    if (C.ttKey) { await Promise.all(rs.slice(0, C.routePref === "traffic" ? 4 : 3).map(ttTraffic)); if (N.routes === rs) { rankRoutes(rs); renderRoutes(); } }
   } catch (e) { $("#routeList").innerHTML = `<div class="rload">Couldn't find a route. ${esc(e.message || "")}</div>`; }
 }
 function renderRoutes() {
   const rs = N.routes, fastest = Math.min(...rs.map(r => r.eta)), fewest = Math.min(...rs.map(r => r.cops.length));
+  const leastT = Math.min(...rs.map(r => r.traffic)), leastG = Math.min(...rs.map(r => r.gal)), shortest = Math.min(...rs.map(r => r.dist));
+  const many = rs.length > 1, REC = { fast: "Fastest", traffic: "Least traffic", fuel: "Best for fuel", avoid: "Safest", bal: "Recommended" }[C.routePref || "bal"];
   $("#rCount").textContent = rs.length + (rs.length > 1 ? " options" : " option");
   const CARI = '<svg viewBox="0 0 24 24"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11a2 2 0 0 1 2 2v4a1 1 0 0 1-1 1h-1a2 2 0 0 1-4 0H9a2 2 0 0 1-4 0H4a1 1 0 0 1-1-1v-4a2 2 0 0 1 2-2zm2.2 0h9.6l-1-3.2a1 1 0 0 0-1-.8H9.2a1 1 0 0 0-1 .8z"/></svg>';
   $("#routeList").innerHTML = rs.map((r, i) => {
-    const bd = [i === 0 && rs.length > 1 ? `<span class="bdg">Recommended</span>` : "", r.eta === fastest ? `<span class="bdg f">Fastest</span>` : "",
+    const bd = [i === 0 && many ? `<span class="bdg">${REC}</span>` : "", r.eta === fastest && !(i === 0 && REC === "Fastest") ? `<span class="bdg f">Fastest</span>` : "",
+      many && r.traffic === leastT && rs.some(x => x.traffic - leastT > 90) && !(i === 0 && REC === "Least traffic") ? `<span class="bdg f">Least traffic</span>` : "",
+      many && r.gal === leastG && rs.some(x => x.gal - leastG > .03) && !(i === 0 && REC === "Best for fuel") ? `<span class="bdg f">Least fuel</span>` : "",
       r.cops.length === fewest && rs.some(x => x.cops.length > fewest) ? `<span class="bdg c">Fewest cops</span>` : ""].join("");
     const nAcc = r.haz.filter(x => x.h.type === "ACCIDENT").length, nClo = r.haz.filter(x => x.h.type === "ROAD_CLOSED").length;
     const tags = [r.cops.length ? `<span class="ftag cop">🚨 ${r.cops.length} cop${r.cops.length > 1 ? "s" : ""}</span>` : "",
@@ -2669,7 +2756,7 @@ function renderRoutes() {
       r.hot ? `<span class="ftag hot">🔥 ${r.hot} hotspot${r.hot > 1 ? "s" : ""}</span>` : "",
       r.traffic > 60 ? `<span class="ftag jam">🚗 +${Math.round(r.traffic / 60)} min traffic${r.ttLive ? "" : ""}</span>` : ""].join("") || `<span class="ftag ok">✓ No cops or cameras reported</span>`;
     return `<div class="rc${i === N.sel ? " on" : ""}" data-r="${i}"><div class="ri">${CARI}</div><div class="rm">
-      <div class="rt"><b class="g">${fmtDur(r.eta)}</b>${bd}</div><div class="rs">${fmtArr(r.eta)} ETA · ${(r.dist / 1609.34).toFixed(1)} mi${r.ttLive ? " · live traffic" : ""}</div>
+      <div class="rt"><b class="g">${fmtDur(r.eta)}</b>${bd}</div><div class="rs">${fmtArr(r.eta)} ETA · ${(r.dist / 1609.34).toFixed(1)} mi${r.dist === shortest && many ? " (shortest)" : ""} · ⛽ ${r.gal.toFixed(r.gal < 1 ? 2 : 1)} gal${r.ttLive ? " · live traffic" : ""}${C.noHwy && !r.avoidFail ? " · no highways" : ""}${C.noToll && !r.avoidFail ? " · no tolls" : ""}</div>
       <div class="rf">${tags}</div></div><i class="radio"></i></div>`;
   }).join("");
   $("#goBtn").disabled = !rs.length; $("#goT").textContent = rs.length ? "· " + fmtDur(rs[N.sel].eta) : "";
@@ -2695,7 +2782,7 @@ $("#addStop").onclick = () => { N.pick = "stop"; openSearch(); };
 $("#ftStops").onclick = e => { const b = e.target.closest("[data-rs]"); if (!b) return; N.stops.splice(+b.dataset.rs, 1); planTo(N.dest); };
 $("#prefs").onclick = e => { const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.rp) { C.routePref = b.dataset.rp; saveC(); $$("#prefs [data-rp]").forEach(x => x.classList.toggle("on", x === b));
-    N.routes.forEach(scoreRoute); N.routes.sort((a, c) => a.score - c.score); N.sel = 0; renderRoutes(); }   // re-rank locally: no new API calls
+    if (b.dataset.rp === "fuel" && !N.routes.some(r => r.short)) planTo(N.dest); else { rankRoutes(N.routes); N.sel = 0; renderRoutes(); } }   // re-rank locally when we can
   if (b.dataset.x) { C[b.dataset.x] = !C[b.dataset.x]; saveC(); b.classList.toggle("on", C[b.dataset.x]); planTo(N.dest); } };
 $("#goBtn").onclick = () => { const r = N.routes[N.sel]; if (!r) return; closePlan(); startNav(r); };
 
@@ -2770,13 +2857,13 @@ function navUpdate() {
 }
 async function reroute(changed) {
   N.lastReroute = Date.now(); N.off = 0; if (!S.me) return;
-  try { const rs = await osrm(S.me, tripPts(), S.heading); rs.forEach(scoreRoute); rs.sort((a, b) => a.score - b.score);
+  try { const rs = rankRoutes(await osrm(S.me, tripPts(), S.heading));
     startNav(rs[0], true); toast("info", changed ? "Route updated" : "Rerouted", `${fmtDur(rs[0].eta)} to ${esc(N.dest.name)}${N.stops.length ? ` · ${N.stops.length} stop${N.stops.length > 1 ? "s" : ""}` : ""}`, 3000); if (!changed) say("Rerouting"); } catch {}
 }
 async function checkBetter() {                       // free OSRM check; TomTom only if a rival looks close
   N.lastCheck = Date.now(); const nv = N.nav; if (!nv || !S.me) return;
   try {
-    const rs = await osrm(S.me, tripPts(), S.heading); rs.forEach(scoreRoute); rs.sort((a, b) => a.score - b.score);
+    const rs = rankRoutes(await osrm(S.me, tripPts(), S.heading));
     const frac = (nv.r.dist - nv.trav) / nv.r.dist, curScore = nv.r.score * frac, best = rs[0];
     if (C.ttKey && best.score < curScore + 120) { await ttTraffic(best); scoreRoute(best); }
     if (best.score < curScore - 120) { const save = Math.round((curScore - best.score) / 60);
