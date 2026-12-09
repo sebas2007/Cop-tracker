@@ -750,6 +750,21 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
 #doneCard .dtiles{display:flex;gap:8px;margin:16px 0 16px}#doneCard .dt{flex:1;background:var(--card2);border-radius:16px;padding:12px 4px}
 #doneCard .dt b{display:block;font-size:22px;font-weight:800}#doneCard .dt span{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
 #doneCard .dclose{width:100%;height:46px;border-radius:23px;border:0;background:var(--accent);color:#fff;font:700 16px system-ui}
+body.nosignal #live i{background:#fbbf24!important;box-shadow:0 0 8px #fbbf24}
+.nosig{display:none;position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 84px);z-index:40;background:rgba(21,23,30,.94);border:1px solid rgba(251,191,36,.45);color:#fcd34d;font:700 12.5px system-ui;padding:6px 12px;border-radius:14px;pointer-events:none}
+body.nosignal .nosig{display:block}
+#offPick{display:none}.offpick #offPick{display:block}
+.offpick .sheet,.offpick .fab,.offpick #meter,.offpick .drivebtn{visibility:hidden}
+#offBox{position:fixed;z-index:700;border:2.5px solid #34d399;border-radius:14px;box-shadow:0 0 0 9999px rgba(5,6,10,.5);pointer-events:none}
+#offBox i{position:absolute;width:30px;height:30px;border-radius:50%;background:#34d399;border:3px solid #fff;pointer-events:auto;touch-action:none;cursor:grab}
+#offBox i[data-c=nw]{left:-16px;top:-16px}#offBox i[data-c=ne]{right:-16px;top:-16px}#offBox i[data-c=sw]{left:-16px;bottom:-16px}#offBox i[data-c=se]{right:-16px;bottom:-16px}
+.offbar{position:fixed;z-index:701;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px}
+#offInfo b{display:block;font-size:15px}#offInfo span{font-size:12.5px;color:var(--dim)}
+.offprog{height:5px;border-radius:3px;background:var(--card2);margin:10px 0;overflow:hidden}.offprog i{display:block;height:100%;width:0;background:#34d399;transition:width .3s}
+.offbtns{display:flex;gap:10px}.offbtns .ttbtn{flex:1;height:42px}
+#offCancel{background:var(--card2);color:var(--text)}#offGo{background:#22b07d;color:#fff}#offGo:disabled{opacity:.45}
+.offrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.offrow>div{flex:1;min-width:0}.offrow b{display:block;font-size:13.5px}.offrow span{font-size:12px;color:var(--dim)}
+.offnote{font-size:12.5px;color:var(--dim);margin:6px 0 0}
 .zf .copm{width:22px;height:22px;border-width:2px} .zf .copm::after{width:12px;height:5px} .zm .copm{width:25px;height:25px}
 .camm{width:24px;height:24px;border-radius:8px;background:#16181e;border:2px solid var(--cam);display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.6)}
 .camm svg{width:13px;height:13px;fill:var(--cam)}
@@ -765,6 +780,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
 </style>
 </head>
 <body class="booting">
+<div class="nosig">No signal · map, route and GPS keep working</div>
 <div id="map"></div>
 <div class="shade"></div>
 <div class="toasts" id="toasts"></div>
@@ -936,7 +952,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v64";
+const APP_VERSION = "v65";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1880,6 +1896,72 @@ function predInfo() {
 }
 $("#pNow").onclick = () => { stopPlay(); setHour(new Date().getHours()); };
 
+/* ---------- offline maps: pick an area with an adjustable box, save its map tiles for no-signal use ---------- */
+const OFF = { areas: store.get("offAreas", []), busy: false, abort: null };
+function offListHTML() {
+  if (!("caches" in window)) return `<p class="offnote">Offline maps need the app opened from the home screen.</p>`;
+  return OFF.areas.map((a, i) => `<div class="offrow"><div><b>${esc(a.name)}</b><span>${a.n.toLocaleString()} tiles · ~${Math.max(1, Math.round(a.mb))} MB · ${new Date(a.t).toLocaleDateString([], { month: "short", day: "numeric" })}</span></div>
+    <button class="ttbtn bad" data-offdel="${i}">Delete</button></div>`).join("");
+}
+function tileXY(lat, lon, z) { const n = 2 ** z, x = Math.floor((lon + 180) / 360 * n), r = lat * Math.PI / 180;
+  return [Math.min(n - 1, Math.max(0, x)), Math.min(n - 1, Math.max(0, Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n)))]; }
+function offPlan() {                                  // every tile URL the map needs for the box, plus fonts + icons
+  const el = $("#offBox"), R = el.getBoundingClientRect(), M = map.getContainer().getBoundingClientRect();
+  const a = map.unproject([R.left - M.left, R.top - M.top]), b = map.unproject([R.right - M.left, R.bottom - M.top]);
+  const N = Math.max(a.lat, b.lat), S_ = Math.min(a.lat, b.lat), W = Math.min(a.lng, b.lng), E = Math.max(a.lng, b.lng);
+  const urls = [], st = map.getStyle(), z0 = Math.max(6, Math.floor(map.getZoom()) - 4);
+  for (const [id] of Object.entries(st.sources)) { const src = map.getSource(id); if (!src?.tiles?.length || !/^(vector|raster)$/.test(src.type)) continue;
+    const zmax = Math.min(src.maxzoom ?? 14, src.type === "raster" ? 16 : 14), zmin = Math.max(src.minzoom ?? 0, z0);
+    for (let z = zmin; z <= zmax; z++) { const [x0, y0] = tileXY(N, W, z), [x1, y1] = tileXY(S_, E, z);
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) urls.push(src.tiles[0].replace("{z}", z).replace("{x}", x).replace("{y}", y)); } }
+  if (typeof st.sprite === "string") for (const e of ["", "@2x"]) for (const t of [".json", ".png"]) urls.push(st.sprite + e + t);
+  if (st.glyphs) { const fonts = new Set(); st.layers.forEach(l => { const f = l.layout?.["text-font"]; if (Array.isArray(f) && f.every(x => typeof x === "string")) fonts.add(f.join(",")); });
+    fonts.forEach(f => ["0-255", "256-511", "8192-8447"].forEach(r => urls.push(st.glyphs.replace("{fontstack}", encodeURIComponent(f)).replace("{range}", r)))); }
+  const name = (() => { const c = map.getCenter(); return `Area near ${c.lat.toFixed(2)}, ${c.lng.toFixed(2)}`; })();
+  return { urls, name, bbox: [W, S_, E, N] };
+}
+function offInfo() { const P = offPlan(), mb = P.urls.length * .028;
+  $("#offInfo").innerHTML = `<b>${P.urls.length.toLocaleString()} tiles · about ${mb < 1 ? "<1" : Math.round(mb)} MB</b><span>${P.urls.length > 6000 ? "Too big: make the box smaller or zoom in" : "Drag the corners to change the area"}</span>`;
+  $("#offGo").disabled = P.urls.length > 6000 || OFF.busy; }
+function offOpen() {
+  setOpen(false); document.body.classList.add("offpick");
+  let el = $("#offPick"); if (!el) { el = document.createElement("div"); el.id = "offPick";
+    el.innerHTML = `<div id="offBox"><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div>
+      <div class="offbar"><div id="offInfo"></div><div class="offprog"><i id="offProg"></i></div><div class="offbtns"><button class="ttbtn" id="offCancel">Cancel</button><button class="ttbtn ok" id="offGo">Download</button></div></div>`;
+    document.body.appendChild(el);
+    // drag a corner: the box grows/shrinks from the opposite corner
+    el.querySelectorAll("#offBox i").forEach(h => h.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); h.setPointerCapture(e.pointerId);
+      const box = $("#offBox"), r0 = box.getBoundingClientRect(), c = h.dataset.c, x0 = e.clientX, y0 = e.clientY;
+      const mv = ev => { const dx = ev.clientX - x0, dy = ev.clientY - y0; let { left, top, right, bottom } = r0;
+        if (c.includes("w")) left = Math.min(right - 80, left + dx); else right = Math.max(left + 80, right + dx);
+        if (c.includes("n")) top = Math.min(bottom - 80, top + dy); else bottom = Math.max(top + 80, bottom + dy);
+        Object.assign(box.style, { left: Math.max(8, left) + "px", top: Math.max(8, top) + "px", width: Math.min(innerWidth - 16, right) - Math.max(8, left) + "px", height: Math.min(innerHeight - 160, bottom) - Math.max(8, top) + "px" }); offInfo(); };
+      const up = () => { h.removeEventListener("pointermove", mv); h.removeEventListener("pointerup", up); };
+      h.addEventListener("pointermove", mv); h.addEventListener("pointerup", up); }));
+    $("#offCancel").onclick = () => { OFF.abort?.abort(); offClose(); };
+    $("#offGo").onclick = offDownload;
+    map.on("moveend", () => { if (document.body.classList.contains("offpick") && !OFF.busy) offInfo(); }); }
+  Object.assign($("#offBox").style, { left: innerWidth * .12 + "px", top: innerHeight * .2 + "px", width: innerWidth * .76 + "px", height: innerHeight * .42 + "px" });
+  $("#offProg").style.width = "0"; offInfo();
+}
+function offClose() { document.body.classList.remove("offpick"); OFF.busy = false; }
+async function offDownload() {
+  const P = offPlan(); if (!P.urls.length) return;
+  OFF.busy = true; $("#offGo").disabled = true; OFF.abort = new AbortController();
+  const id = "lih-area-" + Date.now(), cache = await caches.open(id); let done = 0, bytes = 0, bad = 0, i = 0;
+  const work = async () => { while (i < P.urls.length && !OFF.abort.signal.aborted) { const u = P.urls[i++];
+      try { const r = await fetch(u, { signal: OFF.abort.signal, mode: "cors" }); if (r.ok) { const b = await r.clone().arrayBuffer(); bytes += b.byteLength; await cache.put(u, r); } else bad++; } catch { bad++; }
+      done++; if (done % 8 === 0 || done === P.urls.length) { $("#offProg").style.width = (done / P.urls.length * 100) + "%"; $("#offInfo").innerHTML = `<b>Downloading… ${done.toLocaleString()} / ${P.urls.length.toLocaleString()}</b><span>${(bytes / 1048576).toFixed(1)} MB so far · keep the app open</span>`; } } };
+  await Promise.all(Array.from({ length: 6 }, work));
+  if (OFF.abort.signal.aborted) { await caches.delete(id); return; }
+  OFF.areas.push({ id, name: P.name, bbox: P.bbox, n: done - bad, mb: bytes / 1048576, t: Date.now() }); store.set("offAreas", OFF.areas);
+  offClose(); toast("info", "Area saved for offline", `${(done - bad).toLocaleString()} tiles · ${(bytes / 1048576).toFixed(1)} MB${bad ? ` · ${bad} couldn't download` : ""}`, 4000);
+}
+document.addEventListener("click", async e => {
+  if (e.target.id === "offAdd") { if (!("caches" in window)) return toast("warn", "Not available here", "Open LI Heat from your home screen to save maps", 3500); offOpen(); }
+  const d = e.target.closest("[data-offdel]"); if (d) { const a = OFF.areas[+d.dataset.offdel]; if (!a) return; await caches.delete(a.id); OFF.areas.splice(+d.dataset.offdel, 1); store.set("offAreas", OFF.areas); $("#offList").innerHTML = offListHTML(); toast("info", "Offline area deleted", "", 1800); }
+});
+
 /* ---------- alerts: toast + sound + voice ---------- */
 let actx = null;
 function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch {} }
@@ -2545,6 +2627,8 @@ function renderSettings() {
   <div class="h3"><span>Map</span></div>
   <div class="group">
     <div class="set col"><div class="top2"><div class="ic" style="background:rgba(61,123,255,.18)">🗺️</div><div class="lb"><b>Map style</b><span>Dark is easiest to read at night</span></div></div>${CHIPS("theme", [["dark", "Dark"], ["sat", "Satellite"]])}</div>
+    <div class="set col"><div class="top2"><div class="ic" style="background:rgba(52,211,153,.16)">📥</div><div class="lb"><b>Offline maps</b><span>Save an area so the map works with no signal. Places you drive are also kept automatically.</span></div></div>
+      <div id="offList">${offListHTML()}</div><button class="ttbtn" id="offAdd" style="margin-top:8px">Download an area</button></div>
     ${TOG("cops", "🚨", "rgba(255,59,69,.18)", "Police reports", "Your groups' cop reports on the map")}
     ${TOG("pred", "🔮", "rgba(167,139,250,.18)", "Predicted police spots", "In Drive mode: likely spots for this hour, from crash data + your groups' reports")}
     ${TOG("cams", "📷", "rgba(251,191,36,.18)", "Speed & red light cameras", `${S.cams.length.toLocaleString()} loaded · some states (like Indiana) barely allow them`)}
@@ -3650,9 +3734,18 @@ async function restoreAccount(tok) {
   for (const c of codes) await call("join_group", { p_code: c });
   if (codes.length) { try { await loadGroups(); loadBoard(); renderFriends(); } catch {} toast("info", "Signed back in", `Rejoined ${codes.length} group${codes.length > 1 ? "s" : ""} automatically`, 3500); }
 }
+/* weak signal: every request gives up after a few seconds instead of hanging for a minute and piling up behind the others */
+const NET = { fail: 0, ok: Date.now() };
+function netMark(ok) { if (ok) { if (NET.fail >= 3) toast("info", "Back online", "", 1800); NET.fail = 0; NET.ok = Date.now(); } else NET.fail++;
+  document.body.classList.toggle("nosignal", NET.fail >= 3 || navigator.onLine === false); }
+addEventListener("online", () => { NET.fail = 0; document.body.classList.remove("nosignal"); try { frTick(); } catch {} });
+addEventListener("offline", () => document.body.classList.add("nosignal"));
 async function rpc(fn, args = {}, retry = true) {
   const tok = await sbAuth();
-  const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(args) });
+  let r;
+  try { r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(args),
+    signal: AbortSignal.timeout(fn === "push_presence" ? 6000 : 9000) }); netMark(true); }
+  catch (e) { netMark(false); throw new Error(e?.name === "TimeoutError" ? "No signal (timed out)" : "No signal"); }
   if (r.status === 401 && retry) { await sbAuth(true); return rpc(fn, args, false); }
   const t = await r.text(), j = t ? JSON.parse(t) : null;
   if (!r.ok) throw new Error(j?.message || "Server error " + r.status);
@@ -3732,7 +3825,14 @@ function myNav() {
   const g = N.nav.r.geom, i0 = N.nav.r.idx?.near(S.me)?.i || 0, rest = g.slice(i0), step = Math.max(1, Math.ceil(rest.length / 80));
   return { demo: !!S.sim, since: S.driveT0 || Date.now(), ...tr, dest: N.dest.name, eta: Math.round(N.info?.left || 0), route: rest.filter((_, i) => i % step === 0 || i === rest.length - 1).map(p => [r5(p[0]), r5(p[1])]) };
 }
+let frBusy2 = 0;
 async function frTick() {
+  if (frBusy2 && Date.now() - frBusy2 < 20000) return;                 // last round still going (weak signal): don't stack another on top
+  if (NET.fail >= 3 && Date.now() - (FR.lastTry || 0) < Math.min(20000, 3000 * NET.fail)) return;     // no signal: try less often
+  frBusy2 = Date.now(); FR.lastTry = Date.now();
+  try { await frTick2(); } finally { frBusy2 = 0; }
+}
+async function frTick2() {
   document.body.classList.toggle("canreport", !!(frOn() && FR.groups.length && S.drive && !S.sim));
   if (FOL.id && !FOL.polling) followPoll();
   if (!frOn() || ((!FR.me || !FR.groups.length) && !FR.shareOn)) { document.body.classList.remove("sharing"); return; }
@@ -3979,7 +4079,7 @@ const pushOK = () => "serviceWorker" in navigator && "PushManager" in window && 
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
 let swReg = null;
 navigator.serviceWorker?.addEventListener?.("message", e => { if (e.data?.type === "cop") { FR.lastRep = 0; loadFriendReports(); } });
-if (pushOK() && location.protocol === "https:") navigator.serviceWorker.register("sw.js").then(r => swReg = r).catch(() => {});
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").then(r => swReg = r).catch(() => {});
 const b64u = s => { const p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, c => c.charCodeAt(0)); };
 async function pushSave(sub) {
   const j = sub.toJSON(), at = S.me || ref(); store.set("push.at", { lat: at[0], lon: at[1], t: Date.now() });
