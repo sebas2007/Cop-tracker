@@ -1,0 +1,52 @@
+name: Update data
+
+# Runs on GitHub's servers (free), so no computer has to stay on.
+# Every 6 hours: rebuild crash hotspots (Indianapolis + NYC open data).
+# Once a day:    rebuild the Long Island + NYC camera list.
+# Publishes to the `data` branch, which the app reads.
+on:
+  schedule:
+    - cron: "17 */6 * * *"        # every 6 hours, at :17 (quieter than :00)
+  workflow_dispatch:               # "Run workflow" button for a manual update
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Get the currently published data
+        run: |
+          mkdir -p pub logger/data
+          if git fetch -q --depth 1 origin data; then
+            git archive origin/data | tar -x -C pub || true
+          fi
+          ls -la pub
+
+      - name: Build hotspots and cameras
+        env:
+          PUB: pub
+          FORCE_CAMS: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+        run: python logger/actions_job.py
+
+      - name: Publish to the data branch
+        run: |
+          cd pub
+          git init -q -b data
+          git config user.name "li-heat-data"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "data $(date -u +'%Y-%m-%d %H:%M')"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data
