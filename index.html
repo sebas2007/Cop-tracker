@@ -808,7 +808,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v47";
+const APP_VERSION = "v48";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -819,7 +819,7 @@ const CARTO_KEY = "cb1_5mu5_1_ac224bca8f30ed6ccdca75e3";
 
 /* ---------- settings (saved on this device) ---------- */
 const DEF = { theme: "dark", cops: true, traffic: true, cams: true, alpr: true, alertAlpr: false, share: true, heatLive: false, maxAge: 120,
-  alertCops: true, radius: 2, alertCams: true, camDist: .3, sound: true, voice: false, follow: true, wake: true, b3d: true, terrain: false,
+  alertCops: true, copPush: true, radius: 2, alertCams: true, camDist: .3, sound: true, voice: false, follow: true, wake: true, b3d: true, terrain: false,
   routePref: "bal", mpg: 30, noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, pred: true, tcam: true, aiWatch: true, hotLvl: "hot", carStyle: "sedan", carColor: "#3f74ff", carGlow: "", carRims: "silver", ttKey: "", ttCap: 200 };
 const store = { get(k, d) { try { const v = localStorage.getItem("liheat." + k); return v ? JSON.parse(v) : d; } catch { return d; } },
                 set(k, v) { try { localStorage.setItem("liheat." + k, JSON.stringify(v)); } catch {} } };
@@ -1385,30 +1385,40 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && CV.
    cameras: the next ones on your route when navigating, otherwise mostly the ones in front of you go to the Supabase "camscan" function, which asks Gemini
    whether police are visible. Any "possible police" shows as a police marker for 20 minutes, for everyone nearby.
    It never feeds the hotspots. */
-const AIW = { t: 0, busy: false, last: new Map() };
+const AIW = { t: 0, busy: false, last: new Map(), seen: new Map(), pause: 0, back: 0 };
+// saves Gemini's free quota: stopped in traffic = slower checks, never re-check a camera within 8 min, and back off when Gemini is busy
 async function aiWatch(force) {
   if (!C.aiWatch || !C.tcam || !frOn() || !S.me || document.hidden || AIW.busy || !TC.index) return;
-  const every = (S.drive ? 2 : 15) * 6e4; if (!force && Date.now() - AIW.t < every) return;
-  const all = Object.values(TC.tiles).filter(Array.isArray).flat().filter(c => c[3]);
+  if (Date.now() < AIW.pause) return;
+  const moving = S.drive && (S.speed || 0) > 3;
+  const every = (moving ? 2 : S.drive ? 6 : 15) * 6e4; if (!force && Date.now() - AIW.t < every) return;
+  for (const [u, t] of AIW.seen) if (Date.now() - t > 8 * 6e4) AIW.seen.delete(u);
+  const all = Object.values(TC.tiles).filter(Array.isArray).flat().filter(c => c[3] && !AIW.seen.has(c[3]));
+  const want = S.drive ? 4 : 2;
   let near = [];
   if (N.nav?.r?.idx) {                     // on a route: the next cameras along it (within ~250 m of the road, next 6 miles)
     near = all.map(c => { const k = N.nav.r.idx.near([c[0], c[1]]); return k && k.d < 250 && k.along > N.nav.trav - 50 && k.along - N.nav.trav < 9700 ? { c, d: (k.along - N.nav.trav) / 1609 } : null; })
-      .filter(Boolean).sort((a, b) => a.d - b.d).slice(0, 4);
+      .filter(Boolean).sort((a, b) => a.d - b.d).slice(0, want);
   }
-  if (near.length < 4) {                   // no route (or not enough on it): mostly cameras in front of you, then the closest others
-    const moving = S.drive && (S.speed || 0) > 3, have = new Set(near.map(x => x.c[3]));
+  if (near.length < want) {                // no route (or not enough on it): mostly cameras in front of you, then the closest others
+    const have = new Set(near.map(x => x.c[3]));
     const rest = all.filter(c => !have.has(c[3])).map(c => ({ c, d: miles(S.me, [c[0], c[1]]) }));
     const ahead = moving ? rest.filter(x => x.d <= 6 && isAhead([x.c[0], x.c[1]])).sort((a, b) => a.d - b.d) : [];
     const around = rest.filter(x => x.d <= (moving ? 1.5 : 3) && !ahead.includes(x)).sort((a, b) => a.d - b.d);
-    near = near.concat(ahead, around).slice(0, 4);
+    near = near.concat(ahead, around).slice(0, want);
   }
   AIW.t = Date.now(); if (!near.length) return;
+  near.forEach(({ c }) => AIW.seen.set(c[3], Date.now()));
   AIW.busy = true;
   try {
     const tok = await sbAuth();
     const r = await fetch(`${SB_URL}/functions/v1/camscan`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" },
       body: JSON.stringify({ cams: near.map(({ c }) => ({ url: c[3], lat: c[0], lon: c[1], name: c[2] })) }) });
     const j = await r.json().catch(() => ({}));
+    const busy = r.status === 429 || /busy|limit/i.test(j.error || "") || (j.results || []).some(x => /busy|limit/i.test(x.error || ""));
+    if (busy) { AIW.back = Math.min(AIW.back ? AIW.back * 2 : 5, 40); AIW.pause = Date.now() + AIW.back * 6e4;   // 5, 10, 20, 40 min
+      if (!(j.results || []).some(x => x.verdict)) near.forEach(({ c }) => AIW.seen.delete(c[3])); }
+    else AIW.back = 0;
     for (const x of j.results || []) if (x.url && x.verdict) AIW.last.set(x.url, x);
     if (j.results?.some(x => x.verdict === "police" && x.conf >= 55)) loadAiCops();
   } catch (e) { console.info("AI watch skipped", e?.message || e); }
@@ -2082,7 +2092,7 @@ async function demoPath() {
 $("#simBtn").onclick = async () => {
   if (S.sim) { closeMenu(); return stopSim(); }
   $("#simBtn").innerHTML = "<span>⏳</span>Loading…";
-  let path = await demoPath(), cum, d;
+  let path = S.preview && N.nav ? N.nav.r.geom : await demoPath(), cum, d;   // preview drive: start at once, before GPS can move you
   if (!path) { $("#simBtn").innerHTML = "<span>▶</span>Demo drive"; toast("warn", "Demo drive unavailable", "Couldn't get a route here. Check your connection.", 3500); return; }
   if (S.watch !== null) { navigator.geolocation.clearWatch(S.watch); S.watch = null; $("#locBtn").classList.remove("on"); }
   S.alerted = {}; lastFocus = null; follow3d = true; document.body.classList.remove("paused");
@@ -2156,6 +2166,7 @@ function renderSettings() {
   <div class="h3"><span>Alerts</span></div>
   <div class="group">
     ${TOG("alertCops", "🔔", "rgba(255,59,69,.18)", "Police alerts", "Pop-up when a report is near you")}
+    ${TOG("copPush", "🔒", "rgba(255,59,69,.18)", "Police ahead, screen locked", "Notification when a cop is ahead and your phone is locked. Needs OwnTracks + notifications on")}
     <div class="set col"><div class="top2"><div class="ic" style="background:rgba(255,90,54,.18)">📏</div><div class="lb"><b>Police alert distance</b><span>How close before you're warned</span></div><div class="val num" id="radV">${C.radius} mi</div></div>
       <input type="range" id="rad" min="0.5" max="5" step="0.5" value="${C.radius}" style="--p:${pct(C.radius, .5, 5)}"></div>
     ${TOG("alertCams", "📸", "rgba(251,191,36,.18)", "Camera warnings", `Warns about ${Math.round(C.camDist * 5280 / 100) * 100} ft before a camera`)}
@@ -2213,6 +2224,7 @@ $("#settingsBody").addEventListener("click", async e => {
     if (k === "tcam") { syncLayers(); tcInView(); }
     if (k === "aiWatch") { drawMap(); if (C.aiWatch) { loadAiCops(); aiWatch(true); } }
     if (k === "speedLimit") renderHud();
+    if (k === "copPush") rpc("set_cop_push", { p_on: C.copPush }).catch(() => toast("warn", "Couldn't save that", "Run setup9.sql in Supabase first.", 3500));
     if (k === "follow") { follow3d = C.follow; document.body.classList.toggle("paused", S.drive && !C.follow); }
     syncLayers(); render(); return; }
   const sw = e.target.closest("[data-col]");
@@ -2647,11 +2659,14 @@ function parseVal(trip) {
 async function valhalla(from, pts, hd, o = {}) {
   const auto = { ...(C.noHwy ? { use_highways: 0 } : {}), ...(C.noToll ? { use_tolls: 0 } : {}), ...(o.shortest ? { shortest: true } : {}) };
   const locs = [from, ...pts].map((p, i) => ({ lat: +p[0].toFixed(6), lon: +p[1].toFixed(6), ...(i === 0 && hd != null ? { heading: Math.round((hd + 360) % 360), heading_tolerance: 60 } : {}) }));
-  const body = { locations: locs, costing: "auto", costing_options: { auto }, directions_options: { units: "miles" }, ...(pts.length === 1 && !o.shortest ? { alternates: 2 } : {}) };
+  const body = { locations: locs, costing: "auto", costing_options: { auto }, directions_options: { units: "miles" }, format: "osrm", ...(pts.length === 1 && !o.shortest ? { alternates: 2 } : {}) };
   const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
   try {
     const r = await fetch(VAL + encodeURIComponent(JSON.stringify(body)), { signal: ctl.signal }), j = await r.json();
-    if (!j.trip) throw new Error(j.error || "No route");
+    if (j.routes?.length) return j.routes.map(rt => {               // OSRM-style answer: same parser as OSRM, includes lane arrows
+      if (typeof rt.geometry === "string") rt.geometry = { coordinates: dec6(rt.geometry).map(([la, lo]) => [lo, la]) };
+      const x = parseOSRM(rt); x.src = "val"; x.short = !!o.shortest; return x; });
+    if (!j.trip) throw new Error(j.error || j.message || "No route");
     return [j.trip, ...(j.alternates || []).map(a => a.trip)].map(t => { const x = parseVal(t); x.short = !!o.shortest; return x; });
   } finally { clearTimeout(tm); }
 }
