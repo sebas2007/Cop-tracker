@@ -7,7 +7,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 // how often the phone reports, set remotely: streets ≈ every minute / 200 m, highway ≈ every 3 minutes
 const STREET = { _type: "configuration", monitoring: 2, locatorDisplacement: 200, locatorInterval: 60 };
-const HWY = { _type: "configuration", monitoring: 2, locatorDisplacement: 4500, locatorInterval: 180 };
+// highway: an update every ~1 km / 60 s (was 4.5 km / 3 min: friends saw jumps of almost 3 miles)
+const HWY = { _type: "configuration", monitoring: 2, locatorDisplacement: 1000, locatorInterval: 60 };
 // not driving: OwnTracks "significant changes" mode (very little battery; wakes up when the phone moves ~500 m)
 const IDLE = { _type: "configuration", monitoring: 1 };
 const ok = (body: unknown = []) => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
