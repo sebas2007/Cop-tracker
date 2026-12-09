@@ -30,6 +30,7 @@ supabase/setup2.sql      part 2: friend cop reports, alerts, ETA links, meetups,
 supabase/functions/notify/index.ts   sends phone notifications (Supabase Edge Function)
 sw.js                    lets the phone show notifications with the app closed
 supabase/setup3.sql      part 3: auto-share drives through OwnTracks
+supabase/setup4.sql      part 4: "finished a drive" alerts (miles, time, top speed)
 supabase/functions/owntracks/index.ts   receives OwnTracks locations (Supabase Edge Function)
 logger/run.py            the loop: fetch, publish, retry, self-update
 logger/termux-autostart.sh    starts the logger automatically when the phone boots
@@ -138,3 +139,22 @@ How it behaves: shares only while moving 7+ mph; about every minute (or 200 m) o
 - This uses the unofficial endpoint behind the Waze Live Map. Waze can change or block it at any time, and scraping it is against their terms.
 - Reports come from Waze users and can be wrong or out of date. Camera data is community-mapped and can be incomplete.
 - Free services used: Photon (search), OSRM (routing), Overpass/OpenStreetMap (cameras, places, speed limits), OpenFreeMap (3D buildings), AWS elevation tiles (terrain), CARTO (map, free key), Esri (satellite).
+
+## 8. "Finished a drive" alerts (v29)
+When a friend's drive ends (LI Heat or OwnTracks), the group gets: 🏁 Sebas finished a drive · 12.4 mi · 23 min · top 61 mph.
+1. Supabase → SQL Editor → paste `supabase/setup4.sql` → Run.
+2. Edge Functions → `notify` → replace the code with `supabase/functions/notify/index.ts` → Deploy.
+3. Edge Functions → `owntracks` → replace the code with `supabase/functions/owntracks/index.ts` → Deploy.
+Drives under 0.3 mi don't send anything. Friends who turned off drive alerts don't get these either.
+
+## 9. v48–v50 setup (lock-screen cop alerts, drive history, helicopters, more camera states, police detector)
+Do these once, in order. Each one is optional; skipping one only turns that feature off.
+
+1. **Supabase → SQL Editor:** run `supabase/setup9.sql`, then `supabase/setup10.sql`.
+   - setup9: "Police ahead" notifications with the screen locked (uses OwnTracks).
+   - setup10: drive history saved to your account (app drives + OwnTracks drives), and friends stay on the map ("2 min ago") while the app hands over to OwnTracks.
+2. **Supabase → Edge Functions:** redeploy `owntracks` and `camscan` with the new files, and deploy two new functions: `aircraft` (`supabase/functions/aircraft/index.ts`, no secrets) and `ny511` (`supabase/functions/ny511/index.ts`, live 511NY crashes/closures + the hub's Waze CIFS feed). For `ny511`, add the Supabase secrets `NY511_USER` and `NY511_PASS` (the same NYSDOT data-hub login as in GitHub). `NY511_KEY` (511ny.org developer key) is optional.
+3. **GitHub → Settings → Secrets and variables → Actions:** add any state camera keys you have (`GA511_KEY`, `WI511_KEY`, `UT511_KEY`, `LA511_KEY`, `ID511_KEY`, `AK511_KEY`, `NY511_KEY`, `OHGO_KEY`, `WSDOT_KEY`), then Actions → **Update data** → Run workflow.
+4. **Police detector (YOLO):** make a free account at roboflow.com → Settings → API Keys → copy the *Private API Key* → add it as the GitHub secret `ROBOFLOW_KEY` → Actions → **Train police detector** → Run workflow. It trains on GitHub's servers (up to ~5 hours) and publishes `police.onnx` + `report.json` to the `model` branch.
+
+New in the app: **Drives** (menu → 🕓 Drives, or Friends → All drives) with replay and achievements · faster-route **Switch / Keep** popup (Settings → Navigation → Faster route found) · white turn arrows on the route · **Helicopters & planes**, **Weather radar**, **Weather warnings** layers (Settings → Map).
