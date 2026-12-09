@@ -523,6 +523,10 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 .car{width:40px;height:76px;pointer-events:none;perspective:1250px;filter:none}
 .car::before{display:none}
 .c3{position:absolute;left:3px;top:0;width:34px;height:76px;transform-style:preserve-3d;transform:scale(var(--sc,.7)) rotateX(var(--rx,0deg)) rotateZ(var(--rz,0deg))}
+.c3 .vly{position:absolute;left:-1px;top:3px;width:36px;height:70px;transform-style:preserve-3d}.c3 .vly svg{width:100%;height:100%;display:block;overflow:visible}
+.c3 .v0{transform:translateZ(1px)}.c3 .v1{transform:translateZ(3.5px)}.c3 .v2{transform:translateZ(6px)}.c3 .v3{transform:translateZ(8.5px);filter:drop-shadow(0 0 .6px rgba(0,0,0,.6))}
+.c3 .beam{position:absolute;left:-16px;top:-64px;width:68px;height:70px;background:linear-gradient(to top,rgba(255,246,214,.34),rgba(255,246,214,.1) 55%,transparent);clip-path:polygon(36% 100%,64% 100%,100% 0,0 0);filter:blur(2px);transform:translateZ(.6px);pointer-events:none;opacity:0;transition:opacity .6s}
+.drive .c3 .beam{opacity:1}
 .c3 .shd{position:absolute;left:-8px;top:-6px;width:50px;height:88px;border-radius:40%;background:radial-gradient(closest-side,rgba(0,0,0,.55),rgba(0,0,0,0));transform:translateZ(0)}
 .c3 .bx{position:absolute;transform-style:preserve-3d}
 .c3 .bx i{position:absolute;display:block;left:0;top:0;backface-visibility:visible}
@@ -613,11 +617,18 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 .predm b{position:absolute;top:-17px;left:50%;transform:translateX(-50%);font-size:10px;font-weight:800;letter-spacing:.04em;color:#ddd6fe;background:rgba(30,20,60,.85);padding:1px 5px;border-radius:5px;white-space:nowrap}
 @keyframes predp{50%{box-shadow:0 0 0 7px rgba(139,92,246,.15)}}
 .zf .predm{width:14px;height:14px;font-size:0;border-width:1.5px} .zf .predm b{display:none}
-.copm{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #111;position:relative;box-shadow:0 2px 8px rgba(0,0,0,.6)}
-.copm::before{content:"";position:absolute;inset:-9px;border-radius:50%;animation:siren 1.2s infinite}
-.copm.old{opacity:.55}.copm.old::before{animation:none}
-.copm.friend{border-color:#a855f7;background:#f5edff}
-.copm.friend::after{content:"👥";position:absolute;right:-9px;top:-10px;font-size:11px}
+/* police: a little light bar that flashes red/blue like a real one; always drawn above everything else on the map */
+.copm{width:28px;height:28px;border-radius:50%;background:#0b1020;border:2.5px solid #fff;position:relative;display:grid;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.7);z-index:6}
+.copm::after{content:"";width:16px;height:7px;border-radius:3.5px;background:linear-gradient(90deg,#ff3b45 50%,#3d7bff 50%);animation:lbar .8s steps(1) infinite}
+.copm::before{content:"";position:absolute;inset:-4px;border-radius:50%;pointer-events:none;animation:lglow .8s steps(1) infinite}
+@keyframes lbar{50%{background:linear-gradient(90deg,#3d7bff 50%,#ff3b45 50%)}}
+@keyframes lglow{0%{box-shadow:-7px 0 16px 4px rgba(255,59,69,.85)}50%{box-shadow:7px 0 16px 4px rgba(61,123,255,.85)}}
+.copm.standing::after,.copm.standing::before,.copm.old::after,.copm.old::before{animation:none}       /* standing 511 notice / old report: steady, not flashing */
+.copm.standing::before{box-shadow:-6px 0 12px 2px rgba(255,59,69,.45),6px 0 12px 2px rgba(61,123,255,.45)}
+.copm.old{opacity:.6}.copm.old::before{box-shadow:none}
+.copm.friend{border-color:#c084fc}
+@media (prefers-reduced-motion:reduce){.copm::after,.copm::before{animation:none}}
+.maplibregl-popup{z-index:9}
 .votes{display:flex;gap:6px;margin-top:8px}.votes button{flex:1;height:32px;border-radius:9px;background:var(--card3);font-weight:700;font-size:13px}
 .votes button.on{background:var(--accent);color:#fff}
 .repfab{position:fixed;z-index:830;right:14px;bottom:calc(var(--hudh,130px) + 78px);width:70px;height:70px;border-radius:50%;display:none;flex-direction:column;align-items:center;justify-content:center;gap:1px;
@@ -681,7 +692,13 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
 @keyframes siren{0%,100%{box-shadow:0 0 0 3px rgba(255,59,69,.7),0 0 18px 4px rgba(255,59,69,.35)}50%{box-shadow:0 0 0 3px rgba(61,123,255,.7),0 0 18px 4px rgba(61,123,255,.35)}}
 .hzm{width:26px;height:26px;border-radius:9px;background:#15171e;border:2px solid #fbbf24;display:grid;place-items:center;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.6)}
 .zf .hzm{width:13px;height:13px;font-size:8px;border-radius:4px} .zm .hzm{width:22px;height:22px;font-size:12px}
-.zf .copm{width:9px;height:9px;border-width:2px} .zf .copm::before{display:none} .zf .copm.friend::after{display:none} .zm .copm{width:17px;height:17px}
+.hzm{z-index:1}
+.hzc{min-width:26px;height:26px;padding:0 7px;border-radius:13px;background:rgba(21,23,30,.92);border:2px solid #fbbf24;color:#fff;font:800 12px system-ui;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.6);z-index:2;cursor:pointer}
+.hzc.big{height:32px;border-radius:16px;font-size:13px}
+/* tapping the cop pill: only police stay bright for 10 s */
+.copfocus .hzm,.copfocus .hzc,.copfocus .hlab,.copfocus .camm,.copfocus .predm,.copfocus .frm{opacity:.12!important;pointer-events:none}
+.copfocus .copm{width:34px;height:34px}.copfocus .copm::after{width:19px;height:8px}
+.zf .copm{width:22px;height:22px;border-width:2px} .zf .copm::after{width:12px;height:5px} .zm .copm{width:25px;height:25px}
 .camm{width:24px;height:24px;border-radius:8px;background:#16181e;border:2px solid var(--cam);display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.6)}
 .camm svg{width:13px;height:13px;fill:var(--cam)}
 .camm.rl{border-color:var(--rl)} .camm.rl svg{fill:var(--rl)}
@@ -863,7 +880,7 @@ body.etaview #etaCard{display:block;position:fixed;left:12px;right:12px;bottom:c
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v57";
+const APP_VERSION = "v58";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -936,7 +953,7 @@ function ttLayer(before) {
 function addData() {
   try {
     const before = map.getStyle().layers.find(l => l.type === "symbol")?.id;
-    const src = id => { if (!map.getSource(id)) map.addSource(id, { type: "geojson", data: D[id] || FC() }); };
+    const src = id => { if (!map.getSource(id)) map.addSource(id, id === "tcams" ? { type: "geojson", data: D[id] || FC(), cluster: true, clusterMaxZoom: 12, clusterRadius: 38 } : { type: "geojson", data: D[id] || FC() }); };
     const lay = (def, top) => { if (!map.getLayer(def.id)) map.addLayer(def, top ? undefined : before); };
     ["heat", "jams", "plan", "planpts", "cams", "tcams", "alpr", "alprcone", "frroutes", "drivepath", "folroute", "foltrail"].forEach(src);
     lay({ id: "heat", type: "heatmap", source: "heat", maxzoom: 17, paint: { "heatmap-weight": ["get", "w"],
@@ -969,7 +986,10 @@ function addData() {
     lay({ id: "alprcone", type: "fill", source: "alprcone", minzoom: 13.5, paint: { "fill-color": "#a78bfa", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13.5, 0, 14.5, .28], "fill-outline-color": "rgba(167,139,250,.9)" } });
     lay({ id: "alpr", type: "circle", source: "alpr", minzoom: 10, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 2, 13, 4, 17, 7.5],
       "circle-color": "#a78bfa", "circle-stroke-color": "#0d0e12", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 10, .8, 15, 2] } }, true);
-    lay({ id: "tcams", type: "circle", source: "tcams", minzoom: 8, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 2.5, 12, 5, 16, 9],
+    // close-together cameras = one soft blue bubble (bigger = more cameras) until zoom 13
+    lay({ id: "tcams-cl", type: "circle", source: "tcams", minzoom: 8, filter: ["has", "point_count"], paint: { "circle-color": "#3b82f6", "circle-opacity": .28,
+      "circle-radius": ["step", ["get", "point_count"], 7, 5, 10, 20, 13, 60, 17], "circle-stroke-color": "#3b82f6", "circle-stroke-width": 1.5, "circle-stroke-opacity": .8 } }, true);
+    lay({ id: "tcams", type: "circle", source: "tcams", minzoom: 8, filter: ["!", ["has", "point_count"]], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 2.5, 12, 5, 16, 9],
       "circle-color": "#3b82f6", "circle-stroke-color": "#0b1220", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 8, .8, 14, 2],
       "circle-opacity": ["interpolate", ["linear"], ["zoom"], 8, .7, 11, 1] } }, true);
     lay({ id: "cams", type: "circle", source: "cams", minzoom: 9, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 2.5, 13, 5, 17, 9],
@@ -982,8 +1002,9 @@ map.on("click", "jams", e => { const f = e.features[0].properties; popup.setLngL
 map.on("click", "alpr", e => { const f = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>License plate reader</b>${f.who ? "<br>" + esc(f.who) : ""}${f.by ? " · run by " + esc(f.by) : ""}<br>${f.dir ? "Faces " + esc(f.dir) : "<span style='color:var(--dim)'>Facing direction not mapped yet</span>"}<br><span style="color:var(--dim)">Logs plates, doesn't ticket · data © OpenStreetMap</span>`).addTo(map); });
 map.on("click", "cams", e => { const f = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>${f.red ? "Red light camera" : "Speed camera"}</b>${f.max ? "<br>Limit " + esc(f.max) : ""}`).addTo(map); });
 map.on("click", "plan-hit", e => { const i = +e.features[0].properties.i; if (i !== N.sel) selRoute(i, true); });
+map.on("click", "tcams-cl", e => { const f = e.features[0]; map.getSource("tcams").getClusterExpansionZoom(f.properties.cluster_id).then(zz => map.easeTo({ center: f.geometry.coordinates, zoom: Math.min(zz + .3, 16), duration: 600 })).catch(() => map.easeTo({ center: f.geometry.coordinates, zoom: map.getZoom() + 2 })); });
 map.on("click", "tcams", e => { e.preventDefault?.(); const f = e.features[0]; openCam({ ...f.properties, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] }); });
-["jams", "cams", "tcams", "alpr", "plan-hit"].forEach(l => { map.on("mouseenter", l, () => map.getCanvas().style.cursor = "pointer"); map.on("mouseleave", l, () => map.getCanvas().style.cursor = ""); });
+["jams", "cams", "tcams", "tcams-cl", "alpr", "plan-hit"].forEach(l => { map.on("mouseenter", l, () => map.getCanvas().style.cursor = "pointer"); map.on("mouseleave", l, () => map.getCanvas().style.cursor = ""); });
 map.on("click", e => { if (!S.drive && innerWidth < 860 && open && !document.body.classList.contains("planning")) setOpen(false); });
 /* long-press (or right-click) the map to drop a pin and get directions there */
 let lpT = null, lpPos = null;
@@ -1265,7 +1286,7 @@ function drawMap() {
       if (p.friend) e.classList.add("friend");
       markers[p.id] = new maplibregl.Marker({ element: e, subpixelPositioning: true }).setLngLat([p.lon, p.lat]).setPopup(new maplibregl.Popup({ closeButton: false, offset: 16 })).addTo(map); }
     else markers[p.id].setLngLat([p.lon, p.lat]);
-    markers[p.id].getElement().classList.toggle("old", old); markers[p.id].getElement().style.opacity = (.35 + conf(p) * .65).toFixed(2);
+    markers[p.id].getElement().classList.toggle("old", old && !p.ny); markers[p.id].getElement().classList.toggle("standing", !!p.ny); markers[p.id].getElement().style.opacity = (.35 + conf(p) * .65).toFixed(2);
     if (p.ai) { markers[p.id].getPopup().setHTML(`<b>🤖 Possible police</b><br>Spotted by AI on a traffic camera · ${ago(p.pub) === "now" ? "just now" : ago(p.pub) + " ago"} · ${p.aiConf}% sure<br>
       <span style="color:var(--dim)">${esc(p.street || "")}${p.note ? " · " + esc(p.note) : ""}</span><br><button class="btn" style="margin-top:6px;padding:6px 10px" data-aicam="${esc(p.url)}" data-n="${esc(p.street || "")}" data-ll="${p.lat},${p.lon}">🎥 View camera</button>`); continue; }
     if (p.ny) { markers[p.id].getPopup().setHTML(`<b>🚓 Police activity</b><br>${where(p)}${p.city && !/^police activity$/i.test(p.city) ? " · " + town(p) : ""}<br>
@@ -1354,15 +1375,40 @@ async function loadNy511(force) {
 setInterval(loadNy511, 30000); setTimeout(loadNy511, 4000);
 map.on("moveend", () => { if (!S.drive) loadNy511(); });
 const hzMarkers = {};
+/* hazards: close ones merge into a count bubble until you zoom in; roadwork only on your route (or zoomed right in) */
+const ROADWORK = h => /CONSTRUCTION|LANE_CLOSED/.test(h.sub || "") || (h.type === "ROAD_CLOSED" && /construct|work/i.test(h.sub + " " + (h.city || "")));
+const HZRANK = { ACCIDENT: 3, ROAD_CLOSED: 2, HAZARD: 1 };
+function onRoute(h, m = 70) { const k = N.nav?.r?.idx?.near([h.lat, h.lon]); return !!(k && k.d < m && k.along > (N.nav.trav || 0) - 50); }
 function drawHaz() {
-  const keep = new Set();
-  for (const h of liveHaz()) { keep.add(h.id);
-    const t = HZ[h.type] || HZ.HAZARD, html = `<b>${t.ico} ${esc(hzName(h))}</b><br>${where(h)}${town(h) ? " · " + town(h) : ""} · ${ago(h.pub)} ago${h.thumbs ? " · 👍 " + h.thumbs : ""}`;
-    if (!hzMarkers[h.id]) { const e = document.createElement("div"); e.className = "hzm"; e.style.borderColor = t.c; e.textContent = t.ico;
-      hzMarkers[h.id] = new maplibregl.Marker({ element: e, subpixelPositioning: true }).setLngLat([h.lon, h.lat]).setPopup(new maplibregl.Popup({ closeButton: false, offset: 16 })).addTo(map); }
-    hzMarkers[h.id].getPopup().setHTML(html); }
+  const z = map.getZoom(), keep = new Set(), zi = Math.floor(z), W = 256 * 2 ** zi, cell = 58;
+  const list = liveHaz().filter(h => !ROADWORK(h) || z >= 15 || onRoute(h));
+  const groups = new Map();
+  for (const h of list) {
+    if (z >= 14 || onRoute(h, 40)) { groups.set("h:" + h.id, [h]); continue; }       // zoomed in, or on your route: always on its own
+    const x = (h.lon + 180) / 360 * W, sy = Math.sin(h.lat * Math.PI / 180), y = (.5 - Math.log((1 + sy) / (1 - sy)) / (4 * Math.PI)) * W;
+    const k = "c:" + zi + ":" + Math.floor(x / cell) + ":" + Math.floor(y / cell);   // grid fixed to the world, so bubbles don't jump while you pan
+    (groups.get(k) || groups.set(k, []).get(k)).push(h);
+  }
+  for (const [k, g] of groups) {
+    if (g.length === 1) { const h = g[0]; keep.add(h.id);
+      const t = HZ[h.type] || HZ.HAZARD, html = `<b>${t.ico} ${esc(hzName(h))}</b><br>${where(h)}${town(h) ? " · " + town(h) : ""} · ${ago(h.pub)} ago${h.thumbs ? " · 👍 " + h.thumbs : ""}${h.src ? `<br><span style="color:var(--dim)">from ${esc(h.src)}</span>` : ""}`;
+      if (!hzMarkers[h.id] || hzMarkers[h.id]._cl) { hzMarkers[h.id]?.remove(); const e = document.createElement("div"); e.className = "hzm"; e.style.borderColor = t.c; e.textContent = t.ico;
+        hzMarkers[h.id] = new maplibregl.Marker({ element: e, subpixelPositioning: true }).setLngLat([h.lon, h.lat]).setPopup(new maplibregl.Popup({ closeButton: false, offset: 16 })).addTo(map); }
+      hzMarkers[h.id].getPopup().setHTML(html); continue; }
+    keep.add(k);
+    const lat = g.reduce((a, h) => a + h.lat, 0) / g.length, lon = g.reduce((a, h) => a + h.lon, 0) / g.length;
+    const top = g.reduce((a, h) => (HZRANK[h.type] || 0) > (HZRANK[a.type] || 0) ? h : a, g[0]), col = (HZ[top.type] || HZ.HAZARD).c;
+    let m = hzMarkers[k];
+    if (!m) { const e = document.createElement("div"); e.className = "hzc"; e.onclick = ev => { ev.stopPropagation(); const c = m._ll; map.easeTo({ center: c, zoom: Math.min(16, map.getZoom() + 2.2), duration: 600 }); };
+      m = hzMarkers[k] = new maplibregl.Marker({ element: e }).setLngLat([lon, lat]).addTo(map); m._cl = true; }
+    m._ll = [lon, lat]; m.setLngLat([lon, lat]); const e = m.getElement(); e.textContent = g.length; e.style.borderColor = col; e.classList.toggle("big", g.length >= 10);
+    e.title = `${g.length} hazards · tap to zoom in`;
+  }
   for (const id in hzMarkers) if (!keep.has(id)) { hzMarkers[id].remove(); delete hzMarkers[id]; }
+  const show = C.hazards && !(S.pane === "predict" && !S.drive);
+  for (const id in hzMarkers) hzMarkers[id].getElement().style.display = show ? "" : "none";
 }
+map.on("zoomend", () => { try { drawHaz(); } catch {} });
 /* is a point ahead of you? (when we know which way you're going) */
 function isAhead(pt) {
   if (N.nav && S.me) { const k = N.nav.r.idx.near(pt); if (k && k.d < 80) return k.along > N.nav.trav - 30; }
@@ -1371,9 +1417,10 @@ function isAhead(pt) {
 }
 function syncLayers() {
   const planning = document.body.classList.contains("planning"), pred = S.pane === "predict" && !S.drive && !planning, vis = (id, on) => { try { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none"); } catch {} };
-  vis("heat", pred || (C.heatLive && !S.drive && !planning)); vis("jams", C.traffic && !pred); vis("ttflow", C.traffic && !pred); vis("tcams", C.tcam && !pred && !planning); vis("cams", C.cams && !pred); vis("alpr", C.alpr && !pred); vis("alprcone", C.alpr && !pred);
+  vis("heat", pred || (C.heatLive && !S.drive && !planning)); vis("jams", C.traffic && !pred); vis("ttflow", C.traffic && !pred); vis("tcams", C.tcam && !pred && !planning); vis("tcams-cl", C.tcam && !pred && !planning); vis("cams", C.cams && !pred); vis("alpr", C.alpr && !pred); vis("alprcone", C.alpr && !pred);
   for (const id in markers) markers[id].getElement().style.display = C.cops && !pred ? "" : "none";
   for (const id in hzMarkers) hzMarkers[id].getElement().style.display = C.hazards && !pred ? "" : "none";
+  if (S.copFocus) copFocus(true, true);
 }
 
 /* ---------- prediction ---------- */
@@ -1843,14 +1890,43 @@ const CAR3D = `<div class="c3"><div class="shd"></div>
   ${cbox("body", 0, 0, 3, 34, 76, 7)}${cbox("cab", 4, 24, 11, 26, 30, 8)}${cbox("roof", 6, 30, 19.2, 22, 18, 0.6)}</div>`;
 /* ---------- your car (Settings → Your car): style + color ---------- */
 const WH = (y1, y2, d = 9, w = 5, l = 13) => cbox("whl", -2, y1, 0, w, l, d) + cbox("whl", 31, y1, 0, w, l, d) + cbox("whl", -2, y2, 0, w, l, d) + cbox("whl", 31, y2, 0, w, l, d);
-const SHAPES = {
-  sedan: () => WH(10, 52) + cbox("body", 0, 0, 3, 34, 76, 7) + cbox("cab", 4, 24, 11, 26, 30, 8) + cbox("roof", 6, 30, 19.2, 22, 18, .6),
-  suv: () => WH(9, 53, 11, 5, 14) + cbox("body", 0, 0, 4, 34, 76, 9) + cbox("cab", 3, 17, 13, 28, 49, 10) + cbox("roof", 5, 21, 23.2, 24, 41, .6),
-  sports: () => WH(11, 54, 8, 5, 12) + cbox("body", 0, 2, 2.5, 34, 72, 5.5) + cbox("stripe", 0, 2, 8.05, 34, 72, .1) + cbox("cab", 5, 30, 8, 24, 21, 5.5)
-    + cbox("roof", 7, 33, 13.6, 20, 13, .5) + cbox("spp", 8, 68, 8, 2, 2, 4) + cbox("spp", 24, 68, 8, 2, 2, 4) + cbox("spl", 0, 66, 12, 34, 6, 1.4),
-  pickup: () => WH(10, 56, 10) + cbox("body", 0, 0, 3, 34, 78, 8) + cbox("cab", 3, 15, 11, 28, 24, 10) + cbox("roof", 5, 18, 21.2, 24, 18, .6)
-    + cbox("bed", 2, 42, 11.05, 30, 33, .1) + cbox("bedw", 0, 42, 11, 2, 35, 4) + cbox("bedw", 32, 42, 11, 2, 35, 4) + cbox("bedw", 0, 75, 11, 34, 3, 4),
+/* the car: a real top-down drawing (body, glass, roof, mirrors, lights), stacked in a few thin layers so it has rounded 3D depth when the map tilts */
+const VEH = {      // [body outline, details drawn on top]; front at the top, 48 x 88
+  sedan: ["M13 9C13 4 18 2 24 2S35 4 35 9L37.5 24C39 30 39 36 38.5 42L38 74C38 82.5 32 86 24 86S10 82.5 10 74L9.5 42C9 36 9 30 10.5 24Z",
+    `<path d="M14.5 27Q24 21.5 33.5 27L31.8 37.5Q24 35 16.2 37.5Z" fill="url(#vg)"/><path d="M16.2 39.5Q24 37.5 31.8 39.5L31.5 58Q24 60 16.5 58Z" fill="url(#vr)"/>
+     <path d="M16.5 60.5Q24 62.5 31.5 60.5L32.8 69Q24 72.5 15.2 69Z" fill="url(#vg)"/><path d="M18 8Q24 6 30 8" stroke="#fff" stroke-opacity=".35" stroke-width="1" fill="none"/>`],
+  suv: ["M11 8Q11 3 17 3H31Q37 3 37 8L38.5 22Q39.5 30 39 40V80Q39 86 33 86H15Q9 86 9 80V40Q8.5 30 9.5 22Z",
+    `<path d="M13.5 21Q24 16.5 34.5 21L33 30Q24 28 15 30Z" fill="url(#vg)"/><path d="M15 32H33V68H15Z" rx="2" fill="url(#vr)"/>
+     <path d="M17 36H31M17 44H31M17 52H31M17 60H31" stroke="#000" stroke-opacity=".25" stroke-width="1"/><path d="M15 70H33L34 77Q24 79.5 14 77Z" fill="url(#vg)"/>`],
+  sports: ["M14 7C15 3.5 19 2 24 2S33 3.5 34 7L39 28C40.5 35 40.5 47 40 56L39 76C38.5 83 32 86 24 86S9.5 83 9 76L8 56C7.5 47 7.5 35 9 28Z",
+    `<path d="M15 33Q24 27.5 33 33L31.5 42Q24 40 16.5 42Z" fill="url(#vg)"/><path d="M16.5 44Q24 42.5 31.5 44L31 56Q24 57.5 17 56Z" fill="url(#vr)"/>
+     <path d="M17 58Q24 59.5 31 58L32 65Q24 67.5 16 65Z" fill="url(#vg)"/><path d="M21 3V86M27 3V86" stroke="#fff" stroke-opacity=".75" stroke-width="2.2"/>
+     <rect x="9.5" y="77" width="29" height="4" rx="1.5" fill="url(#vd)" stroke="#000" stroke-opacity=".35" stroke-width=".6"/>`],
+  pickup: ["M11 8Q11 3 17 3H31Q37 3 37 8L38.5 21Q39.5 28 39 36V81Q39 86 34 86H14Q9 86 9 81V36Q8.5 28 9.5 21Z",
+    `<path d="M13.5 19Q24 14.5 34.5 19L33 27Q24 25 15 27Z" fill="url(#vg)"/><path d="M15 29H33V41H15Z" fill="url(#vr)"/><path d="M15.5 42.5H32.5L32 45.5H16Z" fill="url(#vg)"/>
+     <rect x="12" y="48" width="24" height="35" rx="1.5" fill="#12141a" stroke="url(#vd)" stroke-width="2.4"/><path d="M14 54H34M14 61H34M14 68H34M14 75H34" stroke="#2a2d36" stroke-width="1.2"/>`],
 };
+function vehSVG(kind, layer) {
+  const [body, det] = VEH[kind] || VEH.sedan, defs = `<defs>
+    <linearGradient id="vb" x1="0" x2="1"><stop offset="0" style="stop-color:var(--cd)"/><stop offset=".25" style="stop-color:var(--cm)"/><stop offset=".5" style="stop-color:var(--cl)"/><stop offset=".75" style="stop-color:var(--cm)"/><stop offset="1" style="stop-color:var(--cd)"/></linearGradient>
+    <linearGradient id="vr" x1="0" x2="1"><stop offset="0" style="stop-color:var(--cm)"/><stop offset=".5" style="stop-color:var(--cl)"/><stop offset="1" style="stop-color:var(--cm)"/></linearGradient>
+    <linearGradient id="vd" x1="0" x2="1"><stop offset="0" style="stop-color:var(--ck)"/><stop offset="1" style="stop-color:var(--cd)"/></linearGradient>
+    <linearGradient id="vg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fb4e0"/><stop offset=".35" stop-color="#22324f"/><stop offset="1" stop-color="#0a1020"/></linearGradient></defs>`;
+  if (layer === "under") return `<svg viewBox="0 0 48 88" class="vl">${defs}
+    <rect x="6.5" y="15" width="6" height="15" rx="2.5" fill="#0b0c10"/><rect x="35.5" y="15" width="6" height="15" rx="2.5" fill="#0b0c10"/>
+    <rect x="6.5" y="60" width="6" height="15" rx="2.5" fill="#0b0c10"/><rect x="35.5" y="60" width="6" height="15" rx="2.5" fill="#0b0c10"/>
+    <rect x="7.6" y="19" width="2.2" height="7" rx="1.1" style="fill:var(--rim)"/><rect x="38.2" y="19" width="2.2" height="7" rx="1.1" style="fill:var(--rim)"/>
+    <rect x="7.6" y="64" width="2.2" height="7" rx="1.1" style="fill:var(--rim)"/><rect x="38.2" y="64" width="2.2" height="7" rx="1.1" style="fill:var(--rim)"/>
+    <path d="${body}" style="fill:var(--ck)"/></svg>`;
+  if (layer === "mid") return `<svg viewBox="0 0 48 88" class="vl">${defs}<path d="${body}" fill="url(#vd)"/></svg>`;
+  return `<svg viewBox="0 0 48 88" class="vl">${defs}
+    <path d="${body}" fill="url(#vb)" stroke="rgba(255,255,255,.55)" stroke-width="1"/>${det}
+    <path d="M8.8 30L4.8 28.6V33.4L8.8 33.2ZM39.2 30L43.2 28.6V33.4L39.2 33.2Z" style="fill:var(--cd)"/>
+    <rect x="14.5" y="3.6" width="6.5" height="2.8" rx="1.4" fill="#fffbe6"/><rect x="27" y="3.6" width="6.5" height="2.8" rx="1.4" fill="#fffbe6"/>
+    <rect x="12.5" y="81.6" width="7.5" height="2.4" rx="1.2" fill="#ff2d44"/><rect x="28" y="81.6" width="7.5" height="2.4" rx="1.2" fill="#ff2d44"/></svg>`;
+}
+const SHAPES = Object.fromEntries(Object.keys(VEH).map(k => [k, () =>
+  `<div class="vly v0">${vehSVG(k, "under")}</div><div class="vly v1">${vehSVG(k, "mid")}</div><div class="vly v2">${vehSVG(k, "mid")}</div><div class="vly v3">${vehSVG(k, "top")}</div><div class="beam"></div>`]));
 const CARCOLORS = [["#3f74ff", "Blue"], ["#e5323b", "Red"], ["#2b2f38", "Black"], ["#e8ecf2", "White"], ["#9aa3b2", "Silver"], ["#22b45a", "Green"],
   ["#8b5cf6", "Purple"], ["#ff7a1a", "Orange"], ["#ff5fa8", "Pink"], ["#f5c518", "Yellow"]];
 function shade(hex, f) {                       // f > 0 lighter, f < 0 darker
@@ -1934,7 +2010,7 @@ function applyCar() {
   const pv = $("#carPrev"); if (pv) pv.innerHTML = `<div class="car${isAnimal() ? " uni mv" : ""}">${carHTML()}</div>`;
 }
 function carPose(m, h) { const e = m.getElement(), z = map.getZoom();
-  e.style.setProperty("--sc", Math.max(.16, Math.min(.66, .16 + (z - 10) * .085)).toFixed(3));   // shrinks as you zoom out (tiny at city view)
+  e.style.setProperty("--sc", Math.max(.16, Math.min(.76, .16 + (z - 10) * .09)).toFixed(3));   // shrinks as you zoom out (tiny at city view)
   const rz = h - map.getBearing(); e.style.setProperty("--rx", map.getPitch().toFixed(2) + "deg"); e.style.setProperty("--rz", rz.toFixed(2) + "deg");
   if (e.classList.contains("uni")) { const r = ((rz % 360) + 360) % 360; e.style.setProperty("--fx", r > 190 && r < 350 ? -1 : 1);
     const now = performance.now(), ll = m.getLngLat(); if (!e._p || now - e._p.t > 350) {
@@ -1970,6 +2046,7 @@ async function ensureDM() {
   ["dragstart", "zoomstart", "rotatestart", "pitchstart"].forEach(ev => map.on(ev, pause));
 }
 
+const BLD = { solid: .96, clear: .32, on: false, until: 0 };
 /* 3D buildings (OpenFreeMap, free, has real heights) + terrain (free elevation tiles) */
 function apply3D() {
   if (!DM) return;
@@ -1982,17 +2059,34 @@ function apply3D() {
       if (!DM.getLayer("hills")) DM.addLayer({ id: "hills", type: "hillshade", source: "dem-hs", paint: { "hillshade-exaggeration": .35, "hillshade-shadow-color": "#000", "hillshade-highlight-color": "#2b3142", "hillshade-accent-color": "#11131a" } }, before);
       DM.setTerrain({ source: "dem", exaggeration: 1.6 });
     } else { DM.setTerrain(null); if (DM.getLayer("hills")) DM.removeLayer("hills"); }
+    // the dark base map draws its own flat "fake 3D" buildings (outline + shifted roof): hide those when the real 3D ones are on, or they double up
+    for (const l of DM.getStyle().layers) if (l["source-layer"] === "building" && l.id !== "bld3d") try { DM.setLayoutProperty(l.id, "visibility", C.b3d ? "none" : "visible"); } catch {}
     if (C.b3d) {
       if (!DM.getSource("ofm")) DM.addSource("ofm", { type: "vector", url: "https://tiles.openfreemap.org/planet" });
       const h = ["to-number", ["coalesce", ["get", "render_height"], ["get", "height"], 8]];
       if (!DM.getLayer("bld3d")) DM.addLayer({ id: "bld3d", type: "fill-extrusion", source: "ofm", "source-layer": "building", minzoom: 14,
-        paint: { "fill-extrusion-color": ["interpolate", ["linear"], h, 0, "#20242f", 40, "#2a3042", 150, "#353d5a"],
-          "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], 13, 0, 14.5, h],
-          "fill-extrusion-base": ["to-number", ["coalesce", ["get", "render_min_height"], 0]], "fill-extrusion-opacity": .6 } }, before);
+        paint: { "fill-extrusion-color": ["interpolate", ["linear"], h, 0, "#1d212c", 25, "#252b39", 80, "#2e3650", 220, "#3b4566"],
+          "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], 14, 0, 15, h],
+          "fill-extrusion-base": ["to-number", ["coalesce", ["get", "render_min_height"], 0]], "fill-extrusion-vertical-gradient": true,
+          "fill-extrusion-opacity": BLD.solid, "fill-extrusion-opacity-transition": { duration: 450, delay: 0 } } }, before);
+      try { DM.setLight({ anchor: "map", position: [1.5, 210, 40], color: "#dfe6ff", intensity: .42 }); } catch {}
     } else if (DM.getLayer("bld3d")) DM.removeLayer("bld3d");
   } catch (e) { console.warn("3D", e); }
 }
 
+/* buildings go see-through only when one is in front of your car or the road just ahead of you, then solid again */
+function bldOccl() {
+  if (!S.drive || !map.getLayer("bld3d") || map.getZoom() < 15 || !carM || document.hidden) { if (BLD.on) { BLD.on = false; try { map.setPaintProperty("bld3d", "fill-extrusion-opacity", BLD.solid); } catch {} } return; }
+  const ll = carM.getLngLat(), h = (POSE.cur?.h ?? S.heading ?? 0) * Math.PI / 180, pts = [[ll.lat, ll.lng]];
+  for (const d of [35, 80, 130]) pts.push([ll.lat + Math.cos(h) * d / 111320, ll.lng + Math.sin(h) * d / (111320 * Math.cos(ll.lat * Math.PI / 180))]);
+  let hit = false;
+  for (const [i, q] of pts.entries()) { const p = map.project([q[1], q[0]]), r = i ? 10 : 18;
+    try { if (map.queryRenderedFeatures([[p.x - r, p.y - r * 1.4], [p.x + r, p.y + r * .4]], { layers: ["bld3d"] }).some(f => (+f.properties.render_height || +f.properties.height || 8) > 5)) { hit = true; break; } } catch {} }
+  const now = Date.now(); if (hit) BLD.until = now + 2500;
+  const want = now < BLD.until;
+  if (want !== BLD.on) { BLD.on = want; try { map.setPaintProperty("bld3d", "fill-extrusion-opacity", want ? BLD.clear : BLD.solid); } catch {} }
+}
+setInterval(bldOccl, 450);
 $("#recenter").onclick = () => backToFollow(1000);
 
 function syncDM() { /* cops + cameras are shared with the main map now */ }
@@ -2167,16 +2261,34 @@ $("#mEnd").onclick = () => { closeMenu(); stopSim(); endNav(); setDrive(false); 
 $("#mStops").onclick = e => { const b = e.target.closest("[data-rs]"); if (!b) return; N.stops.splice(+b.dataset.rs, 1); closeMenu(); reroute(true); };
 
 /* tap the "All clear / 2 cops nearby" pill: show those police reports on the map (you + them in view) */
+/* focus mode: everything but police fades for 10 s so the cops stand out; tap the map (or the pill) to end it */
+const FOCUS_LAYERS = { tcams: ["circle-opacity", "circle-stroke-opacity"], "tcams-cl": ["circle-opacity", "circle-stroke-opacity"], cams: ["circle-opacity", "circle-stroke-opacity"],
+  alpr: ["circle-opacity", "circle-stroke-opacity"], alprcone: ["fill-opacity"], jams: ["line-opacity"], ttflow: ["raster-opacity"], aircraft: ["icon-opacity"], heat: ["heatmap-opacity"] };
+const focusSaved = {};
+function copFocus(on, reapply) {
+  if (!on && !S.copFocus) return;
+  S.copFocus = on; document.body.classList.toggle("copfocus", on); if (!reapply) clearTimeout(S.copFocusT);
+  for (const [id, props] of Object.entries(FOCUS_LAYERS)) { if (!map.getLayer(id)) continue;
+    for (const pr of props) { const k = id + "|" + pr;
+      try { if (on) { if (!(k in focusSaved)) focusSaved[k] = map.getPaintProperty(id, pr) ?? null; map.setPaintProperty(id, pr, pr === "heatmap-opacity" ? .1 : .12); }
+            else if (k in focusSaved) { map.setPaintProperty(id, pr, focusSaved[k] ?? undefined); delete focusSaved[k]; } } catch {} } }
+  if (on && !reapply) S.copFocusT = setTimeout(() => copFocus(false), 10000);
+}
+map.on("click", e => { if (S.copFocus && !e.defaultPrevented) copFocus(false); });
+map.on("dragstart", () => { if (S.copFocus) copFocus(false); });
 $("#meter").style.cursor = "pointer";
 $("#meter").onclick = () => {
+  if (S.copFocus) return copFocus(false);
   const live = livePolice(), me = S.me;
   let pts = me ? live.filter(p => miles(me, [p.lat, p.lon]) <= 5) : live.filter(p => map.getBounds().contains([p.lon, p.lat]));
   if (!pts.length && live.length) { const c = me || ref(); pts = [...live].sort((a, b) => miles(c, [a.lat, a.lon]) - miles(c, [b.lat, b.lon])).slice(0, 3); }
   if (!pts.length) return toast("info", "No police reports right now", "Nothing reported nearby.", 2500);
-  const b = new maplibregl.LngLatBounds(); pts.forEach(p => b.extend([p.lon, p.lat])); if (me) b.extend([me[1], me[0]]);
+  const b = new maplibregl.LngLatBounds(); pts.forEach(p => b.extend([p.lon, p.lat]));
+  if (me && Math.min(...pts.map(p => miles(me, [p.lat, p.lon]))) < 15) b.extend([me[1], me[0]]);      // far away: show just the cops, not squeezed next to you
   if (S.drive) { follow3d = false; document.body.classList.add("paused"); userAt = Date.now(); }
   setOpen(false); map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
-  map.fitBounds(b, { padding: safePad({ top: 140, bottom: 240, left: 50, right: 50 }), maxZoom: 15, duration: 1000 });
+  map.fitBounds(b, { padding: safePad({ top: 260, bottom: 240, left: 50, right: 50 }), maxZoom: 15, duration: 1000 });
+  copFocus(true);
   toast("info", `${pts.length} police report${pts.length > 1 ? "s" : ""}`, pts.slice(0, 3).map(p => `${where(p)} · ${p.ny ? "posted " + ago(p.since) + " ago, still active" : ago(p.pub)}${p.src ? " · " + p.src : ""}`).join("<br>"), 4500);
 };
 $("#driveBtn").onclick = () => setDrive(true);
@@ -3919,7 +4031,7 @@ async function loadAircraft(force) {
       lab: (a.flight || a.reg || (a.heli ? "Helicopter" : "")) + (a.alt != null && a.heli ? ` · ${a.alt < 100 ? "landed" : Math.round(a.alt / 100) * 100 + " ft"}` : ""),
       info: JSON.stringify(a) }, geometry: { type: "Point", coordinates: [a.lon, a.lat] } }))));
     const hl = new Set();
-    for (const a of j.ac) { if (!a.heli) continue; hl.add(a.hex);
+    for (const a of j.ac) { if (!a.police) continue; hl.add(a.hex);      // only police helicopters get a name tag; tap any other aircraft for its details
       let m = XL.hlab?.[a.hex]; XL.hlab ||= {};
       if (!m) { const e = document.createElement("div"); e.className = "hlab" + (a.police ? " pol" : ""); m = XL.hlab[a.hex] = new maplibregl.Marker({ element: e, anchor: "top", offset: [0, 14] }).setLngLat([a.lon, a.lat]).addTo(map); }
       m.getElement().textContent = (a.police ? "🚔 " : "") + (a.flight || a.reg || "Helicopter") + (a.alt != null ? ` · ${a.alt < 100 ? "landed" : Math.round(a.alt / 100) * 100 + " ft"}` : "");
