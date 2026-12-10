@@ -305,7 +305,10 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .carsw{display:flex;align-items:center;gap:8px;margin:12px 0 0;padding:0;background:none;border:0;color:var(--text);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
 .carsw .lic{width:18px;height:18px;color:#3b9eff}.carsw span{color:#8fb2ff;font-weight:500;margin-left:4px}
 .toast.tap{cursor:pointer}.toast.tap span b{color:#8fb2ff;font-weight:600}
-.rcost{color:#34d399;font-weight:700}.tcost{display:block;margin-bottom:6px;color:var(--text)}.tcost b{color:#34d399}
+.rcost{color:#34d399;font-weight:700}
+#spV.over{color:#f87171;animation:ovr 1s ease-in-out infinite}@keyframes ovr{50%{opacity:.55}}
+.ftag.toll{background:rgba(250,204,21,.14);color:#fde047}.ftag.ev{background:rgba(244,114,182,.15);color:#f9a8d4}.ftag.glare{background:rgba(251,191,36,.18);color:#fbbf24}
+.evm{display:flex;align-items:center;gap:3px;padding:3px 7px 3px 5px;border-radius:12px;background:#2a1830;border:1.5px solid #f472b6;color:#fff;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer}.evm b{font-size:11px;font-weight:700}.tcost{display:block;margin-bottom:6px;color:var(--text)}.tcost b{color:#34d399}
 .dcost{margin:-2px 2px 12px;padding:10px 12px;border-radius:12px;background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.25);font-size:13.5px}.dcost b{color:#34d399}
 .carpick{width:22px;height:22px;border-radius:50%;border:2px solid var(--dim);background:none;flex:none;display:grid;place-items:center;padding:0}
 .carrow.on .carpick{border-color:#3b9eff}.carrow.on .carpick i{width:11px;height:11px;border-radius:50%;background:#3b9eff}
@@ -1009,7 +1012,7 @@ body.nosignal .nosig{display:block}
   <div class="hmid"><div class="h1 g num" id="hTop">–</div><div class="h2" id="hSub"></div></div>
   <button class="hb" id="hudMore" title="Route"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <button class="hb x" id="hudExit" title="End">✕</button>
-  <div class="hchips"><span class="ftag cop" id="hCop">–</span><span class="ftag cam" id="hCam" style="display:none"></span><span class="ftag wx" id="hWx" style="display:none"></span>
+  <div class="hchips"><span class="ftag cop" id="hCop">–</span><span class="ftag cam" id="hCam" style="display:none"></span><span class="ftag wx" id="hWx" style="display:none"></span><span class="ftag glare" id="hGlare" style="display:none">☀️ Glare</span>
     <span class="ftag ai" id="hAi" style="display:none"><i></i><svg class="lic" viewBox="0 0 24 24"><path d="M11 3.5l1.9 5.1L18 10.5l-5.1 1.9L11 17.5l-1.9-5.1L4 10.5l5.1-1.9z"/><path d="M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg><span><b></b><small></small></span></span>
     <span style="margin-left:auto"></span><button class="hchip" id="hudVoice"></button></div>
 </div>
@@ -1047,7 +1050,7 @@ body.nosignal .nosig{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v89";
+const APP_VERSION = "v90";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1059,7 +1062,7 @@ const CARTO_KEY = "cb1_5mu5_1_ac224bca8f30ed6ccdca75e3";
 /* ---------- settings (saved on this device) ---------- */
 const DEF = { theme: "dark", cops: true, traffic: true, cams: true, alpr: true, alertAlpr: false, share: true, heatLive: false, maxAge: 120,
   alertCops: true, copPush: true, air: true, radar: false, wxAlerts: true, radius: 2, alertCams: true, camDist: .3, sound: true, voice: false, follow: true, wake: true, b3d: true, terrain: false,
-  routePref: "bal", betterRoute: "ask", mpg: 30, kwhPrice: 0.2, noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, pred: true, tcam: true, aiWatch: true, hotLvl: "hot", carStyle: "sedan", carColor: "#3f74ff", carGlow: "", carRims: "silver", ttKey: "", ttCap: 200 };
+  routePref: "bal", betterRoute: "ask", mpg: 30, kwhPrice: 0.2, speedAlert: true, overBy: 10, glare: true, school: true, events: true, radar: false, noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, pred: true, tcam: true, aiWatch: true, hotLvl: "hot", carStyle: "sedan", carColor: "#3f74ff", carGlow: "", carRims: "silver", ttKey: "", ttCap: 200 };
 const store = { get(k, d) { try { const v = localStorage.getItem("liheat." + k); return v ? JSON.parse(v) : d; } catch { return d; } },
                 set(k, v) { try { localStorage.setItem("liheat." + k, JSON.stringify(v)); } catch {} } };
 const C = Object.assign({}, DEF, store.get("settings", {}));
@@ -1087,7 +1090,7 @@ const satStyle = () => ({ version: 8, sources: {
 const LOWPOW = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 const map = new maplibregl.Map({ container: "map", pixelRatio: Math.min(devicePixelRatio || 1, LOWPOW ? 2 : 3), style: C.theme === "sat" ? satStyle() : darkStyle(), attributionControl: false, fadeDuration: 0,
   bounds: [[AREA[0][1], AREA[0][0]], [AREA[1][1], AREA[1][0]]], fitBoundsOptions: { padding: { top: 90, bottom: 230, left: 10, right: 10 } },
-  maxPitch: 72, minZoom: 4, maxZoom: 19.5, dragRotate: false, pitchWithRotate: false, touchPitch: false,
+  maxPitch: 72, minZoom: 4, maxZoom: 19.5, dragRotate: false, pitchWithRotate: false, touchPitch: true,     // two fingers up/down tilts into 3D anywhere
   transformRequest: url => ({ url: url.includes("cartocdn.com") && !url.includes("key=") ? url + (url.includes("?") ? "&" : "?") + "key=" + CARTO_KEY : url }) });
 map.touchZoomRotate.disableRotation();
 map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: "Hotspots: Indianapolis & NYC open crash data" }), "bottom-left");
@@ -1853,7 +1856,7 @@ async function loadWx() {
   WX.t = Date.now(); WX.at = S.me;
   try {
     const j = await getJ(`https://api.open-meteo.com/v1/forecast?latitude=${S.me[0].toFixed(3)}&longitude=${S.me[1].toFixed(3)}&current=temperature_2m,weather_code,precipitation,wind_speed_10m,visibility&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto`, null, 8000);
-    const c = j.current || {}, [wic, name] = WXC(c.weather_code ?? 0), t = Math.round(c.temperature_2m);
+    const c = j.current || {}, [wic, name] = WXC(c.weather_code ?? 0), t = Math.round(c.temperature_2m); WX.code = c.weather_code ?? 0;
     const icy = t <= 34 && (c.precipitation > 0 || (c.weather_code >= 51 && c.weather_code <= 86)), fog = (c.visibility ?? 1e5) < 800 || (c.weather_code >= 45 && c.weather_code <= 48);
     const wet = c.precipitation > 0 || (c.weather_code >= 51 && c.weather_code <= 99), windy = c.wind_speed_10m >= 30;
     WX = { ...WX, ic: wic, name, t, bad: icy ? "Icy roads possible" : fog ? "Low visibility" : c.weather_code >= 95 ? "Thunderstorms" : wet ? "Wet roads" : windy ? "Strong wind" : "" };
@@ -2268,7 +2271,7 @@ function setDrive(on) {
       .catch(() => toast("warn", "3D map failed to load", "Check your connection.", 3500));
     toast("info", "Drive mode on", "Alerts are armed. Mount your phone and keep your eyes on the road.", 3500); }
   else { safe(() => setWake(false)); safe(stopSim); safe(endNav); if (carM) carM.getElement().style.display = "none";
-    safe(() => { map.dragRotate.disable(); map.touchZoomRotate.disableRotation(); map.touchPitch.disable(); });
+    safe(() => { map.dragRotate.disable(); map.touchZoomRotate.disableRotation(); map.touchPitch.enable(); });
     safe(setMe); safe(apply3D); safe(syncLayers);
     safe(() => map.easeTo({ pitch: 0, bearing: 0, zoom: Math.min(map.getZoom(), 14), padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 900 })); }
   $("#hudVoice").innerHTML = ic(C.voice ? "spk" : "mute");
@@ -2471,12 +2474,130 @@ function apply3D() {
       try { DM.setLight({ anchor: "map", position: [1.5, 210, 40], color: "#dfe6ff", intensity: .42 }); } catch {}
     } else if (DM.getLayer("bld3d")) DM.removeLayer("bld3d");
   } catch (e) { console.warn("3D", e); }
-  try { addPois(); } catch (e) { console.warn("pois", e); }
+  try { addPois(); poisUp(); } catch (e) { console.warn("pois", e); }
+  if (C.radar) addRadar();
 }
 /* Place dots (like Google Maps): zoom in and food, gas, grocery, etc. show as colored dots; tap one for its page */
 const POI_C = { restaurant: "#ff8a3d", fast_food: "#ff8a3d", cafe: "#ff8a3d", ice_cream: "#ff8a3d", bar: "#f472b6", pub: "#f472b6",
   fuel: "#3b9eff", charging_station: "#22d3ee", supermarket: "#a78bfa", convenience: "#a78bfa", pharmacy: "#f87171", hospital: "#f87171", clinic: "#f87171",
   hotel: "#e879f9", motel: "#e879f9", bank: "#34d399", atm: "#34d399", car_wash: "#60a5fa" };
+/* ===================== weather radar (RainViewer: free, credit required, zoom ≤ 7, refreshed every 10 min) ===================== */
+const RV = { t: 0, url: null };
+async function addRadar() {
+  try {
+    if (!C.radar) { if (map.getLayer("radar")) map.removeLayer("radar"); if (map.getSource("radar")) map.removeSource("radar"); return; }
+    if (!RV.url || Date.now() - RV.t > 10 * 6e4) { const j = await (await fetch("https://api.rainviewer.com/public/weather-maps.json", { signal: AbortSignal.timeout(8000) })).json();
+      const f = j.radar?.past?.at(-1); if (!f) return; RV.url = `${j.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`; RV.t = Date.now(); }
+    const src = map.getSource("radar");
+    if (src && src.tiles?.[0] === RV.url) return;
+    if (map.getLayer("radar")) map.removeLayer("radar"); if (src) map.removeSource("radar");
+    map.addSource("radar", { type: "raster", tiles: [RV.url], tileSize: 256, maxzoom: 7, attribution: '<a href="https://www.rainviewer.com/" target="_blank">Weather data by RainViewer</a>' });
+    const first = map.getStyle().layers.find(l => /^(heat|jams|route|cams|haz|pois)/.test(l.id))?.id;
+    map.addLayer({ id: "radar", type: "raster", source: "radar", paint: { "raster-opacity": .6, "raster-fade-duration": 300 } }, first);
+  } catch (e) { console.warn("radar", e); }
+}
+setInterval(() => { if (C.radar) addRadar(); }, 5 * 6e4);
+
+/* ===================== speeding warning (with police risk) ===================== */
+function speedWatch() {
+  const el = $("#spV"); if (!S.drive || !C.speedAlert || !S.limit || S.speed == null) { el?.classList.remove("over"); S.overN = 0; return; }
+  const mph = S.speed * 2.237, over = Math.round(mph - S.limit), need = C.overBy + (S.limitEst ? 5 : 0);   // a guessed limit needs a bigger margin
+  el?.classList.toggle("over", over >= need);
+  S.overN = over >= need ? (S.overN || 0) + 1 : 0;
+  if (S.overN !== 3 || Date.now() - (S.overT || 0) < 90e3 || S.sim) return;
+  S.overT = Date.now();
+  const cop = livePolice().map(p => ({ p, d: miles(S.me, [p.lat, p.lon]) })).filter(x => x.d < 2 && isAhead([x.p.lat, x.p.lon])).sort((a, b) => a.d - b.d)[0];
+  const pr = (predList || []).find(p => p.d < 1 && isAhead([p.lat, p.lon]));
+  const why = cop ? `Police reported ${fmtMiTxt(cop.d)} ahead` : pr ? `Police are often on ${pr.street} around this hour` : "";
+  toast(cop || pr ? "cop" : "warn", `${over} over the limit (${S.limit}${S.limitEst ? "?" : ""} mph)`, why || "Slow down", cop || pr ? 6000 : 3500);
+  if (C.voice) say(cop ? `Slow down. Police reported ${fmtMiTxt(cop.d)} ahead.` : pr ? "Slow down. Police are often here at this hour." : `You're ${over} over the limit.`);
+  if (cop || pr) beep("cam");
+}
+setInterval(speedWatch, 1000);
+
+/* ===================== sun glare (no API: where the sun is vs which way you're driving) ===================== */
+function sunPos(lat, lon, d = new Date()) {
+  const R = Math.PI / 180, n = d.getTime() / 864e5 + 2440587.5 - 2451545;
+  const L = (280.46 + .9856474 * n) % 360, g = ((357.528 + .9856003 * n) % 360) * R, lam = (L + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * R, eps = (23.439 - 4e-7 * n) * R;
+  const ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam)), dec = Math.asin(Math.sin(eps) * Math.sin(lam));
+  const gmst = (18.697374558 + 24.06570982441908 * n) % 24, ha = ((gmst * 15 + lon) * R - ra), la = lat * R;
+  const el = Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(ha));
+  const az = Math.atan2(-Math.sin(ha), Math.cos(la) * Math.tan(dec) - Math.sin(la) * Math.cos(ha));
+  return { el: el / R, az: (az / R + 360) % 360 };
+}
+function glareWatch() {
+  const chip = $("#hGlare"); let on = false;
+  if (S.drive && C.glare && S.me && (S.speed || 0) > 4 && S.heading != null && (WX.code ?? 0) < 3) {      // clear or partly cloudy only
+    const s = sunPos(S.me[0], S.me[1]), off = Math.abs(((S.heading - s.az + 540) % 360) - 180);
+    on = s.el > .5 && s.el < 15 && off < 22;
+  }
+  if (chip) chip.style.display = on ? "" : "none";
+  if (on && Date.now() - (S.glareT || 0) > 25 * 6e4) { S.glareT = Date.now();
+    toast("warn", "Sun glare ahead", "Low sun straight ahead: visor down, leave extra room", 5000); if (C.voice) say("Sun glare ahead. Visor down, and leave extra room."); }
+}
+setInterval(glareWatch, 5000);
+
+/* ===================== school zones (OpenStreetMap schools, school days only) ===================== */
+const SCH = new Map();
+const schoolTime = (d = new Date()) => { const wd = d.getDay(), m = d.getMonth(), h = d.getHours() + d.getMinutes() / 60;
+  return wd >= 1 && wd <= 5 && m !== 6 && m !== 7 && ((h >= 7 && h <= 9.25) || (h >= 14 && h <= 16.5)); };
+async function schoolWatch() {
+  if (!S.drive || !C.school || !S.me || (S.speed || 0) < 3 || S.sim || !schoolTime()) return;
+  const me = S.me, key = (me[0] * 100 | 0) + ":" + (me[1] * 100 | 0), day = new Date().toDateString();
+  let list = SCH.get(key);
+  if (!list) { SCH.set(key, []);
+    try { const j = await overpass(`[out:json][timeout:10];nwr["amenity"="school"](around:1500,${me[0].toFixed(4)},${me[1].toFixed(4)});out center 40;`, null, 8000);
+      list = (j.elements || []).map(e => ({ id: e.type + e.id, name: e.tags?.name || "School", lat: e.lat ?? e.center?.lat, lon: e.lon ?? e.center?.lon })).filter(x => x.lat);
+      SCH.set(key, list); if (SCH.size > 200) SCH.delete(SCH.keys().next().value); } catch { SCH.delete(key); return; } }
+  const near = list.find(x => meters(me, [x.lat, x.lon]) < 160 && store.get("sch." + x.id) !== day);
+  if (!near) return;
+  store.set("sch." + near.id, day);
+  toast("warn", "🏫 School zone", `${esc(near.name)} · slow down, usually 20 mph when the lights flash`, 6000);
+  if (C.voice) say("School zone. Slow down.");
+}
+setInterval(schoolWatch, 12000);
+
+/* ===================== big events (Ticketmaster, through the "events" function) ===================== */
+const EVT = { list: [], t: 0, at: null, M: {} };
+const fmtClock = t => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const evWindow = (e, t) => t > e.t - 100 * 6e4 && t < e.t + 30 * 6e4 || t > e.t + 140 * 6e4 && t < e.t + 270 * 6e4;   // arrivals, then everyone leaving
+async function loadEvents() {
+  if (!C.events || !frOn()) return; const c = S.me || ref();
+  if (EVT.at && miles(EVT.at, c) < 15 && Date.now() - EVT.t < 30 * 6e4) return;
+  EVT.at = c; EVT.t = Date.now();
+  try { const tok = await sbAuth();
+    const r = await fetch(`${SB_URL}/functions/v1/events?lat=${c[0].toFixed(3)}&lon=${c[1].toFixed(3)}`, { headers: { apikey: SB_KEY, Authorization: "Bearer " + tok }, signal: AbortSignal.timeout(12000) });
+    const j = await r.json(); if (Array.isArray(j.events)) { EVT.list = j.events; drawEvents(); if (N.routes?.length && !N.nav) renderRoutes(); }
+  } catch { EVT.t = 0; }
+}
+function drawEvents() {
+  const show = C.events && map.getZoom() >= 9.5, now = Date.now(), keep = new Set();
+  if (show) for (const e of EVT.list) { if (e.t < now - 4 * 3600e3 || e.t > now + 20 * 3600e3) continue;
+    const k = e.venue + e.lat; if (keep.has(k)) continue; keep.add(k);
+    if (!EVT.M[k]) { const el = document.createElement("div"); el.className = "evm";
+      el.innerHTML = `🎟<b>${fmtClock(e.t)}</b>`; el.onclick = ev => { ev.stopPropagation(); toast("info", esc(e.name), `${esc(e.venue)} · ${new Date(e.t).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })} · expect traffic + police around it`, 6000); };
+      EVT.M[k] = new maplibregl.Marker({ element: el }).setLngLat([e.lon, e.lat]).addTo(map); } }
+  for (const k in EVT.M) if (!keep.has(k)) { EVT.M[k].remove(); delete EVT.M[k]; }
+}
+map.on("moveend", () => { if (C.events) drawEvents(); });
+setInterval(loadEvents, 5 * 6e4); setTimeout(loadEvents, 9000);
+function evOnRoute(r) {                                  // events whose crowd you'd drive through, at the time you'd pass
+  if (!C.events || !EVT.list.length || !r?.geom) return [];
+  const out = [], start = Date.now();
+  for (const e of EVT.list) { const o = routeOff(r, [e.lat, e.lon]); if (!o || o.d > 1600) continue;
+    const pass = start + (o.along / (r.dist || 1)) * (r.eta || r.dur || 0) * 1000;
+    if (evWindow(e, pass) && !out.some(x => x.venue === e.venue)) out.push(e); }
+  return out.slice(0, 2);
+}
+function eventWatch() {                                   // driving near a big event's crowd: one heads-up per event
+  if (!S.drive || !C.events || !S.me || !EVT.list.length || S.sim) return;
+  const now = Date.now(), e = EVT.list.find(x => evWindow(x, now) && miles(S.me, [x.lat, x.lon]) < 1.5 && !store.get("evw." + x.id));
+  if (!e) return; store.set("evw." + e.id, 1);
+  toast("info", `🎟 ${esc(e.name)}`, `${esc(e.venue)} · ${now < e.t ? "starts " + fmtClock(e.t) : "letting out"} · extra traffic and police nearby`, 7000);
+  if (C.voice) say(`Event traffic ahead at ${e.venue}.`);
+}
+setInterval(eventWatch, 15000);
+
 function addPois() {
   if (!map.getStyle() || map.getLayer("pois")) return poiVis();
   if (!map.getSource("ofm")) map.addSource("ofm", { type: "vector", url: "https://tiles.openfreemap.org/planet" });
@@ -2484,14 +2605,28 @@ function addPois() {
   const main = ["restaurant", "fast_food", "cafe", "ice_cream", "bar", "pub", "fuel", "charging_station", "supermarket", "convenience", "pharmacy", "hospital", "hotel", "motel"];
   const filt = ["all", ["has", "name"], ["any", ["in", sub, ["literal", main]], [">=", ["zoom"], 17]], ["in", sub, ["literal", Object.keys(POI_C)]]];
   const first = map.getStyle().layers.find(l => /^(heat|jams|route|cams|haz)/.test(l.id))?.id;
-  map.addLayer({ id: "pois", type: "circle", source: "ofm", "source-layer": "poi", minzoom: 15, filter: filt,
-    paint: { "circle-color": col, "circle-radius": ["interpolate", ["linear"], ["zoom"], 15, 3.5, 17, 6, 19, 8], "circle-stroke-color": "#0e1016", "circle-stroke-width": 1.5,
-      "circle-opacity": ["interpolate", ["linear"], ["zoom"], 15, 0, 15.4, 1], "circle-stroke-opacity": ["interpolate", ["linear"], ["zoom"], 15, 0, 15.4, 1] } }, first);
+  if (!map.hasImage("poipin")) map.addImage("poipin", poiPin(), { sdf: true, pixelRatio: 2 });
+  map.addLayer({ id: "pois", type: "symbol", source: "ofm", "source-layer": "poi", minzoom: 15, filter: filt,
+    layout: { "icon-image": "poipin", "icon-anchor": "bottom", "icon-size": ["interpolate", ["linear"], ["zoom"], 15, .55, 17, .8, 19, 1], "icon-allow-overlap": false, "icon-padding": 1,
+      "icon-pitch-alignment": "viewport", "icon-rotation-alignment": "viewport" },
+    paint: { "icon-color": col, "icon-halo-color": "#0e1016", "icon-halo-width": 1.6, "icon-opacity": ["interpolate", ["linear"], ["zoom"], 15, 0, 15.4, 1] } }, first);
   const st = map.getStyle(), font = st.layers.map(l => l.layout?.["text-font"]).find(f => Array.isArray(f) && f.every(x => typeof x === "string"));
   if (st.glyphs && font) map.addLayer({ id: "pois-txt", type: "symbol", source: "ofm", "source-layer": "poi", minzoom: 16.3, filter: filt,
-    layout: { "text-field": ["get", "name"], "text-font": font, "text-size": 11.5, "text-offset": [0, .9], "text-anchor": "top", "text-max-width": 8, "text-optional": true },
+    layout: { "text-field": ["get", "name"], "text-font": font, "text-size": 11.5, "text-offset": [0, .35], "text-anchor": "top", "text-max-width": 8, "text-optional": true },
     paint: { "text-color": col, "text-halo-color": "#0e1016", "text-halo-width": 1.4 } }, first);
   poiVis();
+}
+function poiPin() {                                  // a classic map pin (teardrop with a hole), white so each category can tint it
+  const W = 40, H = 54, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"), r = 15, cy = 18, a = Math.PI * .18;
+  g.fillStyle = "#fff"; g.beginPath(); g.arc(W / 2, cy, r, Math.PI - a, a); g.quadraticCurveTo(W / 2 + 7, 38, W / 2, H - 3); g.quadraticCurveTo(W / 2 - 7, 38, W / 2 - r * Math.cos(a), cy + r * Math.sin(a)); g.closePath(); g.fill();
+  g.globalCompositeOperation = "destination-out"; g.beginPath(); g.arc(W / 2, cy, 5.5, 0, Math.PI * 2); g.fill();
+  return g.getImageData(0, 0, W, H);
+}
+function poisUp() {                                 // place dots + names sit ON TOP of the 3D buildings (not hidden inside them), under cops/route
+  const L = map.getStyle()?.layers || [], i = L.map(l => l.type).lastIndexOf("fill-extrusion"); if (i < 0) return;
+  const after = L.slice(i + 1).map(l => l.id).filter(id => !/^(pois|pois-txt|bld|radar)/.test(id));
+  const top = L.slice(i + 1).find(l => /^(heat|jams|route|cams|haz|tcams|alpr|plan|frroutes|drivepath|folroute|foltrail|cops)/.test(l.id))?.id;
+  for (const id of ["pois", "pois-txt"]) if (map.getLayer(id)) map.moveLayer(id, top);
 }
 function poiVis() { const v = S.drive && N.nav ? "none" : "visible";     // hidden while navigating, so turns + cops stay clear
   for (const id of ["pois", "pois-txt"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", v); }
@@ -2835,6 +2970,12 @@ function renderSettings() {
       <div id="offList">${offListHTML()}</div><button class="ttbtn" id="offAdd" style="margin-top:8px">Download an area</button></div>
     ${TOG("cops", "🚨", "rgba(255,59,69,.18)", "Police reports", "Your groups' cop reports on the map")}
     ${TOG("pred", "🔮", "rgba(167,139,250,.18)", "Predicted police spots", "In Drive mode: likely spots for this hour, from crash data + your groups' reports")}
+    ${TOG("speedAlert", "🚦", "rgba(248,113,113,.18)", "Speeding warning", "When you're over the limit, louder if police are often there at this hour or reported ahead")}
+    <div class="set col"><div class="lb" style="margin-left:52px"><span>Warn at</span></div>${CHIPS("overBy", [[5, "5 over"], [10, "10 over"], [15, "15 over"], [20, "20 over"]])}</div>
+    ${TOG("glare", "☀️", "rgba(251,191,36,.18)", "Sun glare warning", "When you're driving straight into a low sun at sunrise or sunset")}
+    ${TOG("school", "🏫", "rgba(52,211,153,.18)", "School zones", "Heads-up near schools on school days, mornings and afternoons")}
+    ${TOG("events", "🎟", "rgba(244,114,182,.18)", "Big events", "Concerts and games nearby (Ticketmaster): extra traffic and police, shown on routes")}
+    ${TOG("radar", "🌧", "rgba(59,158,255,.18)", "Weather radar", "Rain and snow on the map, updated every 10 min (Weather data by RainViewer)")}
     ${TOG("cams", "📷", "rgba(251,191,36,.18)", "Speed & red light cameras", `${S.cams.length.toLocaleString()} loaded · some states (like Indiana) barely allow them`)}
     ${TOG("tcam", "🎥", "rgba(34,211,238,.16)", "Traffic camera feeds", `Tap a camera to watch it · ${TC.index ? Object.values(TC.index.tiles).reduce((a, b) => a + b, 0).toLocaleString() + " public DOT cameras" : "loading"} · purple = live video`)}
     ${TOG("aiWatch", "🤖", "rgba(239,68,68,.16)", "AI camera watch", "Every 2 min while driving, AI checks 4 traffic cameras ahead of you (on your route when navigating). Possible police show as police markers, not hotspots.")}
@@ -2909,7 +3050,7 @@ function renderSettings() {
 }
 $("#settingsBody").addEventListener("click", async e => {
   const t = e.target.closest("[data-t]"), ch = e.target.closest("[data-c]");
-  if (t) { const k = t.dataset.t; C[k] = !C[k]; saveC(); t.classList.toggle("on", C[k]);
+  if (t) { const k = t.dataset.t; C[k] = !C[k]; saveC(); t.classList.toggle("on", C[k]); if (k === "radar") addRadar(); if (k === "events") drawEvents();
     if (k === "voice" && C.voice) say("Voice alerts on");
     if (k === "wake" && S.drive) setWake(C.wake);
     if (k === "b3d" || k === "terrain") apply3D();
@@ -3691,11 +3832,13 @@ $("#shandle").addEventListener("click", () => sMini(!$("#search").classList.cont
 /* ---- routing (OSRM, free) ---- */
 function parseOSRM(rt) {
   const geom = rt.geometry.coordinates.map(c => [c[1], c[0]]), steps = [], legEnds = []; let acc = 0;
+  const tolls = new Set();
   rt.legs.forEach((leg, li) => { for (const s of leg.steps) {
+    if (s.intersections?.some(x => x.classes?.includes("toll"))) tolls.add(s.ref || s.name || "Toll road");
     steps.push({ type: s.maneuver.type, mod: s.maneuver.modifier || "", exit: s.maneuver.exit, name: s.name || "", ref: s.ref || "",
       dest: s.destinations || "", exits: s.exits || "", lanes: s.intersections?.[0]?.lanes || null, start: acc, dist: s.distance, leg: li });
     acc += s.distance; } legEnds.push(acc); });
-  return { geom, steps, legEnds, dist: rt.distance, dur: rt.duration };
+  return { geom, steps, legEnds, dist: rt.distance, dur: rt.duration, tolls: [...tolls] };
 }
 const tripPts = () => [...N.stops.map(s => [s.lat, s.lon]), [N.dest.lat, N.dest.lon]];
 async function osrmOnly(from, pts, hd) {
@@ -3722,12 +3865,13 @@ const VTYPE = { 1: ["depart", ""], 2: ["depart", "right"], 3: ["depart", "left"]
   22: ["fork", "straight"], 23: ["fork", "slight right"], 24: ["fork", "slight left"], 25: ["merge", "straight"],
   26: ["roundabout", "straight"], 27: ["exit roundabout", "straight"], 37: ["merge", "slight right"], 38: ["merge", "slight left"] };
 function parseVal(trip) {
-  const geom = [], steps = [], legEnds = []; let acc = 0;
+  const geom = [], steps = [], legEnds = [], tolls = new Set(); let acc = 0;
   trip.legs.forEach((leg, li) => {
     const g = dec6(leg.shape); geom.push(...(geom.length ? g.slice(1) : g));
     for (const m of leg.maneuvers) {
       const [type, mod] = VTYPE[m.type] || ["continue", "straight"], sg = m.sign || {}, tx = a => (a || []).map(e => e.text).join(", ");
       const nm = (m.street_names || m.begin_street_names || [])[0] || "", isRef = /^(I|US|NY|IN|CR|SR|Route|Rte)[ -]?\d/i.test(nm);
+      if (m.toll) tolls.add(nm || "Toll road");
       steps.push({ type, mod, exit: m.roundabout_exit_count, name: isRef ? "" : nm, ref: isRef ? nm : "",
         dest: tx(sg.exit_toward_elements) || tx(sg.exit_branch_elements), exits: (sg.exit_number_elements || []).map(e => e.text).join(";"),
         lanes: null, start: acc, dist: m.length * 1609.34, leg: li });
@@ -3735,7 +3879,7 @@ function parseVal(trip) {
     }
     legEnds.push(acc);
   });
-  return { geom, steps, legEnds, dist: trip.summary.length * 1609.34, dur: trip.summary.time, src: "val", hwy: trip.summary.has_highway, toll: trip.summary.has_toll };
+  return { geom, steps, legEnds, dist: trip.summary.length * 1609.34, dur: trip.summary.time, src: "val", hwy: trip.summary.has_highway, toll: trip.summary.has_toll, tolls: [...tolls] };
 }
 async function valhalla(from, pts, hd, o = {}) {
   const auto = { ...(C.noHwy ? { use_highways: 0 } : {}), ...(C.noToll ? { use_tolls: 0 } : {}), ...(o.shortest ? { shortest: true } : {}) };
@@ -3876,7 +4020,9 @@ function renderRoutes() {
       nAcc ? `<span class="ftag jam">💥 ${nAcc} accident${nAcc > 1 ? "s" : ""}</span>` : "", nClo ? `<span class="ftag cop">⛔ ${nClo} closure${nClo > 1 ? "s" : ""}</span>` : "",
       r.cams.length ? `<span class="ftag cam">📷 ${r.cams.length} camera${r.cams.length > 1 ? "s" : ""}</span>` : "",
       r.hot ? `<span class="ftag hot">🔥 ${r.hot} hotspot${r.hot > 1 ? "s" : ""}</span>` : "",
-      r.traffic > 60 ? `<span class="ftag jam">🚗 +${Math.round(r.traffic / 60)} min traffic${r.ttLive ? "" : ""}</span>` : ""].join("") || `<span class="ftag ok">✓ No cops or cameras reported</span>`;
+      r.traffic > 60 ? `<span class="ftag jam">🚗 +${Math.round(r.traffic / 60)} min traffic${r.ttLive ? "" : ""}</span>` : "",
+      r.tolls?.length || r.toll ? `<span class="ftag toll">💳 Toll${r.tolls?.length > 1 ? "s" : ""}${r.tolls?.length ? ": " + esc(r.tolls.slice(0, 2).join(", ")) + (r.tolls.length > 2 ? " +" + (r.tolls.length - 2) : "") : ""}</span>` : "",
+      ...evOnRoute(r).map(x => `<span class="ftag ev">🎟 ${esc(x.name.slice(0, 34))} · ${esc(x.venue.slice(0, 26))} ${fmtClock(x.t)}</span>`)].join("") || `<span class="ftag ok">✓ No cops or cameras reported</span>`;
     return `<div class="rc${i === N.sel ? " on" : ""}" data-r="${i}"><div class="ri">${CARI}</div><div class="rm">
       <div class="rt"><b class="g">${fmtDur(r.eta)}</b>${bd}</div><div class="rs">${fmtArr(r.eta)} ETA · ${(r.dist / 1609.34).toFixed(1)} mi${r.dist === shortest && many ? " (shortest)" : ""} · ${car()?.ev ? `🔌 ${Math.round((r.dist / 1609.34) * (car().kwh100 || 30) / 100)} kWh · <b class="rcost">${usd(costOf(r.dist / 1609.34).usd)}</b>` : `⛽ ${r.gal.toFixed(r.gal < 1 ? 2 : 1)} gal · <b class="rcost">${usd(r.gal * gasPrice())}</b>`}${r.ttLive ? " · live traffic" : ""}${C.noHwy && !r.avoidFail ? " · no highways" : ""}${C.noToll && !r.avoidFail ? " · no tolls" : ""}</div>
       <div class="rf">${tags}</div></div><i class="radio"></i></div>`;
