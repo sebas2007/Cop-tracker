@@ -1039,7 +1039,7 @@ body.nosignal .nosig{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v78";
+const APP_VERSION = "v79";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -3583,12 +3583,12 @@ document.addEventListener("click", e => { if (e.target.closest("[data-fuelroute]
 /* ---- watcher: stopped at a gas station? low on fuel while navigating? ---- */
 const FW = { at: null, since: 0, busy: false, asked: null, askedT: 0 };
 async function fuelWatch() {
-  const c = car(); if (!c || !S.me || !S.fixT || Date.now() - S.fixT > 6e4 || S.sim) return;
+  const c = car(); if (!c || !S.me || (!S.sim && (!S.fixT || Date.now() - S.fixT > 6e4))) return;
   // low fuel while navigating: suggest the best stop ahead, once per trip
   if (N.nav && !N.lowFuel && carRange(c) < (c.ev ? 30 : 40)) { N.lowFuel = true;
     toast("warn", c.ev ? "Battery getting low" : "Low on gas", `About ${carRange(c)} mi left. Finding the best stop ahead…`, 3500); say?.(c.ev ? "Battery low. Finding a charger on your route." : "Low on gas. Finding the best gas station on your route.");
     setTimeout(() => openFuel("route"), 1200); }
-  if ((S.speed ?? 0) > 1.3) { FW.at = null; return; }
+  if (S.sim || (S.speed ?? 0) > 1.3) { FW.at = null; return; }      // gas-station stops: real drives only
   if (!FW.at || meters(FW.at, S.me) > 40) { FW.at = S.me.slice(); FW.since = Date.now(); return; }
   if (Date.now() - FW.since < 75e3 || FW.busy || $("#fuelAsk.on")) return;
   if (FW.asked && meters(FW.asked, S.me) < 300 && Date.now() - FW.askedT < 30 * 6e4) return;
@@ -4660,12 +4660,12 @@ function finishTrip(late) {
       .then(id => { if (id) { trip.sid = id; store.set("drv", DRV); } }).catch(() => {});
   }
   store.set("drv", DRV);
-  if (T && T.mi >= .2 && !T.demo) reportReady(T);
+  if (T && T.mi >= .2) reportReady(T);              // practice (preview) drives too, so you can try it from home
 }
 async function reportReady(T) {                     // "Drive report ready" → opens that drive in your history
   try { if (!("serviceWorker" in navigator) || Notification.permission !== "granted") return;
     const reg = await navigator.serviceWorker.ready, mins = Math.max(1, Math.round((T.t1 - T.t0) / 6e4)), ct = costOf(T.mi);
-    await reg.showNotification("Drive report ready", { body: `${(+T.mi).toFixed(1)} mi · ${fmtDur(mins * 60)}${ct.usd > .01 ? ` · about ${usd(ct.usd)} in ${car()?.ev ? "charging" : "gas"}` : ""}${T.to ? " · to " + T.to : ""}. Tap to see it.`,
+    await reg.showNotification(T.demo ? "Practice drive report ready" : "Drive report ready", { body: `${(+T.mi).toFixed(1)} mi · ${fmtDur(mins * 60)}${ct.usd > .01 ? ` · about ${usd(ct.usd)} in ${car()?.ev ? "charging" : "gas"}` : ""}${T.to ? " · to " + T.to : ""}. Tap to see it.`,
       icon: "icon-180.png", badge: "icon-180.png", tag: "report-" + T.t0, data: { url: "./?report=" + T.t0 } });
   } catch {}
 }
