@@ -285,7 +285,14 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 #placeCard.on{background:rgba(5,6,10,.5);pointer-events:auto}
 #placeCard .pcard{width:min(520px,100vw);max-height:88vh;overflow-y:auto;background:#13151c;border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;padding:8px 16px calc(84px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);position:relative;overscroll-behavior:contain}
 #placeCard.on .pcard{transform:none}
-.pgrab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:2px auto 12px}
+#placeCard.peek{background:rgba(5,6,10,0);pointer-events:none}#placeCard .pbtns{transition:transform .3s cubic-bezier(.2,.8,.2,1);z-index:2}#placeCard:not(.on) .pbtns{transform:translate(-50%,110%)}
+#placeCard.peek .pcard{transform:translateY(calc(100% - 190px));overflow:hidden;pointer-events:auto;cursor:pointer}
+#placeCard.peek .pbtns{pointer-events:auto}#placeCard.peek .pgrab{background:#ff6b3d}
+body.placepeek .search{opacity:0;pointer-events:none}body.placeon .spinw{opacity:.55}
+.pmk{width:34px;height:42px;display:grid;justify-items:center;filter:drop-shadow(0 3px 6px rgba(0,0,0,.6));z-index:6;pointer-events:none}
+.pmk i{width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#ff6b3d;border:2.5px solid #fff;display:grid;place-items:center;animation:pmkin .35s cubic-bezier(.3,1.6,.5,1)}
+.pmk .lic{transform:rotate(45deg);width:17px;height:17px;color:#fff}@keyframes pmkin{from{transform:rotate(-45deg) scale(.2) translate(10px,-10px)}}
+.pgrab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:2px auto 12px;box-shadow:0 0 0 14px transparent;cursor:pointer}
 .phead{display:flex;gap:12px;align-items:center}.phead>div:last-child{flex:1;min-width:0;text-align:left}.phead h3{margin:0;font-size:20px;line-height:1.2}.phead span{color:var(--dim);font-size:13px}
 .phead .pic{width:42px;height:42px;flex:none;border-radius:12px;background:rgba(255,107,61,.15);display:grid;place-items:center;color:#ff6b3d}.phead .pic .lic{width:22px;height:22px}
 .pphotos{display:flex;gap:8px;overflow-x:auto;margin:14px -16px 4px;padding:0 16px;scroll-snap-type:x mandatory;scrollbar-width:none}.pphotos::-webkit-scrollbar{display:none}
@@ -997,7 +1004,7 @@ body.nosignal .nosig{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v73";
+const APP_VERSION = "v74";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -2402,7 +2409,34 @@ function apply3D() {
       try { DM.setLight({ anchor: "map", position: [1.5, 210, 40], color: "#dfe6ff", intensity: .42 }); } catch {}
     } else if (DM.getLayer("bld3d")) DM.removeLayer("bld3d");
   } catch (e) { console.warn("3D", e); }
+  try { addPois(); } catch (e) { console.warn("pois", e); }
 }
+/* Place dots (like Google Maps): zoom in and food, gas, grocery, etc. show as colored dots; tap one for its page */
+const POI_C = { restaurant: "#ff8a3d", fast_food: "#ff8a3d", cafe: "#ff8a3d", ice_cream: "#ff8a3d", bar: "#f472b6", pub: "#f472b6",
+  fuel: "#3b9eff", charging_station: "#22d3ee", supermarket: "#a78bfa", convenience: "#a78bfa", pharmacy: "#f87171", hospital: "#f87171", clinic: "#f87171",
+  hotel: "#e879f9", motel: "#e879f9", bank: "#34d399", atm: "#34d399", car_wash: "#60a5fa" };
+function addPois() {
+  if (!map.getStyle() || map.getLayer("pois")) return poiVis();
+  if (!map.getSource("ofm")) map.addSource("ofm", { type: "vector", url: "https://tiles.openfreemap.org/planet" });
+  const sub = ["get", "subclass"], col = ["match", sub, ...Object.entries(POI_C).flat(), "#9aa3b5"];
+  const main = ["restaurant", "fast_food", "cafe", "ice_cream", "bar", "pub", "fuel", "charging_station", "supermarket", "convenience", "pharmacy", "hospital", "hotel", "motel"];
+  const filt = ["all", ["has", "name"], ["any", ["in", sub, ["literal", main]], [">=", ["zoom"], 17]], ["in", sub, ["literal", Object.keys(POI_C)]]];
+  const first = map.getStyle().layers.find(l => /^(heat|jams|route|cams|haz)/.test(l.id))?.id;
+  map.addLayer({ id: "pois", type: "circle", source: "ofm", "source-layer": "poi", minzoom: 15, filter: filt,
+    paint: { "circle-color": col, "circle-radius": ["interpolate", ["linear"], ["zoom"], 15, 3.5, 17, 6, 19, 8], "circle-stroke-color": "#0e1016", "circle-stroke-width": 1.5,
+      "circle-opacity": ["interpolate", ["linear"], ["zoom"], 15, 0, 15.4, 1], "circle-stroke-opacity": ["interpolate", ["linear"], ["zoom"], 15, 0, 15.4, 1] } }, first);
+  const st = map.getStyle(), font = st.layers.map(l => l.layout?.["text-font"]).find(f => Array.isArray(f) && f.every(x => typeof x === "string"));
+  if (st.glyphs && font) map.addLayer({ id: "pois-txt", type: "symbol", source: "ofm", "source-layer": "poi", minzoom: 16.3, filter: filt,
+    layout: { "text-field": ["get", "name"], "text-font": font, "text-size": 11.5, "text-offset": [0, .9], "text-anchor": "top", "text-max-width": 8, "text-optional": true },
+    paint: { "text-color": col, "text-halo-color": "#0e1016", "text-halo-width": 1.4 } }, first);
+  poiVis();
+}
+function poiVis() { const v = S.drive && N.nav ? "none" : "visible";     // hidden while navigating, so turns + cops stay clear
+  for (const id of ["pois", "pois-txt"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", v); }
+map.on("click", "pois", e => { const f = e.features?.[0]; if (!f) return; const p = f.properties, [lon, lat] = f.geometry.coordinates;
+  const kind = KIND[p.subclass] ? p.subclass : KIND[p.class] ? p.class : "restaurant";
+  e.originalEvent?.stopPropagation?.(); showPlace({ name: p.name, lat, lon, kind }); });
+map.on("mouseenter", "pois", () => map.getCanvas().style.cursor = "pointer"); map.on("mouseleave", "pois", () => map.getCanvas().style.cursor = "");
 
 /* buildings go see-through only when one is in front of your car or the road just ahead of you, then solid again */
 function bldOccl() {
@@ -3264,20 +3298,37 @@ const PLC = new Map();
 function stars(v) { return `<span class="stars" aria-label="${v} stars"><i style="width:${Math.max(0, Math.min(5, v)) / 5 * 100}%"></i></span>`; }
 function showPlace(f) {
   let el = $("#placeCard"); if (!el) { el = document.createElement("div"); el.id = "placeCard"; document.body.appendChild(el);
+    // drag the page down (from the top, or when it's scrolled to the top) to see the place on the map; drag up to open it again
+    let y0 = null, dy = 0, top0 = 0; const card = () => el.querySelector(".pcard");
+    el.addEventListener("touchstart", e => { const c = card(); if (!c || !c.contains(e.target) || e.target.closest(".pphotos,.pbtns")) return;
+      y0 = e.touches[0].clientY; dy = 0; top0 = c.scrollTop; }, { passive: true });
+    el.addEventListener("touchmove", e => { if (y0 == null) return; const c = card(); dy = e.touches[0].clientY - y0;
+      if (el.classList.contains("peek")) { if (dy < 0) { e.preventDefault(); c.style.transition = "none"; c.style.transform = `translateY(calc(100% - 190px + ${dy}px))`; } return; }
+      if (top0 > 0 || c.scrollTop > 0 || dy <= 0) return; e.preventDefault(); c.style.transition = "none"; c.style.transform = `translateY(${dy}px)`; }, { passive: false });
+    el.addEventListener("touchend", () => { if (y0 == null) return; const c = card(); y0 = null; c.style.transition = ""; c.style.transform = "";
+      if (el.classList.contains("peek")) { if (dy < -50) placePeek(false); } else if (top0 <= 0 && dy > 90) placePeek(true); });
     el.addEventListener("click", e => {
+      if (el.classList.contains("peek") && !e.target.closest(".pbtns")) return placePeek(false);
+      if (e.target.closest(".pgrab")) return placePeek(true);   // tap the small card: open it again
       if (e.target === el || e.target.closest("[data-pback]")) return placeClose();
       if (e.target.closest("[data-pgo]")) { const g = el._f; placeClose(); closeSearch(); N.stops = []; N.from = null; planTo(g); return; }
       const rv = e.target.closest(".prv p"); if (rv) rv.classList.toggle("all");
       if (e.target.closest("[data-phours]")) el.querySelector(".phrs")?.classList.toggle("on"); }); }
-  el._f = f; const k = KIND[f.kind], me = ref(), d = miles(me, [f.lat, f.lon]), cz = (f.cuisine || "").split(";")[0].replace(/_/g, " ");
+  el._f = f; el.classList.remove("peek"); document.body.classList.add("placeon"); placeMark(f); const k = KIND[f.kind], me = ref(), d = miles(me, [f.lat, f.lon]), cz = (f.cuisine || "").split(";")[0].replace(/_/g, " ");
   el.innerHTML = `<div class="pcard"><div class="pgrab"></div>
     <div class="phead"><div class="pic">${ic(k[0])}</div><div><h3>${esc(f.name)}</h3><span>${esc([k[1] + (cz ? " · " + cz[0].toUpperCase() + cz.slice(1) : ""), (d < 100 ? d.toFixed(1) : Math.round(d)) + " mi away"].join(" · "))}</span></div></div>
     <div id="pBody"><div class="pphotos"><i class="sk"></i><i class="sk"></i><i class="sk"></i></div><div class="prate"><i class="sk" style="width:60%;height:16px"></i></div></div>
-    <div class="pbtns"><button class="ttbtn" data-pback>Back</button><button class="ttbtn ok" data-pgo>${ic("nav")} Directions</button></div></div>`;
+    </div><div class="pbtns"><button class="ttbtn" data-pback>Back</button><button class="ttbtn ok" data-pgo>${ic("nav")} Directions</button></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
   placeLoad(f);
 }
-function placeClose() { $("#placeCard")?.classList.remove("on"); }
+function placeClose() { const el = $("#placeCard"); el?.classList.remove("on", "peek"); document.body.classList.remove("placeon", "placepeek"); placeMark(null); }
+let PMK = null;
+function placeMark(f) { PMK?.remove(); PMK = null; if (!f) return;
+  const e = document.createElement("div"); e.className = "pmk"; e.innerHTML = `<i>${ic((KIND[f.kind] || ["pin"])[0])}</i>`;
+  PMK = new maplibregl.Marker({ element: e, anchor: "bottom" }).setLngLat([f.lon, f.lat]).addTo(map); }
+function placePeek(on) { const el = $("#placeCard"); if (!el) return; el.classList.toggle("peek", on); document.body.classList.toggle("placepeek", on);
+  if (on && el._f) map.easeTo({ center: [el._f.lon, el._f.lat], zoom: Math.max(map.getZoom(), 15.5), duration: 600, padding: safePad({ top: 80, bottom: 200, left: 20, right: 20 }) }); }
 async function placeLoad(f) {
   const key = f.name + "@" + f.lat.toFixed(4) + "," + f.lon.toFixed(4); let j = PLC.get(key);
   if (!j) { try { const tok = await sbAuth();
@@ -3613,7 +3664,7 @@ function startNav(r, quiet) {
   if (POSE.cur) { const n0 = r.idx.near([POSE.cur.lat, POSE.cur.lon]); if (n0 && n0.d < 30) { POSE.curA = POSE.fromA = POSE.toA = n0.along; N.nav.trav = n0.along; } }
   if (!quiet || !N.trip) N.trip = { t0: Date.now(), dist: 0, top: 0, last: null, cops: new Set(), cams: new Set(), haz: new Set(), reroutes: 0 };
   else N.trip.reroutes++;
-  document.body.classList.add("navon"); clearPlan();
+  document.body.classList.add("navon"); clearPlan(); poiVis();
   if (S.simReset) S.simReset();
   if (S.me) { navUpdate(); }
   if (!S.drive) setDrive(true); else { dmRoute(true); if (!quiet) newFix(); }
@@ -3633,7 +3684,7 @@ function showTrip(tr, name) {
 }
 $("#tripDone").onclick = () => document.body.classList.remove("trip");
 $("#tripEnd").onclick = () => { document.body.classList.remove("trip"); setDrive(false); };
-function endNav() { if (!N.nav) return; N.nav = null; if (S.preview) { S.preview = false; stopSim(); } N.info = null; N.stops = []; setTimeout(renderHud, 0); document.body.classList.remove("navon"); dmRoute(); $("#bscroll").innerHTML = ""; }
+function endNav() { if (!N.nav) return; N.nav = null; setTimeout(poiVis, 0); if (S.preview) { S.preview = false; stopSim(); } N.info = null; N.stops = []; setTimeout(renderHud, 0); document.body.classList.remove("navon"); dmRoute(); $("#bscroll").innerHTML = ""; }
 function curStep(nv) { const st = nv.r.steps; let i = 0; while (i < st.length - 1 && st[i + 1].start <= nv.trav + 1) i++; return i; }
 function renderBanner(cur) {
   const st = N.nav.r.steps, up = st.slice(cur + 1, cur + 9);
