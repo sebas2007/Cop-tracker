@@ -1040,7 +1040,7 @@ body.nosignal .nosig{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v80";
+const APP_VERSION = "v82";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -3438,19 +3438,23 @@ async function carStep(step) {                    // make → year → model →
   const wait = t => { box.querySelector(".carmsg")?.remove(); box.insertAdjacentHTML("beforeend", `<p class="carmsg">${t}</p>`); };
   try {
     if (step === "make") { wait("Loading car makers…");
-      const y = new Date().getFullYear(), [a, b] = await Promise.all([menu("make?year=" + y).catch(() => []), menu("make?year=2012").catch(() => [])]);
-      const makes = [...new Map([...a, ...b].map(x => [x.v, x])).values()].sort((p, q) => p.t.localeCompare(q.t));
+      let makes = (await fuelApi({ op: "makes" }, 30000).catch(() => ({}))).makes?.map(m => ({ t: m, v: m }));
+      if (!makes?.length) { const y = new Date().getFullYear(), [a, b] = await Promise.all([menu("make?year=" + y).catch(() => []), menu("make?year=2012").catch(() => [])]);
+        makes = [...new Map([...a, ...b].map(x => [x.v, x])).values()].sort((p, q) => p.t.localeCompare(q.t)); }   // older fuel function: the quick list
       if (!makes.length) throw new Error("no makers");
-      box.innerHTML = `<div class="carform">${sel("cMake", "Make", makes)}<select id="cYear" disabled><option>Year</option></select><select id="cModel" disabled><option>Model</option></select><select id="cOpt" disabled><option>Version</option></select>
+      box.innerHTML = `<div class="carform">${sel("cMake", "Make", makes)}<select id="cModel" disabled><option>Model</option></select><select id="cYear" disabled><option>Year</option></select><select id="cOpt" disabled><option>Version</option></select>
         <div class="cartank"></div>
         <div class="offbtns"><button class="ttbtn" data-carcancel>Cancel</button><button class="ttbtn ok" data-carsave disabled>Add car</button></div></div>`; }
-    if (step === "year") { const mk = $("#cMake").value; A.make = mk; if (!mk) return;
-      const ys = (await menu("year")).map(x => +x.v).filter(y => y >= 1995).sort((p, q) => q - p);
-      $("#cYear").outerHTML = sel("cYear", "Year", ys.map(y => ({ t: y, v: y }))); }
-    if (step === "model") { A.year = $("#cYear").value; if (!A.year) return; $("#cModel").outerHTML = `<select id="cModel" disabled><option>Loading…</option></select>`;
-      const ms = await menu(`model?year=${A.year}&make=${encodeURIComponent(A.make)}`);
-      $("#cModel").outerHTML = ms.length ? sel("cModel", "Model", ms) : `<select id="cModel" disabled><option>No ${esc(A.make)} models in ${A.year}</option></select>`; }
-    if (step === "opt") { A.model = $("#cModel").value; if (!A.model) return;
+    if (step === "model") { const mk = $("#cMake").value; A.make = mk; if (!mk) return;           // every model, all years (1995 →)
+      $("#cModel").outerHTML = `<select id="cModel" disabled><option>Loading ${esc(mk)} models…</option></select>`;
+      $("#cYear").outerHTML = `<select id="cYear" disabled><option>Year</option></select>`; $("#cOpt").outerHTML = `<select id="cOpt" disabled><option>Version</option></select>`;
+      const j = await fuelApi({ op: "models", make: mk }, 30000); if (!j.models) throw new Error(j.error || "no list"); A.models = j.models;
+      const span = ys => ys.length > 1 ? `${ys.at(-1)}–${ys[0]}` : String(ys[0]);
+      $("#cModel").outerHTML = j.models.length ? sel("cModel", `Model (${j.models.length})`, j.models.map(x => ({ t: `${x.m}  ·  ${span(x.ys)}`, v: x.m }))) : `<select id="cModel" disabled><option>No models found</option></select>`; }
+    if (step === "year") { A.model = $("#cModel").value; if (!A.model) return; const ys = A.models?.find(x => x.m === A.model)?.ys || [];
+      $("#cYear").outerHTML = sel("cYear", "Year", ys.map(y => ({ t: y, v: y }))); $("#cOpt").outerHTML = `<select id="cOpt" disabled><option>Version</option></select>`;
+      if (ys.length === 1) { $("#cYear").value = ys[0]; carStep("opt"); } }
+    if (step === "opt") { A.year = $("#cYear").value; if (!A.year || !A.model) return;
       const os = await menu(`options?year=${A.year}&make=${encodeURIComponent(A.make)}&model=${encodeURIComponent(A.model)}`);
       $("#cOpt").outerHTML = sel("cOpt", os.length > 1 ? "Version (engine / trim)" : "Version", os);
       if (os.length === 1) { $("#cOpt").value = os[0].v; carStep("veh"); } }
@@ -3464,7 +3468,7 @@ async function carStep(step) {                    // make → year → model →
   } catch (e) { wait(`Couldn't load the car list (${esc(e.message || "no signal")}). Deploy the  fuel  function in Supabase first.`); }
 }
 document.addEventListener("change", e => { const id = e.target.id;
-  if (id === "cMake") carStep("year"); if (id === "cYear") carStep("model"); if (id === "cModel") carStep("opt"); if (id === "cOpt") carStep("veh"); });
+  if (id === "cMake") carStep("model"); if (id === "cModel") carStep("year"); if (id === "cYear") carStep("opt"); if (id === "cOpt") carStep("veh"); });
 document.addEventListener("click", e => {
   if (e.target.closest("[data-caradd]")) return carStep("make");
   if (e.target.closest("[data-carcancel]")) { $("#carList").innerHTML = carsHTML(); return; }
