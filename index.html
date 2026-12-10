@@ -1047,7 +1047,7 @@ body.nosignal .nosig{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v86";
+const APP_VERSION = "v87";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -5079,6 +5079,7 @@ function startFollow(id) {
   if (S.drive) return toast("info", "You're in Drive mode", "Exit Drive mode to follow a friend", 3000);
   const f = FR.live.find(x => x.id === id); if (!f) return toast("info", "Not driving anymore", "", 2500);
   stopFollow(true);
+  FOL.road = null; FOL.roadT = 0; setTimeout(folWatch, 300);
   FOL.id = id; FOL.since = null; FOL.cur = null; FOL.upd = ""; FOL.missing = 0; FOL.userAt = 0; closeSearch(); setPane("live"); setOpen(false);
   document.body.classList.add("following"); document.body.classList.remove("fpaused");
   if (!folM) { const el = document.createElement("div"); el.className = "car"; el.innerHTML = CAR3D;
@@ -5220,7 +5221,7 @@ function folTrail(c) {
    The gap between where the car was drawn and the new spot fades out over 2 s, so there's no jump and only a small speed change. */
 function otPos(o, t) {
   const tt = Math.max(0, t), d = o.v <= 1.5 ? 0 : tt <= 25 ? o.v * tt : o.v * (25 + Math.min(tt - 25, 10) - Math.min(tt - 25, 10) ** 2 / 20);
-  if (d > 0 && o.R) { const q = walkRoute(o.R, o.a[0], o.a[1], d); if (q) return q; }
+  if (o.R) { const q = walkRoute(o.R, o.a[0], o.a[1], d); if (q) return q; }              // on their route / the road they're on (snapped, never across fields)
   const hr = rad(o.h); return { lat: o.a[0] + Math.cos(hr) * d / 110540, lon: o.a[1] + Math.sin(hr) * d / mLon(o.a[0]), h: o.h };
 }
 function otSeg(f, now) {
@@ -5231,10 +5232,26 @@ function otSeg(f, now) {
     if (d > 25) { h = bearing(last.p, fix); if (vm < 70) v = v > 1 ? v * .5 + vm * .5 : vm; } }
   FOL.otLast = { p: fix, rx };
   const o = { a: fix, t0: now, v, h, R: f.nav?.route?.length > 1 ? f.nav.route : null, off: [0, 0], h0: FOL.cur?.h ?? h };
+  if (!o.R) folRoad(o);                                                       // no route of theirs: follow the road they're on
   if (FOL.cur) { const P = otPos(o, 0), gap = meters([FOL.cur.lat, FOL.cur.lon], [P.lat, P.lon]);
     if (gap < 400) o.off = [FOL.cur.lat - P.lat, FOL.cur.lon - P.lon]; }      // glide from where the car is; a huge jump just moves
   FOL.ot = o;
 }
+/* the road ahead of a friend with no route: ask the router for the road from their spot, the way they're heading, and roll the
+   car along it (curves, bends) instead of in a straight line. Reused while they stay on it; at most one lookup every 8 s. */
+async function folRoad(o) {
+  if (o.v <= 2) return;
+  const R0 = FOL.road; if (R0) { const q = walkRoute(R0, o.a[0], o.a[1], 0), left = q && walkRoute(R0, o.a[0], o.a[1], o.v * 45);
+    if (q && left && meters([q.lat, q.lon], o.a) < 30 && Math.abs(((q.h - o.h + 540) % 360) - 180) < 50) { o.R = R0; return; } }
+  if (Date.now() - (FOL.roadT || 0) < 8000) return; FOL.roadT = Date.now();
+  const far = Math.max(700, Math.min(2500, o.v * 70)), hr = rad(o.h), to = [o.a[0] + Math.cos(hr) * far / 110540, o.a[1] + Math.sin(hr) * far / mLon(o.a[0])];
+  try { const rs = await osrmOnly(o.a, [to], o.h), g = rs[0]?.geom; if (!g || g.length < 2) return;
+    const q = walkRoute(g, o.a[0], o.a[1], 20); if (!q || Math.abs(((q.h - o.h + 540) % 360) - 180) > 60) return;   // the road must go the way they're driving
+    FOL.road = g; if (FOL.ot === o) o.R = g; } catch {}
+}
+/* while you watch someone drive, ask their OwnTracks for faster updates (setup19.sql); renewed every minute, stops when you leave */
+function folWatch() { if (FOL.id && document.visibilityState === "visible") rpc("ot_watch", { p_id: FOL.id }).catch(() => {}); }
+setInterval(folWatch, 60000);
 function folClock() { $("#fDrv").textContent = FOL.since ? fmtDur((Date.now() - FOL.since) / 1000) : "–"; }
 setInterval(() => { if (FOL.id) folClock(); }, 15000);
 function folFrame() {
