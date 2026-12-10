@@ -302,6 +302,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 #fuelAsk .carpk .ttbtn:not(.ok){background:#262a35!important;color:#e8eaf0!important}.carpk .ttbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;height:52px!important;line-height:1.2}.carpk small{font-size:11px;font-weight:500;opacity:.8}
 .carsw{display:flex;align-items:center;gap:8px;margin:12px 0 0;padding:0;background:none;border:0;color:var(--text);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
 .carsw .lic{width:18px;height:18px;color:#3b9eff}.carsw span{color:#8fb2ff;font-weight:500;margin-left:4px}
+.toast.tap{cursor:pointer}.toast.tap span b{color:#8fb2ff;font-weight:600}
 .rcost{color:#34d399;font-weight:700}.tcost{display:block;margin-bottom:6px;color:var(--text)}.tcost b{color:#34d399}
 .dcost{margin:-2px 2px 12px;padding:10px 12px;border-radius:12px;background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.25);font-size:13.5px}.dcost b{color:#34d399}
 .carpick{width:22px;height:22px;border-radius:50%;border:2px solid var(--dim);background:none;flex:none;display:grid;place-items:center;padding:0}
@@ -1039,7 +1040,7 @@ body.nosignal .nosig{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v79";
+const APP_VERSION = "v80";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1809,7 +1810,8 @@ async function loadAiCops() {
   AIREP = rows.map(r => ({ id: "ai" + r.url.replace(/\W/g, "").slice(-24), ai: true, url: r.url, lat: r.lat, lon: r.lon, street: r.name, city: "", sub: "",
     pub: tsParse(r.at), thumbs: 0, reports: 1, aiConf: r.conf, note: r.note }));
   const nw = AIREP.find(p => !had.has(p.id) && miles(S.me, [p.lat, p.lon]) < 10);
-  if (nw && had.size + AIREP.length > 0) toast("cop", "🤖 Possible police on a traffic camera", `${esc(nw.street || "Nearby")} · ${fmtMiTxt(miles(S.me, [nw.lat, nw.lon]))} away · ${nw.aiConf}% sure`, 6000);
+  if (nw && had.size + AIREP.length > 0) toast("cop", "🤖 Possible police on a traffic camera", `${esc(nw.street || "Nearby")} · ${fmtMiTxt(miles(S.me, [nw.lat, nw.lon]))} away · ${nw.aiConf}% sure · <b>Tap to see the camera</b>`, 9000,
+    () => openCam({ n: nw.street || "Traffic camera", i: nw.url, v: "", s: "Public traffic camera · AI: " + (nw.note || "possible police"), lat: nw.lat, lon: nw.lon }));
   try { drawMap(); render(); checkAlerts(); } catch {}
 }
 setInterval(() => { aiWatch(); }, 30000);
@@ -1821,6 +1823,7 @@ async function cvAiStatus(url) {
   const el = $("#cvRes"); if (!C.aiWatch) { el.innerHTML = ""; return; }
   let r = AIW.last.get(url);
   if (!r && frOn()) { const rows = await rpc("ai_cam_status", { p_url: url }).catch(() => null); r = rows?.[0]; }
+  if (!r) { const a = AIREP.find(p => p.url === url); if (a) r = { verdict: "police", at: new Date(a.pub).toISOString(), conf: a.aiConf, note: a.note }; }   // flagged by someone else's scan
   if (CV.cam?.i !== url) return;
   if (!r) { el.innerHTML = `<span style="color:var(--faint)">🤖 AI watch hasn't checked this camera yet. It checks the cameras nearest you every few minutes.</span>`; return; }
   const head = { police: "🚓 Possible police", emergency: "🚨 Emergency scene", none: "✓ No police seen", unclear: "🤷 Couldn't tell" }[r.verdict] || "🤷 Couldn't tell";
@@ -2112,11 +2115,12 @@ function beep(kind) {
     o.connect(g).connect(actx.destination); o.start(t); o.stop(t + .16); });
 }
 function say(t) { if (!C.voice || !window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(t); u.rate = 1.05; speechSynthesis.cancel(); speechSynthesis.speak(u); }
-function toast(kind, title, sub, ms = 5000) {
+function toast(kind, title, sub, ms = 5000, onTap) {
   const ico = ic({ cop: "cop", cam: "cam", info: "check", warn: "bang", haz: "hazard" }[kind] || "info");
   const t = document.createElement("div"); t.className = `toast glass ${kind}`;
   t.innerHTML = `<div class="ti">${ico}</div><div><b>${title}</b><span>${sub}</span></div>`;
-  t.onclick = () => t.remove();
+  t.onclick = () => { t.remove(); try { onTap?.(); } catch (e) { console.warn(e); } };
+  if (onTap) t.classList.add("tap");
   $("#toasts").prepend(t); while ($("#toasts").children.length > 3) $("#toasts").lastChild.remove();
   setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 300); }, ms);
 }
