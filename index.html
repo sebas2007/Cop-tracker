@@ -281,6 +281,36 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .sr .pin i{position:absolute;right:-3px;top:-3px;min-width:16px;height:16px;border-radius:8px;background:#ff6b3d;color:#fff;font:800 10px/16px system-ui;font-style:normal;text-align:center;padding:0 3px;border:1.5px solid #0e0f14}
 .sr.hl{background:rgba(255,107,61,.12);border-radius:14px}
 .spinw{z-index:3}
+#fuelSheet{position:fixed;inset:0;z-index:906;display:flex;align-items:flex-end;justify-content:center;background:rgba(5,6,10,0);pointer-events:none;transition:background .25s}
+#fuelSheet.on{background:rgba(5,6,10,.5);pointer-events:auto}
+#fuelSheet .pcard{width:min(520px,100vw);max-height:84vh;overflow-y:auto;background:#13151c;border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;padding:8px 16px calc(84px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+#fuelSheet.on .pcard{transform:none}#fuelSheet .pbtns{transition:transform .3s}#fuelSheet:not(.on) .pbtns{transform:translate(-50%,110%)}
+#fuelSheet .phead span a{color:#8fb2ff}
+.fst{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.fpr{width:66px;flex:none;text-align:center}.fpr b{display:block;font-size:19px}.fpr b small{font-size:12px;color:var(--dim)}.fpr span{font-size:11px;color:var(--faint)}
+.fmid{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.fmid b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fmid span{font-size:12.5px;color:var(--dim)}
+.fmid .fbest{color:#34d399;font-weight:700;margin-right:8px}.fmid .fsave{color:#34d399}
+.carform [data-carcancel],#fuelSheet [data-fsclose],#fuelAsk [data-fa=no],#fuelAsk [data-fa=some]{background:#262a35!important;color:#e8eaf0!important;border:0!important}
+.carform .ttbtn.ok,#fuelSheet .ttbtn.ok,#fuelAsk .ttbtn.ok{background:#3b9eff!important;color:#fff!important;border:0!important}.carform .ttbtn.ok:disabled{opacity:.4}
+#fuelSheet .pbtns button,#fuelAsk .ttbtn,.carform .ttbtn{border-radius:12px!important;font-weight:700}.fst .ttbtn{flex:none;padding:0 12px;height:36px;font-size:13px}
+.fsnote{font-size:12px;color:var(--faint);margin:10px 0 2px}
+.fuelrow{display:flex;align-items:center;gap:12px;width:100%;margin:10px 0 4px;padding:12px 14px;border-radius:14px;border:1px solid rgba(59,158,255,.35);background:rgba(59,158,255,.1);color:var(--text);text-align:left;font:inherit;cursor:pointer}
+.fuelrow .lic{width:22px;height:22px;color:#3b9eff;flex:none}.fuelrow span{flex:1;display:flex;flex-direction:column}.fuelrow b{font-size:14.5px}.fuelrow small{font-size:12px;color:var(--dim)}
+.pfuel{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0}.pfuel div{flex:1;min-width:72px;background:#1b1e26;border-radius:12px;padding:8px 10px;text-align:center;border:1px solid transparent}
+.pfuel div.mine{border-color:#3b9eff}.pfuel b{display:block;font-size:17px}.pfuel b small{font-size:11px;color:var(--dim)}.pfuel span{font-size:11.5px;color:var(--dim)}
+.carrow{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.carrow:last-of-type{border-bottom:0}
+.carpick{width:22px;height:22px;border-radius:50%;border:2px solid var(--dim);background:none;flex:none;display:grid;place-items:center;padding:0}
+.carrow.on .carpick{border-color:#3b9eff}.carrow.on .carpick i{width:11px;height:11px;border-radius:50%;background:#3b9eff}
+.carinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.carinfo b{font-size:14.5px}.carinfo span{font-size:12px;color:var(--dim)}
+.carlvl{height:5px;border-radius:3px;background:#262a35;overflow:hidden;margin:3px 0 1px}.carlvl i{display:block;height:100%;background:linear-gradient(90deg,#f59e0b,#34d399)}
+.carbtns{display:flex;gap:6px;flex:none}.carbtns .ttbtn{height:34px;padding:0 10px;font-size:12.5px}
+.carform{display:flex;flex-direction:column;gap:8px;margin-top:8px}.carform select,.cartank input{height:44px;border-radius:12px;background:#1b1e26;color:var(--text);border:1px solid var(--line);padding:0 12px;font:inherit;font-size:15px}
+.carform select:disabled{opacity:.45}.cartank{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--dim)}.cartank input{width:80px;margin:0 6px;height:38px}.carmsg{font-size:12.5px;color:var(--dim);margin:6px 0 0}
+#fuelAsk{position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));z-index:907;display:flex;justify-content:center;pointer-events:none;transform:translateY(130%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+#fuelAsk.on{transform:none}#fuelAsk .facard{pointer-events:auto;width:min(440px,94vw);background:#13151c;border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.6)}
+.fah{display:flex;gap:12px;align-items:center}.fah .lic{width:28px;height:28px;color:#3b9eff;flex:none}.fah b{display:block;font-size:16px}.fah span{font-size:12.5px;color:var(--dim)}
+.fabtns{display:flex;gap:8px;margin-top:12px}.fabtns .ttbtn{flex:1;height:42px;font-size:13.5px}
+.fasome{display:none;gap:8px;margin-top:10px}.fasome.on{display:flex}.fasome input{flex:1;height:42px;border-radius:12px;background:#1b1e26;color:var(--text);border:1px solid var(--line);padding:0 12px;font:inherit;font-size:15px}
 #placeCard{position:fixed;inset:0;z-index:905;display:flex;align-items:flex-end;justify-content:center;background:rgba(5,6,10,0);pointer-events:none;transition:background .25s}
 #placeCard.on{background:rgba(5,6,10,.5);pointer-events:auto}
 #placeCard .pcard{width:min(520px,100vw);max-height:88vh;overflow-y:auto;background:#13151c;border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;padding:8px 16px calc(84px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);position:relative;overscroll-behavior:contain}
@@ -947,7 +977,7 @@ body.nosignal .nosig{display:block}
       <div class="sep"></div><button class="chip" data-x="noHwy">No highways</button><button class="chip" data-x="noToll">No tolls</button>
     </div>
     <div class="h3"><span>Routes</span><span id="rCount"></span></div>
-    <div id="routeList"></div>
+    <div id="routeList"></div><div id="fuelRow"></div>
     <div class="rmini">Tap a route on the map to switch · swipe up for more</div>
   </div>
   <div class="gobar"><button class="go" id="goBtn" disabled><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg>Go <small id="goT"></small></button></div>
@@ -1004,7 +1034,7 @@ body.nosignal .nosig{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v74";
+const APP_VERSION = "v75";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1470,6 +1500,7 @@ setInterval(() => ttIncidents(), 60000);
 /* ---------- hazards: accidents, objects on the road, stopped cars, closures (from the logger) ---------- */
 /* ===== one consistent line-icon set (instead of emojis, which look different on every phone) ===== */
 const ICP = {
+  plug: '<path d="M9 3v5M15 3v5M6.5 8h11v3a5.5 5.5 0 0 1-11 0zM12 16.5V21"/>',
   nav: '<path d="M20.5 3.5 3.8 10.6l7 2.6 2.6 7z"/>',
   phone: '<path d="M6.6 3.8h3l1.5 4-2 1.3a10.5 10.5 0 0 0 5.8 5.8l1.3-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 6a2 2 0 0 1 2-2.2z"/>',
   globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.4 5.2 3.4 8.5s-1 6.1-3.4 8.5c-2.4-2.4-3.4-5.2-3.4-8.5s1-6.1 3.4-8.5z"/>',
@@ -2785,11 +2816,14 @@ function renderSettings() {
     ${TOG("sound", "🔊", "rgba(52,211,153,.16)", "Sounds", "Chime with each alert")}
     ${TOG("voice", "🗣️", "rgba(139,92,246,.2)", "Voice callouts", "Reads alerts out loud while driving")}
   </div>
+  <div class="h3"><span>My cars</span></div>
+  <div class="group"><div class="set col"><div class="top2"><div class="ic" style="background:rgba(59,158,255,.16)">🚗</div><div class="lb"><b>Your cars</b><span>Up to 3. Tap the circle to pick which one you're driving. Used for gas prices, the best stop and fuel left.</span></div></div>
+    <div id="carList">${carsHTML()}</div></div></div>
   <div class="h3"><span>Navigation</span></div>
   <div class="group">
     <div class="set col"><div class="top2"><div class="ic" style="background:rgba(61,123,255,.18)">🧭</div><div class="lb"><b>Route style</b><span>How the app picks your route</span></div></div>${CHIPS("routePref", [["bal", "Smart"], ["fast", "Fastest"], ["traffic", "Least traffic"], ["fuel", "Least fuel"], ["avoid", "Avoid cops"]])}</div>
     <div class="set col"><div class="top2"><div class="ic" style="background:rgba(52,211,153,.16)">🔀</div><div class="lb"><b>Faster route found</b><span>While navigating, checked every 5 min</span></div></div>${CHIPS("betterRoute", [["ask", "Ask me"], ["auto", "Switch automatically"]])}</div>
-    <div class="set col"><div class="top2"><div class="ic" style="background:rgba(52,211,153,.16)">⛽</div><div class="lb"><b>Your car's MPG</b><span>Used for the fuel estimate on each route</span></div></div>${CHIPS("mpg", [[18, "18"], [24, "24"], [30, "30"], [38, "38"], [50, "50+"]])}</div>
+    <div class="set col"><div class="top2"><div class="ic" style="background:rgba(52,211,153,.16)">⛽</div><div class="lb"><b>MPG if no car is added</b><span>Used for the fuel estimate on each route</span></div></div>${CHIPS("mpg", [[18, "18"], [24, "24"], [30, "30"], [38, "38"], [50, "50+"]])}</div>
     ${TOG("noHwy", "🛣️", "rgba(255,255,255,.08)", "Avoid highways", "")}
     ${TOG("noToll", "💵", "rgba(255,255,255,.08)", "Avoid tolls", "")}
     <div class="set col"><div class="top2"><div class="ic" style="background:rgba(52,211,153,.16)">🚦</div><div class="lb"><b>TomTom live traffic</b><span>Free key from developer.tomtom.com: live traffic colors on the map + traffic-aware route times. Route checks used ${N.tt.d === new Date().toDateString() ? N.tt.n : 0}/${C.ttCap} times today (about 5–10 per trip).</span></div></div>
@@ -3133,7 +3167,7 @@ function multiSearch(sig, me, srcs, { empty, slowMsg, max = 30, merge = false, m
       if (!keep.some(k => same(k, f, generic))) keep.push(f);
     sList = sortNear(me, keep).slice(0, max);
     const stat = srcs.some(x => x[3]) && left <= 0 ? `<div class="rsrc"${stats.includes("fail") ? ` data-retry="1"` : ""}>${srcs.map((x, i) => x[3] && stats[i] !== "skip" ? `${x[3]} ${stats[i] === "ok" ? "✓" : stats[i] === "none" ? "· none" : "✗"}` : "").filter(Boolean).join(" &nbsp;·&nbsp; ")}${stats.includes("fail") ? `<br><u>Tap to try again</u>` : ""}</div>` : "";
-    $("#sres").innerHTML = searchPins() + sList.map((f, i) => resRow(f, i)).join("") + (left > 0 && merge ? `<div class="rmore"><i></i>Checking more sources…</div>` : "") + stat;
+    $("#sres").innerHTML = searchPins() + fuelHint() + sList.map((f, i) => resRow(f, i)).join("") + (left > 0 && merge ? `<div class="rmore"><i></i>Checking more sources…</div>` : "") + stat;
     shown = sList.length > 0; };
   if (slowMsg) timers.push(setTimeout(() => { if (!shown && !sig.aborted) { const l = $("#sres .rload"); if (l) l.lastChild.textContent = slowMsg; } }, 6000));
   return new Promise(done => {
@@ -3218,7 +3252,7 @@ async function nearby(tag, label) {           // real places around you, closest
   sList = []; searchPins(); $("#sres").innerHTML = `<div class="rload"><i></i>Finding ${esc(label.toLowerCase())} ${searchModeNow() === "map" ? "in this area" : "near you"}…</div>`;
   const me = await searchAt(), [k, v] = tag.split("="); if (sig.aborted) return;
   const ck = tag + "@" + me[0].toFixed(2) + "," + me[1].toFixed(2), hit = NEARC.get(ck);
-  if (hit && Date.now() - hit.t < 6e5) { sList = sortNear(me, [...hit.list]).slice(0, 50); $("#sres").innerHTML = searchPins() + sList.map((f, i) => resRow(f, i)).join(""); return; }
+  if (hit && Date.now() - hit.t < 6e5) { sList = sortNear(me, [...hit.list]).slice(0, 50); $("#sres").innerHTML = searchPins() + fuelHint() + sList.map((f, i) => resRow(f, i)).join(""); return; }
   searchBusy = Date.now() + 20000;
   const at = `${me[0].toFixed(5)},${me[1].toFixed(5)}`, words = TAGW[tag] || label, ll = `lat=${me[0].toFixed(4)}&lon=${me[1].toFixed(4)}`;
   const vs = v.split("|"), sel = vs.length > 1 ? `["${k}"~"^(${vs.join("|")})$"]` : `["${k}"="${v}"]`;
@@ -3327,6 +3361,194 @@ let PMK = null;
 function placeMark(f) { PMK?.remove(); PMK = null; if (!f) return;
   const e = document.createElement("div"); e.className = "pmk"; e.innerHTML = `<i>${ic((KIND[f.kind] || ["pin"])[0])}</i>`;
   PMK = new maplibregl.Marker({ element: e, anchor: "bottom" }).setLngLat([f.lon, f.lat]).addTo(map); }
+/* ===================== My cars + gas & EV (prices, best stop, fuel level) =====================
+   Cars come from the EPA (fueleconomy.gov): pick make → year → model → version, up to 3 cars.
+   Fuel level is estimated from the miles you drive; when you stop at a gas station the app asks if you filled up. */
+const CARS = Object.assign({ list: [], act: 0 }, store.get("cars", {}));
+const saveCars = () => store.set("cars", CARS);
+const car = () => CARS.list[CARS.act] || CARS.list[0] || null;
+const carMpg = c => c && !c.ev ? (c.comb || c.hwy || C.mpg || 30) : (C.mpg || 30);
+const carGrade = c => /premium/i.test(c?.fuel || "") ? "premium" : /diesel/i.test(c?.fuel || "") ? "diesel" : /e85/i.test(c?.fuel || "") ? "e85" : "regular";
+const carRange = c => !c ? null : c.ev ? Math.round((c.range || 250) * (c.level ?? 1)) : Math.round((c.tank || 13) * carMpg(c) * (c.level ?? 1));
+const lvlTxt = c => { const l = c.level ?? 1; if (c.ev) return Math.round(l * 100) + "% battery";
+  return l > .9 ? "full tank" : l > .65 ? "about 3/4 tank" : l > .4 ? "about 1/2 tank" : l > .18 ? "about 1/4 tank" : "almost empty"; };
+const GRADE = { regular: "Regular", midgrade: "Midgrade", premium: "Premium", diesel: "Diesel", e85: "E85" };
+const PLUG = { CCS_COMBO_1: "CCS", TESLA: "Tesla/NACS", J1772: "J1772", CHADEMO: "CHAdeMO", TYPE_2: "Type 2", OTHER: "Other", UNSPECIFIED_GB_T: "GB/T", UNSPECIFIED_WALL_OUTLET: "Outlet" };
+async function fuelApi(body, ms = 12000) {
+  const tok = await sbAuth();
+  const r = await fetch(`${SB_URL}/functions/v1/fuel`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) });
+  if (r.status === 404) return { setup: false }; return r.json();
+}
+function carDrove(mi) {                          // every finished drive uses some fuel
+  const c = car(); if (!c || !(mi > 0)) return;
+  c.level = Math.max(0, (c.level ?? 1) - (c.ev ? mi / (c.range || 250) : mi / ((c.tank || 13) * carMpg(c)))); saveCars();
+}
+function setLevel(c, l) { if (!c) return; c.level = Math.max(0, Math.min(1, l)); c.levelT = Date.now(); saveCars(); const el = $("#carList"); if (el) el.innerHTML = carsHTML(); }
+
+/* ---- settings: My cars ---- */
+function weekGas() {                              // rough money spent on gas this week, from your miles
+  const c = car(); if (!c) return ""; const mi = (typeof myStats === "function" ? myStats().miles : 0) || 0; if (mi < 1) return "";
+  if (c.ev) return `This week: ${mi.toFixed(0)} mi · about ${Math.round(mi * (c.kwh100 || 30) / 100)} kWh`;
+  const p = store.get("lastPrice", 3.3); return `This week: ${mi.toFixed(0)} mi · about $${(mi / carMpg(c) * p).toFixed(0)} on gas`;
+}
+function carsHTML() {
+  const rows = CARS.list.map((c, i) => `<div class="carrow${i === CARS.act ? " on" : ""}"><button class="carpick" data-car="${i}" aria-label="Use this car"><i></i></button>
+    <div class="carinfo"><b>${esc(c.year + " " + c.make + " " + c.model)}</b><span>${c.ev ? `${c.range || "?"} mi range · ${c.kwh100 || "?"} kWh/100 mi` : `${carMpg(c)} mpg · ${esc(GRADE[carGrade(c)])} · ${c.tank || 13} gal tank`}</span>
+    <span class="carlvl"><i style="width:${Math.round((c.level ?? 1) * 100)}%"></i></span><span>${lvlTxt(c)} · ~${carRange(c)} mi left</span></div>
+    <div class="carbtns"><button class="ttbtn" data-carfuel="${i}">${c.ev ? "Charge" : "Fuel"}</button><button class="ttbtn bad" data-cardel="${i}">✕</button></div></div>`).join("");
+  return (rows || `<p class="offnote">No cars yet. Add yours to get gas prices, the best gas stop on your route, and a low-fuel warning.</p>`)
+    + (weekGas() ? `<p class="offnote" style="margin-top:6px">${weekGas()}</p>` : "")
+    + (CARS.list.length < 3 ? `<div id="carAdd"><button class="ttbtn" data-caradd style="margin-top:8px">+ Add a car</button></div>` : "");
+}
+const sel = (id, ph, items) => `<select id="${id}"><option value="">${ph}</option>${items.map(x => `<option value="${esc(x.v)}">${esc(x.t)}</option>`).join("")}</select>`;
+async function carStep(step) {                    // make → year → model → version → tank size
+  const box = $("#carAdd"); if (!box) return; const A = box._a || (box._a = {});
+  const menu = async p => { const j = await fuelApi({ op: "menu", path: p }); if (!j.items) throw new Error(j.error || "no list"); return j.items; };
+  const wait = t => { box.querySelector(".carmsg")?.remove(); box.insertAdjacentHTML("beforeend", `<p class="carmsg">${t}</p>`); };
+  try {
+    if (step === "make") { wait("Loading car makers…");
+      const y = new Date().getFullYear(), [a, b] = await Promise.all([menu("make?year=" + y).catch(() => []), menu("make?year=2012").catch(() => [])]);
+      const makes = [...new Map([...a, ...b].map(x => [x.v, x])).values()].sort((p, q) => p.t.localeCompare(q.t));
+      if (!makes.length) throw new Error("no makers");
+      box.innerHTML = `<div class="carform">${sel("cMake", "Make", makes)}<select id="cYear" disabled><option>Year</option></select><select id="cModel" disabled><option>Model</option></select><select id="cOpt" disabled><option>Version</option></select>
+        <div class="cartank"><label>Tank size <input id="cTank" type="number" min="5" max="40" step="0.5" value="13" inputmode="decimal"> gal</label></div>
+        <div class="offbtns"><button class="ttbtn" data-carcancel>Cancel</button><button class="ttbtn ok" data-carsave disabled>Add car</button></div></div>`; }
+    if (step === "year") { const mk = $("#cMake").value; A.make = mk; if (!mk) return;
+      const ys = (await menu("year")).map(x => +x.v).filter(y => y >= 1995).sort((p, q) => q - p);
+      $("#cYear").outerHTML = sel("cYear", "Year", ys.map(y => ({ t: y, v: y }))); }
+    if (step === "model") { A.year = $("#cYear").value; if (!A.year) return; $("#cModel").outerHTML = `<select id="cModel" disabled><option>Loading…</option></select>`;
+      const ms = await menu(`model?year=${A.year}&make=${encodeURIComponent(A.make)}`);
+      $("#cModel").outerHTML = ms.length ? sel("cModel", "Model", ms) : `<select id="cModel" disabled><option>No ${esc(A.make)} models in ${A.year}</option></select>`; }
+    if (step === "opt") { A.model = $("#cModel").value; if (!A.model) return;
+      const os = await menu(`options?year=${A.year}&make=${encodeURIComponent(A.make)}&model=${encodeURIComponent(A.model)}`);
+      $("#cOpt").outerHTML = sel("cOpt", os.length > 1 ? "Version (engine / trim)" : "Version", os);
+      if (os.length === 1) { $("#cOpt").value = os[0].v; carStep("veh"); } }
+    if (step === "veh") { const id = $("#cOpt").value; if (!id) return; const v = await fuelApi({ op: "vehicle", id }); if (!v.id) throw new Error(v.error || "not found");
+      A.v = v; $("[data-carsave]").disabled = false;
+      $(".cartank").innerHTML = v.ev ? `<span>Electric · ${v.range || "?"} mi range · ${v.kwh100 || "?"} kWh/100 mi</span>`
+        : `<label>Tank size <input id="cTank" type="number" min="5" max="40" step="0.5" value="${/truck|utility|van/i.test(v.vclass) ? 20 : /small|compact|mini/i.test(v.vclass) ? 12 : 14}" inputmode="decimal"> gal</label><span>${v.comb} mpg (${v.city} city / ${v.hwy} highway) · ${esc(v.fuel)}</span>`; }
+    box.querySelector(".carmsg")?.remove();
+  } catch (e) { wait(`Couldn't load the car list (${esc(e.message || "no signal")}). Deploy the  fuel  function in Supabase first.`); }
+}
+document.addEventListener("change", e => { const id = e.target.id;
+  if (id === "cMake") carStep("year"); if (id === "cYear") carStep("model"); if (id === "cModel") carStep("opt"); if (id === "cOpt") carStep("veh"); });
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-caradd]")) return carStep("make");
+  if (e.target.closest("[data-carcancel]")) { $("#carList").innerHTML = carsHTML(); return; }
+  if (e.target.closest("[data-carsave]")) { const A = $("#carAdd")?._a; if (!A?.v || CARS.list.length >= 3) return;
+    const t = parseFloat($("#cTank")?.value); CARS.list.push({ ...A.v, tank: A.v.ev ? null : (t >= 5 && t <= 40 ? t : 13), level: 1, levelT: Date.now() });
+    CARS.act = CARS.list.length - 1; saveCars(); $("#carList").innerHTML = carsHTML();
+    toast("info", "Car added", `${A.v.year} ${esc(A.v.make)} ${esc(A.v.model)} · set as your car`, 2500); if (N.routes?.length && !N.nav) renderRoutes(); return; }
+  const pk = e.target.closest("[data-car]"); if (pk) { CARS.act = +pk.dataset.car; saveCars(); $("#carList").innerHTML = carsHTML(); if (N.routes?.length && !N.nav) renderRoutes(); return; }
+  const dl = e.target.closest("[data-cardel]"); if (dl) { CARS.list.splice(+dl.dataset.cardel, 1); CARS.act = 0; saveCars(); $("#carList").innerHTML = carsHTML(); return; }
+  const fu = e.target.closest("[data-carfuel]"); if (fu) { CARS.act = +fu.dataset.carfuel; saveCars(); fuelAsk(null); return; }
+});
+
+/* ---- "Did you get gas?" (when you stop at a station, or from My cars) ---- */
+function fuelAsk(where) {
+  const c = car(); if (!c) return; let el = $("#fuelAsk");
+  if (!el) { el = document.createElement("div"); el.id = "fuelAsk"; document.body.appendChild(el);
+    el.addEventListener("click", e => { const c = car(), b = e.target.closest("button"); if (!b || !c) return;
+      if (b.dataset.fa === "full") { setLevel(c, 1); toast("info", c.ev ? "Charged up" : "Filled up", `~${carRange(c)} mi of range`, 2200); }
+      if (b.dataset.fa === "some") { el.querySelector(".fasome").classList.add("on"); el.querySelector(".fasome input").focus(); return; }
+      if (b.dataset.fa === "save") { const v = parseFloat(el.querySelector(".fasome input").value); if (!(v >= 0)) return;
+        setLevel(c, c.ev ? v / 100 : v / ((c.tank || 13) * carMpg(c))); toast("info", "Saved", `${c.ev ? v + "%" : v + " mi left"} · ${lvlTxt(c)}`, 2200); }
+      el.classList.remove("on"); }); }
+  const t = c.ev ? (where ? `Charging at ${esc(where)}?` : `Battery for your ${esc(c.make + " " + c.model)}`) : (where ? `Getting gas at ${esc(where)}?` : `Fuel for your ${esc(c.make + " " + c.model)}`);
+  el.innerHTML = `<div class="facard"><div class="fah">${ic(c.ev ? "plug" : "fuel")}<div><b>${t}</b><span>Right now: ${lvlTxt(c)} · ~${carRange(c)} mi left</span></div></div>
+    <div class="fabtns"><button class="ttbtn ok" data-fa="full">${c.ev ? "Charged to full" : "Filled up"}</button><button class="ttbtn" data-fa="some">${c.ev ? "Enter battery %" : "Enter miles left"}</button>${where ? `<button class="ttbtn" data-fa="no">No</button>` : `<button class="ttbtn" data-fa="no">Cancel</button>`}</div>
+    <div class="fasome"><input type="number" inputmode="numeric" min="0" max="${c.ev ? 100 : 900}" placeholder="${c.ev ? "Battery % (e.g. 80)" : "Miles left your car shows (e.g. 320)"}"><button class="ttbtn ok" data-fa="save">Save</button></div></div>`;
+  requestAnimationFrame(() => el.classList.add("on"));
+}
+
+/* ---- gas stations / chargers along a route or near you, ranked by what you actually pay ---- */
+function encPoly(pts) { const n = v => { v = v < 0 ? ~(v << 1) : v << 1; let s = ""; while (v >= 32) { s += String.fromCharCode((32 | (v & 31)) + 63); v >>= 5; } return s + String.fromCharCode(v + 63); };
+  let o = "", pa = 0, pb = 0; for (const [la, lo] of pts) { const a = Math.round(la * 1e5), b = Math.round(lo * 1e5); o += n(a - pa) + n(b - pb); pa = a; pb = b; } return o; }
+function routeOff(r, p) {                         // how far a point is from the route, and how far along it
+  const g = r.geom, c = r.idx?.c || cumDist(g); let best = null;
+  for (let i = 0; i < g.length - 1; i++) { const [d, t] = segDist(p, g[i], g[i + 1]); if (!best || d < best.d) best = { d, along: c[i] + (c[i + 1] - c[i]) * t }; }
+  return best; }
+function rankFuel(list, ctx) {
+  const c = car(), grade = carGrade(c), mpg = carMpg(c), need = c && !c.ev ? Math.max(3, (c.tank || 13) * (1 - (c.level ?? .5))) : 10;
+  const out = [];
+  for (const s of list) {
+    let off, ahead = true;
+    if (ctx.r) { const o = routeOff(ctx.r, [s.lat, s.lon]); if (!o || o.d > 2500) continue; off = o.d; if (N.nav && ctx.r === N.nav.r && o.along < N.nav.trav - 150) ahead = false; s.along = o.along; }
+    else off = meters(ctx.from, [s.lat, s.lon]);
+    if (!ahead) continue;
+    const detMi = ctx.r ? 2 * off * 1.3 / 1609 : off * 1.25 / 1609, detMin = Math.round(detMi / 28 * 60);
+    const pr = s.prices?.[grade]?.p ?? null, cost = pr ? pr * need + (ctx.r ? detMi : 0) / mpg * pr : null;
+    const free = s.ev ? s.ev.plugs.reduce((a, p) => a + (p.free ?? 0), 0) : 0, kw = s.ev ? Math.max(0, ...s.ev.plugs.map(p => p.kw || 0)) : 0;
+    out.push({ ...s, off, detMi, detMin, pr, cost, free, kw, score: c?.ev ? (free > 0 ? 0 : 500) + detMin * 4 - kw / 8 : cost ?? 1e6 + detMi });
+  }
+  out.sort((a, b) => a.score - b.score);
+  const priced = out.filter(x => x.cost != null), base = priced.length ? priced.reduce((a, b) => a.detMi <= b.detMi ? a : b) : null;
+  out.forEach(x => { x.save = base && x.cost != null ? base.cost - x.cost : 0; });
+  const p0 = priced.find(x => x.pr); if (p0) store.set("lastPrice", p0.pr);
+  return { list: out, need, grade };
+}
+const FS = { busy: false };
+async function openFuel(mode) {                   // mode: "route" (planned / current route) or "near"
+  const c = car(), ev = !!c?.ev, r = mode === "route" ? (N.nav ? N.nav.r : N.routes?.[N.sel]) : null;
+  let el = $("#fuelSheet"); if (!el) { el = document.createElement("div"); el.id = "fuelSheet"; document.body.appendChild(el);
+    el.addEventListener("click", e => { if (e.target === el || e.target.closest("[data-fsclose]")) return el.classList.remove("on");
+      const a = e.target.closest("[data-fadd]"); if (a) { const s = FS.list[+a.dataset.fadd]; el.classList.remove("on"); addFuelStop(s); return; }
+      if (e.target.closest("[data-fcar]")) { el.classList.remove("on"); setOpen(true); $('[data-p="settings"]')?.click(); return; }
+      const row = e.target.closest("[data-fs]"); if (row) { const s = FS.list[+row.dataset.fs]; el.classList.remove("on"); showPlace({ name: s.name, lat: s.lat, lon: s.lon, kind: ev ? "charging_station" : "fuel", addr: s.addr }); } }); }
+  el.innerHTML = `<div class="pcard"><div class="pgrab"></div><div class="phead"><div class="pic">${ic(ev ? "plug" : "fuel")}</div><div><h3>${ev ? "Chargers" : "Gas"} ${r ? "on your route" : "near you"}</h3>
+    <span>${c ? `${esc(c.make + " " + c.model)} · ${lvlTxt(c)} · ~${carRange(c)} mi left` : `<a href="#" data-fcar>Add your car</a> for exact costs`}</span></div></div><div id="fsBody"><div class="rload"><i></i>Checking ${ev ? "chargers" : "prices"}…</div></div></div>
+    <div class="pbtns"><button class="ttbtn" data-fsclose>Close</button></div>`;
+  requestAnimationFrame(() => el.classList.add("on"));
+  let j; try {
+    if (r) { const g = r.geom, k = Math.max(1, Math.ceil(g.length / 280)), pts = g.filter((_, i) => i % k === 0 || i === g.length - 1); j = await fuelApi({ op: "stations", kind: ev ? "ev" : "gas", poly: encPoly(pts) }, 15000); }
+    else { const me = S.me || ref(); j = await fuelApi({ op: "stations", kind: ev ? "ev" : "gas", lat: me[0], lon: me[1] }, 15000); }
+  } catch { j = { error: "offline" }; }
+  const B = $("#fsBody"); if (!B || !el.classList.contains("on")) return;
+  if (!j.list) { B.innerHTML = `<p class="pnote">${j.setup === false ? "Gas prices need the Google key + the  fuel  function in Supabase." : j.limit ? "Today's gas-price lookups are used up (resets tomorrow)." : "Couldn't load stations (no signal?)."}</p>`; return []; }
+  const R = rankFuel(j.list, { r, from: S.me || ref() }); FS.list = R.list;
+  if (!R.list.length) { B.innerHTML = `<p class="pnote">No ${ev ? "chargers" : "gas stations"} found ${r ? "along this route" : "nearby"}.</p>`; return []; }
+  B.innerHTML = (!ev && c ? `<p class="fsnote">Ranked by total cost to fill ~${R.need.toFixed(0)} gal of ${GRADE[R.grade].toLowerCase()}, counting the gas the detour uses.</p>` : "")
+    + R.list.slice(0, 12).map((s, i) => {
+      const left = ev ? `<b>${s.free != null && s.ev ? s.free : "?"}<small>/${s.ev?.n || "?"}</small></b><span>free</span>` : s.pr ? `<b>$${s.pr.toFixed(2)}</b><span>${GRADE[R.grade]}</span>` : `<b>–</b><span>no price</span>`;
+      const age = !ev && s.prices?.[R.grade]?.t ? otAgo(s.prices[R.grade].t) : "";
+      const plugs = ev && s.ev ? s.ev.plugs.map(p => `${PLUG[p.type] || p.type}${p.kw ? " " + Math.round(p.kw) + " kW" : ""}`).join(" · ") : "";
+      const tag = i === 0 && (ev ? s.free > 0 : s.cost != null) ? `<span class="fbest">${ev ? "Best pick" : "Best value"}</span>` : "";
+      const save = !ev && s.save > .3 ? `<span class="fsave">saves $${s.save.toFixed(2)}</span>` : "";
+      return `<div class="fst" data-fs="${i}"><div class="fpr">${left}</div><div class="fmid"><b>${esc(s.name)}</b>
+        <span>${r ? (s.off < 120 ? "On your route" : `+${Math.max(1, s.detMin)} min detour`) : `${(s.off / 1609).toFixed(1)} mi away`}${age ? " · " + age : ""}</span>${plugs ? `<span>${esc(plugs)}</span>` : ""}<span>${tag}${save}</span></div>
+        ${r || N.dest ? `<button class="ttbtn ok" data-fadd="${i}">Add stop</button>` : ""}</div>`; }).join("")
+    + `<p class="pgoog">Prices and charger status from Google Maps; they can be a few hours old.</p>`;
+  return R.list;
+}
+function addFuelStop(s) {
+  const f = { name: s.name, lat: s.lat, lon: s.lon, addr: s.addr || "", kind: car()?.ev ? "charging_station" : "fuel" };
+  if (N.nav) { N.stops.push(f); reroute(true); toast("info", "Stop added", esc(s.name), 2500); }
+  else if (N.dest) { N.stops.push(f); planTo(N.dest); }
+  else { N.stops = []; N.from = null; planTo(f); }
+}
+function fuelRowHTML() { const c = car();
+  return `<button class="fuelrow" data-fuelroute>${ic(c?.ev ? "plug" : "fuel")}<span><b>${c?.ev ? "Chargers on this route" : "Best gas on this route"}</b><small>${c ? `${lvlTxt(c)} · ~${carRange(c)} mi left${carRange(c) < (N.routes?.[N.sel]?.dist || 0) / 1609 + 15 ? " · you'll need to stop" : ""}` : "Prices + the cheapest stop"}</small></span>›</button>`; }
+function fuelHint() { const t = $("#schips button.on")?.dataset.t || "";
+  return /amenity=fuel|charging_station/.test(t) ? `<button class="fuelrow" data-fuelnear>${ic(/charging/.test(t) ? "plug" : "fuel")}<span><b>Sort by best price</b><small>${car() ? "Using your car's fuel + tank" : "With live prices from Google"}</small></span>›</button>` : ""; }
+document.addEventListener("click", e => { if (e.target.closest("[data-fuelroute]")) openFuel("route"); if (e.target.closest("[data-fuelnear]")) openFuel("near"); });
+
+/* ---- watcher: stopped at a gas station? low on fuel while navigating? ---- */
+const FW = { at: null, since: 0, busy: false, asked: null, askedT: 0 };
+async function fuelWatch() {
+  const c = car(); if (!c || !S.me || !S.fixT || Date.now() - S.fixT > 6e4 || S.sim) return;
+  // low fuel while navigating: suggest the best stop ahead, once per trip
+  if (N.nav && !N.lowFuel && carRange(c) < (c.ev ? 30 : 40)) { N.lowFuel = true;
+    toast("warn", c.ev ? "Battery getting low" : "Low on gas", `About ${carRange(c)} mi left. Finding the best stop ahead…`, 3500); say?.(c.ev ? "Battery low. Finding a charger on your route." : "Low on gas. Finding the best gas station on your route.");
+    setTimeout(() => openFuel("route"), 1200); }
+  if ((S.speed ?? 0) > 1.3) { FW.at = null; return; }
+  if (!FW.at || meters(FW.at, S.me) > 40) { FW.at = S.me.slice(); FW.since = Date.now(); return; }
+  if (Date.now() - FW.since < 75e3 || FW.busy || $("#fuelAsk.on")) return;
+  if (FW.asked && meters(FW.asked, S.me) < 300 && Date.now() - FW.askedT < 30 * 6e4) return;
+  FW.busy = true; FW.asked = S.me.slice(); FW.askedT = Date.now();
+  try { const [la, lo] = S.me, j = await overpassRace(`[out:json][timeout:8];nwr["amenity"="${c.ev ? "charging_station" : "fuel"}"](around:70,${la.toFixed(5)},${lo.toFixed(5)});out center 3;`, null, 9000, false);
+    const e = j?.elements?.[0]; if (e) fuelAsk(e.tags?.name || e.tags?.brand || (c.ev ? "this charger" : "this gas station")); } catch {} finally { FW.busy = false; }
+}
+setInterval(fuelWatch, 15000);
 function placePeek(on) { const el = $("#placeCard"); if (!el) return; el.classList.toggle("peek", on); document.body.classList.toggle("placepeek", on);
   if (on && el._f) map.easeTo({ center: [el._f.lon, el._f.lat], zoom: Math.max(map.getZoom(), 15.5), duration: 600, padding: safePad({ top: 80, bottom: 200, left: 20, right: 20 }) }); }
 async function placeLoad(f) {
@@ -3342,6 +3564,9 @@ async function placeLoad(f) {
   B.innerHTML = (j.photos.length ? `<div class="pphotos">${j.photos.map(p => `<figure><img src="${esc(p.url)}" alt="" loading="lazy" referrerpolicy="no-referrer">${p.by ? `<figcaption>${esc(p.by)}</figcaption>` : ""}</figure>`).join("")}${j.morePhotos && j.url ? `<a class="pmore" href="${esc(j.url)}" target="_blank" rel="noopener">More<br>photos</a>` : ""}</div>` : "")
     + `<div class="prate">${j.rating ? `<b class="pnum">${j.rating.toFixed(1)}</b>${stars(j.rating)}<span>(${j.count.toLocaleString()})</span>` : `<span>No rating yet</span>`}${price ? `<span>· ${price}</span>` : ""}${open ? " · " + open : ""}</div>`
     + (j.about ? `<p class="pabout">${esc(j.about)}</p>` : "")
+    + (j.fuel?.length ? `<div class="pfuel">${j.fuel.filter(x => GRADE[{ REGULAR_UNLEADED: "regular", MIDGRADE: "midgrade", PREMIUM: "premium", DIESEL: "diesel", E85: "e85" }[x.type]]).map(x => { const g = { REGULAR_UNLEADED: "regular", MIDGRADE: "midgrade", PREMIUM: "premium", DIESEL: "diesel", E85: "e85" }[x.type];
+        return `<div class="${g === carGrade(car()) && car() ? "mine" : ""}"><b>$${x.p.toFixed(2)}</b><span>${GRADE[g]}</span></div>`; }).join("")}</div><p class="fsnote">Gas prices${j.fuel[0]?.t ? " · updated " + otAgo(j.fuel[0].t) : ""}</p>` : "")
+    + (j.ev?.length ? `<div class="pfuel">${j.ev.map(p => `<div><b>${p.free ?? "?"}<small>/${p.count}</small></b><span>${esc(PLUG[p.type] || p.type)}${p.kw ? " · " + Math.round(p.kw) + " kW" : ""}</span></div>`).join("")}</div><p class="fsnote">Chargers free right now</p>` : "")
     + `<div class="pinfo">${j.addr || f.addr ? `<div>${ic("pin")}<span>${esc(j.addr || f.addr)}</span></div>` : ""}${j.phone ? `<div>${ic("phone")}<a href="tel:${esc(j.phone.replace(/[^\d+]/g, ""))}">${esc(j.phone)}</a></div>` : ""}${j.web ? `<div>${ic("globe")}<a href="${esc(j.web)}" target="_blank" rel="noopener">${esc(j.web.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "").slice(0, 40))}</a></div>` : ""}${j.hours.length ? `<div data-phours>${ic("clock")}<span>Hours ▾</span></div><div class="phrs">${j.hours.map(h => `<span>${esc(h)}</span>`).join("")}</div>` : ""}</div>`
     + (j.reviews.length ? `<h4>Reviews</h4>` + j.reviews.map(v => `<div class="prv"><div class="prvh">${v.pic ? `<img src="${esc(v.pic)}" alt="" referrerpolicy="no-referrer">` : `<i>${esc((v.by || "?")[0])}</i>`}<div><b>${v.byUrl ? `<a href="${esc(v.byUrl)}" target="_blank" rel="noopener">${esc(v.by)}</a>` : esc(v.by)}</b><span>${stars(v.stars)} ${esc(v.when)}</span></div></div>${v.text ? `<p>${esc(v.text)}</p>` : ""}</div>`).join("") : "")
     + `<p class="pgoog">Rating, reviews and photos from Google Maps${j.url ? ` · <a href="${esc(j.url)}" target="_blank" rel="noopener">See all on Google Maps</a>` : ""}</p>`;
@@ -3466,7 +3691,7 @@ function fuelGal(r) {
   const mi = r.dist / 1609.34, v = mi / Math.max(60, r.dur) * 3600;          // average moving speed, mph
   const k = v < 15 ? .55 : v < 25 ? .7 : v < 35 ? .84 : v < 50 ? 1 : v < 60 ? 1.03 : v < 68 ? .96 : .88;
   const stops = r.steps.filter(s => s.type === "turn" || s.type === "end of road").length;
-  return mi / ((C.mpg || 30) * k) + (r.traffic || 0) / 3600 * .45 + stops * .004;
+  return mi / (carMpg(car()) * k) + (r.traffic || 0) / 3600 * .45 + stops * .004;
 }
 function rankRoutes(rs) {
   rs.forEach(scoreRoute);
@@ -3562,9 +3787,10 @@ function renderRoutes() {
       r.hot ? `<span class="ftag hot">🔥 ${r.hot} hotspot${r.hot > 1 ? "s" : ""}</span>` : "",
       r.traffic > 60 ? `<span class="ftag jam">🚗 +${Math.round(r.traffic / 60)} min traffic${r.ttLive ? "" : ""}</span>` : ""].join("") || `<span class="ftag ok">✓ No cops or cameras reported</span>`;
     return `<div class="rc${i === N.sel ? " on" : ""}" data-r="${i}"><div class="ri">${CARI}</div><div class="rm">
-      <div class="rt"><b class="g">${fmtDur(r.eta)}</b>${bd}</div><div class="rs">${fmtArr(r.eta)} ETA · ${(r.dist / 1609.34).toFixed(1)} mi${r.dist === shortest && many ? " (shortest)" : ""} · ⛽ ${r.gal.toFixed(r.gal < 1 ? 2 : 1)} gal${r.ttLive ? " · live traffic" : ""}${C.noHwy && !r.avoidFail ? " · no highways" : ""}${C.noToll && !r.avoidFail ? " · no tolls" : ""}</div>
+      <div class="rt"><b class="g">${fmtDur(r.eta)}</b>${bd}</div><div class="rs">${fmtArr(r.eta)} ETA · ${(r.dist / 1609.34).toFixed(1)} mi${r.dist === shortest && many ? " (shortest)" : ""} · ${car()?.ev ? `🔌 ${Math.round((r.dist / 1609.34) * (car().kwh100 || 30) / 100)} kWh` : `⛽ ${r.gal.toFixed(r.gal < 1 ? 2 : 1)} gal`}${r.ttLive ? " · live traffic" : ""}${C.noHwy && !r.avoidFail ? " · no highways" : ""}${C.noToll && !r.avoidFail ? " · no tolls" : ""}</div>
       <div class="rf">${tags}</div></div><i class="radio"></i></div>`;
   }).join("");
+  $("#fuelRow").innerHTML = rs.length ? fuelRowHTML() : "";
   $("#goBtn").disabled = !rs.length; $("#goT").textContent = rs.length ? "· " + fmtDur(rs[N.sel].eta) + (N.from ? " · preview" : "") : "";
   drawPlan(N.noFit);
 }
@@ -3662,6 +3888,7 @@ function startNav(r, quiet) {
   // the car keeps gliding from where it is drawn now: positions along the OLD route mean nothing on the new one
   POSE.curA = POSE.fromA = POSE.toA = null;
   if (POSE.cur) { const n0 = r.idx.near([POSE.cur.lat, POSE.cur.lon]); if (n0 && n0.d < 30) { POSE.curA = POSE.fromA = POSE.toA = n0.along; N.nav.trav = n0.along; } }
+  if (!quiet) N.lowFuel = false;
   if (!quiet || !N.trip) N.trip = { t0: Date.now(), dist: 0, top: 0, last: null, cops: new Set(), cams: new Set(), haz: new Set(), reroutes: 0 };
   else N.trip.reroutes++;
   document.body.classList.add("navon"); clearPlan(); poiVis();
@@ -4372,6 +4599,7 @@ function finishTrip(late) {
     sbAuth().then(tok => fetch(`${SB_URL}/functions/v1/notify`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(body) })).catch(() => {});
   }
   if (T && T.mi >= .2) {
+    if (!T.demo) carDrove(T.mi);
     const trip = { t0: T.t0, t1: T.t1, mi: Math.round(T.mi * 10) / 10, cops: (T.cops || []).length, hard: T.hard || 0, to: T.to || "", top: Math.round((T.top || 0) * 2.237), path: Array.isArray(T.path) ? T.path : [], demo: !!T.demo };
     DRV.trips.unshift(trip); DRV.trips.length = Math.min(DRV.trips.length, 80);
     // phone storage is small: keep full detail for the newest 15 drives, a lighter path for older ones (the full copy is in your account)
