@@ -137,7 +137,7 @@ body.sharing .sharepill{display:block}
 .hero .d small{font-size:15px;color:var(--dim);font-weight:600;margin-left:3px}
 .hero .w{font-size:14px;color:var(--dim);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hero .w b{color:var(--text);font-weight:600}
-.hero .x{margin-left:auto;text-align:right;flex:none;font-size:12px;color:var(--dim);line-height:1.3}
+.hero .x{margin-left:auto;text-align:right;flex:none;font-size:12px;color:var(--dim);line-height:1.3}.hero{min-width:0;overflow:hidden}.hero .x{flex:0 1 auto;min-width:0;max-width:30%;white-space:normal;word-break:break-word;padding-left:6px}.hero .x b{white-space:nowrap}
 .hero .x b{display:block;font-size:17px;color:var(--cam);font-weight:700}
 .hero.hot{background:linear-gradient(135deg,rgba(255,59,69,.3),rgba(61,123,255,.18));border-color:rgba(255,59,69,.35)}
 .hero.clear{background:linear-gradient(135deg,rgba(52,211,153,.14),rgba(52,211,153,.04))}
@@ -299,13 +299,16 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .pfuel{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0}.pfuel div{flex:1;min-width:72px;background:#1b1e26;border-radius:12px;padding:8px 10px;text-align:center;border:1px solid transparent}
 .pfuel div.mine{border-color:#3b9eff}.pfuel b{display:block;font-size:17px}.pfuel b small{font-size:11px;color:var(--dim)}.pfuel span{font-size:11.5px;color:var(--dim)}
 .carrow{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.carrow:last-of-type{border-bottom:0}
+#fuelAsk .carpk .ttbtn:not(.ok){background:#262a35!important;color:#e8eaf0!important}.carpk .ttbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;height:52px!important;line-height:1.2}.carpk small{font-size:11px;font-weight:500;opacity:.8}
+.carsw{display:flex;align-items:center;gap:8px;margin:12px 0 0;padding:0;background:none;border:0;color:var(--text);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.carsw .lic{width:18px;height:18px;color:#3b9eff}.carsw span{color:#8fb2ff;font-weight:500;margin-left:4px}
 .carpick{width:22px;height:22px;border-radius:50%;border:2px solid var(--dim);background:none;flex:none;display:grid;place-items:center;padding:0}
 .carrow.on .carpick{border-color:#3b9eff}.carrow.on .carpick i{width:11px;height:11px;border-radius:50%;background:#3b9eff}
 .carinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.carinfo b{font-size:14.5px}.carinfo span{font-size:12px;color:var(--dim)}
 .carlvl{height:5px;border-radius:3px;background:#262a35;overflow:hidden;margin:3px 0 1px}.carlvl i{display:block;height:100%;background:linear-gradient(90deg,#f59e0b,#34d399)}
 .carbtns{display:flex;gap:6px;flex:none}.carbtns .ttbtn{height:34px;padding:0 10px;font-size:12.5px}
 .carform{display:flex;flex-direction:column;gap:8px;margin-top:8px}.carform select,.cartank input{height:44px;border-radius:12px;background:#1b1e26;color:var(--text);border:1px solid var(--line);padding:0 12px;font:inherit;font-size:15px}
-.carform select:disabled{opacity:.45}.cartank{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--dim)}.cartank input{width:80px;margin:0 6px;height:38px}.carmsg{font-size:12.5px;color:var(--dim);margin:6px 0 0}
+.carform select:disabled{opacity:.45}.cartank{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--dim)}.tankq{color:#8fb2ff}.cartank input{width:80px;margin:0 6px;height:38px}.carmsg{font-size:12.5px;color:var(--dim);margin:6px 0 0}
 #fuelAsk{position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));z-index:907;display:flex;justify-content:center;pointer-events:none;transform:translateY(130%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
 #fuelAsk.on{transform:none}#fuelAsk .facard{pointer-events:auto;width:min(440px,94vw);background:#13151c;border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.6)}
 .fah{display:flex;gap:12px;align-items:center}.fah .lic{width:28px;height:28px;color:#3b9eff;flex:none}.fah b{display:block;font-size:16px}.fah span{font-size:12.5px;color:var(--dim)}
@@ -318,7 +321,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 #placeCard.peek{background:rgba(5,6,10,0);pointer-events:none}#placeCard .pbtns{transition:transform .3s cubic-bezier(.2,.8,.2,1);z-index:2}#placeCard:not(.on) .pbtns{transform:translate(-50%,110%)}
 #placeCard.peek .pcard{transform:translateY(calc(100% - 190px));overflow:hidden;pointer-events:auto;cursor:pointer}
 #placeCard.peek .pbtns{pointer-events:auto}#placeCard.peek .pgrab{background:#ff6b3d}
-body.placepeek .search{opacity:0;pointer-events:none}body.placeon .spinw{opacity:.55}
+body.placepeek .search{opacity:0;pointer-events:none}body.placepeek #sheet,body.placepeek .fab,body.placepeek #driveBtn{transform:translateY(calc(100% + 40px))!important;opacity:0;pointer-events:none}body.placeon .spinw{opacity:.55}
 .pmk{width:34px;height:42px;display:grid;justify-items:center;filter:drop-shadow(0 3px 6px rgba(0,0,0,.6));z-index:6;pointer-events:none}
 .pmk i{width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#ff6b3d;border:2.5px solid #fff;display:grid;place-items:center;animation:pmkin .35s cubic-bezier(.3,1.6,.5,1)}
 .pmk .lic{transform:rotate(45deg);width:17px;height:17px;color:#fff}@keyframes pmkin{from{transform:rotate(-45deg) scale(.2) translate(10px,-10px)}}
@@ -1034,7 +1037,7 @@ body.nosignal .nosig{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v75";
+const APP_VERSION = "v77";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -2135,10 +2138,18 @@ function checkAlerts() {
       const sees = (c.dirs || []).some(([hd, w]) => Math.abs(((bearing([c.lat, c.lon], S.me) - hd + 540) % 360) - 180) <= (w || FOV) / 2 + 15);
       toast("cam", sees ? "Plate reader facing you" : "Plate reader ahead", `${Math.round(d * 5280 / 50) * 50} ft${c.who ? " · " + esc(c.who) : ""}`, 3500); }
   }
-  if (C.alertHaz && C.hazards) for (const h of liveHaz()) {
-    const d = miles(S.me, [h.lat, h.lon]);
-    if (d <= .6 && !S.alerted["h" + h.id] && isAhead([h.lat, h.lon])) { S.alerted["h" + h.id] = 1;
-      const nm = hzName(h); toast("haz", `${esc(nm)} ahead`, `${d < .1 ? Math.round(d * 5280 / 50) * 50 + " ft" : d.toFixed(1) + " mi"} · ${where(h)}`, 6000); beep("cam"); say(nm + " ahead"); }
+  // hazards: the same spot (even if two sources report it with different ids) alerts once every 2 hours, closures/road work
+  // that have been there over a week don't alert at all (they're on the map), and at most one alert every 45 seconds
+  if (C.alertHaz && C.hazards && (S.speed ?? 0) > 2 && Date.now() - (S.hzLastT || 0) > 45e3) {
+    const HA = S.hzAl || (S.hzAl = {}), now = Date.now(), cand = [];
+    for (const h of liveHaz()) {
+      const d = miles(S.me, [h.lat, h.lon]); if (d > .6) continue;
+      const old = (h.type === "ROAD_CLOSED" || ROADWORK(h)) && h.pub && now - h.pub > 7 * 864e5; if (old) continue;
+      const k = h.type + ":" + h.lat.toFixed(3) + "," + h.lon.toFixed(3); if (now - (HA[k] || 0) < 2 * 3600e3 || S.alerted["h" + h.id]) continue;
+      if (!isAhead([h.lat, h.lon])) continue; cand.push({ h, d, k }); }
+    if (cand.length) { cand.sort((a, b) => a.d - b.d); cand.forEach(c => { HA[c.k] = now; S.alerted["h" + c.h.id] = 1; }); S.hzLastT = now;
+      const { h, d } = cand[0], nm = hzName(h), more = cand.length > 1 ? ` · +${cand.length - 1} more nearby` : "";
+      toast("haz", `${esc(nm)} ahead`, `${d < .1 ? Math.round(d * 5280 / 50) * 50 + " ft" : d.toFixed(1) + " mi"} · ${where(h)}${more}`, 6000); beep("cam"); say(nm + " ahead"); }
   }
 }
 
@@ -2231,6 +2242,7 @@ function setDrive(on) {
   if (on) { setTimeout(() => safe(loadWx), 1500); setTimeout(() => safe(() => aiWatch(true)), 4000); }
   safe(closeMenu);
   POSE.cur = null; POSE.t0 = 0; focusing = false; lastFocus = null; focusUntil = 0; overviewUntil = 0;
+  if (on && CARS.list.length > 1 && Date.now() - (S.carAskT || 0) > 30 * 6e4) { S.carAskT = Date.now(); setTimeout(carPick, 1800); }
   if (on) { unlockAudio(); if (S.watch === null && !S.sim) startLocate(); if (C.wake) setWake(true); renderHud();
     map.dragRotate.enable(); map.touchZoomRotate.enableRotation(); map.touchPitch.enable(); setOpen(false);
     ensureDM().then(() => { carM.getElement().style.display = ""; setMe(); apply3D(); syncLayers(); follow3d = true; focusing = false; lastFocus = null; document.body.classList.toggle("paused", !C.follow); map.stop(); POSE.cur = null; newFix(); dmRoute(); navUpdate(); if (!S.me) backToFollow(600); startLoop(); })
@@ -3379,6 +3391,11 @@ async function fuelApi(body, ms = 12000) {
   const r = await fetch(`${SB_URL}/functions/v1/fuel`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) });
   if (r.status === 404) return { setup: false }; return r.json();
 }
+const tankGuess = v => /pickup|truck|van|sport utility.*4wd|special purpose/i.test(v.vclass || "") ? 20 : /small sport utility|standard sport utility/i.test(v.vclass || "") ? 15 : /mini|two seater|subcompact/i.test(v.vclass || "") ? 11 : 13;
+async function tankLookup(v, opt) { try { const j = await fuelApi({ op: "tank", year: v.year, make: v.make, model: v.model, opt }, 20000); return j.gallons || null; } catch { return null; } }
+// cars added before the lookup existed: fix the guessed tank size once, quietly
+setTimeout(async () => { let ch = false; for (const c of CARS.list) if (!c.ev && !c.tankSrc) { const g = await tankLookup(c, c.opt || ""); c.tankSrc = g ? "ai" : "guess"; if (g) { c.tank = g; ch = true; } else c.tankSrc = "guess"; }
+  if (ch) { saveCars(); const el = $("#carList"); if (el) el.innerHTML = carsHTML(); } }, 6000);
 function carDrove(mi) {                          // every finished drive uses some fuel
   const c = car(); if (!c || !(mi > 0)) return;
   c.level = Math.max(0, (c.level ?? 1) - (c.ev ? mi / (c.range || 250) : mi / ((c.tank || 13) * carMpg(c)))); saveCars();
@@ -3411,7 +3428,7 @@ async function carStep(step) {                    // make → year → model →
       const makes = [...new Map([...a, ...b].map(x => [x.v, x])).values()].sort((p, q) => p.t.localeCompare(q.t));
       if (!makes.length) throw new Error("no makers");
       box.innerHTML = `<div class="carform">${sel("cMake", "Make", makes)}<select id="cYear" disabled><option>Year</option></select><select id="cModel" disabled><option>Model</option></select><select id="cOpt" disabled><option>Version</option></select>
-        <div class="cartank"><label>Tank size <input id="cTank" type="number" min="5" max="40" step="0.5" value="13" inputmode="decimal"> gal</label></div>
+        <div class="cartank"></div>
         <div class="offbtns"><button class="ttbtn" data-carcancel>Cancel</button><button class="ttbtn ok" data-carsave disabled>Add car</button></div></div>`; }
     if (step === "year") { const mk = $("#cMake").value; A.make = mk; if (!mk) return;
       const ys = (await menu("year")).map(x => +x.v).filter(y => y >= 1995).sort((p, q) => q - p);
@@ -3424,9 +3441,11 @@ async function carStep(step) {                    // make → year → model →
       $("#cOpt").outerHTML = sel("cOpt", os.length > 1 ? "Version (engine / trim)" : "Version", os);
       if (os.length === 1) { $("#cOpt").value = os[0].v; carStep("veh"); } }
     if (step === "veh") { const id = $("#cOpt").value; if (!id) return; const v = await fuelApi({ op: "vehicle", id }); if (!v.id) throw new Error(v.error || "not found");
-      A.v = v; $("[data-carsave]").disabled = false;
-      $(".cartank").innerHTML = v.ev ? `<span>Electric · ${v.range || "?"} mi range · ${v.kwh100 || "?"} kWh/100 mi</span>`
-        : `<label>Tank size <input id="cTank" type="number" min="5" max="40" step="0.5" value="${/truck|utility|van/i.test(v.vclass) ? 20 : /small|compact|mini/i.test(v.vclass) ? 12 : 14}" inputmode="decimal"> gal</label><span>${v.comb} mpg (${v.city} city / ${v.hwy} highway) · ${esc(v.fuel)}</span>`; }
+      A.v = v; A.opt = $("#cOpt").selectedOptions[0]?.textContent || "";
+      if (v.ev) { $(".cartank").innerHTML = `<span>Electric · ${v.range || "?"} mi range · ${v.kwh100 || "?"} kWh/100 mi</span>`; $("[data-carsave]").disabled = false; }
+      else { $(".cartank").innerHTML = `<span>${v.comb} mpg (${v.city} city / ${v.hwy} highway) · ${esc(v.fuel)}</span><span class="tankq">Looking up the tank size…</span>`;
+        A.tank = await tankLookup(v, A.opt); A.tankSrc = A.tank ? "ai" : "guess"; A.tank = A.tank || tankGuess(v);
+        $(".cartank .tankq").textContent = `Tank: ${A.tank} gal${A.tankSrc === "guess" ? " (estimate)" : ""} · it gets exact after your first fill-up`; $("[data-carsave]").disabled = false; } }
     box.querySelector(".carmsg")?.remove();
   } catch (e) { wait(`Couldn't load the car list (${esc(e.message || "no signal")}). Deploy the  fuel  function in Supabase first.`); }
 }
@@ -3436,7 +3455,7 @@ document.addEventListener("click", e => {
   if (e.target.closest("[data-caradd]")) return carStep("make");
   if (e.target.closest("[data-carcancel]")) { $("#carList").innerHTML = carsHTML(); return; }
   if (e.target.closest("[data-carsave]")) { const A = $("#carAdd")?._a; if (!A?.v || CARS.list.length >= 3) return;
-    const t = parseFloat($("#cTank")?.value); CARS.list.push({ ...A.v, tank: A.v.ev ? null : (t >= 5 && t <= 40 ? t : 13), level: 1, levelT: Date.now() });
+    CARS.list.push({ ...A.v, opt: A.opt, tank: A.v.ev ? null : A.tank || tankGuess(A.v), tankSrc: A.tankSrc || "guess", level: 1, levelT: Date.now() });
     CARS.act = CARS.list.length - 1; saveCars(); $("#carList").innerHTML = carsHTML();
     toast("info", "Car added", `${A.v.year} ${esc(A.v.make)} ${esc(A.v.model)} · set as your car`, 2500); if (N.routes?.length && !N.nav) renderRoutes(); return; }
   const pk = e.target.closest("[data-car]"); if (pk) { CARS.act = +pk.dataset.car; saveCars(); $("#carList").innerHTML = carsHTML(); if (N.routes?.length && !N.nav) renderRoutes(); return; }
@@ -3449,14 +3468,25 @@ function fuelAsk(where) {
   const c = car(); if (!c) return; let el = $("#fuelAsk");
   if (!el) { el = document.createElement("div"); el.id = "fuelAsk"; document.body.appendChild(el);
     el.addEventListener("click", e => { const c = car(), b = e.target.closest("button"); if (!b || !c) return;
-      if (b.dataset.fa === "full") { setLevel(c, 1); toast("info", c.ev ? "Charged up" : "Filled up", `~${carRange(c)} mi of range`, 2200); }
+      if (b.dataset.fa === "full") { setLevel(c, 1);
+        if (c.ev ? c.rangeSrc !== "range" : c.tankSrc !== "range") { const sm = el.querySelector(".fasome"); sm.dataset.mode = "range"; sm.classList.add("on");
+          sm.querySelector("input").placeholder = "Range your car shows now (optional)"; el.querySelector(".fabtns").innerHTML = `<button class="ttbtn" data-fa="no">Skip</button>`;
+          el.querySelector(".fah span").textContent = c.ev ? "Charged. Type the range your car shows at full so the app learns your real range." : "Filled up. Type the range your dashboard shows so the app learns your exact tank size."; sm.querySelector("input").focus(); return; }
+        toast("info", c.ev ? "Charged up" : "Filled up", `~${carRange(c)} mi of range`, 2200); }
       if (b.dataset.fa === "some") { el.querySelector(".fasome").classList.add("on"); el.querySelector(".fasome input").focus(); return; }
+      if (b.dataset.fa === "evmi") { const sm = el.querySelector(".fasome"); sm.dataset.mode = "evmi"; sm.classList.add("on"); const i = sm.querySelector("input"); i.max = 700; i.placeholder = "Miles left your car shows"; i.focus(); return; }
+      if (b.dataset.fa === "pick") { CARS.act = +b.dataset.i; saveCars(); const c2 = car(); toast("info", `Driving the ${esc(c2.make + " " + c2.model)}`, `${lvlTxt(c2)} · ~${carRange(c2)} mi left`, 2200);
+        const L = $("#carList"); if (L) L.innerHTML = carsHTML(); if (N.routes?.length && !N.nav) renderRoutes(); el.classList.remove("on"); return; }
+      if (b.dataset.fa === "save" && el.querySelector(".fasome").dataset.mode === "range") { const v = parseFloat(el.querySelector(".fasome input").value);
+        if (c.ev && v >= 40 && v <= 700) { c.range = Math.round(v); c.rangeSrc = "range"; setLevel(c, 1); toast("info", "Got it", `Full charge ≈ ${c.range} mi`, 2600); }
+        else if (!c.ev && v >= 60 && v <= 1200) { c.tank = Math.round(v / carMpg(c) * 10) / 10; c.tankSrc = "range"; setLevel(c, 1); toast("info", "Got it", `Tank about ${c.tank} gal · ~${carRange(c)} mi of range`, 2600); }
+        el.classList.remove("on"); return; }
       if (b.dataset.fa === "save") { const v = parseFloat(el.querySelector(".fasome input").value); if (!(v >= 0)) return;
-        setLevel(c, c.ev ? v / 100 : v / ((c.tank || 13) * carMpg(c))); toast("info", "Saved", `${c.ev ? v + "%" : v + " mi left"} · ${lvlTxt(c)}`, 2200); }
+        setLevel(c, c.ev ? (el.querySelector(".fasome").dataset.mode === "evmi" ? v / (c.range || 250) : v / 100) : v / ((c.tank || 13) * carMpg(c))); toast("info", "Saved", `${c.ev ? v + "%" : v + " mi left"} · ${lvlTxt(c)}`, 2200); }
       el.classList.remove("on"); }); }
   const t = c.ev ? (where ? `Charging at ${esc(where)}?` : `Battery for your ${esc(c.make + " " + c.model)}`) : (where ? `Getting gas at ${esc(where)}?` : `Fuel for your ${esc(c.make + " " + c.model)}`);
   el.innerHTML = `<div class="facard"><div class="fah">${ic(c.ev ? "plug" : "fuel")}<div><b>${t}</b><span>Right now: ${lvlTxt(c)} · ~${carRange(c)} mi left</span></div></div>
-    <div class="fabtns"><button class="ttbtn ok" data-fa="full">${c.ev ? "Charged to full" : "Filled up"}</button><button class="ttbtn" data-fa="some">${c.ev ? "Enter battery %" : "Enter miles left"}</button>${where ? `<button class="ttbtn" data-fa="no">No</button>` : `<button class="ttbtn" data-fa="no">Cancel</button>`}</div>
+    <div class="fabtns"><button class="ttbtn ok" data-fa="full">${c.ev ? "Charged to full" : "Filled up"}</button><button class="ttbtn" data-fa="some">${c.ev ? "Battery %" : "Enter miles left"}</button>${c.ev ? `<button class="ttbtn" data-fa="evmi">Miles left</button>` : ""}${where ? `<button class="ttbtn" data-fa="no">No</button>` : `<button class="ttbtn" data-fa="no">Cancel</button>`}</div>
     <div class="fasome"><input type="number" inputmode="numeric" min="0" max="${c.ev ? 100 : 900}" placeholder="${c.ev ? "Battery % (e.g. 80)" : "Miles left your car shows (e.g. 320)"}"><button class="ttbtn ok" data-fa="save">Save</button></div></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
 }
@@ -3487,7 +3517,7 @@ function rankFuel(list, ctx) {
   const p0 = priced.find(x => x.pr); if (p0) store.set("lastPrice", p0.pr);
   return { list: out, need, grade };
 }
-const FS = { busy: false };
+const FS = { busy: false }, FSC = new Map();      // every station seen, with prices, for place pages
 async function openFuel(mode) {                   // mode: "route" (planned / current route) or "near"
   const c = car(), ev = !!c?.ev, r = mode === "route" ? (N.nav ? N.nav.r : N.routes?.[N.sel]) : null;
   let el = $("#fuelSheet"); if (!el) { el = document.createElement("div"); el.id = "fuelSheet"; document.body.appendChild(el);
@@ -3505,7 +3535,7 @@ async function openFuel(mode) {                   // mode: "route" (planned / cu
   } catch { j = { error: "offline" }; }
   const B = $("#fsBody"); if (!B || !el.classList.contains("on")) return;
   if (!j.list) { B.innerHTML = `<p class="pnote">${j.setup === false ? "Gas prices need the Google key + the  fuel  function in Supabase." : j.limit ? "Today's gas-price lookups are used up (resets tomorrow)." : "Couldn't load stations (no signal?)."}</p>`; return []; }
-  const R = rankFuel(j.list, { r, from: S.me || ref() }); FS.list = R.list;
+  j.list.forEach(s => FSC.set(s.id, s)); const R = rankFuel(j.list, { r, from: S.me || ref() }); FS.list = R.list;
   if (!R.list.length) { B.innerHTML = `<p class="pnote">No ${ev ? "chargers" : "gas stations"} found ${r ? "along this route" : "nearby"}.</p>`; return []; }
   B.innerHTML = (!ev && c ? `<p class="fsnote">Ranked by total cost to fill ~${R.need.toFixed(0)} gal of ${GRADE[R.grade].toLowerCase()}, counting the gas the detour uses.</p>` : "")
     + R.list.slice(0, 12).map((s, i) => {
@@ -3526,8 +3556,15 @@ function addFuelStop(s) {
   else if (N.dest) { N.stops.push(f); planTo(N.dest); }
   else { N.stops = []; N.from = null; planTo(f); }
 }
+function carPick() {                              // "Which car are you driving?" — one tap
+  if (CARS.list.length < 2) return; fuelAsk(null); const el = $("#fuelAsk"); clearTimeout(el._t);
+  el.innerHTML = `<div class="facard"><div class="fah">${ic("car")}<div><b>Which car are you driving?</b><span>Used for fuel left, gas stops and costs</span></div></div>
+    <div class="fabtns carpk">${CARS.list.map((c, i) => `<button class="ttbtn${i === CARS.act ? " ok" : ""}" data-fa="pick" data-i="${i}"><b>${esc((c.make + " " + c.model.replace(/\b(\d?Dr|2WD|4WD|AWD|FWD|RWD)\b/g, "")).replace(/\s+/g, " ").trim().slice(0, 18))}</b><small>${esc(String(c.year))} · ${lvlTxt(c)}</small></button>`).join("")}</div></div>`;
+  requestAnimationFrame(() => el.classList.add("on")); el._t = setTimeout(() => el.classList.remove("on"), 12000);
+}
+document.addEventListener("click", e => { if (e.target.closest("[data-carsw]")) { e.stopPropagation(); carPick(); } });
 function fuelRowHTML() { const c = car();
-  return `<button class="fuelrow" data-fuelroute>${ic(c?.ev ? "plug" : "fuel")}<span><b>${c?.ev ? "Chargers on this route" : "Best gas on this route"}</b><small>${c ? `${lvlTxt(c)} · ~${carRange(c)} mi left${carRange(c) < (N.routes?.[N.sel]?.dist || 0) / 1609 + 15 ? " · you'll need to stop" : ""}` : "Prices + the cheapest stop"}</small></span>›</button>`; }
+  return (CARS.list.length > 1 ? `<button class="carsw" data-carsw>${ic("car")} ${esc(c.year + " " + c.model)} <span>Switch car</span></button>` : "") + `<button class="fuelrow" data-fuelroute>${ic(c?.ev ? "plug" : "fuel")}<span><b>${c?.ev ? "Chargers on this route" : "Best gas on this route"}</b><small>${c ? `${lvlTxt(c)} · ~${carRange(c)} mi left${carRange(c) < (N.routes?.[N.sel]?.dist || 0) / 1609 + 15 ? " · you'll need to stop" : ""}` : "Prices + the cheapest stop"}</small></span>›</button>`; }
 function fuelHint() { const t = $("#schips button.on")?.dataset.t || "";
   return /amenity=fuel|charging_station/.test(t) ? `<button class="fuelrow" data-fuelnear>${ic(/charging/.test(t) ? "plug" : "fuel")}<span><b>Sort by best price</b><small>${car() ? "Using your car's fuel + tank" : "With live prices from Google"}</small></span>›</button>` : ""; }
 document.addEventListener("click", e => { if (e.target.closest("[data-fuelroute]")) openFuel("route"); if (e.target.closest("[data-fuelnear]")) openFuel("near"); });
@@ -3559,6 +3596,8 @@ async function placeLoad(f) {
   const el = $("#placeCard"); if (!el || el._f !== f) return;          // you already closed it or picked another place
   const B = $("#pBody"), A = f.addr ? `<p class="paddr">${esc(f.addr)}</p>` : "";
   if (!j.found) { B.innerHTML = A + `<p class="pnote">${j.setup === false ? "Google reviews aren't set up yet." : j.found === false ? "No Google listing found for this place." : j.limit ? "Today's Google reviews limit is used up (it resets tomorrow)." : "Couldn't load reviews (no signal?)."}</p>`; return; }
+  if (!j.fuel?.length && /fuel/.test(f.kind)) { const m = [...FSC.values()].find(s => Object.keys(s.prices || {}).length && meters([s.lat, s.lon], [f.lat, f.lon]) < 120);
+    if (m) j = { ...j, fuel: Object.entries(m.prices).map(([g, v]) => ({ type: { regular: "REGULAR_UNLEADED", midgrade: "MIDGRADE", premium: "PREMIUM", diesel: "DIESEL", e85: "E85" }[g], p: v.p, t: v.t })) }; }
   const price = { PRICE_LEVEL_INEXPENSIVE: "$", PRICE_LEVEL_MODERATE: "$$", PRICE_LEVEL_EXPENSIVE: "$$$", PRICE_LEVEL_VERY_EXPENSIVE: "$$$$" }[j.price] || "";
   const open = j.open == null ? "" : `<b class="${j.open ? "pok" : "pbad"}">${j.open ? "Open now" : "Closed"}</b>`;
   B.innerHTML = (j.photos.length ? `<div class="pphotos">${j.photos.map(p => `<figure><img src="${esc(p.url)}" alt="" loading="lazy" referrerpolicy="no-referrer">${p.by ? `<figcaption>${esc(p.by)}</figcaption>` : ""}</figure>`).join("")}${j.morePhotos && j.url ? `<a class="pmore" href="${esc(j.url)}" target="_blank" rel="noopener">More<br>photos</a>` : ""}</div>` : "")
