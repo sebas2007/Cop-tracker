@@ -37,9 +37,14 @@ def main():
     fetch.DATA.mkdir(exist_ok=True)
     notes, ok = [], True
 
+    marks = PUB / "nys_markers.json"                  # NY highway marker locations: kept with the data, refreshed monthly
+    if marks.exists():
+        shutil.copy2(marks, fetch.DATA / "nys_markers.json")
     try:
         notes.append(crashes.run())
         shutil.copy2(fetch.HOT, PUB / "hotspots.json")
+        if (fetch.DATA / "nys_markers.json").exists():
+            shutil.copy2(fetch.DATA / "nys_markers.json", marks)
     except Exception as e:
         ok = False
         notes.append(f"crash data skipped (kept the last hotspots): {e}")

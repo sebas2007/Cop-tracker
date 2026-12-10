@@ -7,12 +7,22 @@ data, so every source below covers one area; add more cities to SOURCES.
 Your friends' own cop reports (Supabase) cover everywhere else and are merged in the app.
 
 Sources (free, public, made to be queried):
-  Indianapolis  IMPD crash reports  gis.indy.gov (ArcGIS)
-  New York City NYPD collisions     data.cityofnewyork.us (Socrata)
+  Indianapolis       IMPD crash reports              gis.indy.gov (ArcGIS)
+  New York City      NYPD collisions                 data.cityofnewyork.us (Socrata)
+  New York State     DMV police-reported crashes     data.ny.gov (Socrata), placed on the map with
+                     (Long Island, upstate...)       NYSDOT's highway reference markers (state roads only)
+  Chicago            CPD traffic crashes             data.cityofchicago.org (Socrata)
+  Austin TX          TxDOT CRIS crashes              data.austintexas.gov (Socrata)
+  San Francisco      injury collisions               data.sfgov.org (Socrata)
+  Montgomery Co. MD  crash reporting incidents       data.montgomerycountymd.gov (Socrata)
+  Washington DC      MPD crashes                     maps2.dcgis.dc.gov (ArcGIS)
+Each city is capped (busiest spots first) so hotspots.json stays small enough for phones.
 """
 import datetime as dt
 import json
+import re
 import time
+from zoneinfo import ZoneInfo
 import urllib.parse
 import urllib.request
 
@@ -84,7 +94,183 @@ def nyc(since):
     return rows
 
 
-SOURCES = [("Indianapolis", indy), ("NYC", nyc)]
+def socrata(url, select, where, row, box, order=":id", page=50000):
+    """Page through a Socrata dataset; row(a) -> (lat, lon, hour, weekend, cites, street, city, 'YYYY-MM-DD') or None."""
+    rows, off = [], 0
+    while True:
+        j = get(url, {"$select": select, "$where": where, "$order": order, "$limit": page, "$offset": off})
+        if isinstance(j, dict) and j.get("error"):
+            raise RuntimeError(j.get("message") or j)
+        for a in j:
+            try:
+                r = row(a)
+            except (KeyError, TypeError, ValueError, IndexError):
+                continue
+            if r and box[0] < r[0] < box[2] and box[1] < r[1] < box[3] and 0 <= r[2] <= 23:
+                rows.append(r)
+        if len(j) < page:
+            break
+        off += page
+        time.sleep(0.5)
+    return rows
+
+
+def local_dt(s):
+    """'2025-03-04T17:22:00.000' (local time as published) -> datetime"""
+    return dt.datetime.fromisoformat(s[:19])
+
+
+def chicago(since):
+    def row(a):
+        t = local_dt(a["crash_date"])
+        st = " ".join(x for x in (a.get("street_direction"), (a.get("street_name") or "").title()) if x)
+        return (float(a["latitude"]), float(a["longitude"]), t.hour, t.weekday() >= 5, 0, st, "Chicago", t.date().isoformat())
+    return socrata("https://data.cityofchicago.org/resource/85ca-t3if.json",
+                   "crash_date,latitude,longitude,street_direction,street_name",
+                   f"crash_date >= '{since:%Y-%m-%d}T00:00:00' AND latitude IS NOT NULL", row, (41.6, -88.0, 42.1, -87.5))
+
+
+def austin(since):
+    def row(a):
+        t = local_dt(a["crash_timestamp_ct"])
+        return (float(a["latitude"]), float(a["longitude"]), t.hour, t.weekday() >= 5, 0, (a.get("rpt_street_name") or "").title(), "Austin", t.date().isoformat())
+    return socrata("https://data.austintexas.gov/resource/y2wy-tgr5.json",
+                   "crash_timestamp_ct,latitude,longitude,rpt_street_name",
+                   f"crash_timestamp_ct >= '{since:%Y-%m-%d}T00:00:00' AND latitude IS NOT NULL", row, (30.0, -98.1, 30.7, -97.4))
+
+
+def sanfran(since):
+    def row(a):
+        t = local_dt(a["collision_datetime"])
+        st = " / ".join(x.strip().title() for x in (a.get("primary_rd"), a.get("secondary_rd")) if x and x.strip())
+        return (float(a["tb_latitude"]), float(a["tb_longitude"]), t.hour, t.weekday() >= 5, 0, st, "San Francisco", t.date().isoformat())
+    return socrata("https://data.sf.gov/resource/ubvf-ztfx.json",
+                   "collision_datetime,tb_latitude,tb_longitude,primary_rd,secondary_rd",
+                   f"collision_datetime >= '{since:%Y-%m-%d}T00:00:00' AND tb_latitude IS NOT NULL", row, (37.6, -122.6, 37.9, -122.3))
+
+
+def montgomery(since):
+    def row(a):
+        t = local_dt(a["crash_date_time"])
+        st = " / ".join(x.strip().title() for x in (a.get("road_name"), a.get("cross_street_name")) if x and x.strip())
+        return (float(a["latitude"]), float(a["longitude"]), t.hour, t.weekday() >= 5, 0, st, "Montgomery County", t.date().isoformat())
+    return socrata("https://data.montgomerycountymd.gov/resource/bhju-22kf.json",
+                   "crash_date_time,latitude,longitude,road_name,cross_street_name",
+                   f"crash_date_time >= '{since:%Y-%m-%d}T00:00:00' AND latitude IS NOT NULL", row, (38.9, -77.6, 39.4, -76.85))
+
+
+DC = "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Public_Safety_WebMercator/MapServer/24/query"
+ET = ZoneInfo("America/New_York")
+
+
+def washdc(since):
+    rows, last = [], 0
+    while True:
+        j = get(DC, {"where": f"REPORTDATE >= TIMESTAMP '{since:%Y-%m-%d} 00:00:00' AND OBJECTID > {last}",
+                     "outFields": "OBJECTID,REPORTDATE,LATITUDE,LONGITUDE,ADDRESS", "orderByFields": "OBJECTID",
+                     "resultRecordCount": 1000, "returnGeometry": "false", "f": "json"})
+        if "error" in j:
+            raise RuntimeError(f"DC: {j['error'].get('message', j['error'])}")
+        feats = j.get("features") or []
+        for f in feats:
+            a = f.get("attributes") or {}
+            last = max(last, a.get("OBJECTID") or 0)
+            try:
+                lat, lon = float(a["LATITUDE"]), float(a["LONGITUDE"])
+                t = dt.datetime.fromtimestamp(a["REPORTDATE"] / 1000, tz=dt.timezone.utc).astimezone(ET)
+            except (KeyError, TypeError, ValueError):
+                continue
+            if 38.79 < lat < 39.0 and -77.12 < lon < -76.9:
+                rows.append((lat, lon, t.hour, t.weekday() >= 5, 0, (a.get("ADDRESS") or "").title(), "Washington", t.date().isoformat()))
+        if not feats or not j.get("exceededTransferLimit") and len(feats) < 1000:
+            break
+        time.sleep(0.3)
+    return rows
+
+
+# ---- New York State (outside NYC): DMV crash records + NYSDOT reference markers ----
+# The DMV publishes every police-reported crash but no coordinates; crashes on state roads carry the highway "reference
+# marker" (the small mile signs, every 0.1 mi), e.g. "27 07051535" = Route 27, region 0 (=10), county 7, section 05, mile 153.5.
+# NYSDOT publishes where every marker is, so each such crash lands on its exact 0.1-mile spot.
+NYS_CRASH = "https://data.ny.gov/resource/e8ky-4vqe.json"
+NYS_MARK = "https://gisportalny.dot.ny.gov/hostingny/rest/services/Roadways/Roadway/MapServer/0/query"
+MARKS = DATA / "nys_markers.json"
+NYC_COUNTIES = "'NEW YORK','KINGS','QUEENS','BRONX','RICHMOND'"          # NYC has its own (exact) data above
+
+
+def rm_key(s):
+    """normalize a reference marker: '27 07051535' / '27  0705 1535' -> '27|07051535'"""
+    s = re.sub(r"\s+", "", str(s or "").upper())
+    if len(s) < 9 or not s[-8:].isdigit() or not re.fullmatch(r"[0-9A-Z]{1,5}", s[:-8]):
+        return None
+    return s[:-8].lstrip("0") + "|" + s[-8:]
+
+
+def nys_markers():
+    """{marker key: [lat, lon]} for every NYSDOT reference marker (cached for 30 days, ~220k markers)."""
+    try:
+        m = json.loads(MARKS.read_text())
+        if time.time() - m["t"] < 30 * 86400 and len(m["m"]) > 1000:
+            return m["m"]
+    except (OSError, ValueError, KeyError):
+        pass
+    out, last, oid, fld = {}, -1, None, None
+    while True:
+        j = get(NYS_MARK, {"where": "1=1" if oid is None else f"{oid} > {last}", "outFields": "*", "returnGeometry": "true", "outSR": 4326,
+                           **({"orderByFields": oid} if oid else {}), "resultRecordCount": 2000, "f": "json"}, timeout=120)
+        if "error" in j:
+            raise RuntimeError(f"NYSDOT markers: {j['error'].get('message', j['error'])}")
+        feats = j.get("features") or []
+        if not feats:
+            break
+        if oid is None:                                   # find the id field and the field holding the marker text
+            a0 = feats[0].get("attributes") or {}
+            oid = next((k for k in a0 if k.lower() in ("objectid", "objectid_1", "fid")), None)
+            cand = [k for k in a0 if isinstance(a0[k], str) and rm_key(a0[k])]
+            fld = next((k for k in cand if "PANEL" in k.upper()), None) or next((k for k in cand if "REF" in k.upper() or "MARK" in k.upper()), None) or (cand[0] if cand else None)
+            if not oid or not fld:
+                raise RuntimeError(f"NYSDOT markers: unexpected fields {list(a0)[:12]}")
+            out, last = {}, -1                            # restart in id order now that we know the id field
+            continue
+        for f in feats:
+            a, g = f.get("attributes") or {}, f.get("geometry") or {}
+            last = max(last, a.get(oid) or 0)
+            k = rm_key(a.get(fld))
+            if k and "x" in g and "y" in g:
+                out[k] = [round(g["y"], 5), round(g["x"], 5)]
+        if len(feats) < 1000 and not j.get("exceededTransferLimit"):
+            break
+        time.sleep(0.2)
+    if len(out) < 1000:
+        raise RuntimeError(f"NYSDOT markers: only {len(out)} found")
+    DATA.mkdir(exist_ok=True)
+    MARKS.write_text(json.dumps({"t": time.time(), "m": out}))
+    return out
+
+
+def nystate(since):
+    """The newest 12 months the DMV has published (it runs a year or so behind), police-reported crashes on state roads."""
+    marks = nys_markers()
+    newest = get(NYS_CRASH, {"$select": "max(date) as m"})[0]["m"][:10]
+    top = dt.date.fromisoformat(newest)
+    frm = top - dt.timedelta(days=DAYS)
+    def row(a):
+        k = rm_key(a.get("dot_reference_marker_location"))
+        p = marks.get(k) if k else None
+        if not p:
+            return None
+        d = dt.date.fromisoformat(a["date"][:10])
+        route = k.split("|")[0]
+        name = ("I-" + route[:-1]) if route.endswith("I") and route[:-1].isdigit() else ("Route " + route) if re.fullmatch(r"\d+[A-Z]?", route) else "State parkway"
+        return (p[0], p[1], int(a["time"].split(":")[0]), d.weekday() >= 5, 0, name, (a.get("municipality") or "").title(), d.isoformat())
+    return socrata(NYS_CRASH, "date,time,municipality,dot_reference_marker_location",
+                   f"date >= '{frm:%Y-%m-%d}T00:00:00' AND dot_reference_marker_location IS NOT NULL AND police_report = 'Y' AND county_name NOT IN ({NYC_COUNTIES})",
+                   row, (40.4, -79.9, 45.1, -71.7))
+
+
+# (name, loader, most spots kept): the busiest spots of each place, so no single city crowds out the others
+SOURCES = [("Indianapolis", indy, 3000), ("NYC", nyc, 3500), ("New York State", nystate, 5000), ("Chicago", chicago, 3000),
+           ("Austin", austin, 1500), ("San Francisco", sanfran, 1200), ("Montgomery Co MD", montgomery, 1500), ("Washington DC", washdc, 1500)]
 
 
 def build(rows):
@@ -121,15 +307,18 @@ def build(rows):
 def run():
     """Download every source, rebuild hotspots.json. Returns a status line; one city failing doesn't stop the others."""
     since = dt.date.today() - dt.timedelta(days=DAYS)
-    rows, parts, errors = [], [], []
-    for name, fn in SOURCES:
+    rows, parts, errors, cells = [], [], [], []
+    for name, fn, cap in SOURCES:
         try:
             r = fn(since)
             days = [dt.date.fromisoformat(x[7]) for x in r if x[7]]
             new, old = (max(days), min(days)) if days else (dt.date.today(), dt.date.today() - dt.timedelta(days=DAYS))
             span = max(1.0, (new - old).days / 30.44)            # months of data this city actually has
-            rows += [(*x, (new - dt.date.fromisoformat(x[7])).days if x[7] else 999, span) for x in r]
-            parts.append(f"{name} {len(r):,}")
+            rr = [(*x, (new - dt.date.fromisoformat(x[7])).days if x[7] else 999, span) for x in r]
+            cc = build(rr)[:cap]                                  # busiest spots first
+            rows += rr
+            cells += cc
+            parts.append(f"{name} {len(r):,} crashes → {len(cc):,} spots")
         except Exception as e:                           # keep going with the other cities
             errors.append(f"{name}: {str(e)[:120] or e.__class__.__name__}")
     if not rows:
@@ -138,7 +327,6 @@ def run():
     first = min(r[7] for r in rows if r[7]) if any(r[7] for r in rows) else ""
     since_ms = int(dt.datetime.fromisoformat(first).timestamp() * 1000) if first else now
     DATA.mkdir(exist_ok=True)
-    cells = build(rows)
     save(HOT, {"updated": now, "total": len(rows), "since": since_ms, "cell": CELL, "source": "crashes",
                "fields": ["lat", "lon", "street", "city", "weekday_by_hour", "weekend_by_hour", "avg_weight", "per_month,last_30_days,last_7_days"],
                "cells": cells})
