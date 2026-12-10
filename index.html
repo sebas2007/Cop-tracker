@@ -1050,7 +1050,7 @@ body.nosignal .nosig{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v92";
+const APP_VERSION = "v94";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -2243,7 +2243,7 @@ function renderHud() {
   cam.classList.toggle("hot", !!nm && nm.d <= C.camDist);
   if (N.nav && N.info) { const i = N.info;
     $("#hTop").innerHTML = `${fmtArr(i.left)}<small>arrival</small>`;
-    $("#hSub").innerHTML = `<b>${fmtDur(i.left)}</b> · ${(i.rem / 1609.34).toFixed(1)} mi${i.cops ? ` · <span style="color:#ff8a90">${i.cops} cop${i.cops > 1 ? "s" : ""} ahead</span>` : ""}${i.cams ? ` · <span style="color:var(--cam)">${i.cams} cam</span>` : ""}`; }
+    $("#hSub").innerHTML = `${S.sim ? `<span style="color:var(--dim)">Demo ${S.simFast || 2}× · </span>` : ""}<b>${fmtDur(i.left)}</b> · ${(i.rem / 1609.34).toFixed(1)} mi${i.cops ? ` · <span style="color:#ff8a90">${i.cops} cop${i.cops > 1 ? "s" : ""} ahead</span>` : ""}${i.cams ? ` · <span style="color:var(--cam)">${i.cams} cam</span>` : ""}`; }
   else if (!me) { $("#hTop").textContent = "Finding GPS…"; $("#hSub").textContent = "Allow location to start"; }
   else if (!nc || nc.d > 50) { $("#hTop").textContent = "All clear";
     const lk = S.drive && C.pred ? predList.filter(p => p.d < 3 && p.hi).sort((a, b) => a.d - b.d)[0] : null;
@@ -3995,7 +3995,9 @@ async function ttTraffic(r) {                       // live traffic delay for TH
       { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ supportingPoints: pts.map(p => ({ latitude: p[0], longitude: p[1] })) }) });
     if (!res.ok) return;
     const s = (await res.json()).routes?.[0]?.summary; if (!s) return;
-    r.tt = Math.max(0, s.travelTimeInSeconds - r.dur); r.ttLive = true;   // keep OSRM's base time, add TomTom's live slowdown
+    // TomTom's own "delay from traffic right now". (Its total time minus OSRM's time also counted TomTom simply being slower on
+    // small streets, which showed up as fake traffic: 3 extra minutes on a 3-minute campus drive)
+    r.tt = Math.max(0, Number.isFinite(s.trafficDelayInSeconds) ? s.trafficDelayInSeconds : s.travelTimeInSeconds - (s.noTrafficTravelTimeInSeconds ?? s.travelTimeInSeconds)); r.ttLive = true;
   } catch {}
 }
 
@@ -4249,7 +4251,7 @@ function navUpdate() {
   { const b = $("#bscroll .bprog"), k = curStep(nv), nx = nv.r.steps[k + 1];       // fills up as you get to the next turn (last ~600 m)
     if (b && nx) { const left = nx.start - nv.trav, span = Math.min(600, Math.max(80, nx.start - nv.r.steps[k].start)); b.style.transform = `scaleX(${Math.max(0, Math.min(1, 1 - left / span)).toFixed(3)})`; } }
   if (Date.now() > N.hold && $("#bscroll").scrollLeft > 4) $("#bscroll").scrollTo({ left: 0, behavior: "smooth" });
-  const left = nv.r.eta * (rem / nv.r.dist) / (S.sim ? (S.simFast || 2) : 1);   // demo runs at 2x: show the time it will really take
+  const left = nv.r.eta * (rem / nv.r.dist);   // real-world estimate, also during a demo (the demo is labeled 2x instead)
   // reached the next stop? you have to really be there: past that part of the route AND within ~60 m of the stop itself
   // (the stop's own pin can sit back from the road in a parking lot, so the end of that leg of the route counts too)
   const st0 = N.stops[0], end0 = nv.r.legEnds.length > 1 ? nv.r.legEnds[0] : null;
