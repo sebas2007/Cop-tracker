@@ -219,7 +219,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .foot b{color:var(--dim);font-weight:600}
 
 /* toasts */
-.toasts{position:fixed;z-index:900;top:calc(70px + var(--st));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;width:min(92vw,380px);pointer-events:none}
+.toasts{position:fixed;z-index:910;top:calc(70px + var(--st));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;width:min(92vw,380px);pointer-events:none}
 .toast{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;pointer-events:auto;animation:tin .45s var(--ease)}
 .toast.out{animation:tout .3s ease forwards}
 .toast .ti{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:19px;flex:none}
@@ -280,7 +280,36 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .sr .pin{position:relative}.sr .pin .lic{width:19px;height:19px}.sr .pin.k{color:#ff8a5c}
 .sr .pin i{position:absolute;right:-3px;top:-3px;min-width:16px;height:16px;border-radius:8px;background:#ff6b3d;color:#fff;font:800 10px/16px system-ui;font-style:normal;text-align:center;padding:0 3px;border:1.5px solid #0e0f14}
 .sr.hl{background:rgba(255,107,61,.12);border-radius:14px}
-.spin{width:12px;height:12px;border-radius:50%;background:#ff6b3d;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.5);cursor:pointer;z-index:3}
+.spinw{z-index:3}
+#placeCard{position:fixed;inset:0;z-index:905;display:flex;align-items:flex-end;justify-content:center;background:rgba(5,6,10,0);pointer-events:none;transition:background .25s}
+#placeCard.on{background:rgba(5,6,10,.5);pointer-events:auto}
+#placeCard .pcard{width:min(520px,100vw);max-height:88vh;overflow-y:auto;background:#13151c;border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;padding:8px 16px calc(84px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);position:relative;overscroll-behavior:contain}
+#placeCard.on .pcard{transform:none}
+.pgrab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:2px auto 12px}
+.phead{display:flex;gap:12px;align-items:center}.phead>div:last-child{flex:1;min-width:0;text-align:left}.phead h3{margin:0;font-size:20px;line-height:1.2}.phead span{color:var(--dim);font-size:13px}
+.phead .pic{width:42px;height:42px;flex:none;border-radius:12px;background:rgba(255,107,61,.15);display:grid;place-items:center;color:#ff6b3d}.phead .pic .lic{width:22px;height:22px}
+.pphotos{display:flex;gap:8px;overflow-x:auto;margin:14px -16px 4px;padding:0 16px;scroll-snap-type:x mandatory;scrollbar-width:none}.pphotos::-webkit-scrollbar{display:none}
+.pphotos figure{margin:0;flex:none;width:74%;max-width:340px;aspect-ratio:4/3;border-radius:14px;overflow:hidden;position:relative;scroll-snap-align:start;background:#1b1e26}
+.pphotos img{width:100%;height:100%;object-fit:cover;display:block}.pphotos figcaption{position:absolute;left:8px;bottom:6px;font-size:10.5px;color:#fff;text-shadow:0 1px 3px #000;opacity:.85}
+.pphotos .sk{flex:none;width:74%;max-width:340px;aspect-ratio:4/3;border-radius:14px}
+.pmore{flex:none;width:90px;border-radius:14px;background:#1b1e26;display:grid;place-items:center;text-align:center;font-size:13px;color:#8fb2ff;font-weight:600;text-decoration:none}
+.sk{display:block;background:linear-gradient(90deg,#1b1e26 0,#262a35 50%,#1b1e26 100%);background-size:200% 100%;animation:skl 1.2s infinite linear;border-radius:8px}@keyframes skl{to{background-position:-200% 0}}
+.prate{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:12px 0 4px;font-size:14px;color:var(--dim)}.pnum{font-size:17px;color:var(--text)}
+.stars{position:relative;display:inline-block;font-size:14px;line-height:1;letter-spacing:1px;color:#3a3f4b}.stars::before{content:"★★★★★"}
+.stars i{position:absolute;inset:0 auto 0 0;overflow:hidden;color:#fbbf24;white-space:nowrap}.stars i::before{content:"★★★★★"}
+.pok{color:#34d399}.pbad{color:#f87171}.pabout{margin:6px 0;color:var(--dim);font-size:14px}.paddr{color:var(--dim);font-size:14px;margin:12px 0 4px}
+.pinfo{margin:10px 0 6px;border-top:1px solid var(--line)}.pinfo>div{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.pinfo .lic{width:18px;height:18px;color:var(--dim);flex:none}.pinfo a{color:#8fb2ff;text-decoration:none}[data-phours]{cursor:pointer}
+.pinfo>.phrs{display:none;flex-direction:column;gap:3px;padding:8px 0 8px 28px!important;color:var(--dim);font-size:13px}.pinfo>.phrs.on{display:flex}
+#placeCard h4{margin:16px 0 4px;font-size:16px}
+.prv{padding:12px 0;border-bottom:1px solid var(--line)}.prvh{display:flex;gap:10px;align-items:center}
+.prvh img,.prvh>i{width:32px;height:32px;border-radius:50%;flex:none;object-fit:cover}.prvh>i{display:grid;place-items:center;background:#2b3040;font-style:normal;font-weight:700}
+.prvh b{display:block;font-size:14px}.prvh b a{color:inherit;text-decoration:none}.prvh span{font-size:12px;color:var(--faint);display:flex;gap:6px;align-items:center}.prvh .stars{font-size:11px}
+.prv p{margin:8px 0 0;font-size:14px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}.prv p.all{display:block}
+.pgoog{font-size:11.5px;color:var(--faint);margin:14px 0 0}.pgoog a{color:#8fb2ff}.pnote{color:var(--dim);font-size:14px;margin:14px 0}
+.pbtns{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(520px,100vw);display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(rgba(19,21,28,0),#13151c 30%)}
+.pbtns button{flex:1;height:48px;font-size:16px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:14px!important;border:0!important;font-weight:700}
+.pbtns [data-pback]{background:#262a35!important;color:#e8eaf0!important}.pbtns [data-pgo]{flex:2;background:#ff6b3d!important;color:#fff!important}.pbtns .lic{width:18px;height:18px}.spin{width:12px;height:12px;border-radius:50%;background:#ff6b3d;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.5);cursor:pointer;z-index:3}
 .spin.num{width:auto;min-width:30px;height:30px;padding:0 8px 0 7px;border-radius:15px;display:flex;align-items:center;gap:4px;color:#fff;font:800 13px system-ui;transition:transform .2s}
 .spin.num .lic{width:14px;height:14px}.spin.sel{transform:scale(1.3);background:#fff;color:#ff6b3d;border-color:#ff6b3d;z-index:5}
 .shandle{display:none;justify-content:center;padding:0 0 10px;margin-top:-8px;cursor:grab;flex:none}.shandle span{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.28)}
@@ -968,7 +997,7 @@ body.nosignal .nosig{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v71";
+const APP_VERSION = "v73";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1434,6 +1463,9 @@ setInterval(() => ttIncidents(), 60000);
 /* ---------- hazards: accidents, objects on the road, stopped cars, closures (from the logger) ---------- */
 /* ===== one consistent line-icon set (instead of emojis, which look different on every phone) ===== */
 const ICP = {
+  nav: '<path d="M20.5 3.5 3.8 10.6l7 2.6 2.6 7z"/>',
+  phone: '<path d="M6.6 3.8h3l1.5 4-2 1.3a10.5 10.5 0 0 0 5.8 5.8l1.3-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 6a2 2 0 0 1 2-2.2z"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.4 5.2 3.4 8.5s-1 6.1-3.4 8.5c-2.4-2.4-3.4-5.2-3.4-8.5s1-6.1 3.4-8.5z"/>',
   cop: '<rect x="4.5" y="10" width="15" height="6.5" rx="3.2"/><path d="M12 10V7M8.2 7.4 7 5.3M15.8 7.4 17 5.3M4.5 19.5h15"/>',
   cam: '<path d="M4 8.5h3.2L9 6.5h6l1.8 2H20v10H4z"/><circle cx="12" cy="13.3" r="3.3"/>',
   crash: '<path d="M5.5 15l1.4-4.2A2 2 0 0 1 8.8 9.5h6.4a2 2 0 0 1 1.9 1.3l1.4 4.2"/><rect x="4" y="15" width="16" height="4.2" rx="1.6"/><path d="M12 2.8v2.6M7.6 4.2l1.4 2M16.4 4.2 15 6.2"/>',
@@ -1922,6 +1954,45 @@ function offListHTML() {
 }
 function tileXY(lat, lon, z) { const n = 2 ** z, x = Math.floor((lon + 180) / 360 * n), r = lat * Math.PI / 180;
   return [Math.min(n - 1, Math.max(0, x)), Math.min(n - 1, Math.max(0, Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n)))]; }
+function offExtras(st) { const urls = [];         // map icons + fonts, needed for any offline map
+  if (typeof st.sprite === "string") for (const e of ["", "@2x"]) for (const t of [".json", ".png"]) urls.push(st.sprite + e + t);
+  if (st.glyphs) { const fonts = new Set(); st.layers.forEach(l => { const f = l.layout?.["text-font"]; if (Array.isArray(f) && f.every(x => typeof x === "string")) fonts.add(f.join(",")); });
+    fonts.forEach(f => ["0-255", "256-511", "8192-8447"].forEach(r => urls.push(st.glyphs.replace("{fontstack}", encodeURIComponent(f)).replace("{range}", r)))); }
+  return urls; }
+/* Route download (like Google Maps): when navigation starts, the map along the whole route, plus about a mile on each side
+   for detours, is saved in the background. It's temporary: replaced by the next route and deleted a day after. */
+const RT = { id: "lih-route", busy: null, info: store.get("routeOff", null) };
+function routeTileURLs(geom) {
+  const st = map.getStyle(), set = new Set();
+  const pts = []; let acc = 1e9;                     // a point every ~120 m along the route
+  for (let i = 0; i < geom.length; i++) { if (i) acc += meters(geom[i - 1], geom[i]); if (acc >= 120 || i === geom.length - 1) { pts.push(geom[i]); acc = 0; } }
+  for (const [id] of Object.entries(st.sources)) { const src = map.getSource(id); if (!src?.tiles?.length || !/^(vector|raster)$/.test(src.type)) continue;
+    const raster = src.type === "raster", zmax = Math.min(src.maxzoom ?? 14, raster ? 16 : 14), zmin = Math.max(src.minzoom ?? 0, 8);
+    for (let z = zmin; z <= zmax; z++) { const pad = z >= 12 && z <= 15 ? 1 : 0;     // the tiles next to the route too (detours, side streets)
+      for (const [la, lo] of pts) { const [x, y] = tileXY(la, lo, z);
+        for (let dx = -pad; dx <= pad; dx++) for (let dy = -pad; dy <= pad; dy++) set.add(src.tiles[0].replace("{z}", z).replace("{x}", x + dx).replace("{y}", y + dy)); } } }
+  return [...set, ...offExtras(st)];
+}
+async function routeSave(geom, fresh) {
+  if (!("caches" in window) || !geom?.length || !navigator.onLine) return;
+  RT.busy?.abort(); const ac = RT.busy = new AbortController();
+  try {
+    if (fresh) await caches.delete(RT.id);
+    const urls = routeTileURLs(geom).slice(0, 5000), cache = await caches.open(RT.id); let i = 0, got = 0, bytes = 0;
+    const work = async () => { while (i < urls.length && !ac.signal.aborted) { const u = urls[i++];
+        if (await caches.match(u)) { got++; continue; }       // already saved (an offline area, or recently viewed)
+        try { const r = await fetch(u, { signal: ac.signal, mode: "cors" }); if (r.ok) { bytes += +(r.headers.get("content-length") || 0); await cache.put(u, r); got++; } } catch {}
+        await new Promise(w => setTimeout(w, LOWPOW ? 40 : 15)); } };   // gentle: driving + GPS come first
+    await Promise.all(Array.from({ length: 3 }, work));
+    if (ac.signal.aborted) return;
+    RT.info = { t: Date.now(), to: N.dest?.name || "", n: got, of: urls.length }; store.set("routeOff", RT.info);
+    if (fresh && got / urls.length > .9) toast("info", "Route saved for offline", "The map along this route works without signal", 2500);
+  } finally { if (RT.busy === ac) RT.busy = null; }
+}
+async function routeCleanup() {                     // a day after the last route, free the space
+  if (!("caches" in window) || !RT.info || Date.now() - RT.info.t < 864e5 || N.nav) return;
+  await caches.delete(RT.id); RT.info = null; store.set("routeOff", null); }
+setTimeout(routeCleanup, 8000);
 function offPlan() {                                  // every tile URL the map needs for the box, plus fonts + icons
   const el = $("#offBox"), R = el.getBoundingClientRect(), M = map.getContainer().getBoundingClientRect();
   const a = map.unproject([R.left - M.left, R.top - M.top]), b = map.unproject([R.right - M.left, R.bottom - M.top]);
@@ -1931,9 +2002,7 @@ function offPlan() {                                  // every tile URL the map 
     const zmax = Math.min(src.maxzoom ?? 14, src.type === "raster" ? 16 : 14), zmin = Math.max(src.minzoom ?? 0, z0);
     for (let z = zmin; z <= zmax; z++) { const [x0, y0] = tileXY(N, W, z), [x1, y1] = tileXY(S_, E, z);
       for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) urls.push(src.tiles[0].replace("{z}", z).replace("{x}", x).replace("{y}", y)); } }
-  if (typeof st.sprite === "string") for (const e of ["", "@2x"]) for (const t of [".json", ".png"]) urls.push(st.sprite + e + t);
-  if (st.glyphs) { const fonts = new Set(); st.layers.forEach(l => { const f = l.layout?.["text-font"]; if (Array.isArray(f) && f.every(x => typeof x === "string")) fonts.add(f.join(",")); });
-    fonts.forEach(f => ["0-255", "256-511", "8192-8447"].forEach(r => urls.push(st.glyphs.replace("{fontstack}", encodeURIComponent(f)).replace("{range}", r)))); }
+  urls.push(...offExtras(st));
   const typed = ($("#offName")?.value || "").trim(), name = typed || `Saved area ${OFF.areas.length + 1}`;
   return { urls, name, bbox: [W, S_, E, N] };
 }
@@ -3167,6 +3236,7 @@ $("#sres").onclick = e => {
     $("#q").value = ""; $("#q").placeholder = "Where to?"; $("#sbox").classList.remove("hasq"); $$("#schips button").forEach(x => x.classList.remove("on"));
     renderSaved(); showRecent(); toast("info", k === "home" ? "🏠 Home saved" : "💼 Work saved", esc(f.name), 2500); return; }
   const rec = [f, ...store.get("recent", []).filter(x => x.name !== f.name || x.lat !== f.lat)].slice(0, 8); store.set("recent", rec);
+  if (!N.pick && f.kind && KIND[f.kind]) { showPlace(f); return; }      // a business: its page (photos, reviews) first, then Directions
   closeSearch();
   if (typeof N.pick === "string" && N.pick.startsWith("meetup:")) { const code = N.pick.slice(7); N.pick = null;
     rpc("create_meetup", { p_group: code, p_name: f.name, p_lat: f.lat, p_lon: f.lon }).then(() => { toast("info", "Meetup set", esc(f.name) + " · tap Go to navigate", 3500); loadMeetups().then(() => setPane("friends")); })
@@ -3179,17 +3249,54 @@ function searchPins() {
   const ok = Array.isArray(sList) && sList.length && document.body.classList.contains("searching");
   document.body.classList.toggle("sres-on", !!ok);
   SPM.forEach(m => m.remove()); SPM = []; SPM.sel = -1;
-  if (ok) sList.slice(0, 40).forEach((f, i) => { const e = document.createElement("div"), k = KIND[f.kind];
+  if (ok) sList.slice(0, 40).forEach((f, i) => { const w = document.createElement("div"), e = document.createElement("div"), k = KIND[f.kind];
+    w.className = "spinw"; w.appendChild(e);          // the map moves the wrapper; the pin inside can grow when picked without drifting
     e.className = "spin" + (i < 15 ? " num" : ""); e.innerHTML = i < 15 ? `<b>${i + 1}</b>` : "";
     if (i < 15 && k) e.insertAdjacentHTML("beforeend", ic(k[0]));
     e.onclick = ev => { ev.stopPropagation(); if (SPM.sel === i) { $(`#sres .sr[data-i="${i}"]`)?.click(); return; } pinSel(i); };
-    SPM.push(new maplibregl.Marker({ element: e }).setLngLat([f.lon, f.lat]).addTo(map)); });
+    SPM.push(new maplibregl.Marker({ element: w }).setLngLat([f.lon, f.lat]).addTo(map)); });
   if (ok && $("#search").classList.contains("mini")) fitPins();
   return "";
 }
 let SPM = [];
+/* Place page: Google rating, photos and reviews (from the "places" function), then Directions */
+const PLC = new Map();
+function stars(v) { return `<span class="stars" aria-label="${v} stars"><i style="width:${Math.max(0, Math.min(5, v)) / 5 * 100}%"></i></span>`; }
+function showPlace(f) {
+  let el = $("#placeCard"); if (!el) { el = document.createElement("div"); el.id = "placeCard"; document.body.appendChild(el);
+    el.addEventListener("click", e => {
+      if (e.target === el || e.target.closest("[data-pback]")) return placeClose();
+      if (e.target.closest("[data-pgo]")) { const g = el._f; placeClose(); closeSearch(); N.stops = []; N.from = null; planTo(g); return; }
+      const rv = e.target.closest(".prv p"); if (rv) rv.classList.toggle("all");
+      if (e.target.closest("[data-phours]")) el.querySelector(".phrs")?.classList.toggle("on"); }); }
+  el._f = f; const k = KIND[f.kind], me = ref(), d = miles(me, [f.lat, f.lon]), cz = (f.cuisine || "").split(";")[0].replace(/_/g, " ");
+  el.innerHTML = `<div class="pcard"><div class="pgrab"></div>
+    <div class="phead"><div class="pic">${ic(k[0])}</div><div><h3>${esc(f.name)}</h3><span>${esc([k[1] + (cz ? " · " + cz[0].toUpperCase() + cz.slice(1) : ""), (d < 100 ? d.toFixed(1) : Math.round(d)) + " mi away"].join(" · "))}</span></div></div>
+    <div id="pBody"><div class="pphotos"><i class="sk"></i><i class="sk"></i><i class="sk"></i></div><div class="prate"><i class="sk" style="width:60%;height:16px"></i></div></div>
+    <div class="pbtns"><button class="ttbtn" data-pback>Back</button><button class="ttbtn ok" data-pgo>${ic("nav")} Directions</button></div></div>`;
+  requestAnimationFrame(() => el.classList.add("on"));
+  placeLoad(f);
+}
+function placeClose() { $("#placeCard")?.classList.remove("on"); }
+async function placeLoad(f) {
+  const key = f.name + "@" + f.lat.toFixed(4) + "," + f.lon.toFixed(4); let j = PLC.get(key);
+  if (!j) { try { const tok = await sbAuth();
+      const r = await fetch(`${SB_URL}/functions/v1/places`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ name: f.name, lat: f.lat, lon: f.lon }), signal: AbortSignal.timeout(14000) });
+      j = r.status === 404 ? { setup: false } : await r.json(); if (j.found || j.found === false) PLC.set(key, j); } catch { j = { error: "offline" }; } }
+  const el = $("#placeCard"); if (!el || el._f !== f) return;          // you already closed it or picked another place
+  const B = $("#pBody"), A = f.addr ? `<p class="paddr">${esc(f.addr)}</p>` : "";
+  if (!j.found) { B.innerHTML = A + `<p class="pnote">${j.setup === false ? "Google reviews aren't set up yet." : j.found === false ? "No Google listing found for this place." : j.limit ? "Today's Google reviews limit is used up (it resets tomorrow)." : "Couldn't load reviews (no signal?)."}</p>`; return; }
+  const price = { PRICE_LEVEL_INEXPENSIVE: "$", PRICE_LEVEL_MODERATE: "$$", PRICE_LEVEL_EXPENSIVE: "$$$", PRICE_LEVEL_VERY_EXPENSIVE: "$$$$" }[j.price] || "";
+  const open = j.open == null ? "" : `<b class="${j.open ? "pok" : "pbad"}">${j.open ? "Open now" : "Closed"}</b>`;
+  B.innerHTML = (j.photos.length ? `<div class="pphotos">${j.photos.map(p => `<figure><img src="${esc(p.url)}" alt="" loading="lazy" referrerpolicy="no-referrer">${p.by ? `<figcaption>${esc(p.by)}</figcaption>` : ""}</figure>`).join("")}${j.morePhotos && j.url ? `<a class="pmore" href="${esc(j.url)}" target="_blank" rel="noopener">More<br>photos</a>` : ""}</div>` : "")
+    + `<div class="prate">${j.rating ? `<b class="pnum">${j.rating.toFixed(1)}</b>${stars(j.rating)}<span>(${j.count.toLocaleString()})</span>` : `<span>No rating yet</span>`}${price ? `<span>· ${price}</span>` : ""}${open ? " · " + open : ""}</div>`
+    + (j.about ? `<p class="pabout">${esc(j.about)}</p>` : "")
+    + `<div class="pinfo">${j.addr || f.addr ? `<div>${ic("pin")}<span>${esc(j.addr || f.addr)}</span></div>` : ""}${j.phone ? `<div>${ic("phone")}<a href="tel:${esc(j.phone.replace(/[^\d+]/g, ""))}">${esc(j.phone)}</a></div>` : ""}${j.web ? `<div>${ic("globe")}<a href="${esc(j.web)}" target="_blank" rel="noopener">${esc(j.web.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "").slice(0, 40))}</a></div>` : ""}${j.hours.length ? `<div data-phours>${ic("clock")}<span>Hours ▾</span></div><div class="phrs">${j.hours.map(h => `<span>${esc(h)}</span>`).join("")}</div>` : ""}</div>`
+    + (j.reviews.length ? `<h4>Reviews</h4>` + j.reviews.map(v => `<div class="prv"><div class="prvh">${v.pic ? `<img src="${esc(v.pic)}" alt="" referrerpolicy="no-referrer">` : `<i>${esc((v.by || "?")[0])}</i>`}<div><b>${v.byUrl ? `<a href="${esc(v.byUrl)}" target="_blank" rel="noopener">${esc(v.by)}</a>` : esc(v.by)}</b><span>${stars(v.stars)} ${esc(v.when)}</span></div></div>${v.text ? `<p>${esc(v.text)}</p>` : ""}</div>`).join("") : "")
+    + `<p class="pgoog">Rating, reviews and photos from Google Maps${j.url ? ` · <a href="${esc(j.url)}" target="_blank" rel="noopener">See all on Google Maps</a>` : ""}</p>`;
+}
 function pinSel(i) {
-  SPM.sel = i; SPM.forEach((m, j) => m.getElement().classList.toggle("sel", j === i));
+  SPM.sel = i; SPM.forEach((m, j) => { const w = m.getElement(); w.firstChild.classList.toggle("sel", j === i); w.style.zIndex = j === i ? 5 : ""; });
   $$("#sres .sr").forEach(r => r.classList.toggle("hl", r.dataset.i === String(i)));
   const r = $(`#sres .sr[data-i="${i}"]`); r?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   const mini = $("#search").classList.contains("mini"); if (!mini) sMini(true, true);
@@ -3498,7 +3605,7 @@ $("#goBtn").onclick = () => { const r = N.routes[N.sel]; if (!r) return;
 
 /* ---- turn-by-turn ---- */
 function startNav(r, quiet) {
-  prefetchRoute(r.geom);
+  prefetchRoute(r.geom); setTimeout(() => routeSave(r.geom, !quiet), quiet ? 500 : 3000);   // reroutes add to the saved route
   N.nav = { r, trav: 0 }; N.step = -1; N.off = 0; N.lastCheck = Date.now(); N.lastReroute = Date.now();
   if (N.offer) closeOffer(false);
   // the car keeps gliding from where it is drawn now: positions along the OLD route mean nothing on the new one
