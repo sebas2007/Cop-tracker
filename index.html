@@ -294,6 +294,8 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .carform .ttbtn.ok,#fuelSheet .ttbtn.ok,#fuelAsk .ttbtn.ok{background:#3b9eff!important;color:#fff!important;border:0!important}.carform .ttbtn.ok:disabled{opacity:.4}
 #fuelSheet .pbtns button,#fuelAsk .ttbtn,.carform .ttbtn{border-radius:12px!important;font-weight:700}.fst .ttbtn{flex:none;padding:0 12px;height:36px;font-size:13px}
 .fsnote{font-size:12px;color:var(--faint);margin:10px 0 2px}
+.fkind{display:flex;gap:6px;margin:14px 0 4px;background:#1b1e26;border-radius:12px;padding:4px}.fkind button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:36px;border:0;border-radius:9px;background:none;color:var(--dim);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.fkind button.on{background:#3b9eff;color:#fff}.fkind .lic{width:16px;height:16px}
 .fuelrow{display:flex;align-items:center;gap:12px;width:100%;margin:10px 0 4px;padding:12px 14px;border-radius:14px;border:1px solid rgba(59,158,255,.35);background:rgba(59,158,255,.1);color:var(--text);text-align:left;font:inherit;cursor:pointer}
 .fuelrow .lic{width:22px;height:22px;color:#3b9eff;flex:none}.fuelrow span{flex:1;display:flex;flex-direction:column}.fuelrow b{font-size:14.5px}.fuelrow small{font-size:12px;color:var(--dim)}
 .pfuel{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0}.pfuel div{flex:1;min-width:72px;background:#1b1e26;border-radius:12px;padding:8px 10px;text-align:center;border:1px solid transparent}
@@ -1040,7 +1042,7 @@ body.nosignal .nosig{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v82";
+const APP_VERSION = "v84";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1560,7 +1562,11 @@ const HZSUB = { ACCIDENT_MAJOR: "Major accident", ACCIDENT_MINOR: "Minor acciden
   ROAD_CLOSED_CONSTRUCTION: "Closed for construction", ROAD_CLOSED_EVENT: "Closed for an event", ROAD_CLOSED_HAZARD: "Closed: hazard" };
 const hzName = h => HZSUB[h.sub] || HZ[h.type]?.name || "Hazard";
 const NYE = { ev: [], pol: [], t: 0, off: false };
-const liveHaz = () => [...(S.live?.hazards || []).filter(h => Date.now() - h.pub < 3 * 3600e3), ...(ttFresh() ? S.tt.hazards : []), ...(C.hazards !== false ? NYE.ev : [])];
+// old entries are hidden everywhere (closures + road work after 30 days, crashes after 12 h, other hazards after 3 days) (map, alerts, routes): we can't tell if they're still real,
+// and real long-term closures are already in the road map the routes come from
+const staleHaz = h => { if (!h.pub) return false; const age = Date.now() - h.pub;
+  return h.type === "ROAD_CLOSED" || ROADWORK(h) ? age > 30 * 864e5 : h.type === "ACCIDENT" ? age > 12 * 3600e3 : age > 3 * 864e5; };   // crashes: 12 h, other hazards: 3 days
+const liveHaz = () => [...(S.live?.hazards || []).filter(h => Date.now() - h.pub < 3 * 3600e3), ...(ttFresh() ? S.tt.hazards : []), ...(C.hazards !== false ? NYE.ev : [])].filter(h => !staleHaz(h));
 /* 511NY live incidents (crashes, disabled cars, closures, roadwork) for New York, Long Island first. Needs the "ny511" function. */
 async function loadNy511(force) {
   // driving: around you · browsing: wherever you're looking on the map (like the cameras)
@@ -3517,7 +3523,8 @@ function routeOff(r, p) {                         // how far a point is from the
   for (let i = 0; i < g.length - 1; i++) { const [d, t] = segDist(p, g[i], g[i + 1]); if (!best || d < best.d) best = { d, along: c[i] + (c[i + 1] - c[i]) * t }; }
   return best; }
 function rankFuel(list, ctx) {
-  const c = car(), grade = carGrade(c), mpg = carMpg(c), need = c && !c.ev ? Math.max(3, (c.tank || 13) * (1 - (c.level ?? .5))) : 10;
+  const c0 = car(), wantEv = ctx.ev ?? !!c0?.ev, c = c0 && !!c0.ev === wantEv ? c0 : null;      // switched to the other fuel: rank without your car's numbers
+  const grade = carGrade(c), mpg = carMpg(c), need = c && !c.ev ? Math.max(3, (c.tank || 13) * (1 - (c.level ?? .5))) : 10;
   const out = [];
   for (const s of list) {
     let off, ahead = true;
@@ -3527,7 +3534,7 @@ function rankFuel(list, ctx) {
     const detMi = ctx.r ? 2 * off * 1.3 / 1609 : off * 1.25 / 1609, detMin = Math.round(detMi / 28 * 60);
     const pr = s.prices?.[grade]?.p ?? null, cost = pr ? pr * need + (ctx.r ? detMi : 0) / mpg * pr : null;
     const free = s.ev ? s.ev.plugs.reduce((a, p) => a + (p.free ?? 0), 0) : 0, kw = s.ev ? Math.max(0, ...s.ev.plugs.map(p => p.kw || 0)) : 0;
-    out.push({ ...s, off, detMi, detMin, pr, cost, free, kw, score: c?.ev ? (free > 0 ? 0 : 500) + detMin * 4 - kw / 8 : cost ?? 1e6 + detMi });
+    out.push({ ...s, off, detMi, detMin, pr, cost, free, kw, score: wantEv ? (free > 0 ? 0 : 500) + detMin * 4 - kw / 8 : cost ?? 1e6 + detMi });
   }
   out.sort((a, b) => a.score - b.score);
   const priced = out.filter(x => x.cost != null), base = priced.length ? priced.reduce((a, b) => a.detMi <= b.detMi ? a : b) : null;
@@ -3537,15 +3544,17 @@ function rankFuel(list, ctx) {
   return { list: out, need, grade };
 }
 const FS = { busy: false }, FSC = new Map();      // every station seen, with prices, for place pages
-async function openFuel(mode) {                   // mode: "route" (planned / current route) or "near"
-  const c = car(), ev = !!c?.ev, r = mode === "route" ? (N.nav ? N.nav.r : N.routes?.[N.sel]) : null;
+async function openFuel(mode, want) {             // mode: "route" (planned / current route) or "near"; want: "gas" / "ev" (default: your car)
+  const c = car(), ev = want ? want === "ev" : !!c?.ev, r = mode === "route" ? (N.nav ? N.nav.r : N.routes?.[N.sel]) : null; FS.mode = mode;
   let el = $("#fuelSheet"); if (!el) { el = document.createElement("div"); el.id = "fuelSheet"; document.body.appendChild(el);
     el.addEventListener("click", e => { if (e.target === el || e.target.closest("[data-fsclose]")) return el.classList.remove("on");
       const a = e.target.closest("[data-fadd]"); if (a) { const s = FS.list[+a.dataset.fadd]; el.classList.remove("on"); addFuelStop(s); return; }
+      const sw = e.target.closest("[data-fkind]"); if (sw) { openFuel(FS.mode, sw.dataset.fkind); return; }
       if (e.target.closest("[data-fcar]")) { el.classList.remove("on"); setOpen(true); $('[data-p="settings"]')?.click(); return; }
       const row = e.target.closest("[data-fs]"); if (row) { const s = FS.list[+row.dataset.fs]; el.classList.remove("on"); showPlace({ name: s.name, lat: s.lat, lon: s.lon, kind: ev ? "charging_station" : "fuel", addr: s.addr }); } }); }
   el.innerHTML = `<div class="pcard"><div class="pgrab"></div><div class="phead"><div class="pic">${ic(ev ? "plug" : "fuel")}</div><div><h3>${ev ? "Chargers" : "Gas"} ${r ? "on your route" : "near you"}</h3>
-    <span>${c ? `${esc(c.make + " " + c.model)} · ${lvlTxt(c)} · ~${carRange(c)} mi left` : `<a href="#" data-fcar>Add your car</a> for exact costs`}</span></div></div><div id="fsBody"><div class="rload"><i></i>Checking ${ev ? "chargers" : "prices"}…</div></div></div>
+    <span>${c ? `${esc(c.make + " " + c.model)} · ${lvlTxt(c)} · ~${carRange(c)} mi left` : `<a href="#" data-fcar>Add your car</a> for exact costs`}</span></div></div>
+    <div class="fkind"><button class="${ev ? "" : "on"}" data-fkind="gas">${ic("fuel")} Gas</button><button class="${ev ? "on" : ""}" data-fkind="ev">${ic("plug")} Chargers</button></div><div id="fsBody"><div class="rload"><i></i>Checking ${ev ? "chargers" : "prices"}…</div></div></div>
     <div class="pbtns"><button class="ttbtn" data-fsclose>Close</button></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
   let j; try {
@@ -3554,7 +3563,7 @@ async function openFuel(mode) {                   // mode: "route" (planned / cu
   } catch { j = { error: "offline" }; }
   const B = $("#fsBody"); if (!B || !el.classList.contains("on")) return;
   if (!j.list) { B.innerHTML = `<p class="pnote">${j.setup === false ? "Gas prices need the Google key + the  fuel  function in Supabase." : j.limit ? "Today's gas-price lookups are used up (resets tomorrow)." : "Couldn't load stations (no signal?)."}</p>`; return []; }
-  j.list.forEach(s => FSC.set(s.id, s)); const R = rankFuel(j.list, { r, from: S.me || ref() }); FS.list = R.list;
+  j.list.forEach(s => FSC.set(s.id, s)); const R = rankFuel(j.list, { r, from: S.me || ref(), ev }); FS.list = R.list;
   if (!R.list.length) { B.innerHTML = `<p class="pnote">No ${ev ? "chargers" : "gas stations"} found ${r ? "along this route" : "nearby"}.</p>`; return []; }
   B.innerHTML = (!ev && c ? `<p class="fsnote">Ranked by total cost to fill ~${R.need.toFixed(0)} gal of ${GRADE[R.grade].toLowerCase()}, counting the gas the detour uses.</p>` : "")
     + R.list.slice(0, 12).map((s, i) => {
@@ -3570,7 +3579,7 @@ async function openFuel(mode) {                   // mode: "route" (planned / cu
   return R.list;
 }
 function addFuelStop(s) {
-  const f = { name: s.name, lat: s.lat, lon: s.lon, addr: s.addr || "", kind: car()?.ev ? "charging_station" : "fuel" };
+  const f = { name: s.name, lat: s.lat, lon: s.lon, addr: s.addr || "", kind: s.ev ? "charging_station" : "fuel" };
   if (N.nav) { N.stops.push(f); reroute(true); toast("info", "Stop added", esc(s.name), 2500); }
   else if (N.dest) { N.stops.push(f); planTo(N.dest); }
   else { N.stops = []; N.from = null; planTo(f); }
@@ -3778,9 +3787,11 @@ function scoreRoute(r) {
   r.jam = 0;                                          // Waze jams (from the logger) that sit on this route
   for (const j of allJams()) { if (!(j.delay > 0)) continue; const pts = j.line.filter((_, i) => i % Math.max(1, Math.floor(j.line.length / 6)) === 0);
     if (pts.filter(p => hit(p[0], p[1], 35)).length / pts.length >= .6) r.jam += j.delay; }
-  r.haz = liveHaz().filter(h => h.type !== "HAZARD" || /CONSTRUCTION|LANE_CLOSED|CAR_STOPPED/.test(h.sub)).map(h => ({ h, n: hit(h.lat, h.lon, 40) })).filter(x => x.n);
-  const hazDelay = r.haz.reduce((a, { h }) => a + (h.type === "ROAD_CLOSED" ? 1200 : h.type === "ACCIDENT" ? 240 : 60), 0);
-  r.traffic = (r.tt != null ? r.tt : r.jam) + (r.tt != null ? 0 : hazDelay * .5);            // TomTom traffic delay beats our estimate when we have it
+  // closures/road work there over 30 days are left out: the road map already knows about long-term closures (and old 511 entries are often stale)
+  r.haz = liveHaz().filter(h => h.type !== "HAZARD" || /CONSTRUCTION|LANE_CLOSED|CAR_STOPPED/.test(h.sub))
+    .filter(h => !((h.type === "ROAD_CLOSED" || ROADWORK(h)) && h.pub && Date.now() - h.pub > 30 * 864e5)).map(h => ({ h, n: hit(h.lat, h.lon, 40) })).filter(x => x.n);
+  const hazDelay = r.haz.reduce((a, { h }) => a + (h.type === "ROAD_CLOSED" ? 1200 : h.type === "ACCIDENT" ? 240 : 60), 0);       // for picking the route only
+  r.traffic = (r.tt != null ? r.tt : r.jam) + (r.tt != null ? 0 : r.haz.reduce((a, { h }) => a + (h.type === "ACCIDENT" ? 120 : h.type === "ROAD_CLOSED" ? 0 : 30), 0));   // the ETA: no made-up time for closures            // TomTom traffic delay beats our estimate when we have it
   r.eta = r.dur + r.traffic;
   r.gal = fuelGal(r);
   const pref = C.routePref || "bal", P = { fast: [0, 0, 0], traffic: [0, 0, 0], fuel: [0, 0, 0], bal: [90, 25, 20], avoid: [420, 45, 90] }[pref] || [90, 25, 20];
@@ -3988,7 +3999,9 @@ $("#bscroll").addEventListener("scroll", () => { N.hold = Date.now() + 6000;
 function navUpdate() {
   const nv = N.nav; if (!nv || !S.me) return;
   const n = nv.r.idx.near(S.me);
-  if (!n || n.d > 45) { if (++N.off >= 3 && Date.now() - N.lastReroute > 15000) reroute(); }
+  // off the route? only counts while really moving with a sharp GPS fix: parked or indoors, GPS drifts 50–100 m and would "reroute" for nothing
+  const trusty = S.sim || ((S.speed ?? 0) > 2.5 && (S.acc == null || S.acc <= 35));
+  if (!n || n.d > 45) { if (trusty && ++N.off >= 3 && Date.now() - N.lastReroute > 15000) reroute(); }
   else { N.off = 0; if (n.along > nv.trav - 60) nv.trav = n.along;
     if ((S.speed || 0) < 3 || S.heading == null) { const g = nv.r.geom, i = Math.min(n.i, g.length - 2); S.heading = bearing(g[i], g[i + 1]); } }
   const rem = nv.r.dist - nv.trav;
