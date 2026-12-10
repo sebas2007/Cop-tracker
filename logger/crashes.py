@@ -36,10 +36,17 @@ INDY = "https://gis.indy.gov/server/rest/services/IMPD/IMPD_Crash_Public/Feature
 NYC = "https://data.cityofnewyork.us/resource/h9gi-nx95.json"
 
 
-def get(url, params, timeout=90):
+def get(url, params, timeout=150, tries=3):
+    """GET json; busy servers get 3 tries (waiting 5 s, then 20 s) before giving up."""
     req = urllib.request.Request(url + "?" + urllib.parse.urlencode(params), headers=UA)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.load(r)
+    for i in range(tries):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.load(r)
+        except Exception as e:
+            if i == tries - 1:
+                raise RuntimeError(f"{urllib.parse.urlsplit(url).hostname}: {str(e)[:90] or e.__class__.__name__}") from None
+            time.sleep(5 if i == 0 else 20)
 
 
 def indy(since):
@@ -75,7 +82,7 @@ def nyc(since):
     while True:
         j = get(NYC, {"$select": "crash_date,crash_time,latitude,longitude,on_street_name,cross_street_name,borough",
                       "$where": f"crash_date >= '{since:%Y-%m-%d}T00:00:00' AND latitude IS NOT NULL",
-                      "$order": "collision_id", "$limit": 50000, "$offset": off})
+                      "$order": "collision_id", "$limit": 10000, "$offset": off})
         for a in j:
             try:
                 lat, lon = float(a["latitude"]), float(a["longitude"])
@@ -87,14 +94,14 @@ def nyc(since):
                 continue
             st = " / ".join(s.strip().title() for s in (a.get("on_street_name"), a.get("cross_street_name")) if s and s.strip())
             rows.append((lat, lon, hr, day.weekday() >= 5, 0, st, (a.get("borough") or "New York").title(), a["crash_date"][:10]))
-        if len(j) < 50000:
+        if len(j) < 10000:
             break
-        off += 50000
+        off += 10000
         time.sleep(0.5)
     return rows
 
 
-def socrata(url, select, where, row, box, order=":id", page=50000):
+def socrata(url, select, where, row, box, order=":id", page=10000):
     """Page through a Socrata dataset; row(a) -> (lat, lon, hour, weekend, cites, street, city, 'YYYY-MM-DD') or None."""
     rows, off = [], 0
     while True:
@@ -217,7 +224,7 @@ def nys_markers():
     out, last, oid, fld = {}, -1, None, None
     while True:
         j = get(NYS_MARK, {"where": "1=1" if oid is None else f"{oid} > {last}", "outFields": "*", "returnGeometry": "true", "outSR": 4326,
-                           **({"orderByFields": oid} if oid else {}), "resultRecordCount": 2000, "f": "json"}, timeout=120)
+                           **({"orderByFields": oid} if oid else {}), "resultRecordCount": 1000, "f": "json"})
         if "error" in j:
             raise RuntimeError(f"NYSDOT markers: {j['error'].get('message', j['error'])}")
         feats = j.get("features") or []
@@ -238,9 +245,9 @@ def nys_markers():
             k = rm_key(a.get(fld))
             if k and "x" in g and "y" in g:
                 out[k] = [round(g["y"], 5), round(g["x"], 5)]
-        if len(feats) < 1000 and not j.get("exceededTransferLimit"):
+        if len(feats) < 500 and not j.get("exceededTransferLimit"):
             break
-        time.sleep(0.2)
+        time.sleep(0.3)
     if len(out) < 1000:
         raise RuntimeError(f"NYSDOT markers: only {len(out)} found")
     DATA.mkdir(exist_ok=True)
@@ -308,6 +315,10 @@ def run():
     """Download every source, rebuild hotspots.json. Returns a status line; one city failing doesn't stop the others."""
     since = dt.date.today() - dt.timedelta(days=DAYS)
     rows, parts, errors, cells = [], [], [], []
+    try:                                                  # the last published file: fallback for a source that fails today
+        prev = json.loads(HOT.read_text()).get("cells") or []
+    except (OSError, ValueError):
+        prev = []
     for name, fn, cap in SOURCES:
         try:
             r = fn(since)
@@ -315,20 +326,22 @@ def run():
             new, old = (max(days), min(days)) if days else (dt.date.today(), dt.date.today() - dt.timedelta(days=DAYS))
             span = max(1.0, (new - old).days / 30.44)            # months of data this city actually has
             rr = [(*x, (new - dt.date.fromisoformat(x[7])).days if x[7] else 999, span) for x in r]
-            cc = build(rr)[:cap]                                  # busiest spots first
+            cc = [c + [name] for c in build(rr)[:cap]]           # busiest spots first; last field = which source
             rows += rr
             cells += cc
             parts.append(f"{name} {len(r):,} crashes → {len(cc):,} spots")
-        except Exception as e:                           # keep going with the other cities
-            errors.append(f"{name}: {str(e)[:120] or e.__class__.__name__}")
-    if not rows:
+        except Exception as e:                           # keep going with the other cities, and keep this one's last good spots
+            kept = [c for c in prev if len(c) > 8 and c[8] == name]
+            cells += kept
+            errors.append(f"{name}: {str(e)[:140] or e.__class__.__name__}" + (f" (kept {len(kept):,} spots from last time)" if kept else ""))
+    if not cells:
         raise RuntimeError("no crash data: " + "; ".join(errors))
     now = int(time.time() * 1000)
-    first = min(r[7] for r in rows if r[7]) if any(r[7] for r in rows) else ""
+    first = min((r[7] for r in rows if r[7]), default="")
     since_ms = int(dt.datetime.fromisoformat(first).timestamp() * 1000) if first else now
     DATA.mkdir(exist_ok=True)
     save(HOT, {"updated": now, "total": len(rows), "since": since_ms, "cell": CELL, "source": "crashes",
-               "fields": ["lat", "lon", "street", "city", "weekday_by_hour", "weekend_by_hour", "avg_weight", "per_month,last_30_days,last_7_days"],
+               "fields": ["lat", "lon", "street", "city", "weekday_by_hour", "weekend_by_hour", "avg_weight", "per_month,last_30_days,last_7_days", "source"],
                "cells": cells})
     msg = f"crash data: {', '.join(parts)} · {len(cells):,} hotspots"
     return msg + (f" · failed: {'; '.join(errors)}" if errors else "")

@@ -37,6 +37,8 @@ def main():
     fetch.DATA.mkdir(exist_ok=True)
     notes, ok = [], True
 
+    if (PUB / "hotspots.json").exists():               # last good spots: kept for any city whose server fails this run
+        shutil.copy2(PUB / "hotspots.json", fetch.HOT)
     marks = PUB / "nys_markers.json"                  # NY highway marker locations: kept with the data, refreshed monthly
     if marks.exists():
         shutil.copy2(marks, fetch.DATA / "nys_markers.json")
