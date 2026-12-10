@@ -290,8 +290,8 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .fpr{width:66px;flex:none;text-align:center}.fpr b{display:block;font-size:19px}.fpr b small{font-size:12px;color:var(--dim)}.fpr span{font-size:11px;color:var(--faint)}
 .fmid{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.fmid b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fmid span{font-size:12.5px;color:var(--dim)}
 .fmid .fbest{color:#34d399;font-weight:700;margin-right:8px}.fmid .fsave{color:#34d399}
-.carform [data-carcancel],#fuelSheet [data-fsclose],#fuelAsk [data-fa=no],#fuelAsk [data-fa=some],#fuelAsk [data-fa=evmi]{background:#262a35!important;color:#e8eaf0!important;border:0!important}
-.carform .ttbtn.ok,#fuelSheet .ttbtn.ok,#fuelAsk .ttbtn.ok{background:#3b9eff!important;color:#fff!important;border:0!important}.carform .ttbtn.ok:disabled{opacity:.4}
+.carform [data-carcancel],.careform [data-carecancel],#fuelSheet [data-fsclose],#fuelAsk [data-fa=no],#fuelAsk [data-fa=some],#fuelAsk [data-fa=evmi]{background:#262a35!important;color:#e8eaf0!important;border:0!important}
+.carform .ttbtn.ok,.careform .ttbtn.ok,#fuelSheet .ttbtn.ok,#fuelAsk .ttbtn.ok{background:#3b9eff!important;color:#fff!important;border:0!important}.carform .ttbtn.ok:disabled{opacity:.4}
 #fuelSheet .pbtns button,#fuelAsk .ttbtn,.carform .ttbtn{border-radius:12px!important;font-weight:700}.fst .ttbtn{flex:none;padding:0 12px;height:36px;font-size:13px}
 .fsnote{font-size:12px;color:var(--faint);margin:10px 0 2px}
 .fkind{display:flex;gap:6px;margin:14px 0 4px;background:#1b1e26;border-radius:12px;padding:4px}.fkind button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:36px;border:0;border-radius:9px;background:none;color:var(--dim);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
@@ -323,6 +323,23 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 #stopAsk .ttbtn:not(.ok){background:#262a35!important;color:#e8eaf0!important;border:0!important}#stopAsk.paused .facard{border-color:#f59e0b}
 body.navpaused #bscroll{opacity:.35}
 #fuelAsk{position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));z-index:907;display:flex;justify-content:center;pointer-events:none;transform:translateY(130%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+#parkBox{position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));z-index:909;display:flex;justify-content:center;pointer-events:none;transform:translateY(130%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+#parkBox.on{transform:none}#parkBox .facard{pointer-events:auto;width:min(440px,94vw);max-height:62vh;overflow:auto;background:#13151c;border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.6)}
+.pkrow{display:flex;align-items:center;gap:10px;width:100%;padding:10px 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}.pkrow:last-child{border-bottom:0}
+.pkrow .pkic{width:30px;height:30px;border-radius:8px;background:#1d4ed8;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}.pkrow span{flex:1;display:flex;flex-direction:column}.pkrow small{color:var(--dim);font-size:12px}.pkrow em{font-style:normal;font-size:12.5px;font-weight:700;color:#34d399}.pkrow em.fee{color:#fbbf24}
+.parkm{width:30px;height:30px;border-radius:9px;background:#1d4ed8;border:2px solid #fff;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,.5);cursor:pointer}
+.tpark{display:flex;gap:8px;margin:0 0 10px}.tpark .ttbtn{flex:1;height:42px;border-radius:12px!important;background:#262a35!important;color:#e8eaf0!important;border:0!important;font-weight:700}
+.splitb{margin-left:6px;padding:3px 10px;border-radius:9px;border:1px solid rgba(52,211,153,.4);background:rgba(52,211,153,.12);color:#34d399;font-size:12.5px;font-weight:600;font-family:inherit;cursor:pointer}
+.splitc{display:inline-flex;align-items:center;gap:5px;margin-left:6px;font-size:12.5px;color:var(--dim)}.splitc button{width:30px;height:28px;border-radius:8px;border:0;background:#262a35;color:#fff;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer}
+.tspd{display:block;margin-bottom:6px;color:var(--text)}.tspd b{color:#fb923c}
+.mrep{margin:0 0 14px;padding:12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line)}.mrep .mrh{font-size:12px;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px}
+.mrep .mrg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.mrep .mrg div{display:flex;flex-direction:column}.mrep .mrg b{font-size:18px}.mrep .mrg span{font-size:11.5px;color:var(--dim)}.mrep small{display:block;margin-top:8px;font-size:12px;color:var(--dim)}
+.leave{margin:8px 0 4px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.04)}.leave b{font-size:14px}.leave small{display:block;font-size:12px;color:var(--dim);margin-top:6px}
+.lvch{display:flex;gap:6px;overflow-x:auto;margin-top:8px}.lvch span{flex:none;display:flex;flex-direction:column;align-items:center;padding:6px 10px;border-radius:10px;background:#1c1f28;font-size:12px;color:var(--dim)}.lvch span b{font-size:14px;color:var(--text)}.lvch span.best{background:rgba(52,211,153,.16);color:#34d399}.lvch span.best b{color:#34d399}
+.care{display:block;margin-top:2px;padding:0;border:0;background:none;color:var(--dim);font-size:12px;font-family:inherit;text-align:left;cursor:pointer}.care.due{color:#fb923c;font-weight:600}
+.careform{margin:4px 0 8px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line)}.careform label{display:flex;align-items:center;gap:8px;font-size:13px;margin:7px 0}.careform label>span{flex:1}
+.careform input{width:92px;height:34px;border-radius:9px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:var(--text);padding:0 8px;font:inherit}.careform input[type=date]{width:140px}
+.careform .cdone{height:30px;padding:0 9px;border-radius:8px;border:0;background:#262a35;color:#e8eaf0;font-size:12px;font-weight:600;font-family:inherit;cursor:pointer}.careform h5{margin:10px 0 0;font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
 #fuelAsk.on{transform:none}#fuelAsk .facard{pointer-events:auto;width:min(440px,94vw);background:#13151c;border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.6)}
 .fah{display:flex;gap:12px;align-items:center}.fah .lic{width:28px;height:28px;color:#3b9eff;flex:none}.fah b{display:block;font-size:16px}.fah span{font-size:12.5px;color:var(--dim)}
 .fabtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.fabtns .ttbtn{flex:1 1 calc(50% - 4px);min-width:0;height:42px;font-size:13.5px;white-space:nowrap}
@@ -993,7 +1010,7 @@ body.nosignal .nosig{display:block}
       <div class="sep"></div><button class="chip" data-x="noHwy">No highways</button><button class="chip" data-x="noToll">No tolls</button>
     </div>
     <div class="h3"><span>Routes</span><span id="rCount"></span></div>
-    <div id="routeList"></div><div id="fuelRow"></div>
+    <div id="routeList"></div><div id="fuelRow"></div><div id="leaveRow"></div>
     <div class="rmini">Tap a route on the map to switch · swipe up for more</div>
   </div>
   <div class="gobar"><button class="go" id="goBtn" disabled><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg>Go <small id="goT"></small></button></div>
@@ -1023,6 +1040,7 @@ body.nosignal .nosig{display:block}
   <h2 class="g">You've arrived</h2><div class="tname" id="tripName"></div>
   <div class="tstats" id="tripStats"></div>
   <div class="tnote" id="tripNote"></div>
+  <div class="tpark"><button class="ttbtn" data-park>🅿️ Parking nearby</button><button class="ttbtn" data-parksave>📍 Save my spot</button></div>
   <div style="display:flex;gap:8px"><button class="btn" id="tripEnd" style="flex:1;height:54px;font-size:16px">End drive</button><button class="go" id="tripDone" style="flex:1.4;height:54px;font-size:18px">Keep driving</button></div>
 </section>
 
@@ -1050,7 +1068,7 @@ body.nosignal .nosig{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v94";
+const APP_VERSION = "v95";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -2509,11 +2527,66 @@ function speedWatch() {
   const cop = livePolice().map(p => ({ p, d: miles(S.me, [p.lat, p.lon]) })).filter(x => x.d < 2 && isAhead([x.p.lat, x.p.lon])).sort((a, b) => a.d - b.d)[0];
   const pr = (predList || []).find(p => p.d < 1 && isAhead([p.lat, p.lon]));
   const why = cop ? `Police reported ${fmtMiTxt(cop.d)} ahead` : pr ? `Police are often on ${pr.street} around this hour` : "";
-  toast(cop || pr ? "cop" : "warn", `${over} over the limit (${S.limit}${S.limitEst ? "?" : ""} mph)`, why || "Slow down", cop || pr ? 6000 : 3500);
+  const toGo = N.info?.rem > 800 ? N.info.rem / 1609.34 : 10, [sv, xc] = spdExtra(toGo, mph, S.limit);
+  const worth = sv > 1 ? `${N.info?.rem > 800 ? "To your destination" : "Every 10 mi"} it saves ${fmtSec(sv)}${xc >= .05 ? ` and costs ~${usd(xc)} more ${car()?.ev ? "charging" : "gas"}` : ""}` : "";
+  toast(cop || pr ? "cop" : "warn", `${over} over the limit (${S.limit}${S.limitEst ? "?" : ""} mph)`, [why, worth].filter(Boolean).join(" · ") || "Slow down", cop || pr ? 7000 : 5000);
   if (C.voice) say(cop ? `Slow down. Police reported ${fmtMiTxt(cop.d)} ahead.` : pr ? "Slow down. Police are often here at this hour." : `You're ${over} over the limit.`);
   if (cop || pr) beep("cam");
 }
 setInterval(speedWatch, 1000);
+
+/* ===================== is speeding worth it? time saved vs extra gas ===================== */
+// cars burn more fuel per mile above ~50 mph (about 6% more for every 5 mph faster, from fueleconomy.gov)
+const effAt = v => v <= 50 ? 1 : Math.max(.45, 1 - .012 * (v - 50));
+const fmtSec = x => x < 60 ? Math.round(x) + " sec" : x < 600 ? (x / 60).toFixed(1).replace(/\.0$/, "") + " min" : Math.round(x / 60) + " min";
+function spdExtra(mi, mph, lim, c = car()) {        // mi miles at mph instead of lim → [seconds saved, extra $]
+  if (!(mph > lim) || !(mi > 0) || !(lim > 0)) return [0, 0];
+  return [mi * 3600 * (1 / lim - 1 / mph), costOf(mi, c).usd * Math.max(0, effAt(lim) / effAt(mph) - 1)]; }
+const SPX = { t0: null, saved: 0, usd: 0 };           // this drive's running total
+setInterval(() => { const T = DRV.cur; if (!T || S.sim || !S.limit || S.speed == null || !S.drive) return;
+  if (SPX.t0 !== T.t0) { SPX.t0 = T.t0; SPX.saved = 0; SPX.usd = 0; }
+  const mph = S.speed * 2.237; if (mph < S.limit + 3) return;
+  const [sv, u] = spdExtra(S.speed / 1609.34, mph, S.limit); SPX.saved += sv; SPX.usd += u; }, 1000);
+const spdLine = x => x && x.s >= 10 ? `<span class="tspd">🏎️ Speeding saved <b>${fmtSec(x.s)}</b>${x.u >= .01 ? ` and cost about <b>${usd(x.u)}</b> extra` : ""}</span>` : "";
+
+/* ===================== split the cost with friends ===================== */
+const splitBtn = (v, mi, to, ev) => v >= .5 ? `<button class="splitb" data-split="${v.toFixed(2)}|${(+mi).toFixed(1)}|${esc(to || "")}|${ev ? 1 : 0}">Split</button>` : "";
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-split]"); if (b) { e.stopPropagation(); const c = document.createElement("span"); c.className = "splitc"; c.dataset.v = b.dataset.split;
+    c.innerHTML = "Split with " + [2, 3, 4, 5].map(n => `<button data-sn="${n}">${n}</button>`).join(""); b.replaceWith(c); return; }
+  const n = e.target.closest("[data-sn]"); if (!n) return; e.stopPropagation();
+  const [v, mi, to, ev] = n.parentElement.dataset.v.split("|"), k = +n.dataset.sn, each = +v / k;
+  const text = `${+ev ? "Charging" : "Gas"} for our drive${to ? " to " + to : ""}: ${usd(+v)} (${mi} mi). Split ${k} ways = ${usd(each)} each.`;
+  try { if (navigator.share) await navigator.share({ text }); else throw 0; }
+  catch (x) { if (x?.name === "AbortError") return; try { await navigator.clipboard.writeText(text); toast("info", "Copied", `${usd(each)} each · paste it in Venmo or a text`, 3000); } catch { toast("info", "Split", text, 8000); } }
+});
+
+/* ===================== best time to leave (TomTom traffic forecast) ===================== */
+const LV = { key: "", res: null, busy: false };
+const lvKey = () => (N.dest ? N.dest.lat.toFixed(4) + N.dest.lon.toFixed(4) : "") + N.stops.length;
+function leaveHTML() {
+  if (LV.key !== lvKey()) { LV.key = lvKey(); LV.res = null; }
+  if (!LV.res) return `<button class="fuelrow" data-leave><i style="font-style:normal;font-size:19px">⏰</i><span><b>${LV.busy ? "Checking traffic…" : "Best time to leave"}</b><small>Compares leaving now with the next 90 minutes</small></span>›</button>`;
+  const R = LV.res.filter(x => x.sec), now = R.find(x => x.off === 0), best = R.reduce((a, x) => !a || x.sec < a.sec - 60 ? x : a, null);
+  if (!now || !best) return `<div class="leave"><b>⏰ Best time to leave</b><small>Couldn't get the traffic forecast. Try again later.</small></div>`;
+  const save = Math.round((now.sec - best.sec) / 60);
+  return `<div class="leave"><b>⏰ ${save >= 3 ? `Leave at ${fmtClock(Date.now() + best.off * 6e4)} to save ${save} min` : "Now is a good time to leave"}</b>
+    <div class="lvch">${R.map(x => `<span class="${x === best && save >= 3 ? "best" : ""}">${x.off ? fmtClock(Date.now() + x.off * 6e4) : "Now"}<b>${fmtDur(x.sec)}</b></span>`).join("")}</div>
+    ${save < 3 ? `<small>Leaving later won't get you there faster.</small>` : ""}</div>`;
+}
+async function leaveCheck() {
+  if (LV.busy || !C.ttKey) return; const OFF = [0, 15, 30, 45, 60, 90];
+  ttOK(); if (N.tt.n + OFF.length > (C.ttCap || 200)) { toast("warn", "TomTom limit reached", "Today's route checks are used up. Try tomorrow.", 3500); return; }
+  const key = LV.key = lvKey(); LV.res = null; LV.busy = true; if (N.routes?.length && !N.nav) renderRoutes();
+  const from = S.me || ref(), pts = [from, ...tripPts()].map(p => p[0].toFixed(5) + "," + p[1].toFixed(5)).join(":");
+  N.tt.n += OFF.length; store.set("ttUse", N.tt);
+  const res = await Promise.all(OFF.map(async off => { try {
+    const when = off ? "&departAt=" + new Date(Date.now() + off * 6e4).toISOString().replace(/\.\d+Z$/, "Z") : "";
+    const r = await fetch(`https://api.tomtom.com/routing/1/calculateRoute/${pts}/json?key=${encodeURIComponent(C.ttKey)}&traffic=true&routeRepresentation=summaryOnly${when}`, { signal: AbortSignal.timeout(12000) });
+    const j = await r.json(); return { off, sec: j.routes?.[0]?.summary?.travelTimeInSeconds || null }; } catch { return { off, sec: null }; } }));
+  LV.busy = false; if (key === lvKey()) LV.res = res; if (N.routes?.length && !N.nav) renderRoutes();
+}
+document.addEventListener("click", e => { if (e.target.closest("[data-leave]")) leaveCheck(); });
 
 /* ===================== sun glare (no API: where the sun is vs which way you're driving) ===================== */
 function sunPos(lat, lon, d = new Date()) {
@@ -3014,7 +3087,7 @@ function renderSettings() {
     <div class="set col"><div class="top2"><div class="ic" style="background:rgba(52,211,153,.16)">⛽</div><div class="lb"><b>MPG if no car is added</b><span>Used for the fuel estimate on each route</span></div></div>${CHIPS("mpg", [[18, "18"], [24, "24"], [30, "30"], [38, "38"], [50, "50+"]])}</div>
     ${TOG("noHwy", "🛣️", "rgba(255,255,255,.08)", "Avoid highways", "")}
     ${TOG("noToll", "💵", "rgba(255,255,255,.08)", "Avoid tolls", "")}
-    <div class="set col"><div class="top2"><div class="ic" style="background:rgba(52,211,153,.16)">🚦</div><div class="lb"><b>TomTom live traffic</b><span>Free key from developer.tomtom.com: live traffic colors on the map + traffic-aware route times. Route checks used ${N.tt.d === new Date().toDateString() ? N.tt.n : 0}/${C.ttCap} times today (about 5–10 per trip).</span></div></div>
+    <div class="set col"><div class="top2"><div class="ic" style="background:rgba(52,211,153,.16)">🚦</div><div class="lb"><b>TomTom live traffic</b><span>Free key from developer.tomtom.com: live traffic colors on the map, traffic-aware route times and "Best time to leave". Route checks used ${N.tt.d === new Date().toDateString() ? N.tt.n : 0}/${C.ttCap} times today (about 5–10 per trip).</span></div></div>
       <div style="display:flex;gap:8px;align-items:center"><div class="sbox" style="height:44px;flex:1"><input id="ttKey" type="password" placeholder="Paste TomTom API key" value="${esc(C.ttKey)}" autocomplete="off"></div>
       <button class="ttbtn${C.ttKey && C.ttOK ? " ok" : ""}" id="ttConnect">${C.ttKey && C.ttOK ? "✓ Connected" : "Connect"}</button></div></div>
   </div>
@@ -3583,6 +3656,7 @@ setTimeout(async () => { let ch = false; for (const c of CARS.list) if (!c.ev &&
   if (ch) { saveCars(); const el = $("#carList"); if (el) el.innerHTML = carsHTML(); } }, 6000);
 function carDrove(mi) {                          // every finished drive uses some fuel
   const c = car(); if (!c || !(mi > 0)) return;
+  if (c.odo != null) c.odo = Math.round((c.odo + mi) * 10) / 10;     // the odometer moves with your drives
   c.level = Math.max(0, (c.level ?? 1) - (c.ev ? mi / (c.range || 250) : mi / ((c.tank || 13) * carMpg(c)))); saveCars();
 }
 function setLevel(c, l) { if (!c) return; c.level = Math.max(0, Math.min(1, l)); c.levelT = Date.now(); saveCars(); const el = $("#carList"); if (el) el.innerHTML = carsHTML(); }
@@ -3596,11 +3670,50 @@ function weekGas() {                              // rough money spent on gas th
 function carsHTML() {
   const rows = CARS.list.map((c, i) => `<div class="carrow${i === CARS.act ? " on" : ""}"><button class="carpick" data-car="${i}" aria-label="Use this car"><i></i></button>
     <div class="carinfo"><b>${esc(c.year + " " + c.make + " " + c.model)}</b><span>${c.ev ? `${c.range || "?"} mi range · ${c.kwh100 || "?"} kWh/100 mi` : `${carMpg(c)} mpg · ${esc(GRADE[carGrade(c)])} · ${c.tank || 13} gal tank`}</span>
-    <span class="carlvl"><i style="width:${Math.round((c.level ?? 1) * 100)}%"></i></span><span>${lvlTxt(c)} · ~${carRange(c)} mi left</span></div>
-    <div class="carbtns"><button class="ttbtn" data-carfuel="${i}">${c.ev ? "Charge" : "Fuel"}</button><button class="ttbtn bad" data-cardel="${i}">✕</button></div></div>`).join("");
+    <span class="carlvl"><i style="width:${Math.round((c.level ?? 1) * 100)}%"></i></span><span>${lvlTxt(c)} · ~${carRange(c)} mi left</span>
+    ${(() => { const d = careDue(c)[0]; return `<button class="care${d?.due ? " due" : ""}" data-carcare="${i}">🔧 ${c.odo == null ? "Add maintenance reminders" : d ? d.txt : "Maintenance: all good"}</button>`; })()}</div>
+    <div class="carbtns"><button class="ttbtn" data-carfuel="${i}">${c.ev ? "Charge" : "Fuel"}</button><button class="ttbtn bad" data-cardel="${i}">✕</button></div></div><div id="care${i}"></div>`).join("");
   return (rows || `<p class="offnote">No cars yet. Add yours to get gas prices, the best gas stop on your route, and a low-fuel warning.</p>`)
     + (weekGas() ? `<p class="offnote" style="margin-top:6px">${weekGas()}</p>` : "")
     + (CARS.list.length < 3 ? `<div id="carAdd"><button class="ttbtn" data-caradd style="margin-top:8px">+ Add a car</button></div>` : "");
+}
+/* ---- maintenance: odometer moves with your drives; oil, tire rotation, inspection ---- */
+const fmtN = v => Math.round(v).toLocaleString();
+function careDue(c) {                              // most urgent first
+  if (c.odo == null) return []; const K = c.care || {}, out = [];
+  for (const [k, name, def] of [["oil", "Oil change", 5000], ["rot", "Tire rotation", 7500]]) { if (k === "oil" && c.ev) continue; const x = K[k];
+    if (x?.at == null) continue; const next = x.at + (x.ev || def), left = next - c.odo;
+    out.push({ k, name, left, due: left <= 300, txt: left <= 0 ? `${name} overdue by ${fmtN(-left)} mi` : `${name} in ${fmtN(left)} mi`, sub: `Due at ${fmtN(next)} mi` }); }
+  if (K.insp) { const days = Math.ceil((Date.parse(K.insp + "T12:00") - Date.now()) / 864e5);
+    out.push({ k: "insp", name: "Inspection", left: days * 40, due: days <= 14, txt: days < 0 ? `Inspection overdue` : days <= 60 ? `Inspection in ${days} day${days === 1 ? "" : "s"}` : `Inspection ${new Date(K.insp + "T12:00").toLocaleDateString([], { month: "short", day: "numeric" })}`, sub: `Due ${K.insp}` }); }
+  return out.sort((a, b) => a.left - b.left);
+}
+function careForm(i) {
+  const c = CARS.list[i], K = c.care || {}, v = x => x == null ? "" : x, box = $("#care" + i); if (!box) return;
+  if (box.innerHTML) { box.innerHTML = ""; return; }
+  box.innerHTML = `<div class="careform" data-ci="${i}">
+    <label><span><b>Odometer now</b></span><input data-cf="odo" type="number" inputmode="numeric" placeholder="miles" value="${v(c.odo != null ? Math.round(c.odo) : null)}"></label>
+    ${c.ev ? "" : `<h5>Oil change</h5><label><span>Every</span><input data-cf="oilEv" type="number" inputmode="numeric" value="${v(K.oil?.ev ?? 5000)}"> mi</label>
+    <label><span>Last done at</span><input data-cf="oilAt" type="number" inputmode="numeric" placeholder="miles" value="${v(K.oil?.at)}"><button class="cdone" data-cdone="oilAt">Today</button></label>`}
+    <h5>Tire rotation</h5><label><span>Every</span><input data-cf="rotEv" type="number" inputmode="numeric" value="${v(K.rot?.ev ?? 7500)}"> mi</label>
+    <label><span>Last done at</span><input data-cf="rotAt" type="number" inputmode="numeric" placeholder="miles" value="${v(K.rot?.at)}"><button class="cdone" data-cdone="rotAt">Today</button></label>
+    <h5>Inspection / registration</h5><label><span>Due by</span><input data-cf="insp" type="date" value="${v(K.insp)}"></label>
+    <div class="offbtns" style="margin-top:10px"><button class="ttbtn" data-carecancel>Cancel</button><button class="ttbtn ok" data-caresave>Save</button></div></div>`;
+}
+document.addEventListener("click", e => {
+  const cc = e.target.closest("[data-carcare]"); if (cc) return careForm(+cc.dataset.carcare);
+  const f = e.target.closest(".careform"); if (!f) return; const i = +f.dataset.ci, c = CARS.list[i], g = k => f.querySelector(`[data-cf=${k}]`);
+  const dn = e.target.closest("[data-cdone]"); if (dn) { const o = g("odo").value; if (!o) { g("odo").focus(); toast("info", "Odometer first", "Type your current miles, then tap Today", 2500); return; } g(dn.dataset.cdone).value = o; return; }
+  if (e.target.closest("[data-carecancel]")) { f.parentElement.innerHTML = ""; return; }
+  if (e.target.closest("[data-caresave]")) { const n = k => { const x = parseFloat(g(k)?.value); return Number.isFinite(x) && x >= 0 ? x : null; };
+    c.odo = n("odo"); c.care = { oil: { ev: n("oilEv") || 5000, at: n("oilAt") }, rot: { ev: n("rotEv") || 7500, at: n("rotAt") }, insp: g("insp").value || null };
+    saveCars(); $("#carList").innerHTML = carsHTML(); const d = careDue(c)[0]; toast("info", "Maintenance saved", d ? d.txt : "We'll remind you when something's due", 2600); }
+});
+function careRemind() {                            // after a drive: anything due soon? (each item once a day)
+  const c = car(); if (!c) return; const seen = store.get("careT", {}), today = new Date().toDateString();
+  const d = careDue(c).find(x => x.due && seen[c.id + x.k] !== today); if (!d) return;
+  seen[c.id + d.k] = today; store.set("careT", seen);
+  setTimeout(() => toast("warn", `🔧 ${d.txt}`, `${esc(c.make + " " + c.model)} · ${d.sub}`, 7000), 2500);
 }
 const sel = (id, ph, items) => `<select id="${id}"><option value="">${ph}</option>${items.map(x => `<option value="${esc(x.v)}">${esc(x.t)}</option>`).join("")}</select>`;
 async function carStep(step) {                    // make → year → model → version → tank size
@@ -4041,10 +4154,11 @@ function renderRoutes() {
       r.tolls?.length || r.toll ? `<span class="ftag toll">💳 Toll${r.tolls?.length > 1 ? "s" : ""}${r.tolls?.length ? ": " + esc(r.tolls.slice(0, 2).join(", ")) + (r.tolls.length > 2 ? " +" + (r.tolls.length - 2) : "") : ""}</span>` : "",
       ...evOnRoute(r).map(x => `<span class="ftag ev">🎟 ${esc(x.name.slice(0, 34))} · ${esc(x.venue.slice(0, 26))} ${fmtClock(x.t)}</span>`)].join("") || `<span class="ftag ok">✓ No cops or cameras reported</span>`;
     return `<div class="rc${i === N.sel ? " on" : ""}" data-r="${i}"><div class="ri">${CARI}</div><div class="rm">
-      <div class="rt"><b class="g">${fmtDur(r.eta)}</b>${bd}</div><div class="rs">${fmtArr(r.eta)} ETA · ${(r.dist / 1609.34).toFixed(1)} mi${r.dist === shortest && many ? " (shortest)" : ""} · ${car()?.ev ? `🔌 ${Math.round((r.dist / 1609.34) * (car().kwh100 || 30) / 100)} kWh · <b class="rcost">${usd(costOf(r.dist / 1609.34).usd)}</b>` : `⛽ ${r.gal.toFixed(r.gal < 1 ? 2 : 1)} gal · <b class="rcost">${usd(r.gal * gasPrice())}</b>`}${r.traffic >= 60 ? ` · incl. +${Math.round(r.traffic / 60)} min traffic` : ""}${r.ttLive ? " · live traffic" : ""}${C.noHwy && !r.avoidFail ? " · no highways" : ""}${C.noToll && !r.avoidFail ? " · no tolls" : ""}</div>
+      <div class="rt"><b class="g">${fmtDur(r.eta)}</b>${bd}</div><div class="rs">${fmtArr(r.eta)} ETA · ${(r.dist / 1609.34).toFixed(1)} mi${r.dist === shortest && many ? " (shortest)" : ""} · ${car()?.ev ? `🔌 ${Math.round((r.dist / 1609.34) * (car().kwh100 || 30) / 100)} kWh · <b class="rcost">${usd(costOf(r.dist / 1609.34).usd)}</b>` : `⛽ ${r.gal.toFixed(r.gal < 1 ? 2 : 1)} gal · <b class="rcost">${usd(r.gal * gasPrice())}</b>`}${r.ttLive ? " · live traffic" : ""}${C.noHwy && !r.avoidFail ? " · no highways" : ""}${C.noToll && !r.avoidFail ? " · no tolls" : ""}</div>
       <div class="rf">${tags}</div></div><i class="radio"></i></div>`;
   }).join("");
   $("#fuelRow").innerHTML = rs.length ? fuelRowHTML() : "";
+  $("#leaveRow").innerHTML = rs.length && C.ttKey && !N.from ? leaveHTML() : "";
   $("#goBtn").disabled = !rs.length; $("#goT").textContent = rs.length ? "· " + fmtDur(rs[N.sel].eta) + (N.from ? " · preview" : "") : "";
   drawPlan(N.noFit);
 }
@@ -4162,7 +4276,8 @@ function showTrip(tr, name) {
     .map(([v, l]) => `<div><b class="g num">${v}</b><span>${l}</span></div>`).join("");
   const hard = DRV.cur?.hard || 0, score = Math.max(30, 100 - hard * 8 - (tr.top > 85 ? 10 : 0));
   $("#tripNote").textContent = `🏆 Drive score ${score}/100${hard ? ` · ${hard} hard brake${hard > 1 ? "s" : ""}` : " · smooth driving"}. ` + (tr.reroutes ? `Rerouted ${tr.reroutes} time${tr.reroutes > 1 ? "s" : ""} to keep you on the best route.` : tr.haz.size ? `Passed ${tr.haz.size} reported hazard${tr.haz.size > 1 ? "s" : ""}.` : "🏁");
-  const ct = costOf(tr.dist); if (ct.usd > .01) $("#tripNote").insertAdjacentHTML("afterbegin", `<span class="tcost">${car()?.ev ? "🔌" : "⛽"} This drive cost about <b>${usd(ct.usd)}</b> (${ct.amt.toFixed(ct.amt < 1 ? 2 : 1)} ${ct.unit})</span>`);
+  const ct = costOf(tr.dist); if (ct.usd > .01) $("#tripNote").insertAdjacentHTML("afterbegin", `<span class="tcost">${car()?.ev ? "🔌" : "⛽"} This drive cost about <b>${usd(ct.usd)}</b> (${ct.amt.toFixed(ct.amt < 1 ? 2 : 1)} ${ct.unit})${splitBtn(ct.usd, tr.dist, name, car()?.ev)}</span>`);
+  if (DRV.cur && SPX.t0 === DRV.cur.t0) $("#tripNote").insertAdjacentHTML("afterbegin", spdLine({ s: SPX.saved, u: SPX.usd }));
   document.body.classList.add("trip");
   const h = store.get("trips", []); h.unshift({ t: Date.now(), name, mi: +tr.dist.toFixed(1), min: mins, top: tr.top, cops: tr.cops.size }); store.set("trips", h.slice(0, 50));
 }
@@ -4897,6 +5012,43 @@ const meetHTML = () => `<div id="frMeet">${FR.meetups.map(m => `<div class="fr-c
     <span class="st ${x.state}">${x.state === "arrived" ? "Arrived ✓" : x.state === "going" ? (x.eta != null ? fmtDur(x.eta) + " away" : "On the way") : "Not on the way"}</span></div>`).join("")}
   <div class="fr-in"><button class="btn pri" data-mgo="${m.id}" style="flex:1">Go</button><button class="btn" data-mend="${m.id}">End</button></div></div>`).join("")}</div>`;
 
+/* ===== parking near where you arrived + "save my spot" ===== */
+const PK = { m: null, list: [] };
+async function parkNear() {
+  const at = N.dest && !N.nav && S.me ? S.me : S.me || ref(); document.body.classList.remove("trip");
+  let el = $("#parkBox"); if (!el) { el = document.createElement("div"); el.id = "parkBox"; document.body.appendChild(el);
+    el.addEventListener("click", e => { const r = e.target.closest("[data-pk]"); if (r) { const p = PK.list[+r.dataset.pk]; el.classList.remove("on"); planTo({ name: p.name, lat: p.lat, lon: p.lon, addr: p.sub }); }
+      if (e.target.closest("[data-pkx]")) el.classList.remove("on"); }); }
+  el.innerHTML = `<div class="facard"><div class="fah">🅿️<div><b>Parking nearby</b><span>Looking around you…</span></div></div></div>`; requestAnimationFrame(() => el.classList.add("on"));
+  try {
+    const q = `[out:json][timeout:15];nwr["amenity"="parking"]["access"!~"private|no|customers|permit"](around:700,${at[0]},${at[1]});out center 60;`;
+    const j = await overpass(q), L = (j.elements || []).map(x => { const t = x.tags || {}, la = x.lat ?? x.center?.lat, lo = x.lon ?? x.center?.lon; if (la == null) return null;
+      const kind = { "multi-storey": "Garage", underground: "Underground garage", surface: "Lot", "street_side": "Street parking", lane: "Street parking" }[t.parking] || "Parking";
+      const fee = t.fee === "no" ? "Free" : t.fee === "yes" || t.charge ? (t.charge ? t.charge.slice(0, 18) : "Paid") : "";
+      return { name: t.name || kind, lat: la, lon: lo, d: miles(at, [la, lo]), fee, sub: [kind !== t.name ? kind : "", t.capacity ? t.capacity + " spots" : "", t.maxstay ? "max " + t.maxstay : ""].filter(Boolean).join(" · ") }; })
+      .filter(Boolean).filter(p => p.d < .45).sort((a, b) => a.d - b.d);
+    PK.list = [...new Map(L.map(p => [p.name + Math.round(p.d * 40), p])).values()].slice(0, 7);
+    el.innerHTML = `<div class="facard"><div class="fah">🅿️<div><b>Parking nearby</b><span>${PK.list.length ? "Tap one to get directions · prices only where they're mapped" : "No public parking mapped within a few blocks"}</span></div></div>
+      ${PK.list.map((p, i) => `<button class="pkrow" data-pk="${i}"><i class="pkic">P</i><span><b>${esc(p.name)}</b><small>${fmtMiTxt(p.d)}${p.sub ? " · " + esc(p.sub) : ""}</small></span>${p.fee ? `<em class="${p.fee === "Free" ? "" : "fee"}">${esc(p.fee)}</em>` : ""}</button>`).join("")}
+      <div class="fabtns" style="margin-top:8px"><button class="ttbtn" data-pkx style="flex:1;background:#262a35!important;color:#e8eaf0!important;border:0!important;border-radius:12px!important">Close</button></div></div>`;
+  } catch { el.innerHTML = `<div class="facard"><div class="fah">🅿️<div><b>Parking nearby</b><span>Couldn't load parking. Check your signal.</span></div></div><div class="fabtns"><button class="ttbtn" data-pkx>Close</button></div></div>`; }
+}
+function parkMark() {
+  const p = store.get("parked", null); PK.m?.remove(); PK.m = null;
+  if (!p || Date.now() - p.t > 3 * 864e5) return;
+  const e = document.createElement("div"); e.className = "parkm"; e.textContent = "P";
+  e.onclick = ev => { ev.stopPropagation(); const ago = Math.round((Date.now() - p.t) / 6e4);
+    toast("info", "🅿️ Your car", `Parked ${ago < 60 ? ago + " min" : Math.round(ago / 60) + " hr"} ago · tap for walking directions`, 6000,
+      () => open(`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=walking`, "_blank")); };
+  PK.m = new maplibregl.Marker({ element: e, anchor: "center" }).setLngLat([p.lon, p.lat]).addTo(map);
+}
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-park]")) parkNear();
+  if (e.target.closest("[data-parksave]")) { if (!S.me) return; store.set("parked", { lat: S.me[0], lon: S.me[1], t: Date.now() }); parkMark(); toast("info", "📍 Spot saved", "Tap the P on the map to walk back to your car", 3000); }
+});
+setTimeout(parkMark, 2500);
+setInterval(() => { const p = store.get("parked", null); if (p && S.drive && !S.sim && (S.speed || 0) > 6 && S.me && miles(S.me, [p.lat, p.lon]) > .25) { store.set("parked", null); parkMark(); } }, 15000);   // drove off: forget it
+
 /* ===== 5. drive history (kept on this phone only) ===== */
 DRV.trips ||= [];
 function finishTrip(late) {
@@ -4907,9 +5059,10 @@ function finishTrip(late) {
     sbAuth().then(tok => fetch(`${SB_URL}/functions/v1/notify`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(body) })).catch(() => {});
   }
   if (T && T.mi >= .2) {
-    if (!T.demo) carDrove(T.mi);
+    if (!T.demo) { carDrove(T.mi); careRemind(); }
     const ct = costOf(T.mi);
-    const trip = { cost: Math.round(ct.usd * 100) / 100, amt: Math.round(ct.amt * 100) / 100, unit: ct.unit, t0: T.t0, t1: T.t1, mi: Math.round(T.mi * 10) / 10, cops: (T.cops || []).length, hard: T.hard || 0, to: T.to || "", top: Math.round((T.top || 0) * 2.237), path: Array.isArray(T.path) ? T.path : [], demo: !!T.demo };
+    const trip = { cost: Math.round(ct.usd * 100) / 100, amt: Math.round(ct.amt * 100) / 100, unit: ct.unit, t0: T.t0, t1: T.t1, mi: Math.round(T.mi * 10) / 10, cops: (T.cops || []).length, hard: T.hard || 0, to: T.to || "", top: Math.round((T.top || 0) * 2.237), path: Array.isArray(T.path) ? T.path : [], demo: !!T.demo,
+      spd: SPX.t0 === T.t0 && SPX.saved >= 10 ? { s: Math.round(SPX.saved), u: Math.round(SPX.usd * 100) / 100 } : undefined };
     DRV.trips.unshift(trip); DRV.trips.length = Math.min(DRV.trips.length, 80);
     // phone storage is small: keep full detail for the newest 15 drives, a lighter path for older ones (the full copy is in your account)
     DRV.trips.forEach((t, i) => { if (i >= 15 && t.path?.length > 150) { const k = Math.ceil(t.path.length / 150); t.path = t.path.filter((_, j) => j % k === 0 || j === t.path.length - 1); } });
@@ -4953,7 +5106,7 @@ async function loadServerDrives() {
   } catch {}
 }
 function allDrives() {
-  const loc = DRV.trips.map((t, i) => ({ k: "l" + i, cost: t.cost ?? null, amt: t.amt, unit: t.unit, t0: t.t0, t1: t.t1, mi: t.mi, top: t.top || 0, to: t.to, cops: t.cops || 0, hard: t.hard || 0, src: t.demo ? "demo" : "app", sid: t.sid }));
+  const loc = DRV.trips.map((t, i) => ({ k: "l" + i, cost: t.cost ?? null, amt: t.amt, unit: t.unit, t0: t.t0, t1: t.t1, mi: t.mi, top: t.top || 0, to: t.to, cops: t.cops || 0, hard: t.hard || 0, src: t.demo ? "demo" : "app", sid: t.sid, spd: t.spd }));
   const seen = new Set(loc.map(x => x.sid).filter(Boolean));
   const srv = DV.server.filter(d => !seen.has(d.id) && !loc.some(x => Math.abs(x.t0 - Date.parse(d.t0)) < 90000))
     .map(d => ({ k: "s" + d.id, t0: Date.parse(d.t0), t1: Date.parse(d.t1), mi: d.mi, top: d.top_mph || 0, to: d.to_name, cops: d.cops || 0, hard: d.hard || 0, src: d.src }));
@@ -4967,6 +5120,7 @@ function renderDrives() {
   const top = Math.max(0, ...R.map(d => d.top || 0));
   let html = `<div class="dtot"><div><b>${sum(week).toFixed(0)}</b><span>mi this week</span></div><div><b>${sum(mon).toFixed(0)}</b><span>mi this month</span></div>
     <div><b>${usd(week.reduce((a, d) => a + dc(d), 0))}</b><span>${car()?.ev ? "charging" : "gas"} this week</span></div><div><b>${top || "–"}</b><span>top mph</span></div></div>`;
+  html += monthHTML(mon, dc);
   html += badgesHTML(R);
   if (!L.length) html += `<div class="dempty">🚗<br>Your drives show up here.<br>They're saved when you drive with the app open, or with OwnTracks running in the background.</div>`;
   let lastDay = "";
@@ -4981,6 +5135,16 @@ function renderDrives() {
       <div class="dr"><b>${(+d.mi).toFixed(1)} mi</b><span>${dc(d) > .01 ? usd(dc(d)) + (d.top ? " · " : "") : ""}${d.top ? `${d.top} mph top` : ""}</span></div></div>`;
   }
   $("#dList").innerHTML = html;
+}
+/* this month in money: gas, cost per mile, priciest drive, and the same trips by Uber (rough: base + per mile + per minute) */
+function monthHTML(mon, dc) {
+  if (!mon.length) return "";
+  const spent = mon.reduce((a, d) => a + dc(d), 0), mi = mon.reduce((a, d) => a + (+d.mi || 0), 0);
+  const uber = mon.reduce((a, d) => a + Math.max(9, 2.6 + 1.25 * (+d.mi || 0) + .32 * Math.max(1, (d.t1 - d.t0) / 6e4) + 3), 0);
+  const top = mon.reduce((a, d) => !a || dc(d) > dc(a) ? d : a, null), ev = car()?.ev;
+  return `<div class="mrep"><div class="mrh">${new Date().toLocaleDateString([], { month: "long" })} so far</div>
+    <div class="mrg"><div><b>${usd(spent)}</b><span>${ev ? "charging" : "gas"}</span></div><div><b>${mi > 1 ? (spent / mi * 100).toFixed(1) + "¢" : "–"}</b><span>per mile</span></div><div><b>$${Math.round(uber)}</b><span>same trips by Uber</span></div></div>
+    <small>${top && dc(top) > .5 ? `Priciest: ${esc(top.to || "a drive")} · ${usd(dc(top))} · ` : ""}Uber is a rough estimate.</small></div>`;
 }
 /* achievements: earned from your real drives (demo drives don't count) */
 function badgesHTML(R) {
@@ -5027,7 +5191,7 @@ async function openDrive(k) {
   $("#dDet").innerHTML = `<div style="color:var(--dim);font-size:13px;margin:-4px 2px 10px">${dt.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })} · ${dt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} – ${new Date(d.t1).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${d.src === "ot" ? " · recorded by OwnTracks" : ""}</div>
     <div class="dstat"><div><b>${(+d.mi).toFixed(1)}</b><span>miles</span></div><div><b>${fmtDur(mins * 60)}</b><span>time</span></div><div><b>${avg || "–"}</b><span>avg mph</span></div>
       <div><b>${d.top || "–"}</b><span>top mph</span></div><div><b>${smooth}</b><span>smoothness</span></div><div><b>${d.cops || 0}</b><span>cops passed</span></div></div>
-    ${(() => { const c0 = d.cost != null ? { usd: d.cost, amt: d.amt, unit: d.unit || "gal" } : costOf(+d.mi || 0); return c0.usd > .01 ? `<div class="dcost">${c0.unit === "kWh" ? "🔌" : "⛽"} This drive cost about <b>${usd(c0.usd)}</b>${c0.amt ? ` · ${(+c0.amt).toFixed(c0.amt < 1 ? 2 : 1)} ${c0.unit}` : ""}${d.cost == null ? " (estimated)" : ""}</div>` : ""; })()}
+    ${(() => { const c0 = d.cost != null ? { usd: d.cost, amt: d.amt, unit: d.unit || "gal" } : costOf(+d.mi || 0); return c0.usd > .01 ? `<div class="dcost">${c0.unit === "kWh" ? "🔌" : "⛽"} This drive cost about <b>${usd(c0.usd)}</b>${c0.amt ? ` · ${(+c0.amt).toFixed(c0.amt < 1 ? 2 : 1)} ${c0.unit}` : ""}${d.cost == null ? " (estimated)" : ""}${splitBtn(c0.usd, d.mi, d.to, c0.unit === "kWh")}${d.spd?.s >= 10 ? `<br>🏎️ Speeding saved ${fmtSec(d.spd.s)}${d.spd.u >= .01 ? `, cost ~${usd(d.spd.u)} extra` : ""}` : ""}</div>` : ""; })()}
     ${speeds.length ? `<div class="dleg">slow<i></i>fast</div>` : ""}
     ${over ? `<div style="font-size:12.5px;color:#fb923c;margin:-4px 2px 10px">⚠️ ${over} stretch${over > 1 ? "es" : ""} at 75+ mph</div>` : ""}
     <div class="dbtns"><button class="pri" id="dPlay">▶ Replay</button><button id="dFit">Fit</button><button class="red" id="dDel">Delete</button></div>`;
