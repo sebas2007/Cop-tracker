@@ -1047,7 +1047,7 @@ body.nosignal .nosig{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v85";
+const APP_VERSION = "v86";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -2260,7 +2260,7 @@ function setDrive(on) {
   safe(closeMenu);
   POSE.cur = null; POSE.t0 = 0; focusing = false; lastFocus = null; focusUntil = 0; overviewUntil = 0;
   if (on && CARS.list.length > 1 && Date.now() - (S.carAskT || 0) > 30 * 6e4) { S.carAskT = Date.now(); setTimeout(carPick, 1800); }
-  if (on) { unlockAudio(); if (S.watch === null && !S.sim) startLocate(); if (C.wake) setWake(true); renderHud();
+  if (on) { unlockAudio(); if (S.watch === null && !S.sim && !S.simStarting) startLocate(); if (C.wake) setWake(true); renderHud();
     map.dragRotate.enable(); map.touchZoomRotate.enableRotation(); map.touchPitch.enable(); setOpen(false);
     ensureDM().then(() => { carM.getElement().style.display = ""; setMe(); apply3D(); syncLayers(); follow3d = true; focusing = false; lastFocus = null; document.body.classList.toggle("paused", !C.follow); map.stop(); POSE.cur = null; newFix(); dmRoute(); navUpdate(); if (!S.me) backToFollow(600); startLoop(); })
       .catch(() => toast("warn", "3D map failed to load", "Check your connection.", 3500));
@@ -2524,7 +2524,7 @@ function newFix() {
   const now = performance.now();
   let lat = S.me[0], lon = S.me[1], h = S.heading ?? POSE.cur?.h ?? 0;
   // navigating: snap onto the route line and face along it (like real nav apps) so GPS wobble doesn't shake the view
-  if (N.nav) { const n = N.nav.r.idx.near(S.me), g = N.nav.r.geom;
+  if (N.nav) { const n = navMatch(S.me), g = N.nav.r.geom;
     if (n && n.d < 30) { const a = g[n.i], b = g[n.i + 1]; lat = a[0] + (b[0] - a[0]) * n.t; lon = a[1] + (b[1] - a[1]) * n.t; if ((S.speed || 0) > 1.5) h = bearing(a, b); } }
   if (!POSE.cur) { POSE.cur = { lat, lon, h }; POSE.from = { ...POSE.cur }; POSE.to = { ...POSE.cur }; POSE.t0 = now; POSE.hs = h;
     if (S.drive && carM) { carM.setLngLat([lon, lat]); carPose(carM, h); const f = followCam(); camZ = f.zt; follow3d = true; focusing = false; camB = carH = h; camTrans = null;
@@ -2547,8 +2547,11 @@ function newFix() {
   POSE.dur = Math.min(2200, Math.max(350, POSE.iv * 1.15));
   POSE.from = { ...POSE.cur }; POSE.to = { lat, lon, h }; POSE.t0 = now;
   // navigating: glide ALONG the route (follows the curve of corners instead of cutting across them)
-  if (N.nav) { const nt = N.nav.r.idx.near([lat, lon]); POSE.toA = nt && nt.d < 30 ? nt.along : null; POSE.fromA = POSE.toA != null ? (POSE.curA ?? N.nav.r.idx.near([POSE.cur.lat, POSE.cur.lon])?.along ?? POSE.toA) : null; }
-  else POSE.toA = POSE.fromA = null;
+  if (N.nav) { const nt = navMatch(S.me);
+    if (nt && nt.d < 30) { POSE.navT = Math.max(POSE.navT ?? nt.along, nt.along); POSE.navFixT = now;
+      POSE.navV = (S.speed || 0) * (S.sim ? (S.simFast || 2) : 1); if (POSE.curA == null) POSE.curA = nt.along; POSE.toA = POSE.fromA = 0; }
+    else { POSE.navT = null; POSE.toA = POSE.fromA = null; } }
+  else { POSE.toA = POSE.fromA = null; POSE.navT = null; }
 }
 const meters = (a, b) => Math.hypot((a[0] - b[0]) * 110540, (a[1] - b[1]) * 111320 * Math.cos(rad(a[0])));
 const angLerp = (a, b, k) => { const d = ((b - a + 540) % 360) - 180; return (a + d * k + 360) % 360; };
@@ -2592,9 +2595,15 @@ function frame() {
   lastFrameT = now;
   if (POSE.to) {
     const k = Math.min(1, (now - POSE.t0) / POSE.dur), kh = Math.min(1, k * 1.4);   // position: steady glide; direction: turns a bit quicker
-    if (N.nav && POSE.toA != null && POSE.fromA != null && Math.abs(POSE.toA - POSE.fromA) < 500) {
-      POSE.curA = POSE.fromA + (POSE.toA - POSE.fromA) * k; POSE.cur = routePose(N.nav.r.geom, N.nav.r.idx.c, POSE.curA);
-    } else { POSE.curA = null;
+    if (N.nav && POSE.navT != null && POSE.curA != null && Math.abs(POSE.navT - POSE.curA) < 400) {
+      // like Waze: keep rolling along the route at your speed between GPS fixes, and gently pull toward where the fixes say you are
+      const fdt = Math.min(.1, (now - (POSE.navLT || now)) / 1000); POSE.navLT = now;
+      const v = N.paused || S.simPaused || (S.speed || 0) < .5 ? 0 : POSE.navV;            // stopped / paused at a stop: don't roll on
+      const target = POSE.navT + v * Math.min(S.sim ? 1 : 2.5, (now - POSE.navFixT) / 1000);
+      let a = POSE.curA + v * fdt; a += (target - a) * (1 - Math.exp(-fdt / .45));
+      POSE.curA = Math.max(POSE.curA, Math.min(a, target + 12));                       // never backwards, never far past the GPS
+      POSE.cur = routePose(N.nav.r.geom, N.nav.r.idx.c, POSE.curA);
+    } else { POSE.navLT = 0; POSE.curA = null;
       POSE.cur = { lat: POSE.from.lat + (POSE.to.lat - POSE.from.lat) * k, lon: POSE.from.lon + (POSE.to.lon - POSE.from.lon) * k, h: angLerp(POSE.from.h, POSE.to.h, kh) }; }
     const c = POSE.cur; let moved = false;
     const dt = Math.min(100, lastFT ? now - lastFT : 16); lastFT = now;
@@ -2680,7 +2689,7 @@ $("#hudMore").onclick = openMenu;
 $("#menuX").onclick = closeMenu;
 $("#mOverview").onclick = () => {
   closeMenu(); if (!N.nav || !DM) return;
-  const g = N.nav.r.geom, i = Math.max(0, N.nav.r.idx.near(S.me || g[0])?.i || 0), b = new maplibregl.LngLatBounds();
+  const g = N.nav.r.geom, i = Math.max(0, navMatch(S.me || g[0], true)?.i || 0), b = new maplibregl.LngLatBounds();
   g.slice(i).forEach(p => b.extend([p[1], p[0]]));
   overviewUntil = Date.now() + 12000; document.body.classList.add("paused"); follow3d = false; focusing = false; focusCop = null; focusStart = null; map.stop();
   map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
@@ -2728,7 +2737,7 @@ $("#hudVoice").onclick = () => { C.voice = !C.voice; saveC(); $("#hudVoice").inn
 
 /* demo drive: fakes driving. Follows your planned route, or Sunrise Hwy past a demo report */
 const SIM = [[40.7768, -72.9640], [40.7760, -72.9780], [40.7748, -72.9935], [40.7728, -73.0150], [40.7694, -73.0400], [40.7645, -73.0650], [40.7592, -73.0890], [40.7548, -73.1150]];
-function stopSim() { if (!S.sim) return; clearInterval(S.sim); S.sim = null; S.simReset = null; S.speed = 0; $("#simBtn").innerHTML = "<span>▶</span>Demo drive"; if (S.drive) startLocate(); }
+function stopSim() { if (!S.sim) return; clearInterval(S.sim); S.sim = null; S.simPaused = false; S.simReset = null; S.speed = 0; $("#simBtn").innerHTML = "<span>▶</span>Demo drive"; if (S.drive) startLocate(); }
 /* Demo drive follows real roads: your planned route, or (no route) a real OSRM route from where you are to a spot ~2 miles away */
 async function demoPath() {
   if (N.nav) return N.nav.r.geom;
@@ -2746,13 +2755,16 @@ $("#simBtn").onclick = async () => {
   S.alerted = {}; lastFocus = null; follow3d = true; document.body.classList.remove("paused");
   // new route while the demo runs (reroute / faster route): carry on from where the car is instead of jumping to the route start
   S.simReset = async (fresh) => { path = N.nav ? N.nav.r.geom : path; cum = cumDist(path);
-    if (!fresh && S.me && path.length > 1) { const [al, dd] = routeAlong(path, cum, S.me); d = dd < 60 ? al : 0; } else { d = 0; POSE.cur = null; POSE.t0 = 0; } };
+    // a new route starts where the car is: look only at its first stretch (a route can come back along the same road later)
+    if (!fresh && S.me && path.length > 1) { const k = cum.findIndex(c => c > 600), sub = k > 1 ? path.slice(0, k + 1) : path, [al, dd] = routeAlong(sub, cum, S.me); d = dd < 60 ? al : 0; }
+    else { d = 0; POSE.cur = null; POSE.t0 = 0; } };
   await S.simReset(true); S.me = [path[0][0], path[0][1]]; S.heading = bearing(path[0], path[1]); S.speed = 0; newFix();
   const fast = S.simFast || 2;                     // moves 2x real speed so demos don't take forever
-  $("#simBtn").innerHTML = "<span>⏹</span>Stop demo"; closeMenu();
+  $("#simBtn").innerHTML = "<span>⏹</span>Stop demo"; closeMenu(); S.simStarting = false;
   let v = 0, lastT = performance.now();
   S.sim = setInterval(() => {
     const now = performance.now(), dt = Math.min(2, (now - lastT) / 1000); lastT = now;
+    if (S.simPaused) { S.speed = v = 0; setMe(); return; }           // stopped at a stop: wait for Continue
     let i = 0; while (i < cum.length - 2 && cum[i + 1] < d) i++;
     // gentle speed: slow for sharp turns ahead, ~35 mph otherwise
     const look = path[Math.min(path.length - 1, i + 3)], turn = Math.abs(((bearing(path[i], path[i + 1]) - bearing(path[i + 1] || path[i], look) + 540) % 360) - 180);
@@ -2773,6 +2785,7 @@ function startLocate(quiet) {
   if (!navigator.geolocation) { toast("warn", "No GPS", "This browser can't share location."); return; }
   $("#locBtn").classList.add("on"); let first = !quiet;
   S.watch = navigator.geolocation.watchPosition(pos => {
+    if (S.sim) return;                                   // demo drive running: it owns the car's position
     const prev = S.me, prevT = S.fixT, here = [pos.coords.latitude, pos.coords.longitude];
     S.me = here; S.fixT = pos.timestamp || Date.now(); if (!S.locOk) { S.locOk = 1; store.set("loc.ok", 1); }      // remembered: start GPS by itself next time the app opens
     // many Android phones (and some iPhones) report no speed: work it out from the last two fixes instead, or drives never count
@@ -3952,7 +3965,7 @@ $("#goBtn").onclick = () => { const r = N.routes[N.sel]; if (!r) return;
   if (N.from) {                                        // not starting where you are: play the drive instead of navigating
     if (S.watch !== null) { navigator.geolocation.clearWatch(S.watch); S.watch = null; $("#locBtn").classList.remove("on"); }
     S.me = [r.geom[0][0], r.geom[0][1]]; S.heading = bearing(r.geom[0], r.geom[1]); S.speed = 0;
-    closePlan(); startNav(r); S.preview = true; if (!S.sim) $("#simBtn").click();
+    S.preview = true; S.simStarting = true; closePlan(); startNav(r); if (!S.sim) $("#simBtn").click();
     toast("info", "Preview drive", `From ${esc(N.from.name)}. End the drive to go back to your real location.`, 4000); N.from = null; return; }
   closePlan(); startNav(r); };
 
@@ -3962,8 +3975,10 @@ function startNav(r, quiet) {
   N.nav = { r, trav: 0 }; N.step = -1; N.off = 0; N.jump = 0; N.pauseAt = null; N.lastCheck = Date.now(); N.lastReroute = Date.now();
   if (N.offer) closeOffer(false);
   // the car keeps gliding from where it is drawn now: positions along the OLD route mean nothing on the new one
-  POSE.curA = POSE.fromA = POSE.toA = null;
-  if (POSE.cur) { const n0 = r.idx.near([POSE.cur.lat, POSE.cur.lon], -Infinity, 1500); if (n0 && n0.d < 30) { POSE.curA = POSE.fromA = POSE.toA = n0.along; N.nav.trav = n0.along; } }
+  POSE.curA = POSE.fromA = POSE.toA = null; POSE.navT = null;
+  // a new route starts where you really are (S.me), not where the car happens to be drawn
+  { const p0 = S.me || (POSE.cur && [POSE.cur.lat, POSE.cur.lon]), n0 = p0 && r.idx.near(p0, -Infinity, 1500);
+    if (n0 && n0.d < 40) { POSE.curA = POSE.navT = n0.along; POSE.navFixT = performance.now(); POSE.navV = 0; N.nav.trav = n0.along; } }
   if (!quiet) N.lowFuel = false;
   if (!quiet || !N.trip) N.trip = { t0: Date.now(), dist: 0, top: 0, last: null, cops: new Set(), cams: new Set(), haz: new Set(), reroutes: 0 };
   else N.trip.reroutes++;
@@ -3994,13 +4009,14 @@ function routePt(r, along) {                      // the point a given distance 
   const t = Math.max(0, Math.min(1, (along - c[i]) / ((c[i + 1] - c[i]) || 1))); return [g[i][0] + (g[i + 1][0] - g[i][0]) * t, g[i][1] + (g[i + 1][1] - g[i][1]) * t]; }
 function stopArrived(st) {                         // "You've reached X" → Continue to the destination, or Pause here
   say(`You have reached ${st.name}`); beep("info");
-  const sim = !!S.sim; if (sim) stopSim(); N.paused = true; N.pauseSim = sim; document.body.classList.add("navpaused");
+  if (S.sim) S.simPaused = true;                    // demo drive: just hold still (stopping it would switch to your real GPS)
+  N.paused = true; document.body.classList.add("navpaused");
   let el = $("#stopAsk"); if (!el) { el = document.createElement("div"); el.id = "stopAsk"; document.body.appendChild(el);
     el.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.sa === "go") navContinue();
       if (b.dataset.sa === "pause") { el.querySelector(".fah span").textContent = "Navigation paused. Tap Continue when you're ready to go."; el.querySelector(".fabtns").innerHTML =
         `<button class="ttbtn" data-sa="end">End route</button><button class="ttbtn ok" data-sa="go">Continue to ${esc(N.dest?.name || "destination")}</button>`; el.classList.add("paused"); clearTimeout(el._t); }
-      if (b.dataset.sa === "end") { el.classList.remove("on"); N.paused = false; document.body.classList.remove("navpaused"); stopSim(); endNav(); } }); }
+      if (b.dataset.sa === "end") { el.classList.remove("on"); N.paused = false; S.simPaused = false; document.body.classList.remove("navpaused"); stopSim(); endNav(); } }); }
   el.classList.remove("paused");
   el.innerHTML = `<div class="facard"><div class="fah">${ic(/fuel|charging/.test(st.kind || "") ? (st.kind === "fuel" ? "fuel" : "plug") : "pin")}<div><b>You've reached ${esc(st.name)}</b><span>Next: ${esc(N.dest?.name || "your destination")}${N.stops.length ? ` (+${N.stops.length} more stop${N.stops.length > 1 ? "s" : ""})` : ""}</span></div></div>
     <div class="fabtns"><button class="ttbtn" data-sa="pause">Pause here</button><button class="ttbtn ok" data-sa="go">Continue</button></div></div>`;
@@ -4010,7 +4026,7 @@ function stopArrived(st) {                         // "You've reached X" → Con
 async function navContinue() {
   const el = $("#stopAsk"); el?.classList.remove("on", "paused"); clearTimeout(el?._t); N.paused = false; document.body.classList.remove("navpaused");
   if (!N.nav) return; N.lastReroute = 0; await reroute(true);          // fresh route from where you are now
-  if (N.pauseSim && N.nav) { N.pauseSim = false; S.preview = true; if (!S.sim) $("#simBtn").click(); }
+  S.simPaused = false;
 }
 // paused and you start driving away (over ~15 mph, 150 m from where you stopped): continue by itself
 setInterval(() => { if (!N.paused || !N.nav || !S.me || S.sim) return; if (!N.pauseAt) N.pauseAt = S.me.slice();
@@ -4029,14 +4045,19 @@ function renderBanner(cur) {
 $("#bscroll").addEventListener("scroll", () => { N.hold = Date.now() + 6000;
   const k = Math.round($("#bscroll").scrollLeft / ($("#bscroll").clientWidth + 8)); $$("#bdots i").forEach((d, i) => d.classList.toggle("on", i === k)); }, { passive: true });
 
+/* where am I on the route? only near where the car already was (a route can use the same road twice: out to a stop and back),
+   preferring the stretch that goes the way you're driving. Everything (directions, car, blue line) uses this. */
+function navMatch(p, wide) { const nv = N.nav; if (!nv || !p) return null;
+  const ahead = Math.max(500, (S.speed || 0) * (S.sim ? 80 : 40)), hd = (S.speed || 0) > 1 ? S.heading : null;
+  return nv.r.idx.near(p, nv.trav - (wide ? 400 : 120), nv.trav + ahead, hd); }
 function navUpdate() {
   const nv = N.nav; if (!nv || !S.me) return;
   if (N.paused) { renderHud(); return; }                          // paused at a stop: no guidance, no rerouting until you continue
   // where am I on the route? look only a little behind and ahead of where I was (a route can use the same road twice:
   // to a stop and back). Only if nothing matches there, accept a match further ahead after 3 fixes in a row (GPS gap / tunnel)
-  const ahead = Math.max(500, (S.speed || 0) * 40);
-  const hd = (S.speed || 0) > 2 ? S.heading : null;
-  let n = nv.r.idx.near(S.me, nv.trav - 120, nv.trav + ahead, hd);
+  const ahead = Math.max(500, (S.speed || 0) * (S.sim ? 80 : 40));
+  const hd = (S.speed || 0) > 1 ? S.heading : null;
+  let n = navMatch(S.me);
   if (!n || n.d > 45) { const g = nv.r.idx.near(S.me, nv.trav + ahead, Infinity, hd);
     if (g && g.d < 30) { if (++N.jump >= 3) { n = g; N.jump = 0; } } else N.jump = 0; } else N.jump = 0;
   // off the route? only counts while really moving with a sharp GPS fix: parked or indoors, GPS drifts 50–100 m and would "reroute" for nothing
@@ -4135,7 +4156,7 @@ function dmRoute(force) {
     if (!nv) { if (RL.key !== "") { RL.key = ""; for (const id of ["route", "routefar", "turnarrow", "turnhead"]) setSrc(id, FC()); } return; }
     const g = nv.r.geom, cum = nv.r.idx.c, total = cum[cum.length - 1];
     let a = POSE.curA;
-    if (a == null) { const n = S.me && nv.r.idx.near(S.me); a = n && n.d < 60 ? n.along : nv.trav || 0; }
+    if (a == null) a = nv.trav || 0;
     a = Math.max(0, Math.min(total, a));
     const key = nv.r.dist + ":" + nv.r.geom.length;
     if (key !== RL.key) { RL.key = key; RL.a = RL.far = -1; RL.turnKey = ""; }
