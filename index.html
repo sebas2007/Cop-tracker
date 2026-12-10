@@ -1137,7 +1137,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v98";
+const APP_VERSION = "v99";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -5976,6 +5976,26 @@ function boatImg() {
   x.fillStyle = "#fff"; x.fill(); x.lineWidth = 3; x.strokeStyle = "#0b1220"; x.stroke();
   map.addImage("boat-ic", x.getImageData(0, 0, 48, 48), { pixelRatio: 2, sdf: true });
 }
+/* NOAA's chart cache counts zoom levels 2 lower than the map does (its level 0 = map zoom 2), so a map tile z/x/y is NOAA tile (z-2)/y/x.
+   (The "export" address it had before draws an empty picture at most zooms, which is why the chart never showed.) */
+function noaaProto() {
+  if (MS.noaaP) return; MS.noaaP = true;
+  try { maplibregl.addProtocol("noaachart", async (p, ac) => { const [z, x, y] = p.url.replace("noaachart://", "").split("/").map(Number);
+    const r = await fetch(`https://gis.charttools.noaa.gov/arcgis/rest/services/MarineChart_Services/NOAACharts/MapServer/tile/${z - 2}/${y}/${x}`, { signal: ac.signal });
+    if (!r.ok) throw new Error("chart tile " + r.status); return { data: await r.arrayBuffer() }; }); } catch (e) { console.warn("noaa", e); }
+}
+/* boat / fly / fish: the base map drops small streets, paths, rail, buildings and house numbers (less to draw, the chart reads better) */
+const DETAIL = /^(tunnel|road|bridge)_(service|minor|path)|^road_path|^(tunnel_)?rail|^housenumber$|^roadname_(minor|sec)$|^building(-top)?$/;
+const DETAIL_AIR = /^(tunnel|road|bridge)_sec|^roadname_/;                 // flying: secondary roads + all road names go too
+function baseDetail() {
+  const m = md(); let L; try { L = map.getStyle().layers; } catch { return; }
+  for (const l of L) { if (!l.id || l.source === undefined || /^m-|^bld3d$/.test(l.id)) continue;
+    const lite = m !== "drive" && (DETAIL.test(l.id) || (m !== "fish" && DETAIL_AIR.test(l.id)));
+    let v = lite ? "none" : "visible";
+    if (!lite && l["source-layer"] === "building") v = C.b3d ? "none" : "visible";   // drive mode: 3D buildings replace the flat ones
+    if (!lite && !DETAIL.test(l.id) && !DETAIL_AIR.test(l.id) && l["source-layer"] !== "building") continue;
+    try { if (map.getLayoutProperty(l.id, "visibility") !== v) map.setLayoutProperty(l.id, "visibility", v); } catch {} }
+}
 function modeLayers() {
   try {
     if (!map.getStyle()) return;
@@ -5984,11 +6004,11 @@ function modeLayers() {
     const lay = (def, top) => { if (!map.getLayer(def.id)) map.addLayer(def, top ? undefined : before); };
     const esri = (svc, min, max) => ({ type: "raster", tiles: [`https://tiles.arcgis.com/tiles/ssFJjBXIUyZDrSYZ/arcgis/rest/services/${svc}/MapServer/tile/{z}/{y}/{x}`], tileSize: 256, minzoom: min, maxzoom: max,
       attribution: "Charts: FAA Aeronautical Information Services · not for navigation" });
-    add("m-noaa", { type: "raster", tileSize: 256, maxzoom: 18, attribution: "Charts: NOAA Office of Coast Survey · not for navigation",
-      tiles: ["https://gis.charttools.noaa.gov/arcgis/rest/services/MarineChart_Services/NOAACharts/MapServer/export?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=256,256&format=png32&transparent=true&f=image"] });
+    noaaProto();
+    add("m-noaa", { type: "raster", tileSize: 256, minzoom: 3, maxzoom: 16, attribution: "Charts: NOAA Office of Coast Survey · not for navigation", tiles: ["noaachart://{z}/{x}/{y}"] });
     add("m-sec", esri("VFR_Sectional", 8, 12)); add("m-tac", esri("VFR_Terminal", 10, 12)); add("m-ifr", esri("IFR_AreaLow", 5, 12));
     for (const id of ["m-ais", "m-apt", "m-tfr", "m-leg", "m-fsp", "m-fhot"]) add(id, { type: "geojson", data: D[id] || FC() });
-    lay({ id: "m-noaa", type: "raster", source: "m-noaa", minzoom: 7, paint: { "raster-opacity": .9, "raster-fade-duration": 150 } });
+    lay({ id: "m-noaa", type: "raster", source: "m-noaa", minzoom: 5, paint: { "raster-opacity": .95, "raster-fade-duration": 150 } });
     lay({ id: "m-sec", type: "raster", source: "m-sec", minzoom: 8, paint: { "raster-opacity": .92 } });
     lay({ id: "m-tac", type: "raster", source: "m-tac", minzoom: 10, paint: { "raster-opacity": .95 } });
     lay({ id: "m-ifr", type: "raster", source: "m-ifr", minzoom: 5, paint: { "raster-opacity": .9 } });
@@ -6024,7 +6044,7 @@ function modeVis() {
   vis("m-tfr-fill", m === "fly"); vis("m-tfr-line", m === "fly"); vis("m-apt", m === "fly"); vis("m-apt-t", m === "fly");
   vis("m-ais", m === "boat" && C.mAis !== false); vis("m-ais-t", m === "boat" && C.mAis !== false);
   vis("m-fsp", m === "fish"); vis("m-fsp-t", m === "fish"); vis("m-fhot", m === "fish");
-  vis("m-leg", !!MS.leg); vis("m-leg-case", !!MS.leg);
+  vis("m-leg", !!MS.leg); vis("m-leg-case", !!MS.leg); baseDetail();
   for (const k in MS.fishM) MS.fishM[k].getElement().style.display = m === "fish" ? "" : "none";
   try { const dark = m === "fly" || m === "boat"; if (map.getLayer("bld3d")) map.setLayoutProperty("bld3d", "visibility", dark ? "none" : "visible"); } catch {}
   try { if (m === "fly") { for (const id of ["pois", "pois-txt"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none"); } else poiVis(); } catch {}
