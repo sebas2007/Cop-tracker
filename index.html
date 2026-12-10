@@ -797,6 +797,7 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 .fhead{display:flex;align-items:center;gap:12px}
 .fhead b{font-size:34px;font-weight:700;letter-spacing:-.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:65%}
 .fdot{width:16px;height:16px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 5px rgba(34,197,94,.18);flex:none}
+.frl{width:34px;height:34px;margin-left:8px;border-radius:50%;border:0;background:var(--card3);display:flex;align-items:center;justify-content:center;flex:none;cursor:pointer}.frl svg{width:18px;height:18px;fill:none;stroke:var(--text);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.frl.spin svg{animation:frlspin .8s linear infinite}@keyframes frlspin{to{transform:rotate(360deg)}}
 .fx{margin-left:auto;width:50px;height:50px;border-radius:50%;background:var(--card3);font-size:20px;font-weight:700;flex:none}
 .fdest{font-size:14px;color:var(--dim);margin-top:-6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .frad{position:relative;height:34px;margin:2px 4px 0}
@@ -964,7 +965,7 @@ body.nosignal .nosig{display:block}
 <button class="recenter glass" id="recenter">◎ Re-center</button>
 <button class="repfab" id="repBtn" aria-label="Report a cop"><span class="e">🚨</span><span class="l">REPORT</span></button>
 <div class="fhud glass" id="fhud">
-  <div class="fhead"><b class="g" id="fName">–</b><i class="fdot" id="fDot"></i><button class="fx" id="fExit" title="Stop following">✕</button></div>
+  <div class="fhead"><b class="g" id="fName">–</b><i class="fdot" id="fDot"></i><button class="frl" id="fReload" title="Refresh location" aria-label="Refresh location"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button><button class="fx" id="fExit" title="Stop following">✕</button></div>
   <div class="fdest" id="fDest"></div>
   <div class="frad" id="fRad"></div>
   <div class="fstats"><div><b class="g num" id="fSpd">–</b><span>MPH</span></div>
@@ -1068,7 +1069,7 @@ body.nosignal .nosig{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v96";
+const APP_VERSION = "v97";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -5436,6 +5437,19 @@ function stopFollow(quiet) {
   if (!quiet) { map.easeTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, zoom: Math.min(map.getZoom(), 14), duration: 900 }); setOpen(true); }
 }
 $("#fExit").onclick = () => stopFollow();
+/* refresh: get their newest spot now, glide straight to it, and ask their phone for fast updates again */
+$("#fReload").onclick = async () => {
+  const b = $("#fReload"); if (!FOL.id || b.classList.contains("spin")) return; b.classList.add("spin");
+  try { folWatch(); FOL.polling = false; await followPoll(); const f = FOL.f;
+    if (f?.src === "ot" && FOL.pp && FOL.otLast) { const now = performance.now(), here = ppPose(now), fix = FOL.otLast.p;
+      if (meters([here.lat, here.lon], fix) > 15) { FOL.gen = (FOL.gen || 0) + 1; FOL.chain = null; const g = await roadBetween([here.lat, here.lon], fix), c = cumDist(g);
+        FOL.pp = { g, c, t0: performance.now(), D: Math.min(2500, Math.max(800, c.at(-1) * 8)), h: here.h }; } }
+    const age = f ? (Date.now() - tsParse(f.updated_at)) / 1000 : null, nm = esc(f?.name || "Your friend");
+    if (age == null) toast("info", "Couldn't refresh", "Check your signal", 2500);
+    else if (age > 45) toast("warn", `No new location for ${age < 120 ? Math.round(age) + " sec" : Math.round(age / 60) + " min"}`, `${nm}'s phone hasn't sent one. OwnTracks may be paused or they have no signal.`, 5000);
+    else toast("info", "Location updated", `Last update ${Math.max(1, Math.round(age))}s ago`, 2000);
+  } finally { b.classList.remove("spin"); }
+};
 async function followPoll() {
   if (!FOL.id || FOL.polling) return; FOL.polling = true;
   try { const rows = await rpc("friends_live"); FR.live = rows || []; drawFriends(); if (S.pane === "friends") renderFriendsLive();
@@ -5561,7 +5575,7 @@ function otSeg(f) {
   if (!last || !FOL.pp) { FOL.pp = { g: [fix, fix], c: [0, 0], t0: performance.now(), D: 1, h: f.heading || 0 }; FOL.ot = true; return; }
   const gap = rx - last.rx; if (gap > 500) FOL.otIv = FOL.otIv ? FOL.otIv * .6 + Math.min(20000, Math.max(2000, gap)) * .4 : Math.min(20000, Math.max(2000, gap));
   if (meters(last.p, fix) < 8) return;                                      // parked / GPS wobble
-  FOL.chain = (FOL.chain || Promise.resolve()).then(() => roadBetween(last.p, fix)).then(road => otAppend(road)).catch(() => {});
+  const gen = FOL.gen || 0; FOL.chain = (FOL.chain || Promise.resolve()).then(() => roadBetween(last.p, fix)).then(road => { if (gen === (FOL.gen || 0)) otAppend(road); }).catch(() => {});
 }
 async function roadBetween(a, b) {                   // the road path between two of their spots (straight line if the router disagrees)
   const st = meters(a, b); if (st < 30) return [a, b];
