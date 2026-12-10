@@ -1047,7 +1047,7 @@ body.nosignal .nosig{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v88";
+const APP_VERSION = "v89";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1211,6 +1211,8 @@ const ago = ms => { const m = Math.max(0, Math.round((Date.now() - ms) / 6e4)); 
 const fH = new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/New_York" });
 const fD = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "America/New_York" });
 const nyHour = ms => +fH.format(ms) % 24, nyWE = ms => /Sat|Sun/.test(fD.format(ms));
+// "right now" for predictions: your phone's local time (each city's crash data is in its own local time)
+const lcHour = ms => new Date(ms).getHours(), lcWE = ms => [0, 6].includes(new Date(ms).getDay());
 const h12 = h => `${(h % 12) || 12} ${h < 12 ? "AM" : "PM"}`;
 const rad = x => x * Math.PI / 180;
 function miles(a, b) { const dLa = rad(b[0] - a[0]), dLo = rad(b[1] - a[1]);
@@ -1869,7 +1871,7 @@ setInterval(() => { if (S.drive) loadWx(); else { const el = $("#hWx"); if (el) 
 let predM = {}, predList = [], predT = 0;
 const fmtMiTxt = d => d < .1 ? Math.round(d * 5280 / 50) * 50 + " ft" : d.toFixed(1) + " mi";
 function predictNow(me, km = 8) {
-  const now = Date.now(), h = nyHour(now), we = nyWE(now), k = we ? "we" : "wk", out = [];
+  const now = Date.now(), h = lcHour(now), we = lcWE(now), k = we ? "we" : "wk", out = [];
   for (const c of hotCells()) {
     if (Math.abs(c.lat - me[0]) > km / 111 || Math.abs(c.lon - me[1]) > km / 85) continue;
     const a = c[k] || [], n = (a[h] || 0) + .5 * ((a[(h + 23) % 24] || 0) + (a[(h + 1) % 24] || 0));   // smooth over nearby hours
@@ -1895,7 +1897,7 @@ setInterval(() => { try {
   drawPred();
 } catch (e) { console.warn("pred", e); } }, 15000);
 function drawClock() {
-  const c = hourCounts(), max = Math.max(1, ...c), now = nyHour(Date.now());
+  const c = hourCounts(), max = Math.max(1, ...c), now = lcHour(Date.now());
   let h = "";
   for (let i = 0; i < 24; i++) {
     const a0 = rad(i * 15 - 90 + 1.2), a1 = rad((i + 1) * 15 - 90 - 1.2), r0 = 40, r1 = 44 + 50 * (c[i] / max);
@@ -3792,7 +3794,7 @@ function rankRoutes(rs) {
 let hotCache = { t: 0, list: [] };
 function hotNow() {                   // likely spots right now (this hour +/- 1, any day), used to score routes
   if (Date.now() - hotCache.t < 6e5) return hotCache.list;
-  const h = nyHour(Date.now()), hs = [(h + 23) % 24, h, (h + 1) % 24];
+  const h = lcHour(Date.now()), hs = [(h + 23) % 24, h, (h + 1) % 24];
   hotCache = { t: Date.now(), list: hotCells().map(c => ({ lat: c.lat, lon: c.lon, n: hs.reduce((a, x) => a + c.wk[x] + c.we[x], 0) })).filter(c => c.n >= 3) };
   return hotCache.list;
 }
