@@ -314,6 +314,11 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .carbtns{display:flex;gap:6px;flex:none}.carbtns .ttbtn{height:34px;padding:0 10px;font-size:12.5px}
 .carform{display:flex;flex-direction:column;gap:8px;margin-top:8px}.carform select,.cartank input{height:44px;border-radius:12px;background:#1b1e26;color:var(--text);border:1px solid var(--line);padding:0 12px;font:inherit;font-size:15px}
 .carform select:disabled{opacity:.45}.cartank{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--dim)}.tankq{color:#8fb2ff}.cartank input{width:80px;margin:0 6px;height:38px}.carmsg{font-size:12.5px;color:var(--dim);margin:6px 0 0}
+#stopAsk{position:fixed;left:0;right:0;top:calc(100px + var(--st,0px));z-index:907;display:flex;justify-content:center;pointer-events:none;transform:translateY(-160%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+#stopAsk.on{transform:none}#stopAsk .facard{pointer-events:auto;width:min(440px,94vw);background:#13151c;border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.6)}
+#stopAsk .fah .lic{color:#34d399}#stopAsk .ttbtn{border-radius:12px!important;font-weight:700}#stopAsk .ttbtn.ok{background:#3b9eff!important;color:#fff!important;border:0!important}
+#stopAsk .ttbtn:not(.ok){background:#262a35!important;color:#e8eaf0!important;border:0!important}#stopAsk.paused .facard{border-color:#f59e0b}
+body.navpaused #bscroll{opacity:.35}
 #fuelAsk{position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));z-index:907;display:flex;justify-content:center;pointer-events:none;transform:translateY(130%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
 #fuelAsk.on{transform:none}#fuelAsk .facard{pointer-events:auto;width:min(440px,94vw);background:#13151c;border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.6)}
 .fah{display:flex;gap:12px;align-items:center}.fah .lic{width:28px;height:28px;color:#3b9eff;flex:none}.fah b{display:block;font-size:16px}.fah span{font-size:12.5px;color:var(--dim)}
@@ -1042,7 +1047,7 @@ body.nosignal .nosig{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v84";
+const APP_VERSION = "v85";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -3060,10 +3065,12 @@ class RIdx {                          // spatial index so "is X on this route?" 
       for (let x = Math.floor(Math.min(a[0], b[0]) / this.G); x <= Math.floor(Math.max(a[0], b[0]) / this.G); x++)
         for (let y = Math.floor(Math.min(a[1], b[1]) / this.G); y <= Math.floor(Math.max(a[1], b[1]) / this.G); y++) {
           const k = x + ":" + y; if (!this.cells.has(k)) this.cells.set(k, []); this.cells.get(k).push(i); } } }
-  near(p) { const cx = Math.floor(p[0] / this.G), cy = Math.floor(p[1] / this.G), seen = new Set(); let best = null;
+  // lo/hi: only this part of the route; hd: your heading (on a road the route uses both ways, pick the direction you're driving)
+  near(p, lo = -Infinity, hi = Infinity, hd = null) { const cx = Math.floor(p[0] / this.G), cy = Math.floor(p[1] / this.G), seen = new Set(); let best = null;
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const i of this.cells.get((cx + dx) + ":" + (cy + dy)) || []) {
-      if (seen.has(i)) continue; seen.add(i); const [d, t] = segDist(p, this.g[i], this.g[i + 1]);
-      if (!best || d < best.d) best = { d, i, t, along: this.c[i] + (this.c[i + 1] - this.c[i]) * t }; }
+      if (seen.has(i) || this.c[i + 1] < lo || this.c[i] > hi) continue; seen.add(i); const [d, t] = segDist(p, this.g[i], this.g[i + 1]);
+      const sc = d + (hd != null && Math.abs(((bearing(this.g[i], this.g[i + 1]) - hd + 540) % 360) - 180) > 100 ? 40 : 0);
+      if (!best || sc < best.sc) best = { d, sc, i, t, along: this.c[i] + (this.c[i + 1] - this.c[i]) * t }; }
     return best; }
 }
 
@@ -3952,11 +3959,11 @@ $("#goBtn").onclick = () => { const r = N.routes[N.sel]; if (!r) return;
 /* ---- turn-by-turn ---- */
 function startNav(r, quiet) {
   prefetchRoute(r.geom); setTimeout(() => routeSave(r.geom, !quiet), quiet ? 500 : 3000);   // reroutes add to the saved route
-  N.nav = { r, trav: 0 }; N.step = -1; N.off = 0; N.lastCheck = Date.now(); N.lastReroute = Date.now();
+  N.nav = { r, trav: 0 }; N.step = -1; N.off = 0; N.jump = 0; N.pauseAt = null; N.lastCheck = Date.now(); N.lastReroute = Date.now();
   if (N.offer) closeOffer(false);
   // the car keeps gliding from where it is drawn now: positions along the OLD route mean nothing on the new one
   POSE.curA = POSE.fromA = POSE.toA = null;
-  if (POSE.cur) { const n0 = r.idx.near([POSE.cur.lat, POSE.cur.lon]); if (n0 && n0.d < 30) { POSE.curA = POSE.fromA = POSE.toA = n0.along; N.nav.trav = n0.along; } }
+  if (POSE.cur) { const n0 = r.idx.near([POSE.cur.lat, POSE.cur.lon], -Infinity, 1500); if (n0 && n0.d < 30) { POSE.curA = POSE.fromA = POSE.toA = n0.along; N.nav.trav = n0.along; } }
   if (!quiet) N.lowFuel = false;
   if (!quiet || !N.trip) N.trip = { t0: Date.now(), dist: 0, top: 0, last: null, cops: new Set(), cams: new Set(), haz: new Set(), reroutes: 0 };
   else N.trip.reroutes++;
@@ -3981,7 +3988,33 @@ function showTrip(tr, name) {
 }
 $("#tripDone").onclick = () => document.body.classList.remove("trip");
 $("#tripEnd").onclick = () => { document.body.classList.remove("trip"); setDrive(false); };
-function endNav() { if (!N.nav) return; N.nav = null; setTimeout(poiVis, 0); if (S.preview) { S.preview = false; stopSim(); } N.info = null; N.stops = []; setTimeout(renderHud, 0); document.body.classList.remove("navon"); dmRoute(); $("#bscroll").innerHTML = ""; }
+function endNav() { if (!N.nav) return; N.nav = null; N.paused = false; $("#stopAsk")?.classList.remove("on"); document.body.classList.remove("navpaused"); setTimeout(poiVis, 0); if (S.preview) { S.preview = false; stopSim(); } N.info = null; N.stops = []; setTimeout(renderHud, 0); document.body.classList.remove("navon"); dmRoute(); $("#bscroll").innerHTML = ""; }
+function routePt(r, along) {                      // the point a given distance along the route
+  const c = r.idx?.c || cumDist(r.geom), g = r.geom; let i = 0; while (i < c.length - 2 && c[i + 1] < along) i++;
+  const t = Math.max(0, Math.min(1, (along - c[i]) / ((c[i + 1] - c[i]) || 1))); return [g[i][0] + (g[i + 1][0] - g[i][0]) * t, g[i][1] + (g[i + 1][1] - g[i][1]) * t]; }
+function stopArrived(st) {                         // "You've reached X" → Continue to the destination, or Pause here
+  say(`You have reached ${st.name}`); beep("info");
+  const sim = !!S.sim; if (sim) stopSim(); N.paused = true; N.pauseSim = sim; document.body.classList.add("navpaused");
+  let el = $("#stopAsk"); if (!el) { el = document.createElement("div"); el.id = "stopAsk"; document.body.appendChild(el);
+    el.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.sa === "go") navContinue();
+      if (b.dataset.sa === "pause") { el.querySelector(".fah span").textContent = "Navigation paused. Tap Continue when you're ready to go."; el.querySelector(".fabtns").innerHTML =
+        `<button class="ttbtn" data-sa="end">End route</button><button class="ttbtn ok" data-sa="go">Continue to ${esc(N.dest?.name || "destination")}</button>`; el.classList.add("paused"); clearTimeout(el._t); }
+      if (b.dataset.sa === "end") { el.classList.remove("on"); N.paused = false; document.body.classList.remove("navpaused"); stopSim(); endNav(); } }); }
+  el.classList.remove("paused");
+  el.innerHTML = `<div class="facard"><div class="fah">${ic(/fuel|charging/.test(st.kind || "") ? (st.kind === "fuel" ? "fuel" : "plug") : "pin")}<div><b>You've reached ${esc(st.name)}</b><span>Next: ${esc(N.dest?.name || "your destination")}${N.stops.length ? ` (+${N.stops.length} more stop${N.stops.length > 1 ? "s" : ""})` : ""}</span></div></div>
+    <div class="fabtns"><button class="ttbtn" data-sa="pause">Pause here</button><button class="ttbtn ok" data-sa="go">Continue</button></div></div>`;
+  requestAnimationFrame(() => el.classList.add("on"));
+  clearTimeout(el._t); el._t = setTimeout(() => { if (N.paused && !el.classList.contains("paused")) el.querySelector("[data-sa=pause]")?.click(); }, 20000);   // no answer: stay paused
+}
+async function navContinue() {
+  const el = $("#stopAsk"); el?.classList.remove("on", "paused"); clearTimeout(el?._t); N.paused = false; document.body.classList.remove("navpaused");
+  if (!N.nav) return; N.lastReroute = 0; await reroute(true);          // fresh route from where you are now
+  if (N.pauseSim && N.nav) { N.pauseSim = false; S.preview = true; if (!S.sim) $("#simBtn").click(); }
+}
+// paused and you start driving away (over ~15 mph, 150 m from where you stopped): continue by itself
+setInterval(() => { if (!N.paused || !N.nav || !S.me || S.sim) return; if (!N.pauseAt) N.pauseAt = S.me.slice();
+  if ((S.speed || 0) > 6.5 && miles(N.pauseAt, S.me) > .09) { N.pauseAt = null; navContinue(); toast("info", "Continuing", `On to ${esc(N.dest?.name || "your destination")}`, 2500); } }, 3000);
 function curStep(nv) { const st = nv.r.steps; let i = 0; while (i < st.length - 1 && st[i + 1].start <= nv.trav + 1) i++; return i; }
 function renderBanner(cur) {
   const st = N.nav.r.steps, up = st.slice(cur + 1, cur + 9);
@@ -3998,11 +4031,18 @@ $("#bscroll").addEventListener("scroll", () => { N.hold = Date.now() + 6000;
 
 function navUpdate() {
   const nv = N.nav; if (!nv || !S.me) return;
-  const n = nv.r.idx.near(S.me);
+  if (N.paused) { renderHud(); return; }                          // paused at a stop: no guidance, no rerouting until you continue
+  // where am I on the route? look only a little behind and ahead of where I was (a route can use the same road twice:
+  // to a stop and back). Only if nothing matches there, accept a match further ahead after 3 fixes in a row (GPS gap / tunnel)
+  const ahead = Math.max(500, (S.speed || 0) * 40);
+  const hd = (S.speed || 0) > 2 ? S.heading : null;
+  let n = nv.r.idx.near(S.me, nv.trav - 120, nv.trav + ahead, hd);
+  if (!n || n.d > 45) { const g = nv.r.idx.near(S.me, nv.trav + ahead, Infinity, hd);
+    if (g && g.d < 30) { if (++N.jump >= 3) { n = g; N.jump = 0; } } else N.jump = 0; } else N.jump = 0;
   // off the route? only counts while really moving with a sharp GPS fix: parked or indoors, GPS drifts 50–100 m and would "reroute" for nothing
   const trusty = S.sim || ((S.speed ?? 0) > 2.5 && (S.acc == null || S.acc <= 35));
   if (!n || n.d > 45) { if (trusty && ++N.off >= 3 && Date.now() - N.lastReroute > 15000) reroute(); }
-  else { N.off = 0; if (n.along > nv.trav - 60) nv.trav = n.along;
+  else { N.off = 0; if (n.along > nv.trav) nv.trav = n.along;          // progress only moves forward
     if ((S.speed || 0) < 3 || S.heading == null) { const g = nv.r.geom, i = Math.min(n.i, g.length - 2); S.heading = bearing(g[i], g[i + 1]); } }
   const rem = nv.r.dist - nv.trav;
   const tr = N.trip;
@@ -4020,9 +4060,13 @@ function navUpdate() {
     if (b && nx) { const left = nx.start - nv.trav, span = Math.min(600, Math.max(80, nx.start - nv.r.steps[k].start)); b.style.transform = `scaleX(${Math.max(0, Math.min(1, 1 - left / span)).toFixed(3)})`; } }
   if (Date.now() > N.hold && $("#bscroll").scrollLeft > 4) $("#bscroll").scrollTo({ left: 0, behavior: "smooth" });
   const left = nv.r.eta * (rem / nv.r.dist);
-  const legsDone = nv.r.legEnds.slice(0, -1).filter(e => e < nv.trav + 25).length;
-  if (legsDone > (nv.legs || 0)) { nv.legs = legsDone; const st = N.stops.shift(); if (st) { toast("info", "Stop reached", esc(st.name), 4000); say("You have reached your stop"); beep("info"); }
-    nv.r.legEnds = nv.r.legEnds.slice(1); nv.r.steps.forEach(x => x.leg--); nv.legs = 0; }
+  // reached the next stop? you have to really be there: past that part of the route AND within ~60 m of the stop itself
+  // (the stop's own pin can sit back from the road in a parking lot, so the end of that leg of the route counts too)
+  const st0 = N.stops[0], end0 = nv.r.legEnds.length > 1 ? nv.r.legEnds[0] : null;
+  if (st0 && end0 != null && nv.trav > end0 - 80) {
+    const legPt = routePt(nv.r, end0), there = miles(S.me, [st0.lat, st0.lon]) < .04 || (legPt && miles(S.me, legPt) < .03);
+    if (there || nv.trav > end0 + 400) { N.stops.shift(); nv.r.legEnds = nv.r.legEnds.slice(1); nv.r.steps.forEach(x => x.leg--);
+      if (there) stopArrived(st0); else toast("info", "Stop skipped", `${esc(st0.name)} · continuing to ${esc(N.dest?.name || "your destination")}`, 3500); } }
   const extra = livePolice().filter(p => !nv.r.cops.some(x => x.p.id === p.id)).filter(p => { const k = nv.r.idx.near([p.lat, p.lon]); return k && k.d < 120 && k.along > nv.trav; }).length;
   N.info = { left, rem, cops: nv.r.cops.filter(x => x.n.along > nv.trav).length + extra, cams: nv.r.cams.filter(x => x.n.along > nv.trav).length };
   renderHud();
