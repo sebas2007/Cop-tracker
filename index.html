@@ -779,7 +779,8 @@ body.nosignal .nosig{display:block}
 .ck.na i{background:rgba(148,163,184,.16);color:#aab3c2}.ck.na i::after{content:"?"}
 .ck>div>b{display:block;font-size:14px}.ck>div>span{display:block;font-size:12.5px;color:var(--dim);line-height:1.4;margin-top:1px}.ck>div>span b{color:var(--text);font-weight:700}.ck.bad>div>b{color:#ff8a90}
 .otbtns{display:flex;gap:10px;margin-top:10px}.otbtns .btn{flex:1;display:grid;place-items:center;text-decoration:none;color:#fff;height:44px}
-.ckv{font-size:11.5px;color:var(--faint);margin:8px 0 0}.ckv a{color:var(--dim)}
+.ckv{font-size:12px;color:var(--faint);margin:10px 0 0;line-height:1.5}.ckv a{color:#8fb2ff;font-weight:600}
+.cks{display:block;margin-top:4px;font-size:11.5px;color:var(--faint)}
 .zf .copm{width:22px;height:22px;border-width:2px} .zf .copm::after{width:12px;height:5px} .zm .copm{width:25px;height:25px}
 .camm{width:24px;height:24px;border-radius:8px;background:#16181e;border:2px solid var(--cam);display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.6)}
 .camm svg{width:13px;height:13px;fill:var(--cam)}
@@ -967,7 +968,7 @@ body.nosignal .nosig{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v68";
+const APP_VERSION = "v71";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -3937,7 +3938,7 @@ function flyFriend(id) { const f = FR.live.find(x => x.id === id); if (!f) retur
 
 /* ---- Friends tab ---- */
 const COLORS = ["#ff5a36", "#3d7bff", "#22c55e", "#a855f7", "#f59e0b", "#ec4899", "#14b8a6", "#ef4444"];
-const METRICS = { miles: ["Miles", v => v.toFixed(1) + " mi"], cops: ["Cops passed", v => v], smooth: ["Smoothest", v => v + "/100"], streak: ["Clean streak", v => v + (v === 1 ? " day" : " days")] };
+const METRICS = { miles: ["Miles", v => v.toFixed(1) + " mi"], cops: ["Cops", v => v + " passed"], smooth: ["Smooth", v => v + "/100"], streak: ["Streak", v => v + (v === 1 ? " clean day" : " clean days")], top: ["Top speed", v => v ? v + " mph" : "–"] };
 function renderFriendsLive() {
   const el = $("#frLive"); if (!el) return;
   el.innerHTML = FR.live.length ? FR.live.map(f => `<div class="frdrv" data-f="${f.id}"><div class="lbdot" style="background:${f.color}"></div><div class="lb"><b>${esc(f.name)}${f.nav?.demo ? ' <span style="color:var(--dim);font-weight:500">· demo</span>' : ""}</b><span>${f.nav?.dest ? "→ " + esc(f.nav.dest) + " · " + fmtDur(f.nav.eta) : "Driving"} · ${Math.round((f.speed || 0) * 2.237)} mph${f.src === "ot" ? " · auto" : ""}${(f.age_s || 0) > 45 ? ` · ${Math.max(1, Math.round(f.age_s / 60))} min ago` : ""}</span></div><span style="color:var(--dim)">›</span></div>`).join("")
@@ -4788,8 +4789,12 @@ function otRows() {
   else if (/denied|restricted/i.test(a) || a === "1" || a === "2") row("bad", "Location: Off", "iPhone <b>Settings → OwnTracks → Location → Always</b>.");
   else row("wait", "Location: not set", "Open OwnTracks and allow location, then choose <b>Always</b>.");
   // 3. background app refresh
-  if (st?.os === "ios" && st.bg != null) { const on = st.bg === true || st.bg === 1 || /^(1|true|available)$/i.test(String(st.bg));
-    row(on ? "ok" : "bad", on ? "Background App Refresh: On" : "Background App Refresh: Off", on ? "iPhone can wake OwnTracks." : "iPhone won't wake OwnTracks. <b>Settings → General → Background App Refresh</b> → On, and on for OwnTracks."); }
+  // iPhone's value is either true/false or its own number: 0 = restricted, 1 = off, 2 = on ("available"). Unclear values: no row.
+  const bgv = String(st?.bg ?? "").toLowerCase(), bgOn = st?.bg === true || /^(2|true|yes)$|available/.test(bgv), bgOff = !bgOn && (st?.bg === false || /^(0|false|no)$|denied|restricted/.test(bgv));
+  const said = `<span class="cks">OwnTracks reported "${esc(String(st?.bg))}"${c.status_at ? " " + otAgo(c.status_at) : ""}. Just changed it? Tap <b>Open OwnTracks</b> below, then ↑, to update.</span>`;
+  if (st?.os === "ios" && (bgOn || bgOff)) { const on = bgOn;
+    row(on ? "ok" : "bad", on ? "Background App Refresh: On" : "Background App Refresh: Off", on ? "iPhone can wake OwnTracks." : "iPhone won't wake OwnTracks. <b>Settings → General → Background App Refresh</b> → On, and on for OwnTracks." + said); }
+  else if (st?.os === "ios" && st.bg != null) row("na", "Background App Refresh", "Couldn't tell from your phone. Make sure <b>Settings → General → Background App Refresh</b> is on, and on for OwnTracks." + said);
   // 4. low power mode
   const ps = st?.os === "android" ? (st.ps === 1 || st.ps === true ? "on" : st.ps === 0 || st.ps === false ? "off" : null) : OTS.lpm;
   if (ps === "on") row("bad", "Low Power Mode: On", "While it's on, iPhone may not wake OwnTracks when you start driving, so drives can be missed or show up late. Turn it off in <b>Settings → Battery</b> before you drive.");
@@ -4800,7 +4805,7 @@ function otRows() {
   else if (t) row("wait", "Parked circle: not yet", "Gets set after your next stop. Until then drives may take a few minutes to show.");
   return rows.join("") + (st?.v || st?.sys ? `<p class="ckv">OwnTracks ${esc(String(st.v || ""))}${st.sys ? " · iOS " + esc(String(st.sys)) : ""}${c.status_at ? " · checked " + otAgo(c.status_at) : ""}</p>` : "");
 }
-function otPaint() { const el = $("#otChecks"); if (el) el.innerHTML = otRows(); const b = $("#otNow"); if (b) b.textContent = OTS.checking ? "Checking…" : "Check now"; }
+function otPaint() { const el = $("#otChecks"); if (el) el.innerHTML = otRows(); }
 async function otCheck() {
   try { OTS.chk = await rpc("my_ot_check") || {}; } catch { try { OTS.chk = { last_ping: await rpc("my_ot_status") }; } catch { return; } }
   const t = OTS.chk?.last_ping || null; if (t !== FR.otPing) { const was = FR.otPing; FR.otPing = t; if (!was && t && S.pane === "friends") return renderFriends(); }
@@ -4811,10 +4816,12 @@ async function otCheck() {
 }
 setInterval(() => { if (S.pane === "friends" && FR.otUrl && !document.hidden) otCheck(); }, 8000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && OTS.checking) { otCheck(); [2000, 4000, 7000, 11000].forEach(d => setTimeout(otCheck, d)); } });
-document.addEventListener("click", async e => { if (e.target.id !== "otNow") return;
-  OTS.checking = Date.now(); otPaint(); try { await rpc("ot_check_request"); } catch {}
-  toast("info", "Opening OwnTracks", "Tap ↑ (publish) there, then come back here", 4000);
-  setTimeout(() => { location.href = "owntracks:///"; }, 600); });
+document.addEventListener("click", async e => {
+  if (e.target.id === "otNow") {                       // refresh here, and ask OwnTracks for fresh settings at its next check-in
+    e.target.textContent = "Checking…"; try { await rpc("ot_check_request"); } catch {} OTS.lpmT = 0; await otCheck();
+    e.target.textContent = "Check now"; toast("info", "Checked", "Settings from OwnTracks update at its next check-in. For right now: Open OwnTracks, tap ↑", 4000); }
+  if (e.target.id === "otOpen") { OTS.checking = Date.now(); try { await rpc("ot_check_request"); } catch {} }   // the link opens OwnTracks; watch for its check-in when you come back
+});
 function otStatusHTML() { return `<div class="checks" id="otChecks">${otRows()}</div>`; }
 function otCard() {
   const on = !!FR.otPing;
@@ -4823,7 +4830,7 @@ function otCard() {
     ${otStatusHTML()}
     <div class="otbtns">${on ? `<button class="btn pri" id="otNow">Check now</button>` : `<a class="btn" href="${OT_STORE}" target="_blank" rel="noopener">1 · Get OwnTracks</a>`}
       <a class="btn${on ? "" : " pri"}" id="otLink" href="${FR.otUrl || "#"}">${FR.otUrl ? (on ? "Reconnect" : "2 · Connect") : "Preparing…"}</a></div>
-    ${on ? `<p class="ckv"><a href="${OT_STORE}" target="_blank" rel="noopener">Get OwnTracks</a> · Reconnect only if you reinstalled it</p>` : ""}</div>`;
+    ${on ? `<p class="ckv"><a href="owntracks:///" id="otOpen">Open OwnTracks</a> (then tap ↑) to update right away · <a href="${OT_STORE}" target="_blank" rel="noopener">Get OwnTracks</a></p>` : ""}</div>`;
 }
 /* build the OwnTracks link BEFORE the tap: iPhone only lets a link open another app if it opens instantly */
 async function otPrepare() {
