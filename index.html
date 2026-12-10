@@ -302,6 +302,8 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 #fuelAsk .carpk .ttbtn:not(.ok){background:#262a35!important;color:#e8eaf0!important}.carpk .ttbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;height:52px!important;line-height:1.2}.carpk small{font-size:11px;font-weight:500;opacity:.8}
 .carsw{display:flex;align-items:center;gap:8px;margin:12px 0 0;padding:0;background:none;border:0;color:var(--text);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
 .carsw .lic{width:18px;height:18px;color:#3b9eff}.carsw span{color:#8fb2ff;font-weight:500;margin-left:4px}
+.rcost{color:#34d399;font-weight:700}.tcost{display:block;margin-bottom:6px;color:var(--text)}.tcost b{color:#34d399}
+.dcost{margin:-2px 2px 12px;padding:10px 12px;border-radius:12px;background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.25);font-size:13.5px}.dcost b{color:#34d399}
 .carpick{width:22px;height:22px;border-radius:50%;border:2px solid var(--dim);background:none;flex:none;display:grid;place-items:center;padding:0}
 .carrow.on .carpick{border-color:#3b9eff}.carrow.on .carpick i{width:11px;height:11px;border-radius:50%;background:#3b9eff}
 .carinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.carinfo b{font-size:14.5px}.carinfo span{font-size:12px;color:var(--dim)}
@@ -1037,7 +1039,7 @@ body.nosignal .nosig{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v77";
+const APP_VERSION = "v78";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1049,7 +1051,7 @@ const CARTO_KEY = "cb1_5mu5_1_ac224bca8f30ed6ccdca75e3";
 /* ---------- settings (saved on this device) ---------- */
 const DEF = { theme: "dark", cops: true, traffic: true, cams: true, alpr: true, alertAlpr: false, share: true, heatLive: false, maxAge: 120,
   alertCops: true, copPush: true, air: true, radar: false, wxAlerts: true, radius: 2, alertCams: true, camDist: .3, sound: true, voice: false, follow: true, wake: true, b3d: true, terrain: false,
-  routePref: "bal", betterRoute: "ask", mpg: 30, noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, pred: true, tcam: true, aiWatch: true, hotLvl: "hot", carStyle: "sedan", carColor: "#3f74ff", carGlow: "", carRims: "silver", ttKey: "", ttCap: 200 };
+  routePref: "bal", betterRoute: "ask", mpg: 30, kwhPrice: 0.2, noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, pred: true, tcam: true, aiWatch: true, hotLvl: "hot", carStyle: "sedan", carColor: "#3f74ff", carGlow: "", carRims: "silver", ttKey: "", ttCap: 200 };
 const store = { get(k, d) { try { const v = localStorage.getItem("liheat." + k); return v ? JSON.parse(v) : d; } catch { return d; } },
                 set(k, v) { try { localStorage.setItem("liheat." + k, JSON.stringify(v)); } catch {} } };
 const C = Object.assign({}, DEF, store.get("settings", {}));
@@ -2830,7 +2832,8 @@ function renderSettings() {
   </div>
   <div class="h3"><span>My cars</span></div>
   <div class="group"><div class="set col"><div class="top2"><div class="ic" style="background:rgba(59,158,255,.16)">🚗</div><div class="lb"><b>Your cars</b><span>Up to 3. Tap the circle to pick which one you're driving. Used for gas prices, the best stop and fuel left.</span></div></div>
-    <div id="carList">${carsHTML()}</div></div></div>
+    <div id="carList">${carsHTML()}</div></div>
+    ${CARS.list.some(c => c.ev) ? `<div class="set col"><div class="top2"><div class="ic" style="background:rgba(34,211,238,.16)">🔌</div><div class="lb"><b>Electricity price</b><span>Per kWh, for what your EV drives cost (home charging is usually 15–25¢, fast chargers 40–60¢)</span></div></div>${CHIPS("kwhPrice", [[0.12, "12¢"], [0.2, "20¢"], [0.3, "30¢"], [0.45, "45¢"], [0.55, "55¢"]])}</div>` : ""}</div>
   <div class="h3"><span>Navigation</span></div>
   <div class="group">
     <div class="set col"><div class="top2"><div class="ic" style="background:rgba(61,123,255,.18)">🧭</div><div class="lb"><b>Route style</b><span>How the app picks your route</span></div></div>${CHIPS("routePref", [["bal", "Smart"], ["fast", "Fastest"], ["traffic", "Least traffic"], ["fuel", "Least fuel"], ["avoid", "Avoid cops"]])}</div>
@@ -3384,6 +3387,13 @@ const carGrade = c => /premium/i.test(c?.fuel || "") ? "premium" : /diesel/i.tes
 const carRange = c => !c ? null : c.ev ? Math.round((c.range || 250) * (c.level ?? 1)) : Math.round((c.tank || 13) * carMpg(c) * (c.level ?? 1));
 const lvlTxt = c => { const l = c.level ?? 1; if (c.ev) return Math.round(l * 100) + "% battery";
   return l > .9 ? "full tank" : l > .65 ? "about 3/4 tank" : l > .4 ? "about 1/2 tank" : l > .18 ? "about 1/4 tank" : "almost empty"; };
+/* what a drive costs: miles ÷ your car's MPG × the latest gas price seen (or a typical price); EVs: kWh × $/kWh */
+const PRICE0 = { regular: 3.2, midgrade: 3.65, premium: 4.0, diesel: 3.8, e85: 2.8 };
+function gasPrice(c = car()) { const g = carGrade(c), P = store.get("prices", {}); return P[g]?.p && Date.now() - P[g].t < 14 * 864e5 ? P[g].p : g === "regular" ? store.get("lastPrice", PRICE0.regular) : PRICE0[g]; }
+function costOf(mi, c = car()) { if (!(mi > 0)) return { usd: 0, amt: 0, unit: "gal" };
+  if (c?.ev) { const kwh = mi * (c.kwh100 || 30) / 100; return { usd: kwh * (C.kwhPrice || .2), amt: kwh, unit: "kWh" }; }
+  const gal = mi / carMpg(c); return { usd: gal * gasPrice(c), amt: gal, unit: "gal" }; }
+const usd = v => v < 10 ? "$" + v.toFixed(2) : "$" + v.toFixed(v < 100 ? 1 : 0);
 const GRADE = { regular: "Regular", midgrade: "Midgrade", premium: "Premium", diesel: "Diesel", e85: "E85" };
 const PLUG = { CCS_COMBO_1: "CCS", TESLA: "Tesla/NACS", J1772: "J1772", CHADEMO: "CHAdeMO", TYPE_2: "Type 2", OTHER: "Other", UNSPECIFIED_GB_T: "GB/T", UNSPECIFIED_WALL_OUTLET: "Outlet" };
 async function fuelApi(body, ms = 12000) {
@@ -3514,7 +3524,8 @@ function rankFuel(list, ctx) {
   out.sort((a, b) => a.score - b.score);
   const priced = out.filter(x => x.cost != null), base = priced.length ? priced.reduce((a, b) => a.detMi <= b.detMi ? a : b) : null;
   out.forEach(x => { x.save = base && x.cost != null ? base.cost - x.cost : 0; });
-  const p0 = priced.find(x => x.pr); if (p0) store.set("lastPrice", p0.pr);
+  if (priced.length) { const avg = priced.slice(0, 5).reduce((a, x) => a + x.pr, 0) / Math.min(5, priced.length), P = store.get("prices", {});
+    P[grade] = { p: Math.round(avg * 1000) / 1000, t: Date.now() }; store.set("prices", P); if (grade === "regular") store.set("lastPrice", P[grade].p); }
   return { list: out, need, grade };
 }
 const FS = { busy: false }, FSC = new Map();      // every station seen, with prices, for place pages
@@ -3826,7 +3837,7 @@ function renderRoutes() {
       r.hot ? `<span class="ftag hot">🔥 ${r.hot} hotspot${r.hot > 1 ? "s" : ""}</span>` : "",
       r.traffic > 60 ? `<span class="ftag jam">🚗 +${Math.round(r.traffic / 60)} min traffic${r.ttLive ? "" : ""}</span>` : ""].join("") || `<span class="ftag ok">✓ No cops or cameras reported</span>`;
     return `<div class="rc${i === N.sel ? " on" : ""}" data-r="${i}"><div class="ri">${CARI}</div><div class="rm">
-      <div class="rt"><b class="g">${fmtDur(r.eta)}</b>${bd}</div><div class="rs">${fmtArr(r.eta)} ETA · ${(r.dist / 1609.34).toFixed(1)} mi${r.dist === shortest && many ? " (shortest)" : ""} · ${car()?.ev ? `🔌 ${Math.round((r.dist / 1609.34) * (car().kwh100 || 30) / 100)} kWh` : `⛽ ${r.gal.toFixed(r.gal < 1 ? 2 : 1)} gal`}${r.ttLive ? " · live traffic" : ""}${C.noHwy && !r.avoidFail ? " · no highways" : ""}${C.noToll && !r.avoidFail ? " · no tolls" : ""}</div>
+      <div class="rt"><b class="g">${fmtDur(r.eta)}</b>${bd}</div><div class="rs">${fmtArr(r.eta)} ETA · ${(r.dist / 1609.34).toFixed(1)} mi${r.dist === shortest && many ? " (shortest)" : ""} · ${car()?.ev ? `🔌 ${Math.round((r.dist / 1609.34) * (car().kwh100 || 30) / 100)} kWh · <b class="rcost">${usd(costOf(r.dist / 1609.34).usd)}</b>` : `⛽ ${r.gal.toFixed(r.gal < 1 ? 2 : 1)} gal · <b class="rcost">${usd(r.gal * gasPrice())}</b>`}${r.ttLive ? " · live traffic" : ""}${C.noHwy && !r.avoidFail ? " · no highways" : ""}${C.noToll && !r.avoidFail ? " · no tolls" : ""}</div>
       <div class="rf">${tags}</div></div><i class="radio"></i></div>`;
   }).join("");
   $("#fuelRow").innerHTML = rs.length ? fuelRowHTML() : "";
@@ -3945,6 +3956,7 @@ function showTrip(tr, name) {
     .map(([v, l]) => `<div><b class="g num">${v}</b><span>${l}</span></div>`).join("");
   const hard = DRV.cur?.hard || 0, score = Math.max(30, 100 - hard * 8 - (tr.top > 85 ? 10 : 0));
   $("#tripNote").textContent = `🏆 Drive score ${score}/100${hard ? ` · ${hard} hard brake${hard > 1 ? "s" : ""}` : " · smooth driving"}. ` + (tr.reroutes ? `Rerouted ${tr.reroutes} time${tr.reroutes > 1 ? "s" : ""} to keep you on the best route.` : tr.haz.size ? `Passed ${tr.haz.size} reported hazard${tr.haz.size > 1 ? "s" : ""}.` : "🏁");
+  const ct = costOf(tr.dist); if (ct.usd > .01) $("#tripNote").insertAdjacentHTML("afterbegin", `<span class="tcost">${car()?.ev ? "🔌" : "⛽"} This drive cost about <b>${usd(ct.usd)}</b> (${ct.amt.toFixed(ct.amt < 1 ? 2 : 1)} ${ct.unit})</span>`);
   document.body.classList.add("trip");
   const h = store.get("trips", []); h.unshift({ t: Date.now(), name, mi: +tr.dist.toFixed(1), min: mins, top: tr.top, cops: tr.cops.size }); store.set("trips", h.slice(0, 50));
 }
@@ -4639,7 +4651,8 @@ function finishTrip(late) {
   }
   if (T && T.mi >= .2) {
     if (!T.demo) carDrove(T.mi);
-    const trip = { t0: T.t0, t1: T.t1, mi: Math.round(T.mi * 10) / 10, cops: (T.cops || []).length, hard: T.hard || 0, to: T.to || "", top: Math.round((T.top || 0) * 2.237), path: Array.isArray(T.path) ? T.path : [], demo: !!T.demo };
+    const ct = costOf(T.mi);
+    const trip = { cost: Math.round(ct.usd * 100) / 100, amt: Math.round(ct.amt * 100) / 100, unit: ct.unit, t0: T.t0, t1: T.t1, mi: Math.round(T.mi * 10) / 10, cops: (T.cops || []).length, hard: T.hard || 0, to: T.to || "", top: Math.round((T.top || 0) * 2.237), path: Array.isArray(T.path) ? T.path : [], demo: !!T.demo };
     DRV.trips.unshift(trip); DRV.trips.length = Math.min(DRV.trips.length, 80);
     // phone storage is small: keep full detail for the newest 15 drives, a lighter path for older ones (the full copy is in your account)
     DRV.trips.forEach((t, i) => { if (i >= 15 && t.path?.length > 150) { const k = Math.ceil(t.path.length / 150); t.path = t.path.filter((_, j) => j % k === 0 || j === t.path.length - 1); } });
@@ -4647,6 +4660,14 @@ function finishTrip(late) {
       .then(id => { if (id) { trip.sid = id; store.set("drv", DRV); } }).catch(() => {});
   }
   store.set("drv", DRV);
+  if (T && T.mi >= .2 && !T.demo) reportReady(T);
+}
+async function reportReady(T) {                     // "Drive report ready" → opens that drive in your history
+  try { if (!("serviceWorker" in navigator) || Notification.permission !== "granted") return;
+    const reg = await navigator.serviceWorker.ready, mins = Math.max(1, Math.round((T.t1 - T.t0) / 6e4)), ct = costOf(T.mi);
+    await reg.showNotification("Drive report ready", { body: `${(+T.mi).toFixed(1)} mi · ${fmtDur(mins * 60)}${ct.usd > .01 ? ` · about ${usd(ct.usd)} in ${car()?.ev ? "charging" : "gas"}` : ""}${T.to ? " · to " + T.to : ""}. Tap to see it.`,
+      icon: "icon-180.png", badge: "icon-180.png", tag: "report-" + T.t0, data: { url: "./?report=" + T.t0 } });
+  } catch {}
 }
 if (DRV.cur && Date.now() - DRV.cur.t1 > 20 * 6e4) finishTrip(true);          // app was closed mid-drive
 function drivesHTML() {
@@ -4675,7 +4696,7 @@ async function loadServerDrives() {
   } catch {}
 }
 function allDrives() {
-  const loc = DRV.trips.map((t, i) => ({ k: "l" + i, t0: t.t0, t1: t.t1, mi: t.mi, top: t.top || 0, to: t.to, cops: t.cops || 0, hard: t.hard || 0, src: t.demo ? "demo" : "app", sid: t.sid }));
+  const loc = DRV.trips.map((t, i) => ({ k: "l" + i, cost: t.cost ?? null, amt: t.amt, unit: t.unit, t0: t.t0, t1: t.t1, mi: t.mi, top: t.top || 0, to: t.to, cops: t.cops || 0, hard: t.hard || 0, src: t.demo ? "demo" : "app", sid: t.sid }));
   const seen = new Set(loc.map(x => x.sid).filter(Boolean));
   const srv = DV.server.filter(d => !seen.has(d.id) && !loc.some(x => Math.abs(x.t0 - Date.parse(d.t0)) < 90000))
     .map(d => ({ k: "s" + d.id, t0: Date.parse(d.t0), t1: Date.parse(d.t1), mi: d.mi, top: d.top_mph || 0, to: d.to_name, cops: d.cops || 0, hard: d.hard || 0, src: d.src }));
@@ -4683,11 +4704,12 @@ function allDrives() {
 }
 function renderDrives() {
   const L = allDrives(), R = L.filter(d => d.src !== "demo"), now = new Date(), wk = weekKey();
+  const dc = d => d.cost != null ? d.cost : costOf(+d.mi || 0).usd;
   const mon = R.filter(d => { const t = new Date(d.t0); return t.getMonth() === now.getMonth() && t.getFullYear() === now.getFullYear(); });
   const week = R.filter(d => weekKey(new Date(d.t0)) === wk), sum = a => a.reduce((x, d) => x + (+d.mi || 0), 0);
   const top = Math.max(0, ...R.map(d => d.top || 0));
   let html = `<div class="dtot"><div><b>${sum(week).toFixed(0)}</b><span>mi this week</span></div><div><b>${sum(mon).toFixed(0)}</b><span>mi this month</span></div>
-    <div><b>${mon.length}</b><span>drives</span></div><div><b>${top || "–"}</b><span>top mph</span></div></div>`;
+    <div><b>${usd(week.reduce((a, d) => a + dc(d), 0))}</b><span>${car()?.ev ? "charging" : "gas"} this week</span></div><div><b>${top || "–"}</b><span>top mph</span></div></div>`;
   html += badgesHTML(R);
   if (!L.length) html += `<div class="dempty">🚗<br>Your drives show up here.<br>They're saved when you drive with the app open, or with OwnTracks running in the background.</div>`;
   let lastDay = "";
@@ -4699,7 +4721,7 @@ function renderDrives() {
     html += `<div class="drow" data-dk="${d.k}"><div class="dic">${d.src === "ot" ? "🛰️" : d.src === "demo" ? "🎮" : "🚗"}</div>
       <div class="dl"><b>${esc(d.to || (d.src === "ot" ? "Drive (phone locked)" : "Drive"))}${d.src === "demo" ? `<span class="dbadge">DEMO</span>` : ""}</b>
       <span>${dt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · ${fmtDur(mins * 60)}${d.cops ? ` · ${d.cops} 🚨` : ""}</span></div>
-      <div class="dr"><b>${(+d.mi).toFixed(1)} mi</b>${d.top ? `<span>${d.top} mph top</span>` : ""}</div></div>`;
+      <div class="dr"><b>${(+d.mi).toFixed(1)} mi</b><span>${dc(d) > .01 ? usd(dc(d)) + (d.top ? " · " : "") : ""}${d.top ? `${d.top} mph top` : ""}</span></div></div>`;
   }
   $("#dList").innerHTML = html;
 }
@@ -4748,6 +4770,7 @@ async function openDrive(k) {
   $("#dDet").innerHTML = `<div style="color:var(--dim);font-size:13px;margin:-4px 2px 10px">${dt.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })} · ${dt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} – ${new Date(d.t1).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${d.src === "ot" ? " · recorded by OwnTracks" : ""}</div>
     <div class="dstat"><div><b>${(+d.mi).toFixed(1)}</b><span>miles</span></div><div><b>${fmtDur(mins * 60)}</b><span>time</span></div><div><b>${avg || "–"}</b><span>avg mph</span></div>
       <div><b>${d.top || "–"}</b><span>top mph</span></div><div><b>${smooth}</b><span>smoothness</span></div><div><b>${d.cops || 0}</b><span>cops passed</span></div></div>
+    ${(() => { const c0 = d.cost != null ? { usd: d.cost, amt: d.amt, unit: d.unit || "gal" } : costOf(+d.mi || 0); return c0.usd > .01 ? `<div class="dcost">${c0.unit === "kWh" ? "🔌" : "⛽"} This drive cost about <b>${usd(c0.usd)}</b>${c0.amt ? ` · ${(+c0.amt).toFixed(c0.amt < 1 ? 2 : 1)} ${c0.unit}` : ""}${d.cost == null ? " (estimated)" : ""}</div>` : ""; })()}
     ${speeds.length ? `<div class="dleg">slow<i></i>fast</div>` : ""}
     ${over ? `<div style="font-size:12.5px;color:#fb923c;margin:-4px 2px 10px">⚠️ ${over} stretch${over > 1 ? "es" : ""} at 75+ mph</div>` : ""}
     <div class="dbtns"><button class="pri" id="dPlay">▶ Replay</button><button id="dFit">Fit</button><button class="red" id="dDel">Delete</button></div>`;
@@ -5314,6 +5337,7 @@ function showDone(title, body) {
 async function openFromNotif(q) {
   const fid = q.get("follow"), cop = q.get("cop");
   if (q.get("done")) return showDone(q.get("t") || "", q.get("b") || "");
+  if (q.get("report")) { const t0 = +q.get("report"); await openDrives(); const d = allDrives().find(x => Math.abs(x.t0 - t0) < 9e4); if (d) openDrive(d.k); return; }
   if (cop) { const [la, lo] = cop.split(",").map(Number); if (isFinite(la)) { setPane("live"); setOpen(false); map.flyTo({ center: [lo, la], zoom: 15, duration: 1200 }); FR.lastRep = 0; loadFriendReports(); } }
   if (fid && frOn()) {
     if (S.drive) return toast("info", "You're in Drive mode", "Exit Drive mode to follow them", 3000);
@@ -5325,7 +5349,7 @@ async function openFromNotif(q) {
     toast("info", "They're not driving anymore", "", 3000);
   }
 }
-{ const q = new URLSearchParams(location.search); if (q.get("follow") || q.get("cop") || q.get("done")) { history.replaceState(null, "", location.pathname); setTimeout(() => openFromNotif(q), 800); } }
+{ const q = new URLSearchParams(location.search); if (q.get("follow") || q.get("cop") || q.get("done") || q.get("report")) { history.replaceState(null, "", location.pathname); setTimeout(() => openFromNotif(q), 800); } }
 navigator.serviceWorker?.addEventListener?.("message", e => { if (e.data?.type === "open" && e.data.url) openFromNotif(new URL(e.data.url, location.href).searchParams); });
 /* ?drive=1 → open straight into Drive mode (for the CarPlay / Bluetooth shortcut) */
 if (new URLSearchParams(location.search).get("drive") === "1") {
