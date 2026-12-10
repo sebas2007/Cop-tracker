@@ -967,7 +967,7 @@ body.nosignal .nosig{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v67";
+const APP_VERSION = "v68";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -4395,11 +4395,12 @@ async function loadAircraft(force) {
   const c = S.drive && S.me ? S.me : [map.getCenter().lat, map.getCenter().lng];
   if (!force && Date.now() - XL.airT < (S.drive ? 10000 : 15000)) return; XL.airT = Date.now();
   try { const tok = await sbAuth();
-    const r = await fetch(`${SB_URL}/functions/v1/aircraft?lat=${c[0].toFixed(3)}&lon=${c[1].toFixed(3)}&nm=${S.drive ? 20 : 30}`, { headers: { apikey: SB_KEY, Authorization: "Bearer " + tok } });
+    const r = await fetch(`${SB_URL}/functions/v1/aircraft?lat=${c[0].toFixed(3)}&lon=${c[1].toFixed(3)}&nm=${S.drive ? 20 : 30}`, { headers: { apikey: SB_KEY, Authorization: "Bearer " + tok }, signal: AbortSignal.timeout(9000) });
     if (r.status === 404) { XL.airMissing = true; return; }
+    if (!r.ok) return;                                    // flight data briefly unavailable: keep the planes we have (they keep gliding)
     const j = await r.json(); if (!Array.isArray(j.ac)) return;
     // keep where each aircraft is drawn right now, so a new position blends in smoothly instead of jumping
-    const prev = new Map((AIRS.list || []).map(x => [x.a.hex, airPos(x)])), t = Date.now() - Math.min(60, j.age ?? 0) * 1000;
+    const prev = new Map((AIRS.list || []).map(x => [x.a.hex, airPos(x)])), t = j.stale && j.t ? j.t : Date.now() - Math.min(60, j.age ?? 0) * 1000;   // older backup copy: glide from its real time
     AIRS.list = j.ac.filter(a => a.hex && a.lat != null && a.lon != null).map(a => { const p0 = prev.get(a.hex); return { a, t, from: p0 || null, blendT: Date.now() }; });
     airDraw();
     const hl = new Set();
