@@ -36,10 +36,20 @@ INDY = "https://gis.indy.gov/server/rest/services/IMPD/IMPD_Crash_Public/Feature
 NYC = "https://data.cityofnewyork.us/resource/h9gi-nx95.json"
 
 
-def get(url, params, timeout=150, tries=3):
-    """GET json; busy servers get 3 tries (waiting 5 s, then 20 s) before giving up."""
-    req = urllib.request.Request(url + "?" + urllib.parse.urlencode(params), headers=UA)
+BUDGET = 8 * 60           # seconds one source may take; past that it's skipped (its last good spots are kept)
+DEADLINE = [float("inf")]
+
+
+BROWSER = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+           "Accept": "application/json,text/plain,*/*", "Accept-Language": "en-US,en;q=0.9"}
+
+
+def get(url, params, timeout=60, tries=3, headers=None):
+    """GET json; busy servers get 3 tries (waiting 5 s, then 20 s) before giving up. Stops when the source's time is up."""
+    req = urllib.request.Request(url + "?" + urllib.parse.urlencode(params), headers=headers or UA)
     for i in range(tries):
+        if time.monotonic() > DEADLINE[0]:
+            raise RuntimeError(f"{urllib.parse.urlsplit(url).hostname}: took over {BUDGET // 60} min, skipped this run")
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return json.load(r)
@@ -134,7 +144,8 @@ def chicago(since):
         return (float(a["latitude"]), float(a["longitude"]), t.hour, t.weekday() >= 5, 0, st, "Chicago", t.date().isoformat())
     return socrata("https://data.cityofchicago.org/resource/85ca-t3if.json",
                    "crash_date,latitude,longitude,street_direction,street_name",
-                   f"crash_date >= '{since:%Y-%m-%d}T00:00:00' AND latitude IS NOT NULL", row, (41.6, -88.0, 42.1, -87.5))
+                   f"crash_date >= '{since:%Y-%m-%d}T00:00:00' AND latitude IS NOT NULL", row, (41.6, -88.0, 42.1, -87.5),
+                   order="crash_date, crash_record_id")
 
 
 def austin(since):
@@ -223,8 +234,9 @@ def nys_markers():
         pass
     out, last, oid, fld = {}, -1, None, None
     while True:
-        j = get(NYS_MARK, {"where": "1=1" if oid is None else f"{oid} > {last}", "outFields": "*", "returnGeometry": "true", "outSR": 4326,
-                           **({"orderByFields": oid} if oid else {}), "resultRecordCount": 1000, "f": "json"})
+        j = get(NYS_MARK, {"where": "1=1" if oid is None else f"{oid} > {last}", "outFields": "*" if oid is None else f"{oid},{fld}",
+                           "returnGeometry": "true", "outSR": 4326, **({"orderByFields": oid} if oid else {}),
+                           "resultRecordCount": 5 if oid is None else 500, "f": "json"}, headers=BROWSER)
         if "error" in j:
             raise RuntimeError(f"NYSDOT markers: {j['error'].get('message', j['error'])}")
         feats = j.get("features") or []
@@ -245,9 +257,9 @@ def nys_markers():
             k = rm_key(a.get(fld))
             if k and "x" in g and "y" in g:
                 out[k] = [round(g["y"], 5), round(g["x"], 5)]
-        if len(feats) < 500 and not j.get("exceededTransferLimit"):
+        if len(feats) < 250 and not j.get("exceededTransferLimit"):
             break
-        time.sleep(0.3)
+        time.sleep(0.4)
     if len(out) < 1000:
         raise RuntimeError(f"NYSDOT markers: only {len(out)} found")
     DATA.mkdir(exist_ok=True)
@@ -320,6 +332,7 @@ def run():
     except (OSError, ValueError):
         prev = []
     for name, fn, cap in SOURCES:
+        DEADLINE[0] = time.monotonic() + (2 * BUDGET if fn is nystate and not MARKS.exists() else BUDGET)   # first marker download gets extra time
         try:
             r = fn(since)
             days = [dt.date.fromisoformat(x[7]) for x in r if x[7]]
