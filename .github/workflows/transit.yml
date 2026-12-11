@@ -1,0 +1,40 @@
+name: Update transit
+
+# Once a night: LIRR, subway and bus schedules (MTA, NICE, Suffolk County Transit) → data branch / transit/*.
+# Transit mode in the app reads these and plans trips on the phone itself (no limits, works with no signal).
+on:
+  schedule:
+    - cron: "23 8 * * *"          # ~3:23 AM New York time
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data                     # same group as "Update data": they take turns writing the data branch
+  cancel-in-progress: false
+
+jobs:
+  transit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Get the currently published data
+        run: |
+          mkdir -p pub
+          if git fetch -q --depth 1 origin data; then git archive origin/data | tar -x -C pub || true; fi
+      - name: Build transit files
+        run: python logger/transit_build.py pub
+      - name: Publish to the data branch
+        run: |
+          cd pub
+          git init -q -b data
+          git config user.name "li-heat-data"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "transit $(date -u +'%Y-%m-%d %H:%M')"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data
