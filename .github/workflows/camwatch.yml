@@ -23,6 +23,9 @@ on:
       scan:
         description: "(set by the app) progress-bar id in Supabase yolo_scans"
         default: ""
+      near:
+        description: "(set by the app) lat,lon,miles: only scan cameras this close to you. Blank = all"
+        default: ""
 
 permissions:
   contents: read
@@ -56,4 +59,5 @@ jobs:
           CAMWATCH_MODE: ${{ github.event.inputs.mode || 'gemini' }}
           CAMWATCH_CONF: ${{ github.event.inputs.conf || '' }}
           CAMWATCH_SCAN: ${{ github.event.inputs.scan || '' }}
+          CAMWATCH_NEAR: ${{ github.event.inputs.near || '' }}
         run: python yolo/camwatch.py

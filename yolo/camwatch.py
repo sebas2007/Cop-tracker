@@ -21,6 +21,7 @@ import base64
 import concurrent.futures as cf
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -261,6 +262,15 @@ def main():
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     model = Police(MODEL)
     cams = load_cams()
+    near = (os.environ.get("CAMWATCH_NEAR") or "").split(",")   # "lat,lon,miles" from the app's manual scan: only cameras around you
+    if len(near) == 3:
+        try:
+            la, lo, mi = map(float, near)
+            k = math.cos(math.radians(la))
+            cams = [c for c in cams if ((c[0] - la) ** 2 + ((c[1] - lo) * k) ** 2) ** .5 * 69.05 <= mi]
+            print(f"Only cameras within {mi:.0f} mi of {la:.3f},{lo:.3f}: {len(cams)}")
+        except ValueError:
+            pass
     progress("download", 0, len(cams), end=False)
     frames = []
     with cf.ThreadPoolExecutor(32) as ex:
