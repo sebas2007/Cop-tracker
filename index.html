@@ -520,6 +520,7 @@ body.placepeek .search{opacity:0;pointer-events:none}body.placepeek #sheet,body.
 .go:disabled{opacity:.5}
 .go svg{width:24px;height:24px;fill:#fff}
 .go small{font-size:20px;opacity:.85;font-weight:600}
+.fsect{margin:12px 2px 4px;font-size:12px;font-weight:800;letter-spacing:.02em;color:var(--dim);text-transform:uppercase}
 .flagm{position:relative;width:26px;height:34px;pointer-events:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
 .flagm .pole{position:absolute;left:2px;bottom:0;width:3px;height:34px;border-radius:2px;background:#e5e7eb}
 .flagm .cloth{position:absolute;left:5px;top:1px;width:21px;height:15px;border-radius:0 3px 3px 0;border:1.5px solid #fff;display:grid;place-items:center;font:800 10px/1 system-ui;font-style:normal;color:#fff}
@@ -1153,7 +1154,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v115";
+const APP_VERSION = "v116";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -3993,18 +3994,28 @@ async function openFuel(mode, want) {             // mode: "route" (planned / cu
   } catch { j = { error: "offline" }; }
   const B = $("#fsBody"); if (!B || !el.classList.contains("on")) return;
   if (!j.list) { B.innerHTML = `<p class="pnote">${j.setup === false ? "Gas prices need the Google key + the  fuel  function in Supabase." : j.limit ? "Today's gas-price lookups are used up (resets tomorrow)." : "Couldn't load stations (no signal?)."}</p>`; return []; }
-  j.list.forEach(s => FSC.set(s.id, s)); const R = rankFuel(j.list, { r, from: S.me || ref(), ev }); FS.list = R.list;
+  j.list.forEach(s => FSC.set(s.id, s)); const R = rankFuel(j.list, { r, from: S.me || ref(), ev });
+  // on a route (gas): ⭐ Recommended = cheapest you can reach on the gas you have (may be far down the road),
+  // then 📍 Close + good price = distance and price together, then everything else in the usual order
+  let SECT = null;
+  if (r && !ev) { const ok = R.list.filter(x => x.reach !== false && x.total != null);
+    const rec = [...ok].sort((a, b) => a.total - b.total).slice(0, 2);
+    const near = ok.filter(x => !rec.includes(x)).sort((a, b) => (a.total + a.toMi * .3) - (b.total + b.toMi * .3)).slice(0, 2);
+    if (rec.length) { R.list = [...rec, ...near, ...R.list.filter(x => !rec.includes(x) && !near.includes(x))];
+      SECT = { 0: "⭐ Recommended: best price for the gas you have", [rec.length]: near.length ? "📍 Close by with a good price" : null, [rec.length + near.length]: "All stations" }; } }
+  FS.list = R.list;
   if (!R.list.length) { B.innerHTML = `<p class="pnote">No ${ev ? "chargers" : "gas stations"} found ${r ? "along this route" : "nearby"}.</p>`; return []; }
   B.innerHTML = (R.low ? `<p class="fsnote" style="color:#fca5a5"><b>⚠️ About ${R.range} mi left.</b> Stations you can reach come first, closer ones weighted more.</p>` : "")
     + (R.enough && !R.low ? `<p class="fsnote" style="color:#86efac">✅ You have ~${R.range} mi of ${ev ? "charge" : "gas"}: enough for this trip (${Math.round(R.tripLeft)} mi). Stop only if a price below is worth it.</p>` : "")
     + (!ev && c ? `<p class="fsnote">Ranked by total cost: ~${R.need.toFixed(0)} gal of ${GRADE[R.grade].toLowerCase()} + gas the detour burns + your time on it ($${C.timeVal ?? 15}/h).</p>` : "")
-    + R.list.slice(0, 12).map((s, i) => {
+    + R.list.slice(0, SECT ? 16 : 12).map((s, i) => {
+      const head = SECT?.[i] ? `<div class="fsect">${SECT[i]}</div>` : "";
       const left = ev ? `<b>${s.free != null && s.ev ? s.free : "?"}<small>/${s.ev?.n || "?"}</small></b><span>free</span>` : s.pr ? `<b>$${s.pr.toFixed(2)}</b><span>${GRADE[R.grade]}</span>` : `<b>–</b><span>no price</span>`;
       const age = !ev && s.prices?.[R.grade]?.t ? otAgo(s.prices[R.grade].t) : "";
       const plugs = ev && s.ev ? s.ev.plugs.map(p => `${PLUG[p.type] || p.type}${p.kw ? " " + Math.round(p.kw) + " kW" : ""}`).join(" · ") : "";
-      const tag = i === 0 && (ev ? s.free > 0 : s.cost != null) ? `<span class="fbest">${ev ? "Best pick" : "Best value"}</span>` : "";
+      const tag = i === 0 && (ev ? s.free > 0 : s.cost != null) ? `<span class="fbest">${ev ? "Best pick" : SECT ? "Recommended" : "Best value"}</span>` : "";
       const save = !ev && s.save > .3 ? `<span class="fsave">saves $${s.save.toFixed(2)}</span>` : "";
-      return `<div class="fst" data-fs="${i}"><div class="fpr">${left}</div><div class="fmid"><b>${esc(s.name)}</b>
+      return `${head}<div class="fst" data-fs="${i}"><div class="fpr">${left}</div><div class="fmid"><b>${esc(s.name)}</b>
         <span>${r ? (s.off < 120 ? "On your route" : `+${Math.max(1, s.detMin)} min detour`) : `${(s.off / 1609).toFixed(1)} mi away`}${r && s.toMi != null ? ` · in ${Math.round(s.toMi)} mi` : ""}${age ? " · " + age : ""}</span>
         ${s.reach === false ? `<span style="color:#f87171">Too far for what's left in the tank</span>` : s.leftMi != null && s.leftMi < 30 ? `<span style="color:#fbbf24">You'd get there with ~${Math.max(0, s.leftMi)} mi left</span>` : ""}${plugs ? `<span>${esc(plugs)}</span>` : ""}<span>${tag}${save}</span></div>
         ${r || N.dest ? `<button class="ttbtn ok" data-fadd="${i}">Add stop</button>` : ""}</div>`; }).join("")
