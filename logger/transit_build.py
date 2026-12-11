@@ -3,7 +3,7 @@
 
   transit/lines.geojson   every LIRR, subway and bus line (one shape per line), for the map
   transit/stops.json      LIRR + subway stations: [id, name, lat, lon, kind, [lines]]
-  transit/tt-lirr.json    LIRR timetable for the next 8 days (the phone plans trips from it, no server needed)
+  transit/tt-lirr.json    LIRR timetable for yesterday .. the next 6 days (the phone plans trips from it, no server needed)
   transit/tt-sub.json     subway timetable, same format
 
 Runs on GitHub (transit.yml) once a night. Usage: python transit_build.py OUT_DIR
@@ -95,7 +95,7 @@ def shapes_for(z, routes, kind, tol, color_of, both_dirs=False):
                       "geometry": {"type": "LineString", "coordinates": [[round(a, 5), round(b, 5)] for a, b in p]}})
     return feats
 
-def active_days(z, ndays=8):
+def active_days(z, ndays=6):
     """service_id sets for today .. today+ndays-1 (calendar + calendar_dates)."""
     cal = table(z, "calendar.txt"); cd = table(z, "calendar_dates.txt")
     today = dt.datetime.now(NY).date(); out = {}
@@ -133,11 +133,11 @@ def timetable(z, prefix, stop_key, keep_trip_ids):
             rt = routes.get(r, {}); ridx[r] = len(rlist)
             rlist.append([r, rt.get("route_short_name") or "", rt.get("route_long_name") or "", hexc(rt.get("route_color"), "#888888")])
         return ridx[r]
-    svcs, vidx = [], {}
-    def vi(v):
-        if v not in vidx: vidx[v] = len(svcs); svcs.append(v)
-        return vidx[v]
-    pats = {}
+    dates = sorted(days)                                        # bit i of a trip's mask = it runs on dates[i]
+    svc_mask = defaultdict(int)
+    for i, d in enumerate(dates):
+        for v in days[d]: svc_mask[v] |= 1 << i
+    pats = {}; merged = {}
     for tid, rows in st.items():
         rows.sort(); seq = []
         for _, s, m in rows:
@@ -148,14 +148,15 @@ def timetable(z, prefix, stop_key, keep_trip_ids):
         if key not in pats: pats[key] = {"r": ri(t["route_id"]), "h": (t.get("trip_headsign") or "")[:40], "s": [si(s) for s in key[1]], "trips": []}
         times = [m for _, m in seq]
         if any(b < a for a, b in zip(times, times[1:])): continue
-        row = [vi(t["service_id"])] + ([tid] if keep_trip_ids else []) + [times[0]] + [b - a for a, b in zip(times, times[1:])]
-        pats[key]["trips"].append(row)
+        mk = (key, tuple(times))                                # the same train on several days: one row, days in its mask
+        if mk in merged: merged[mk][0] |= svc_mask[t["service_id"]]; continue
+        row = [svc_mask[t["service_id"]]] + ([tid] if keep_trip_ids else []) + [times[0]] + [b - a for a, b in zip(times, times[1:])]
+        merged[mk] = row; pats[key]["trips"].append(row)
     P = []
     for p in pats.values():
         off = 2 if keep_trip_ids else 1
         p["trips"].sort(key=lambda r: r[off]); P.append(p)
-    return {"gen": dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%MZ"), "routes": rlist, "stops": stops, "svc": svcs,
-            "days": {d: sorted(vidx[v] for v in on if v in vidx) for d, on in days.items()}, "pats": P}
+    return {"gen": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "routes": rlist, "stops": stops, "dates": dates, "pats": P}
 
 def main():
     t0 = time.time(); zips = {}
