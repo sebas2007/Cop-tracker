@@ -1,11 +1,12 @@
 // LI Heat "drivewatch" edge function: runs every minute (Supabase Cron). Ends drives whose phone went quiet
 // (no movement for 6+ minutes), saves them, and sends "🏁 X finished a drive · 12 mi · 23 min · top 61 mph".
-// Also sends the "🔍 YOLO scan done" push (setup24.sql).
-// Deploy: Supabase → Edge Functions → Deploy a new function → name it  drivewatch  → paste → Deploy → turn Verify JWT OFF.
-// Then Supabase → Integrations → Cron → Create job → every minute (* * * * *) → type Supabase Edge Function → drivewatch.
+// Also sends the "🔍 YOLO scan done" push (setup24.sql), and starts the GitHub camera watch every 15 min.
+// Deployed as  drive-watch  (Verify JWT off). Supabase Cron: every minute → POST .../functions/v1/drive-watch
+// Optional lock: set the CRON_SECRET Edge Function secret and send it from the cron job as an "x-cron-secret" header.
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
 const json = (b: unknown) => new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json" } });
+const SUBJ = () => Deno.env.get("VAPID_SUBJECT") || "mailto:liheat@example.com";
 
 Deno.serve(async (req) => {
   // only the Supabase Cron job may run this: it sends the CRON_SECRET (Edge Function secret) in an "x-cron-secret" header
@@ -18,7 +19,7 @@ Deno.serve(async (req) => {
   for (const d of (done || []) as { uid: string; mi: number; mins: number; top: number; dest: string | null }[]) {
     const { data: targets } = await admin.rpc("drive_done_targets", { p_uid: d.uid, p_mi: d.mi, p_mins: d.mins, p_top: d.top, p_to: d.dest || "", p_demo: false });
     if (!targets?.length) continue;
-    webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT") || "mailto:liheat@example.com", Deno.env.get("VAPID_PUBLIC")!, Deno.env.get("VAPID_PRIVATE")!);
+    webpush.setVapidDetails(SUBJ(), Deno.env.get("VAPID_PUBLIC")!, Deno.env.get("VAPID_PRIVATE")!);
     await Promise.all(targets.map((t: { endpoint: string; p256dh: string; auth: string; title: string; body: string; follow: string }) =>
       webpush.sendNotification({ endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth } },
         JSON.stringify({ title: t.title, body: t.body, tag: "drive-" + t.follow,
@@ -32,7 +33,7 @@ Deno.serve(async (req) => {
   try {
     const { data: ys } = await admin.rpc("yolo_done_targets");
     if (ys?.length) {
-      webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT") || "mailto:liheat@example.com", Deno.env.get("VAPID_PUBLIC")!, Deno.env.get("VAPID_PRIVATE")!);
+      webpush.setVapidDetails(SUBJ(), Deno.env.get("VAPID_PUBLIC")!, Deno.env.get("VAPID_PRIVATE")!);
       await Promise.all(ys.map((t: { scan_id: number; endpoint: string; p256dh: string; auth: string; found: number; failed: boolean }) =>
         webpush.sendNotification({ endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth } },
           JSON.stringify({ title: t.failed ? "🔍 YOLO scan didn't finish" : t.found ? `🔍 YOLO scan done: ${t.found} possible police` : "🔍 YOLO scan done",

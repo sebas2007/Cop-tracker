@@ -1,7 +1,7 @@
 // LI Heat "yoloscan" Edge Function: Settings → "YOLO camera scan" → starts the GitHub "Camera watch" job in YOLO-only mode
 // (no Gemini double-check, only high-confidence matches). GET tells the app whether that run has finished.
 // Uses the same GH_TOKEN secret as "rundata" (fine-grained token: only Cop-tracker, "Actions: Read and write").
-// Deploy: Supabase → Edge Functions → new function  yoloscan  → paste → Deploy (keep Verify JWT ON: only app users can start it).
+// Deploy: Supabase → Edge Functions → yoloscan → paste → Deploy. It checks who you are with Supabase Auth itself (Verify JWT can stay off).
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const J = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 let lastRun = 0, lastGem = 0;
@@ -33,7 +33,10 @@ Deno.serve(async (req) => {
   const gem = q.mode === "gemini" && near.startsWith("R:");   // route watch: YOLO screens, Gemini confirms → normal AI police alerts
   // limits are kept in the database (setup26.sql) so they hold across server restarts and phones; memory is only the fallback
   const SBU = Deno.env.get("SUPABASE_URL")!, SKY = Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  let who = ""; try { who = JSON.parse(atob((req.headers.get("authorization") || "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub || ""; } catch { /* */ }
+  // who is asking: checked with Supabase Auth (not just read out of the token), so nobody can pose as someone else
+  let who = ""; try { const u = await fetch(`${SBU}/auth/v1/user`, { headers: { apikey: SKY, Authorization: req.headers.get("authorization") || "" } });
+    if (u.ok) who = (await u.json()).id || ""; } catch { /* */ }
+  if (!who) return J({ error: "Sign in to the app first." }, 401);
   const take = async (kind: string, gapS: number, perDay: number): Promise<string | null> => {
     try { const r = await fetch(`${SBU}/rest/v1/rpc/fn_take`, { method: "POST", headers: { apikey: SKY, Authorization: `Bearer ${SKY}`, "Content-Type": "application/json" },
         body: JSON.stringify({ p_kind: kind, p_uid: who || null, p_gap_s: gapS, p_user_day: perDay }) });
@@ -55,7 +58,7 @@ Deno.serve(async (req) => {
   // a row in yolo_scans (setup24.sql) for the progress bar + the "scan done" push; camwatch.py fills it in as it goes
   const SB = Deno.env.get("SUPABASE_URL")!, SK = Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   const sbh = { apikey: SK, Authorization: `Bearer ${SK}`, "Content-Type": "application/json" };
-  let uid = ""; try { uid = JSON.parse(atob((req.headers.get("authorization") || "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub || ""; } catch { /* ignore */ }
+  const uid = who;
   let scan: number | null = null;
   if (uid && SK) try {
     const ins = await fetch(`${SB}/rest/v1/yolo_scans`, { method: "POST", headers: { ...sbh, Prefer: "return=representation" }, body: JSON.stringify({ uid }) });

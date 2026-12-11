@@ -36,3 +36,16 @@ do $$ begin
   execute 'revoke all on function fn_take(text, uuid, int, int) from public, anon, authenticated';
   begin execute 'grant execute on function fn_take(text, uuid, int, int) to service_role'; exception when undefined_object then null; end;
 end $$;
+
+-- the drivewatch function (Supabase name: drive-watch) every minute: ends quiet drives + "finished a drive" pushes,
+-- "YOLO scan done" pushes, and starts the GitHub camera watch every 15 min. (It had no schedule, so none of that ran.)
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+do $$ begin perform cron.unschedule('drivewatch'); exception when others then null; end $$;
+select cron.schedule('drivewatch', '* * * * *', $$
+  select net.http_post(
+    url := 'https://gmzdyqtwllghmoflohyt.supabase.co/functions/v1/drive-watch',
+    headers := '{"Content-Type": "application/json"}'::jsonb,
+    body := '{}'::jsonb,
+    timeout_milliseconds := 20000);
+$$);
