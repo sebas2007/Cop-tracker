@@ -951,6 +951,8 @@ details.dset>summary::-webkit-details-marker{display:none}details.dset>summary::
 #mHud.on{transform:translate(-50%,0);visibility:visible}#mHud b{white-space:nowrap}body.mhud #meter{opacity:0;pointer-events:none;transition:opacity .2s}#mHud div{display:flex;flex-direction:column;align-items:center;min-width:58px}#mHud b{font-size:18px;font-weight:750;font-variant-numeric:tabular-nums}#mHud span{font-size:10px;color:var(--dim);font-weight:700;letter-spacing:.05em}
 #mHud .x{width:30px;height:30px;align-self:center;border-radius:50%;border:0;background:#262a35;color:#fff;cursor:pointer;margin-left:2px}
 .fishm{display:flex;align-items:center;gap:3px;padding:3px 8px 3px 5px;border-radius:12px;background:#0c2a33;border:1.5px solid #22d3ee;color:#fff;font-size:12px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer;white-space:nowrap}
+.cvsnap{margin:10px 0 0;border-radius:12px;overflow:hidden;background:#000;border:1px solid var(--line)}.cvsnap img{display:block;width:100%;height:auto;cursor:zoom-in}
+.cvsnap figcaption{padding:7px 10px;font-size:12px;color:var(--dim);background:#111318}.cvsnap.big{position:fixed;inset:0;z-index:2000;margin:0;border-radius:0;display:flex;flex-direction:column;justify-content:center}.cvsnap.big img{object-fit:contain;max-height:90vh;cursor:zoom-out}
 .yolom{display:flex;align-items:center;gap:3px;padding:3px 8px 3px 6px;border-radius:12px;background:#2e1065;border:1.5px solid #a855f7;color:#fff;font-size:12px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer;white-space:nowrap}
 body:not(.m-drive) .yolom{display:none!important}
 .fishm.hi{background:#0e3b2a;border-color:#34d399}
@@ -1139,7 +1141,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v102";
+const APP_VERSION = "v103";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1918,26 +1920,38 @@ async function loadAiCops() {
   const rows = await rpc("ai_police_near", { p_lat: S.me[0], p_lon: S.me[1], p_km: 25 }).catch(() => null); if (!rows) return;
   const had = new Set(AIREP.map(p => p.id));
   AIREP = rows.map(r => ({ id: "ai" + r.url.replace(/\W/g, "").slice(-24), ai: true, url: r.url, lat: r.lat, lon: r.lon, street: r.name, city: "", sub: "",
-    pub: tsParse(r.at), thumbs: 0, reports: 1, aiConf: r.conf, note: r.note }));
+    pub: tsParse(r.at), thumbs: 0, reports: 1, aiConf: r.conf, note: r.note, snap: r.snap || null }));
   const nw = AIREP.find(p => !had.has(p.id) && miles(S.me, [p.lat, p.lon]) < 10);
   if (nw && had.size + AIREP.length > 0) toast("cop", "🤖 Possible police on a traffic camera", `${esc(nw.street || "Nearby")} · ${fmtMiTxt(miles(S.me, [nw.lat, nw.lon]))} away · ${nw.aiConf}% sure · <b>Tap to see the camera</b>`, 9000,
-    () => openCam({ n: nw.street || "Traffic camera", i: nw.url, v: "", s: "Public traffic camera · AI: " + (nw.note || "possible police"), lat: nw.lat, lon: nw.lon }));
+    () => aiOpen(nw));
   try { drawMap(); render(); checkAlerts(); } catch {}
 }
 setInterval(() => { aiWatch(); }, 30000);
 setInterval(() => { if (S.me) loadAiCops(); }, 60000);
 setTimeout(() => { loadAiCops(); aiWatch(); }, 8000);
 document.addEventListener("click", e => { const b = e.target.closest("[data-aicam]"); if (!b) return; const [lat, lon] = b.dataset.ll.split(",").map(Number);
-  popup.remove(); openCam({ n: b.dataset.n, i: b.dataset.aicam, v: "", s: "Public traffic camera", lat, lon }); });
+  popup.remove(); aiOpen({ url: b.dataset.aicam, street: b.dataset.n, lat, lon }); });
+/* an AI police alert → that camera's LIVE feed when it has one, with the AI's boxed picture underneath (cvAiStatus) */
+function camByUrl(url) { for (const t of Object.values(TC.tiles || {})) if (Array.isArray(t)) { const c = t.find(c => c[3] === url); if (c) return c; } return null; }
+async function aiOpen(a) {
+  let c = camByUrl(a.url);
+  if (!c && TC.index && isFinite(a.lat)) {        // camera's tile not loaded yet (alert from somewhere else on the map): load just that tile
+    const T = TC.index.tile || 2, k = Math.floor(a.lat / T) + "_" + Math.floor(a.lon / T);
+    if (TC.index.tiles[k] && !Array.isArray(TC.tiles[k])) { try { TC.tiles[k] = await getJSON(GH + "tc/" + k + ".json"); } catch {} }
+    c = camByUrl(a.url);
+  }
+  openCam({ n: a.street || c?.[2] || "Traffic camera", i: a.url, v: c?.[4] || "", s: "Public traffic camera · AI: " + (a.note || "possible police"), lat: a.lat, lon: a.lon });
+}
 async function cvAiStatus(url) {
   const el = $("#cvRes"); if (!C.aiWatch) { el.innerHTML = ""; return; }
   let r = AIW.last.get(url);
   if (!r && frOn()) { const rows = await rpc("ai_cam_status", { p_url: url }).catch(() => null); r = rows?.[0]; }
-  if (!r) { const a = AIREP.find(p => p.url === url); if (a) r = { verdict: "police", at: new Date(a.pub).toISOString(), conf: a.aiConf, note: a.note }; }   // flagged by someone else's scan
+  { const a = AIREP.find(p => p.url === url); if (a && (!r || !r.snap && a.snap)) r = { ...(r || {}), verdict: "police", at: r?.at || new Date(a.pub).toISOString(), conf: a.aiConf, note: a.note, snap: a.snap }; }   // flagged by someone else's scan
   if (CV.cam?.i !== url) return;
   if (!r) { el.innerHTML = `<span style="color:var(--faint)">🤖 AI watch hasn't checked this camera yet. It checks the cameras nearest you every few minutes.</span>`; return; }
   const head = { police: "🚓 Possible police", emergency: "🚨 Emergency scene", none: "✓ No police seen", unclear: "🤷 Couldn't tell" }[r.verdict] || "🤷 Couldn't tell";
-  el.innerHTML = `<b class="${r.verdict === "police" ? "pol" : r.verdict === "none" ? "ok" : "unc"}">${head}</b> · AI checked ${ago(tsParse(r.at)) === "now" ? "just now" : ago(tsParse(r.at)) + " ago"}${r.conf != null ? " · " + r.conf + "% sure" : ""}${r.note ? `<br><span style="color:var(--dim)">${esc(r.note)}</span>` : ""}`;
+  el.innerHTML = `<b class="${r.verdict === "police" ? "pol" : r.verdict === "none" ? "ok" : "unc"}">${head}</b> · AI checked ${ago(tsParse(r.at)) === "now" ? "just now" : ago(tsParse(r.at)) + " ago"}${r.conf != null ? " · " + r.conf + "% sure" : ""}${r.note ? `<br><span style="color:var(--dim)">${esc(r.note)}</span>` : ""}${r.snap ? `<figure class="cvsnap"><img src="${esc(r.snap)}" alt="The picture the AI checked" loading="lazy" onerror="this.parentElement.remove()">
+    <figcaption>📸 What the AI saw at ${fmtClock(tsParse(r.at))}${/YOLO|camwatch/i.test(r.note || "") || /\/[0-9a-f]{16}\.jpg$/.test(r.snap) ? " · the red box is what it flagged" : ""}. Tap to enlarge.</figcaption></figure>` : ""}`;
 }
 
 /* ===== weather on the drive bar (Open-Meteo: free, no key) ===== */
@@ -5880,7 +5894,11 @@ async function openFromNotif(q) {
   if (cop && md() !== "drive") applyMode("drive", true);              // a police alert: show it on the drive map
   if (q.get("done")) return showDone(q.get("t") || "", q.get("b") || "");
   if (q.get("report")) { const t0 = +q.get("report"); await openDrives(); const d = allDrives().find(x => Math.abs(x.t0 - t0) < 9e4); if (d) openDrive(d.k); return; }
-  if (cop) { const [la, lo] = cop.split(",").map(Number); if (isFinite(la)) { setPane("live"); setOpen(false); map.flyTo({ center: [lo, la], zoom: 15, duration: 1200 }); FR.lastRep = 0; loadFriendReports(); } }
+  if (cop) { const [la, lo] = cop.split(",").map(Number); if (isFinite(la)) { setPane("live"); setOpen(false); map.flyTo({ center: [lo, la], zoom: 15, duration: 1200 }); FR.lastRep = 0; loadFriendReports();
+    // an AI camera alert: open that camera (live feed + the boxed picture)
+    (async () => { if (!AIREP.some(p => Math.abs(p.lat - la) < 3e-4 && Math.abs(p.lon - lo) < 3e-4)) await loadAiCops().catch(() => {});
+      const a = AIREP.find(p => Math.abs(p.lat - la) < 3e-4 && Math.abs(p.lon - lo) < 3e-4) || await rpc("ai_police_near", { p_lat: la, p_lon: lo, p_km: .2 }).then(r => r?.[0] && { url: r[0].url, street: r[0].name, lat: r[0].lat, lon: r[0].lon, note: r[0].note, snap: r[0].snap }).catch(() => null);
+      if (a) { for (let i = 0; i < 20 && !TC.index; i++) await new Promise(r => setTimeout(r, 300)); aiOpen(a); } })(); } }
   if (fid && frOn()) {
     if (S.drive) return toast("info", "You're in Drive mode", "Exit Drive mode to follow them", 3000);
     for (let i = 0; i < 12; i++) {                         // wait for sign-in + their latest position
@@ -6345,7 +6363,7 @@ function yoloDraw(rows) {
   const keep = new Set();
   for (const r of rows) { const k = r.url; keep.add(k); if (YS.m[k]) continue;
     const e = document.createElement("div"); e.className = "yolom"; e.textContent = `🔍 YOLO ${r.conf}%`;
-    e.onclick = ev => { ev.stopPropagation(); const img = String(r.url).replace(/#yolo$/, "");
+    e.onclick = ev => { ev.stopPropagation(); const img = r.snap || String(r.url).replace(/#yolo$/, "");
       popup.setLngLat([r.lon, r.lat]).setHTML(`<b>Possible police (YOLO ${r.conf}%)</b><br><span style="color:#fcd34d">Not double-checked: it may be wrong.</span><br>${esc(r.name || "")} · ${fmtClock(Date.parse(r.at))}
         <img src="${esc(img)}" style="display:block;width:240px;max-width:70vw;border-radius:8px;margin-top:6px" alt="camera picture" onerror="this.remove()">`).addTo(map); };
     YS.m[k] = { mk: new maplibregl.Marker({ element: e }).setLngLat([r.lon, r.lat]).addTo(map), t: Date.parse(r.at) }; }
@@ -6353,7 +6371,8 @@ function yoloDraw(rows) {
 }
 setInterval(() => { for (const k in YS.m) if (Date.now() - YS.m[k].t > 30 * 6e4) { YS.m[k].mk.remove(); delete YS.m[k]; } }, 60000);
 (() => { const s0 = store.get("yoloScan", null); if (s0 && Date.now() < s0.until) { YS.since = s0.since; YS.until = s0.until; setTimeout(yoloPoll, 5000); } })();   // reopened mid-scan
-document.addEventListener("click", e => { if (e.target.closest("#yoloBtn")) yoloAsk(); else if (e.target.closest("[data-yolostart]")) yoloStart(); });
+document.addEventListener("click", e => { if (e.target.closest("#yoloBtn")) yoloAsk(); else if (e.target.closest("[data-yolostart]")) yoloStart();
+  else { const f = e.target.closest(".cvsnap"); if (f) { e.stopPropagation(); f.classList.toggle("big"); } } }, true);
 
 /* ---------------- refresh loop ---------------- */
 async function modeRefresh(force) {
