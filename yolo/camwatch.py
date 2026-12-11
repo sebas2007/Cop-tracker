@@ -41,7 +41,7 @@ TILES = os.environ.get("CAMWATCH_TILES", "20_-36,20_-37,20_-38,19_-44").split(",
 MODE = (os.environ.get("CAMWATCH_MODE") or "gemini").strip().lower()                 # "gemini" (normal) or "yolo" (YOLO only)
 # YOLO threshold. Normal mode screens LOW (0.20) so it misses as few police cars as possible: more ordinary cars get flagged,
 # but Gemini throws those out. The YOLO-only button (no Gemini) keeps a high bar instead.
-CONF = float(os.environ.get("CAMWATCH_CONF") or ("0.6" if MODE == "yolo" else "0.20"))
+CONF = float(os.environ.get("CAMWATCH_CONF") or ("0.4" if MODE == "yolo" else "0.20"))
 FALLBACK_CONF = 0.45                                    # Gemini out of checks: YOLO matches this sure still become (unconfirmed) alerts
 MAX_BOX = 0.15                                          # a real cop on a traffic camera is never most of the picture
 MAX_GEMINI = int(os.environ.get("CAMWATCH_MAX_GEMINI", "40"))

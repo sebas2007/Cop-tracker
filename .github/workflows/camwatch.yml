@@ -18,7 +18,7 @@ on:
         description: "gemini = YOLO screens, Gemini decides (normal) · yolo = YOLO only, no Gemini"
         default: "gemini"
       conf:
-        description: "YOLO confidence needed (blank = 0.20 normal, 0.6 YOLO-only)"
+        description: "YOLO confidence needed (blank = 0.20 normal, 0.4 YOLO-only)"
         default: ""
       scan:
         description: "(set by the app) progress-bar id in Supabase yolo_scans"
