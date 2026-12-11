@@ -958,7 +958,7 @@ details.dset>summary::-webkit-details-marker{display:none}details.dset>summary::
 #yoloProg .ypp{font-weight:800;font-variant-numeric:tabular-nums;color:#c4b5fd}#yoloProg .x{background:none;border:0;color:var(--dim);font-size:15px;padding:2px 4px;cursor:pointer}
 #yoloProg .ypbar{height:8px;border-radius:5px;background:rgba(255,255,255,.1);overflow:hidden;margin:7px 0 5px}#yoloProg .ypbar i{display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,#7c3aed,#c084fc);transition:width .9s linear}
 #yoloProg small{display:block;font-size:12px;color:var(--dim)}#yoloProg.ok{border-color:#22c55e}#yoloProg.ok .ypbar i{background:#22c55e}#yoloProg.bad{border-color:#ef4444}#yoloProg.bad .ypbar i{background:#ef4444}
-.yolom.old{opacity:.6}
+.yolom.old{opacity:.6}.copm.ycop{border-color:#c084fc}
 .yolom{display:flex;align-items:center;gap:3px;padding:3px 8px 3px 6px;border-radius:12px;background:#2e1065;border:1.5px solid #a855f7;color:#fff;font-size:12px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer;white-space:nowrap}
 body:not(.m-drive) .yolom{display:none!important}
 .fishm.hi{background:#0e3b2a;border-color:#34d399}
@@ -1147,7 +1147,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v109";
+const APP_VERSION = "v110";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1332,7 +1332,7 @@ const conf = p => Math.max(.05, Math.min(1, 1 - (Date.now() - p.pub) / (100 * 6e
 const confWord = p => { const c = conf(p); return c > .66 ? "likely there" : c > .33 ? "maybe there" : "may be gone"; };
 let FRREP = [];   // friends' own cop reports (Supabase), same shape as Waze reports
 let AIREP = [];   // "possible police" the AI camera watch saw on public traffic cameras (last 20 min)
-const livePolice = () => [...(S.live?.police || []).filter(p => C.maxAge >= 9999 || Date.now() - p.pub <= C.maxAge * 6e4), ...FRREP, ...(C.aiWatch ? AIREP : []), ...(typeof NYE === "object" ? NYE.pol : [])];
+const livePolice = () => [...(S.live?.police || []).filter(p => C.maxAge >= 9999 || Date.now() - p.pub <= C.maxAge * 6e4), ...FRREP, ...(C.aiWatch ? AIREP : []), ...(typeof NYE === "object" ? NYE.pol : []), ...(typeof ycopReports === "function" ? ycopReports() : [])];
 
 /* ---------- data ---------- */
 function parseHist(h) {
@@ -1562,7 +1562,7 @@ function drawMap() {
       markers[p.id] = new maplibregl.Marker({ element: e, subpixelPositioning: true }).setLngLat([p.lon, p.lat]).setPopup(new maplibregl.Popup({ closeButton: false, offset: 16 })).addTo(map); }
     else markers[p.id].setLngLat([p.lon, p.lat]);
     markers[p.id].getElement().classList.toggle("old", old && !p.ny); markers[p.id].getElement().classList.toggle("standing", !!p.ny || (LOWPOW && S.me && miles(S.me, [p.lat, p.lon]) > 8)); markers[p.id].getElement().style.opacity = (.35 + conf(p) * .65).toFixed(2);
-    if (p.ai) { markers[p.id].getPopup().setHTML(`<b>🤖 Possible police</b><br>Spotted by AI on a traffic camera · ${ago(p.pub) === "now" ? "just now" : ago(p.pub) + " ago"} · ${p.aiConf}% sure<br>
+    if (p.ai) { markers[p.id].getPopup().setHTML(`<b>${p.ycop ? "🚓 Police (you confirmed it)" : "🤖 Possible police"}</b><br>${p.ycop ? "YOLO spotted it, you confirmed it" : "Spotted by AI on a traffic camera"} · ${ago(p.pub) === "now" ? "just now" : ago(p.pub) + " ago"} · ${p.aiConf}% sure<br>
       <span style="color:var(--dim)">${esc(p.street || "")}${p.note ? " · " + esc(p.note) : ""}</span><br><button class="btn" style="margin-top:6px;padding:6px 10px" data-aicam="${esc(p.url)}" data-n="${esc(p.street || "")}" data-ll="${p.lat},${p.lon}">🎥 View camera</button>`); continue; }
     if (p.ny) { markers[p.id].getPopup().setHTML(`<b>🚓 Police activity</b><br>${where(p)}${p.city && !/^police activity$/i.test(p.city) ? " · " + town(p) : ""}<br>
       <span style="color:var(--dim)">Posted by 511NY ${ago(p.since) === "now" ? "just now" : ago(p.since) + " ago"} · still active · from ${esc(p.src)}</span>`); continue; }
@@ -1952,7 +1952,7 @@ async function cvAiStatus(url) {
   const el = $("#cvRes"); if (!C.aiWatch) { el.innerHTML = ""; return; }
   let r = AIW.last.get(url);
   if (!r && frOn()) { const rows = await rpc("ai_cam_status", { p_url: url }).catch(() => null); r = rows?.[0]; }
-  { const a = AIREP.find(p => p.url === url); if (a && (!r || !r.snap && a.snap)) r = { ...(r || {}), verdict: "police", at: r?.at || new Date(a.pub).toISOString(), conf: a.aiConf, note: a.note, snap: a.snap }; }   // flagged by someone else's scan
+  { const a = AIREP.find(p => p.url === url) || (typeof ycopReports === "function" ? ycopReports().find(p => p.url === url) : null); if (a && (!r || !r.snap && a.snap)) r = { ...(r || {}), verdict: "police", at: r?.at || new Date(a.pub).toISOString(), conf: a.aiConf, note: a.note, snap: a.snap }; }   // flagged by someone else's scan
   if (CV.cam?.i !== url) return;
   if (!r) { el.innerHTML = `<span style="color:var(--faint)">🤖 AI watch hasn't checked this camera yet. It checks the cameras nearest you every few minutes.</span>`; return; }
   const head = { police: "🚓 Possible police", emergency: "🚨 Emergency scene", none: "✓ No police seen", unclear: "🤷 Couldn't tell" }[r.verdict] || "🤷 Couldn't tell";
@@ -2371,6 +2371,9 @@ function setDrive(on) {
   if (on) S.autoDrive = false;
   if (on && FOL.id) stopFollow(true);
   const wasDriving = S.drive;
+  // drive ended (not a demo, real drive of 3+ min, stopped): remember where the car is
+  if (!on && wasDriving && !S.sim && S.me && (S.speed || 0) < 2 && S.driveT0 && Date.now() - S.driveT0 > 3 * 6e4 && C.autoPark !== false) {
+    store.set("parked", { lat: S.me[0], lon: S.me[1], t: Date.now(), auto: true }); setTimeout(parkMark, 300); }
   if (on && !S.sim) setTimeout(() => backupNag("drive"), 2500);
   setTimeout(aiChip, 50); if (on) setTimeout(() => aiWatch(true), 4000);
   S.drive = on; document.body.classList.toggle("drive", on); document.body.classList.remove("paused", "canreport", "menu", "trip");
@@ -5149,18 +5152,19 @@ function parkMark() {
   const p = store.get("parked", null); PK.m?.remove(); PK.m = null;
   if (!p || Date.now() - p.t > 3 * 864e5) return;
   const e = document.createElement("div"); e.className = "parkm"; e.textContent = "P";
-  e.onclick = ev => { ev.stopPropagation(); const ago = Math.round((Date.now() - p.t) / 6e4);
-    toast("info", "🅿️ Your car", `Parked ${ago < 60 ? ago + " min" : Math.round(ago / 60) + " hr"} ago · tap for walking directions`, 6000,
-      () => { if (S.me && miles(S.me, [p.lat, p.lon]) < .03) return toast("info", "You're right at your car", "It's within about 150 ft of you", 3000);
-        location.href = `https://maps.apple.com/?daddr=${p.lat},${p.lon}&dirflg=w`; }); };
+  e.onclick = ev => { ev.stopPropagation(); const ago = Math.round((Date.now() - p.t) / 6e4), here = S.me && miles(S.me, [p.lat, p.lon]) < .03;
+    popup.setLngLat([p.lon, p.lat]).setHTML(`<b>🅿️ Your car</b><br>${p.auto ? "Saved when your drive ended" : "Spot saved"} ${ago < 1 ? "just now" : (ago < 60 ? ago + " min" : Math.round(ago / 60) + " hr") + " ago"}${S.me ? " · " + fmtMiTxt(miles(S.me, [p.lat, p.lon])) + " away" : ""}
+      <div style="display:flex;gap:6px;margin-top:6px">${here ? "" : `<a class="ttbtn" href="https://maps.apple.com/?daddr=${p.lat},${p.lon}&dirflg=w">🚶 Walk there</a>`}<button class="ttbtn" data-parkdel>Remove</button></div>`).addTo(map); };
   PK.m = new maplibregl.Marker({ element: e, anchor: "center" }).setLngLat([p.lon, p.lat]).addTo(map);
 }
 document.addEventListener("click", e => {
   if (e.target.closest("[data-park]")) parkNear();
+  if (e.target.closest("[data-parkdel]")) { popup.remove(); store.set("parked", null); parkMark(); toast("info", "Parking spot removed", "", 1800); }
   if (e.target.closest("[data-parksave]")) { if (!S.me) return; store.set("parked", { lat: S.me[0], lon: S.me[1], t: Date.now() }); parkMark(); toast("info", "📍 Spot saved", "Tap the P on the map to walk back to your car", 3000); }
 });
 setTimeout(parkMark, 2500);
-setInterval(() => { const p = store.get("parked", null); if (p && S.drive && !S.sim && (S.speed || 0) > 6 && S.me && miles(S.me, [p.lat, p.lon]) > .25) { store.set("parked", null); parkMark(); } }, 15000);   // drove off: forget it
+// drove off (Drive mode or not): moving at car speed, a quarter mile from the spot, a few minutes after saving it → forget it
+setInterval(() => { const p = store.get("parked", null); if (p && !S.sim && (S.speed || 0) > 6 && S.me && Date.now() - p.t > 3 * 6e4 && miles(S.me, [p.lat, p.lon]) > .25) { store.set("parked", null); parkMark(); } }, 15000);
 
 /* ===== 5. drive history (kept on this phone only) ===== */
 DRV.trips ||= [];
@@ -6440,22 +6444,51 @@ function yoloBar() {
 setInterval(() => { if (YS.until > Date.now() && !document.hidden) yoloBar(); }, 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && YS.until > Date.now()) yoloPoll(); });
 /* matches stay on the map for 6 hours (saved on this phone, so they survive closing / updating the app) */
-const YOLO_KEEP = 6 * 36e5;
+var YOLO_KEEP = 6 * 36e5;
 function yoloDraw(rows) {
-  const keep = {}, now = Date.now();
-  for (const r of store.get("yoloHits", []).concat(rows || [])) { const t = Date.parse(r.at); if (now - t < YOLO_KEEP && (!keep[r.url] || Date.parse(keep[r.url].at) < t)) keep[r.url] = r; }
+  const keep = {}, now = Date.now(), saved = store.get("yoloHits", []);
+  for (const r of saved.concat(rows || [])) { const t = Date.parse(r.at); if (now - t >= YOLO_KEEP) continue;
+    const prev = keep[r.url]; if (!prev || Date.parse(prev.at) < t) keep[r.url] = { ...r, cop: r.cop || prev?.cop }; }
   store.set("yoloHits", Object.values(keep));
-  for (const k in YS.m) if (!keep[k]) { YS.m[k].mk.remove(); delete YS.m[k]; }
+  for (const k in YS.m) { const r = keep[k]; if (!r || YS.m[k].cop !== !!r.cop || yoloLive(r)) { YS.m[k].mk.remove(); delete YS.m[k]; } }
   for (const k in keep) { const r = keep[k], t = Date.parse(r.at), old = now - t > 36e5;
+    if (yoloLive(r)) continue;                              // fresh confirmed cop: shown (and alerted on) as a normal police marker
     if (YS.m[k]) { YS.m[k].mk.getElement().classList.toggle("old", old); continue; }
-    const e = document.createElement("div"); e.className = "yolom" + (old ? " old" : ""); e.textContent = `🔍 YOLO ${r.conf}%`;
-    e.onclick = ev => { ev.stopPropagation(); const img = r.snap || String(r.url).replace(/#yolo$/, ""), ago = Math.round((Date.now() - t) / 6e4);
-      popup.setLngLat([r.lon, r.lat]).setHTML(`<b>Possible police (YOLO ${r.conf}%)</b><br><span style="color:#fcd34d">Not double-checked: it may be wrong.</span><br>${esc(r.name || "")} · seen ${fmtClock(t)} (${ago < 60 ? ago + " min" : Math.round(ago / 60) + " hr"} ago)
-        <img src="${esc(img)}" style="display:block;width:240px;max-width:70vw;border-radius:8px;margin-top:6px" alt="camera picture" onerror="this.remove()">
-        <button class="ttbtn" style="margin-top:6px" onclick="yoloForget(${esc(JSON.stringify(k))})">✕ Not a cop: dismiss</button>`).addTo(map); };
-    YS.m[k] = { mk: new maplibregl.Marker({ element: e }).setLngLat([r.lon, r.lat]).addTo(map), t }; }
+    const e = document.createElement("div");
+    if (r.cop) { e.className = "copm old ycop"; } else { e.className = "yolom" + (old ? " old" : ""); e.textContent = `🔍 YOLO ${r.conf}%`; }
+    e.onclick = ev => { ev.stopPropagation(); yoloPop(k); };
+    YS.m[k] = { mk: new maplibregl.Marker({ element: e }).setLngLat([r.lon, r.lat]).addTo(map), t, cop: !!r.cop }; }
+  try { if (rows !== undefined) { drawMap(); render(); } } catch {}
 }
-function yoloForget(k) { popup.remove(); toast("info", "Dismissed", "That tag is gone from your map", 2000); store.set("yoloHits", store.get("yoloHits", []).filter(r => r.url !== k)); yoloDraw([]); }
+/* a confirmed cop seen in the last 45 min counts as live police: cop icon, Drive-mode alerts, "View camera" */
+function yoloLive(r) { return !!r.cop && Date.now() - Date.parse(r.at) < 45 * 6e4; }
+function ycopReports() {
+  return store.get("yoloHits", []).filter(yoloLive).map(r => ({ id: "yc" + r.url.replace(/\W/g, "").slice(-24), ai: true, ycop: true, url: r.url.replace(/#yolo$/, ""), yurl: r.url,
+    lat: r.lat, lon: r.lon, street: r.name, city: "", sub: "", pub: Date.parse(r.at), thumbs: 1, reports: 1, aiConf: r.conf, note: "You confirmed it (YOLO " + r.conf + "%)", snap: r.snap || null }));
+}
+function yoloPop(k) {
+  const r = store.get("yoloHits", []).find(x => x.url === k); if (!r) return;
+  const t = Date.parse(r.at), img = r.snap || String(r.url).replace(/#yolo$/, ""), ago = Math.round((Date.now() - t) / 6e4);
+  popup.setLngLat([r.lon, r.lat]).setHTML(`<b>${r.cop ? "🚓 Police (you confirmed it)" : `Possible police (YOLO ${r.conf}%)`}</b><br>${r.cop ? "" : `<span style="color:#fcd34d">Not double-checked: is it a cop?</span><br>`}${esc(r.name || "")} · seen ${fmtClock(t)} (${ago < 60 ? ago + " min" : Math.round(ago / 60) + " hr"} ago)
+    <img src="${esc(img)}" style="display:block;width:240px;max-width:70vw;border-radius:8px;margin-top:6px" alt="camera picture" onerror="this.remove()">
+    <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${r.cop ? `<button class="ttbtn" data-ylab="not" data-yk="${esc(k)}">Actually not a cop</button>`
+      : `<button class="ttbtn" data-ylab="police" data-yk="${esc(k)}" style="background:#7f1d1d">✓ It's a cop</button><button class="ttbtn" data-ylab="not" data-yk="${esc(k)}">✕ Not a cop</button>`}
+    <button class="ttbtn" data-ycam="${esc(k)}">🎥 Live</button></div>
+    <small style="display:block;color:var(--dim);margin-top:5px">Your answer teaches YOLO (used the next time it's retrained).</small>`).addTo(map);
+}
+async function yoloAnswer(k, lab) {
+  popup.remove(); const hits = store.get("yoloHits", []), r = hits.find(x => x.url === k); if (!r) return;
+  if (lab === "police") { r.cop = true; store.set("yoloHits", hits); } else store.set("yoloHits", hits.filter(x => x.url !== k));
+  yoloDraw([]);
+  let n = 0; try { n = await rpc("yolo_label", { p_url: k, p_label: lab }); } catch (e) { if (/function|exist/i.test(e.message || "")) return toast("warn", lab === "police" ? "🚓 Marked as a cop" : "Dismissed", "Run setup25.sql so your answers can teach YOLO", 4500); }
+  toast(lab === "police" ? "cop" : "info", lab === "police" ? "🚓 Marked as a cop" : "Dismissed: not a cop", n ? `Thanks! You've taught YOLO ${n} picture${n > 1 ? "s" : ""}` : "Saved", 3000);
+}
+function yoloForget(k) { yoloAnswer(k, "not"); }
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-ylab]"); if (b) { e.stopPropagation(); return yoloAnswer(b.dataset.yk, b.dataset.ylab); }
+  const c = e.target.closest("[data-ycam]"); if (c) { e.stopPropagation(); popup.remove(); const r = store.get("yoloHits", []).find(x => x.url === c.dataset.ycam);
+    if (r) aiOpen({ url: r.url.replace(/#yolo$/, ""), street: r.name, lat: r.lat, lon: r.lon, note: r.cop ? "you confirmed it" : "YOLO " + r.conf + "%", snap: r.snap }); }
+});
 setInterval(() => yoloDraw([]), 5 * 6e4);
 setTimeout(() => yoloDraw([]), 2000);                     // app opened / updated: put the saved matches back
 (() => { const s0 = store.get("yoloScan", null); if (s0 && Date.now() < s0.until) { Object.assign(YS, { since: s0.since, until: s0.until, t0: s0.t0 || s0.since, id: s0.id || null }); setTimeout(yoloPoll, 3000); } })();   // reopened mid-scan
@@ -6562,6 +6595,7 @@ const AISK = t => t >= 70 && t < 80 ? ["cargo", "Cargo ship"] : t >= 80 && t < 9
   : t === 51 ? ["sar", "Search & rescue"] : t === 55 ? ["law", "Law enforcement"] : ["other", "Vessel"];
 async function loadAis(force) {
   if (map.getZoom() < 8.5 && !S.me) return; const c = center(), key = c[0].toFixed(2) + "," + c[1].toFixed(2);
+  if (MS.aisSetup === false && Date.now() - MS.aisAt < 30 * 6e4) return;     // no AIS key on the server: ask again only every 30 min
   if (MS.busy.ais || (!force && Date.now() - MS.aisAt < 30000 && key === MS.aisKey) || Date.now() - MS.aisAt < 8000) return;
   MS.busy.ais = true; MS.aisAt = Date.now(); MS.aisKey = key;
   try { const j = await fnApi("ais", `lat=${c[0].toFixed(3)}&lon=${c[1].toFixed(3)}&nm=15`, 20000);

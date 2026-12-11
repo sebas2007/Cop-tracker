@@ -13,6 +13,10 @@ What it does
 
 Datasets are CC BY 4.0 unless noted on their page: credit them if you publish the model.
 Add your own camera pictures later by putting them in  extra/images  +  extra/labels  (same two classes).
+
+Your answers in the app ("✓ It's a cop" / "✕ Not a cop" on a YOLO tag, setup25.sql) are added automatically when
+SUPABASE_URL + SUPABASE_SERVICE_KEY are set: a quarter of them are held back to test the new model against the current one
+(yolo/police.onnx). report.json says whether the new one is better ("better": true/false).
 """
 import json
 import os
@@ -121,6 +125,71 @@ def merge(folders, extra=None, val_frac=0.12, seed=7):
     return dst / "data.yaml", stats
 
 
+# ---------------------------------------------------------------- your answers from the app (Supabase yolo_labels)
+def fetch_labels():
+    """→ (train_folder or None, test list). police → its YOLO boxes as class 0; not a cop → the same boxes as class 1 (car),
+    so the model learns exactly the look-alikes it got wrong."""
+    import hashlib, urllib.request
+    base, key = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_SERVICE_KEY", "")
+    if not (base and key):
+        return None, []
+    hd = {"apikey": key, "Authorization": f"Bearer {key}"}
+    try:
+        req = urllib.request.Request(f"{base}/rest/v1/yolo_labels?raw=not.is.null&boxes=not.is.null&select=url,label,raw,boxes&order=id&limit=5000", headers=hd)
+        rows = json.loads(urllib.request.urlopen(req, timeout=30).read())
+    except Exception as e:
+        print("no app labels:", str(e)[:100])
+        return None, []
+    seen, train_rows, test = {}, [], []
+    for r in rows:                                    # several people may answer the same picture: newest answer wins
+        seen[r["raw"]] = r
+    dst = WORK / "applabels"
+    if dst.exists():
+        shutil.rmtree(dst)
+    (dst / "images").mkdir(parents=True)
+    (dst / "labels").mkdir(parents=True)
+    for r in seen.values():
+        try:
+            b = urllib.request.urlopen(urllib.request.Request(r["raw"], headers=hd), timeout=30).read()
+        except Exception:
+            continue                                  # picture already deleted
+        h = hashlib.md5(r["raw"].encode()).hexdigest()
+        cls = 0 if r["label"] == "police" else 1
+        boxes = [x for x in (r["boxes"] or []) if len(x) == 5]
+        if int(h[:2], 16) < 64:                       # ~25% held back for the before/after test
+            test.append({"img": b, "police": cls == 0, "boxes": boxes})
+            continue
+        lines = "\n".join(f"{cls} {cx:.6f} {cy:.6f} {w:.6f} {hh:.6f}" for _, cx, cy, w, hh in boxes)
+        for k in range(3):                            # your own cameras count 3× (they look like what the app really sees)
+            (dst / "images" / f"{h}_{k}.jpg").write_bytes(b)
+            (dst / "labels" / f"{h}_{k}.txt").write_text(lines)
+        train_rows.append(r)
+    print(f"app labels: {len(train_rows)} for training, {len(test)} held back for the test")
+    return (dst if train_rows else None), test
+
+
+def score(onnx_path, test, conf=0.4):
+    """How a model does on your held-back answers: cops it still finds, and look-alikes it still flags."""
+    import cv2, numpy as np
+    sys.path.insert(0, str(ROOT))
+    os.environ.setdefault("CAMWATCH_CONF", str(conf))
+    import camwatch
+    camwatch.CONF = conf
+    m = camwatch.Police(Path(onnx_path))
+    caught = cops = flagged = notcops = 0
+    for t in test:
+        img = cv2.imdecode(np.frombuffer(t["img"], np.uint8), cv2.IMREAD_COLOR)
+        if img is None:
+            continue
+        hit = bool([d for d in m(img) if d[3] * d[4] <= camwatch.MAX_BOX])
+        if t["police"]:
+            cops += 1; caught += hit
+        else:
+            notcops += 1; flagged += hit
+    return {"cops": cops, "cops_found": caught, "not_cops": notcops, "not_cops_flagged": flagged,
+            "points": caught * 2 - flagged}            # missing a cop costs more than a false alarm
+
+
 def train(data_yaml, stats, epochs, imgsz, hours, base="yolov8n.pt"):
     from ultralytics import YOLO
     OUT.mkdir(exist_ok=True)
@@ -145,6 +214,13 @@ def train(data_yaml, stats, epochs, imgsz, hours, base="yolov8n.pt"):
     rep = {"trained_minutes": round((time.time() - t0) / 60, 1), "epochs_requested": epochs, "imgsz": imgsz,
            "mAP50": round(float(v.box.map50), 3), "mAP50_95": round(float(v.box.map), 3), "per_class": per, "data": stats,
            "how_to_read": "recall = share of real police cars it finds; precision = share of its 'police' flags that are right"}
+    test = stats.pop("_test", [])
+    if test:                                          # before/after on your held-back answers
+        old, new = score(ROOT / "police.onnx", test), score(OUT / "police.onnx", test)
+        rep["your_answers_test"] = {"current_model": old, "new_model": new}
+        rep["better"] = new["points"] > old["points"] or (new["points"] == old["points"] and rep["mAP50"] > 0)
+    else:
+        rep["better"] = None                          # nothing of yours to compare on yet
     (OUT / "report.json").write_text(json.dumps(rep, indent=2))
     print(json.dumps(rep, indent=2))
 
@@ -163,7 +239,11 @@ if __name__ == "__main__":
         if not folders:
             sys.exit("no dataset downloaded")
     extra = ROOT / "extra" if (ROOT / "extra" / "images").exists() else None
+    applabels, test = fetch_labels()
+    if applabels:
+        folders = [*folders, applabels]
     data_yaml, stats = merge(folders, extra)
+    stats["_test"] = test
     if stats["police_boxes"] < (1 if os.environ.get("SMOKE_DATA") else 20):
         sys.exit(f"only {stats['police_boxes']} police boxes found: check the dataset list")
     train(data_yaml, stats, epochs, imgsz, hours)

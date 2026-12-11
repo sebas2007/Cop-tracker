@@ -14,6 +14,9 @@ on:
       imgsz:
         description: "Picture size (512 is a good balance)"
         default: "512"
+      install:
+        description: "yes = if the new model beats the current one on your app answers, the app starts using it right away"
+        default: "yes"
 
 permissions:
   contents: write
@@ -37,6 +40,8 @@ jobs:
       - name: Train
         env:
           ROBOFLOW_KEY: ${{ secrets.ROBOFLOW_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}                  # your "cop / not a cop" answers (setup25.sql)
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           EPOCHS: ${{ github.event.inputs.epochs }}
           IMGSZ: ${{ github.event.inputs.imgsz }}
           HOURS: "4.6"
@@ -57,3 +62,16 @@ jobs:
           git add -A
           git commit -q -m "police detector $(date -u +'%Y-%m-%d %H:%M')"
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" model
+
+      - name: Use it in the camera watch (only if it's better)
+        if: ${{ github.event.inputs.install == 'yes' }}
+        run: |
+          better=$(python -c "import json;print(json.load(open('yolo/out/report.json')).get('better'))")
+          echo "better than the current model on your answers: $better"
+          if [ "$better" != "True" ]; then echo "Keeping the current model (the new one is on the model branch)."; exit 0; fi
+          cp yolo/out/police.onnx yolo/police.onnx
+          git config user.name "li-heat-model"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add yolo/police.onnx
+          git commit -q -m "police detector: retrained with your answers $(date -u +'%Y-%m-%d')"
+          git pull -q --rebase origin main && git push -q

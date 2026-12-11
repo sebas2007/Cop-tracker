@@ -195,6 +195,74 @@ def upload_snap(b, dets, url):
         return None
 
 
+def pics(b, dets, url, on=True):
+    """The two pictures for a match: `snap` (red boxes, for people) and `raw` (no boxes, for teaching YOLO) + the boxes.
+    Always returns the same keys (Supabase needs every saved row to have the same columns)."""
+    out = {"snap": None, "raw": None, "boxes": None}
+    if not on:
+        return out
+    out["snap"] = upload_snap(b, dets, url)
+    if out["snap"]:
+        out["raw"] = upload_raw(b, out["snap"])
+        out["boxes"] = [[round(float(v), 4) for v in d] for d in dets]
+    return out
+
+
+def upload_raw(b, snap_url):
+    """Same name as the boxed picture + '.raw.jpg' (re-encoded so it's a clean JPEG)."""
+    base, key = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_SERVICE_KEY", "")
+    img = cv2.imdecode(np.frombuffer(b, np.uint8), cv2.IMREAD_COLOR)
+    if img is None or not (base and key):
+        return None
+    ok, out = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 90])
+    name = snap_url.split("/camsnaps/", 1)[-1][:-4] + ".raw.jpg"
+    req = urllib.request.Request(f"{base}/storage/v1/object/camsnaps/{name}", data=out.tobytes(), method="POST",
+                                 headers={"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "image/jpeg", "x-upsert": "true"})
+    try:
+        urllib.request.urlopen(req, timeout=30).read()
+        return f"{base}/storage/v1/object/public/camsnaps/{name}"
+    except Exception:
+        return None
+
+
+def keep_labeled():
+    """Pictures you answered "cop / not a cop" on (setup25.sql) are copied to camsnaps/labels/, which is never cleaned up,
+    so they're still there when the "Train police detector" job runs, days later."""
+    base, key = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_SERVICE_KEY", "")
+    if not (base and key):
+        return
+    hd = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+    try:
+        req = urllib.request.Request(f"{base}/rest/v1/yolo_labels?kept=eq.false&raw=not.is.null&select=id,raw&limit=200", headers=hd)
+        todo = json.loads(urllib.request.urlopen(req, timeout=20).read())
+    except Exception:
+        return                                       # setup25.sql not run yet
+    n = 0
+    for row in todo:
+        src = row["raw"].split("/object/public/camsnaps/", 1)[-1]
+        if src.startswith("labels/"):
+            continue
+        dst = "labels/" + src.replace("/", "_")
+        try:
+            r = urllib.request.Request(f"{base}/storage/v1/object/copy", method="POST", headers=hd,
+                                       data=json.dumps({"bucketId": "camsnaps", "sourceKey": src, "destinationKey": dst}).encode())
+            urllib.request.urlopen(r, timeout=20).read()
+        except urllib.error.HTTPError as e:
+            if e.code != 409 and b"exists" not in e.read():   # already copied is fine; gone (older than 3 days) → give up on it
+                pass
+        except Exception:
+            continue
+        new = f"{base}/storage/v1/object/public/camsnaps/{dst}"
+        r = urllib.request.Request(f"{base}/rest/v1/yolo_labels?id=eq.{row['id']}", method="PATCH", headers={**hd, "Prefer": "return=minimal"},
+                                   data=json.dumps({"raw": new, "kept": True}).encode())
+        try:
+            urllib.request.urlopen(r, timeout=20).read(); n += 1
+        except Exception:
+            pass
+    if n:
+        print(f"  kept {n} labeled pictures for training")
+
+
 def cleanup_snaps():
     """Deletes boxed pictures older than ~2 days (keeps the free storage small)."""
     base, key = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_SERVICE_KEY", "")
@@ -252,6 +320,8 @@ def save(rows):
         return f"saved {len(rows)} to cam_ai"
     except urllib.error.HTTPError as e:
         msg = e.read()[:300]
+        if (b"raw" in msg or b"boxes" in msg) and any("raw" in r for r in rows):   # setup25.sql not run yet: save without them
+            return save([{k: v for k, v in r.items() if k not in ("raw", "boxes")} for r in rows]) + " (run setup25.sql to keep training data)"
         if b"snap" in msg and any("snap" in r for r in rows):   # setup23.sql not run yet: save without the pictures
             return save([{k: v for k, v in r.items() if k != "snap"} for r in rows]) + " (pictures skipped: run setup23.sql)"
         return f"Supabase HTTP {e.code}: {msg!r}"
@@ -303,7 +373,7 @@ def main():
             progress("save", i, len(top), len(top))
             rows.append({"url": cam[3] + "#yolo", "lat": cam[0], "lon": cam[1], "name": str(cam[2])[:80], "verdict": "yolo", "conf": int(round(s * 100)),
                          "note": f"YOLO only, not double-checked: possible police car ({int(round(s * 100))}% sure)", "at": now,
-                         "snap": upload_snap(b, dets, cam[3])})
+                         **pics(b, dets, cam[3])})
         for r in rows:
             print(f"  {r['conf']}%  {r['name']}")
         res = save(rows)
@@ -334,15 +404,16 @@ def main():
         hit = ans["verdict"] in ("police", "emergency")
         rows.append({"url": cam[3], "lat": cam[0], "lon": cam[1], "name": str(cam[2])[:80], "verdict": ans["verdict"],
                      "conf": ans["confidence"], "note": ans["note"], "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                     "snap": upload_snap(b, dets, cam[3]) if hit else None})
+                     **pics(b, dets, cam[3], hit)})
         time.sleep(7)                      # stay under the free tier's per-minute limit
     if not answered and flagged:            # Gemini gave no answers at all (out of free checks): don't go blind.
         now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())  # Strong YOLO matches still alert, clearly marked as unconfirmed.
         for s, cam, b, dets in [f for f in flagged if f[0] >= FALLBACK_CONF][:15]:
             rows.append({"url": cam[3], "lat": cam[0], "lon": cam[1], "name": str(cam[2])[:80], "verdict": "police", "conf": 55,
                          "note": f"YOLO only (Gemini is out of checks right now): possible police car, {int(round(s * 100))}% sure", "at": now,
-                         "snap": upload_snap(b, dets, cam[3])})
+                         **pics(b, dets, cam[3])})
         print(f"Gemini unavailable: {len(rows)} strong YOLO matches saved as unconfirmed police.")
+    keep_labeled()
     cleanup_snaps()
     print(f"Gemini confirmed {cops} police of {answered} checked. {save(rows)}. Took {time.time() - t0:.0f}s.")
 
