@@ -4,7 +4,7 @@
 // Deploy: Supabase → Edge Functions → new function  yoloscan  → paste → Deploy (keep Verify JWT ON: only app users can start it).
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const J = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
-let lastRun = 0;
+let lastRun = 0, lastGem = 0;
 const MIN_CONF = 0.4;                                     // manual scan: lower bar so real cops at 40–60% still show (more false alarms; you can dismiss them)
 
 Deno.serve(async (req) => {
@@ -23,10 +23,21 @@ Deno.serve(async (req) => {
   }
   if (req.method !== "POST") return J({ error: "GET or POST" }, 405);
   const now = Date.now();
-  if (now - lastRun < 10 * 6e4) return J({ error: "A YOLO scan was started less than 10 minutes ago. Its results will show up on your map." }, 429);
   const q = await req.json().catch(() => ({}));
   const la = Number(q.lat), lo = Number(q.lon), mi = Math.min(50, Math.max(5, Number(q.mi) || 25));
-  const near = isFinite(la) && isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180 && (la || lo) ? `${la.toFixed(3)},${lo.toFixed(3)},${mi}` : "";
+  // or a route (the app while navigating): [[lat, lon], …] → "R:lat,lon;…|0.35"
+  const route = Array.isArray(q.route) ? (q.route as unknown[]).slice(0, 100).filter((p): p is number[] => Array.isArray(p) && p.length === 2 && p.every(v => isFinite(Number(v)))) : [];
+  const rmi = Math.min(1, Math.max(.1, Number(q.mi) || .35));
+  const near = route.length >= 2 ? "R:" + route.map(p => `${(+p[0]).toFixed(4)},${(+p[1]).toFixed(4)}`).join(";") + "|" + rmi
+    : isFinite(la) && isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180 && (la || lo) ? `${la.toFixed(3)},${lo.toFixed(3)},${mi}` : "";
+  const gem = q.mode === "gemini" && near.startsWith("R:");   // route watch: YOLO screens, Gemini confirms → normal AI police alerts
+  if (gem) {                                              // no progress bar / push for these: results arrive as normal AI police alerts
+    if (now - lastGem < 4 * 6e4) return J({ error: "Route watch ran less than 4 minutes ago." }, 429);
+    const r = await gh("dispatches", { method: "POST", body: JSON.stringify({ ref, inputs: { mode: "gemini", near } }) });
+    if (r.status === 204) { lastGem = now; return J({ ok: true, route: true, gemini: true }); }
+    return J({ error: "GitHub error " + r.status }, 502);
+  }
+  if (now - lastRun < 10 * 6e4) return J({ error: "A YOLO scan was started less than 10 minutes ago. Its results will show up on your map." }, 429);
   const run = await latest();
   if (run && (run.status === "queued" || run.status === "in_progress") && now - Date.parse(run.created_at) < 20 * 6e4)
     return J({ error: "A scan is already running. Results show up in a few minutes." }, 429);

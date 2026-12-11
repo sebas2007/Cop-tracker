@@ -332,8 +332,28 @@ def main():
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     model = Police(MODEL)
     cams = load_cams()
-    near = (os.environ.get("CAMWATCH_NEAR") or "").split(",")   # "lat,lon,miles" from the app's manual scan: only cameras around you
-    if len(near) == 3:
+    raw_near = (os.environ.get("CAMWATCH_NEAR") or "").strip()
+    if raw_near.startswith("R:"):                 # "R:lat,lon;lat,lon;…|miles": only cameras along your route (from the app while navigating)
+        try:
+            pts_s, mi = raw_near[2:].split("|")
+            pts = [tuple(map(float, p.split(","))) for p in pts_s.split(";") if p]
+            mi = float(mi)
+            k = math.cos(math.radians(pts[0][0]))
+
+            def seg_mi(c, a, b):                  # miles from camera c to the road piece a→b (flat-earth is fine at this scale)
+                ax, ay, bx, by, cx, cy = a[1] * k, a[0], b[1] * k, b[0], c[1] * k, c[0]
+                dx, dy = bx - ax, by - ay
+                t = max(0.0, min(1.0, ((cx - ax) * dx + (cy - ay) * dy) / (dx * dx + dy * dy or 1e-12)))
+                return math.hypot(cx - ax - t * dx, cy - ay - t * dy) * 69.05
+            segs = list(zip(pts, pts[1:])) or [(pts[0], pts[0])]
+            lo_la, hi_la = min(p[0] for p in pts) - .05, max(p[0] for p in pts) + .05
+            lo_lo, hi_lo = min(p[1] for p in pts) - .07, max(p[1] for p in pts) + .07
+            cams = [c for c in cams if lo_la <= c[0] <= hi_la and lo_lo <= c[1] <= hi_lo and min(seg_mi(c, a, b) for a, b in segs) <= mi]
+            print(f"Only cameras within {mi} mi of your route ({len(pts)} points): {len(cams)}")
+        except ValueError:
+            pass
+    near = raw_near.split(",")                    # "lat,lon,miles" from the app's manual scan: only cameras around you
+    if len(near) == 3 and not raw_near.startswith("R:"):
         try:
             la, lo, mi = map(float, near)
             k = math.cos(math.radians(la))

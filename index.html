@@ -1147,7 +1147,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v110";
+const APP_VERSION = "v111";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1159,7 +1159,7 @@ const CARTO_KEY = "cb1_5mu5_1_ac224bca8f30ed6ccdca75e3";
 /* ---------- settings (saved on this device) ---------- */
 const DEF = { theme: "dark", cops: true, traffic: true, cams: true, alpr: true, alertAlpr: false, share: true, heatLive: false, maxAge: 120,
   alertCops: true, copPush: true, air: true, radar: false, wxAlerts: true, radius: 2, alertCams: true, camDist: .3, sound: true, voice: false, follow: true, wake: true, b3d: true, terrain: false,
-  routePref: "bal", betterRoute: "ask", mpg: 30, kwhPrice: 0.2, speedAlert: true, overBy: 10, glare: true, school: true, events: true, radar: false, noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, pred: true, tcam: true, aiWatch: true, hotLvl: "hot", carStyle: "sedan", carColor: "#3f74ff", carGlow: "", carRims: "silver", ttKey: "", ttCap: 200 };
+  routePref: "bal", betterRoute: "ask", mpg: 30, kwhPrice: 0.2, speedAlert: true, overBy: 10, glare: true, school: true, events: true, radar: false, noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, pred: true, tcam: true, aiWatch: true, yoloRoute: true, predWarn: true, hotLvl: "hot", carStyle: "sedan", carColor: "#3f74ff", carGlow: "", carRims: "silver", ttKey: "", ttCap: 200 };
 const store = { get(k, d) { try { const v = localStorage.getItem("liheat." + k); return v ? JSON.parse(v) : d; } catch { return d; } },
                 set(k, v) { try { localStorage.setItem("liheat." + k, JSON.stringify(v)); } catch {} } };
 const C = Object.assign({}, DEF, store.get("settings", {}));
@@ -1923,7 +1923,7 @@ async function aiWatch(force) {
 }
 async function loadAiCops() {
   if (!C.aiWatch || !frOn() || !S.me || document.hidden) return;
-  const rows = await rpc("ai_police_near", { p_lat: S.me[0], p_lon: S.me[1], p_km: 25 }).catch(() => null); if (!rows) return;
+  const rows = await rpc("ai_police_near", { p_lat: S.me[0], p_lon: S.me[1], p_km: N.nav && C.yoloRoute ? 65 : 25 }).catch(() => null); if (!rows) return;
   const had = new Set(AIREP.map(p => p.id));
   AIREP = rows.map(r => ({ id: "ai" + r.url.replace(/\W/g, "").slice(-24), ai: true, url: r.url, lat: r.lat, lon: r.lon, street: r.name, city: "", sub: "",
     pub: tsParse(r.at), thumbs: 0, reports: 1, aiConf: r.conf, note: r.note, snap: r.snap || null }));
@@ -1997,6 +1997,18 @@ function predictNow(me, km = 8) {
   }
   return out.sort((a, b) => b.sc - a.sc).slice(0, 8);
 }
+/* heads-up: a strong "police likely" spot in front of you within ~½ mile, once per spot per 30 min */
+var PREDW = {};
+function predWarn() {
+  if (!C.predWarn || !S.drive || S.sim || !S.me || (S.speed || 0) < 4 || !predList.length) return;
+  for (const p of predList) { if (!p.hi) continue; const d = miles(S.me, [p.lat, p.lon]); if (d > .5 || d < .05) continue;
+    if (S.heading != null) { let a = Math.abs(bearing(S.me, [p.lat, p.lon]) - S.heading) % 360; if (a > 180) a = 360 - a; if (a > 35) continue; }
+    const id = p.lat.toFixed(4) + "," + p.lon.toFixed(4); if (Date.now() - (PREDW[id] || 0) < 30 * 6e4) continue; PREDW[id] = Date.now();
+    toast("warn", "🚓 Police often here", `${esc(p.street)} · ${fmtMiTxt(d)} ahead · common at this hour. A guess, not a sighting.`, 6000);
+    try { say?.(`Heads up, police are often on ${p.street} around this time.`); } catch {}
+    return; }
+}
+setInterval(predWarn, 5000);
 function drawPred() {
   const on = S.drive && C.pred && S.me && !S.demo && hotCells().length;
   predList = on ? predictNow(S.me) : [];
@@ -3159,8 +3171,10 @@ function renderSettings() {
     ${TOG("cams", "📷", "rgba(251,191,36,.18)", "Speed & red light cameras", `${S.cams.length.toLocaleString()} loaded · some states (like Indiana) barely allow them`)}
     ${TOG("tcam", "🎥", "rgba(34,211,238,.16)", "Traffic camera feeds", `Tap a camera to watch it · ${TC.index ? Object.values(TC.index.tiles).reduce((a, b) => a + b, 0).toLocaleString() + " public DOT cameras" : "loading"} · purple = live video`)}
     ${TOG("aiWatch", "🤖", "rgba(239,68,68,.16)", "AI camera watch", "Every 2 min while driving, AI checks 4 traffic cameras ahead of you (on your route when navigating). Possible police show as police markers, not hotspots.")}
-    <div class="set col"><div class="top2"><div class="ic" style="background:rgba(168,85,247,.18)">🔍</div><div class="lb"><b>YOLO camera scan</b><span>One scan of every public traffic camera (Long Island, NYC, Indianapolis) with our police model only. Can be wrong.</span></div></div>
+    <div class="set col"><div class="top2"><div class="ic" style="background:rgba(168,85,247,.18)">🔍</div><div class="lb"><b>YOLO camera scan</b><span>One scan with our police model only: cameras within 25 mi of you, or along your route while navigating. Can be wrong.</span></div></div>
       <button class="ttbtn" id="yoloBtn" style="align-self:flex-start">Scan cameras now</button></div>
+    ${TOG("yoloRoute", "🛣️", "rgba(168,85,247,.18)", "Watch my whole route", "While navigating, every 5 min YOLO checks every camera along the rest of your route (up to 40 mi) and Gemini double-checks what it flags. Confirmed police show up like normal AI alerts.")}
+    ${TOG("predWarn", "🚓", "rgba(245,158,11,.16)", "Police-likely heads-up", "In Drive mode, a heads-up when you're about to pass a spot where police are often at this hour (from past reports). A guess, not a sighting.")}
     ${TOG("air", "🚁", "rgba(96,165,250,.18)", "Helicopters & planes", "Live aircraft near you. Police helicopters are highlighted, with a heads-up when one is overhead")}
     ${TOG("radar", "🌧️", "rgba(56,189,248,.16)", "Weather radar", "Live rain and snow on the map (updates every 10 min)")}
     ${TOG("wxAlerts", "⚠️", "rgba(245,158,11,.18)", "Weather warnings", "National Weather Service warnings where you are: floods, ice, storms")}
@@ -4366,7 +4380,7 @@ $("#goBtn").onclick = () => { const r = N.routes[N.sel]; if (!r) return;
 /* ---- turn-by-turn ---- */
 function startNav(r, quiet) {
   prefetchRoute(r.geom); setTimeout(() => routeSave(r.geom, !quiet), quiet ? 500 : 3000);   // reroutes add to the saved route
-  N.nav = { r, trav: 0 }; N.step = -1; N.off = 0; N.jump = 0; N.pauseAt = null; N.lastCheck = Date.now(); N.lastReroute = Date.now();
+  N.nav = { r, trav: 0 }; N.navT0 = Date.now(); YS.autoAt = 0; N.step = -1; N.off = 0; N.jump = 0; N.pauseAt = null; N.lastCheck = Date.now(); N.lastReroute = Date.now();
   if (N.offer) closeOffer(false);
   // the car keeps gliding from where it is drawn now: positions along the OLD route mean nothing on the new one
   POSE.curA = POSE.fromA = POSE.toA = null; POSE.navT = null;
@@ -6363,17 +6377,30 @@ function yoloAsk() {
     <div class="mwarn"><b>Heads up: this might not be accurate.</b> This scan uses ONLY our YOLO police model. Gemini doesn't double-check it, so white SUVs, taxis or utility trucks can show up as police, and real cops can be missed.</div>
     <p class="mnote" style="margin-top:0">Matches YOLO is at least 40% sure of are shown (low on purpose so real cops aren't missed: expect some regular cars, tap one and dismiss it), as purple 🔍 tags on your map for 6 hours (only on your phone; they fade after an hour). It takes about 1–3 minutes: a progress bar shows how far it is, and you get a notification when it's done (if alerts are on). The normal AI camera watch keeps working as usual.</p>
     <div class="mbtns"><button class="mbtn" data-mbx>Cancel</button><button class="mbtn pri" data-yolostart>Start scan</button></div>`);
+  const rc = routeCorridor(); if (rc) { const sp = $("#mBox .mbh span"); if (sp) sp.textContent = `Every public traffic camera along the rest of your route (${rc.mi} mi)`; }
 }
-async function yoloStart() {
-  boxClose(); const b = $("#yoloBtn"); if (b) { b.disabled = true; b.textContent = "Starting…"; }
-  try { const tok = await sbAuth(); const me = S.me || center(), r = await fetch(`${SB_URL}/functions/v1/yoloscan`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ lat: me[0], lon: me[1], mi: 25 }) });
+/* the rest of your route (up to 40 mi), thinned to ≤ 80 points: the scan checks cameras within ~⅓ mi of it */
+function routeCorridor() {
+  const g = N.nav?.r?.geom; if (!g?.length || !S.me) return null;
+  let i0 = 0, best = 1e9; g.forEach((p, i) => { const d = miles(S.me, p); if (d < best) { best = d; i0 = i; } });
+  const rest = [S.me]; let mi = 0;
+  for (let i = i0 + 1; i < g.length && mi < 40; i++) { mi += miles(g[i - 1], g[i]); rest.push(g[i]); }
+  if (mi < 1) return null;
+  const step = Math.max(1, Math.ceil(rest.length / 80)), pts = rest.filter((_, i) => i % step === 0 || i === rest.length - 1);
+  return { pts: pts.map(p => [+p[0].toFixed(4), +p[1].toFixed(4)]), mi: Math.round(mi) };
+}
+async function yoloStart(auto) {
+  if (!auto) boxClose(); const b = $("#yoloBtn"); if (b && !auto) { b.disabled = true; b.textContent = "Starting…"; }
+  const rc = routeCorridor();
+  try { const tok = await sbAuth(); const me = S.me || center(), r = await fetch(`${SB_URL}/functions/v1/yoloscan`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" },
+      body: JSON.stringify(rc ? { route: rc.pts, mi: .35 } : { lat: me[0], lon: me[1], mi: 25 }) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { toast("warn", "YOLO scan didn't start", esc(j.error || (r.status === 404 ? "Deploy the yoloscan function in Supabase first" : "HTTP " + r.status)), 6000); return; }
-    YS.since = Date.now() - 60000; YS.until = Date.now() + 20 * 6e4; YS.t0 = Date.now(); YS.id = j.scan || null; YS.st = YS.gh = null; YS.ghAt = 0; YS.hide = false;
+    if (!r.ok) { if (!auto) toast("warn", "YOLO scan didn't start", esc(j.error || (r.status === 404 ? "Deploy the yoloscan function in Supabase first" : "HTTP " + r.status)), 6000); return; }
+    YS.since = Date.now() - 60000; YS.until = Date.now() + 20 * 6e4; YS.t0 = Date.now(); YS.id = j.scan || null; YS.st = YS.gh = null; YS.ghAt = 0; YS.hide = !!auto; YS.auto = !!auto; YS.route = !!rc;
     store.set("yoloScan", { since: YS.since, until: YS.until, t0: YS.t0, id: YS.id });
     if (innerWidth < 860) setOpen(false); yoloBar(); setTimeout(yoloPoll, 3000);
   } catch { toast("warn", "Couldn't start the scan", "Check your signal", 3000); }
-  finally { if (b) { b.disabled = false; b.textContent = "Scan cameras now"; } }
+  finally { if (b && !auto) { b.disabled = false; b.textContent = "Scan cameras now"; } }
 }
 async function yoloPoll() {
   if (YS.polling) return; YS.polling = true; try { await yoloPoll1(); } finally { YS.polling = false; }
@@ -6398,10 +6425,11 @@ async function yoloFinish(failed) {
   if (YS.id) rpc("yolo_seen", { p_id: YS.id }).catch(() => {});             // seen in the app: no push needed
   YS.until = 0; store.set("yoloScan", null); YS.st = null; yoloBar();            // the result toast takes the bar's place
   if (failed) toast("warn", "YOLO scan failed", "Check the Camera watch run on GitHub (Actions tab)", 6000);
+  else if (rows.length && YS.auto) { const rc = rows.length; toast("cop", `🔍 YOLO: ${rc} possible police on your route`, "Tap to see " + (rc > 1 ? "them" : "it") + ". Not double-checked.", 10000, () => yoloShow(rows)); try { say?.(`Possible police on your route, ${rc > 1 ? rc + " spots" : "one spot"}. Not confirmed.`); } catch {} }
   else if (rows.length) { toast("cop", `🔍 YOLO: ${rows.length} possible police car${rows.length > 1 ? "s" : ""}`, "Tap to see " + (rows.length > 1 ? "them" : "it") + " on the map. Not double-checked.", 9000, () => yoloShow(rows));
     if (YS.go) yoloShow(rows); }
-  else toast("info", "🔍 YOLO scan done", "No high-confidence matches on any camera right now.", 6000);
-  YS.go = false;
+  else if (!YS.auto) toast("info", "🔍 YOLO scan done", YS.route ? "Nothing on the cameras along your route." : "No matches on any camera right now.", 6000);
+  YS.go = false; YS.auto = false;
 }
 /* take me there: zoom to the matches and open the most likely one (picture with the red box) */
 function yoloShow(rows) {
@@ -6412,6 +6440,18 @@ function yoloShow(rows) {
   else { const b = new maplibregl.LngLatBounds(); rows.forEach(r => b.extend([r.lon, r.lat])); map.fitBounds(b, { padding: 80, maxZoom: 15, duration: 1200 }); }
   map.once("moveend", () => { const e = YS.m[top.url]?.mk.getElement(); e?.click(); e?.animate?.([{ transform: "scale(1.5)" }, { transform: "scale(1)" }], { duration: 600, iterations: 2 }); });
 }
+/* navigating: every 5 min the GitHub camera watch checks every camera along the rest of the route:
+   YOLO screens them, Gemini confirms → confirmed police show up as normal AI police (marker, alert, push). Silent otherwise. */
+async function routeWatch() {
+  const rc = routeCorridor(); if (!rc || rc.mi < 3) return; YS.autoAt = Date.now();
+  try { const tok = await sbAuth(); const r = await fetch(`${SB_URL}/functions/v1/yoloscan`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" },
+      body: JSON.stringify({ route: rc.pts, mi: .35, mode: "gemini" }) });
+    if (r.ok) { YS.routeMi = rc.mi; for (const m of [3, 4.5, 6, 8]) setTimeout(() => loadAiCops().catch(() => {}), m * 6e4); }
+  } catch {}
+}
+setInterval(() => { if (!C.yoloRoute || !N.nav || S.sim || S.preview || document.hidden || !S.me) return;
+  if (!N.navT0) N.navT0 = Date.now();
+  if (Date.now() - (YS.autoAt || 0) < 5 * 6e4 || Date.now() - N.navT0 < 20000) return; routeWatch(); }, 30000);
 /* opened from the "scan done" push */
 async function yoloResult(id) { YS.id = id; YS.t0 = Date.now(); YS.until = Date.now() + 6e4; YS.go = true;
   const r = (await rpc("yolo_scan_status", { p_id: id }).catch(() => null))?.[0];
