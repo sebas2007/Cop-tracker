@@ -1148,7 +1148,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v113";
+const APP_VERSION = "v114";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -2683,22 +2683,29 @@ function leaveHTML() {
   if (LV.key !== lvKey()) { LV.key = lvKey(); LV.res = null; }
   if (!LV.res) return `<button class="fuelrow" data-leave><i style="font-style:normal;font-size:19px">⏰</i><span><b>${LV.busy ? "Checking traffic…" : "Best time to leave"}</b><small>Compares leaving now with the next 90 minutes</small></span>›</button>`;
   const R = LV.res.filter(x => x.sec), now = R.find(x => x.off === 0), best = R.reduce((a, x) => !a || x.sec < a.sec - 60 ? x : a, null);
-  if (!now || !best) return `<div class="leave"><b>⏰ Best time to leave</b><small>Couldn't get the traffic forecast. Try again later.</small></div>`;
+  if (!now || !best) return `<div class="leave"><b>⏰ Best time to leave</b><small>Couldn't get the traffic forecast${LV.err ? ": " + esc(LV.err) : ""}. <a href="#" data-leave>Try again</a></small></div>`;
   const save = Math.round((now.sec - best.sec) / 60);
   return `<div class="leave"><b>⏰ ${save >= 3 ? `Leave at ${fmtClock(Date.now() + best.off * 6e4)} to save ${save} min` : "Now is a good time to leave"}</b>
     <div class="lvch">${R.map(x => `<span class="${x === best && save >= 3 ? "best" : ""}">${x.off ? fmtClock(Date.now() + x.off * 6e4) : "Now"}<b>${fmtDur(x.sec)}</b></span>`).join("")}</div>
     ${save < 3 ? `<small>Leaving later won't get you there faster.</small>` : ""}</div>`;
 }
+// "2026-12-11T09:30:00-05:00" (TomTom wants RFC 3339; local time with its offset, whole minutes)
+const isoLocal = d => { const o = -d.getTimezoneOffset(), p = n => String(Math.floor(Math.abs(n))).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:00${o >= 0 ? "+" : "-"}${p(o / 60)}:${p(o % 60)}`; };
 async function leaveCheck() {
-  if (LV.busy || !C.ttKey) return; const OFF = [0, 15, 30, 45, 60, 90];
+  if (LV.busy) return;
+  if (!C.ttKey) { toast("warn", "Best time to leave needs TomTom", "Add your free TomTom key: Settings → TomTom live traffic", 5000, () => { setOpen(true); setPane("settings"); }); return; }
+  if (!N.dest) { toast("info", "Pick a destination first", "", 2500); return; } const OFF = [0, 15, 30, 45, 60, 90]; LV.err = "";
   ttOK(); if (N.tt.n + OFF.length > (C.ttCap || 200)) { toast("warn", "TomTom limit reached", "Today's route checks are used up. Try tomorrow.", 3500); return; }
   const key = LV.key = lvKey(); LV.res = null; LV.busy = true; if (N.routes?.length && !N.nav) renderRoutes();
   const from = S.me || ref(), pts = [from, ...tripPts()].map(p => p[0].toFixed(5) + "," + p[1].toFixed(5)).join(":");
   N.tt.n += OFF.length; store.set("ttUse", N.tt);
   const res = await Promise.all(OFF.map(async off => { try {
-    const when = off ? "&departAt=" + new Date(Date.now() + off * 6e4).toISOString().replace(/\.\d+Z$/, "Z") : "";
-    const r = await fetch(`https://api.tomtom.com/routing/1/calculateRoute/${pts}/json?key=${encodeURIComponent(C.ttKey)}&traffic=true&routeRepresentation=summaryOnly${when}`, { signal: AbortSignal.timeout(12000) });
-    const j = await r.json(); return { off, sec: j.routes?.[0]?.summary?.travelTimeInSeconds || null }; } catch { return { off, sec: null }; } }));
+    const when = off ? "&departAt=" + encodeURIComponent(isoLocal(new Date(Date.now() + off * 6e4 + 6e4))) : "";
+    const r = await fetch(`https://api.tomtom.com/routing/1/calculateRoute/${pts}/json?key=${encodeURIComponent(C.ttKey)}&traffic=true&routeRepresentation=summaryOnly&computeTravelTimeFor=all${when}`, { signal: AbortSignal.timeout(15000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { LV.err ||= r.status === 403 ? "TomTom refused the key (check it in Settings)" : r.status === 429 ? "TomTom's daily limit is used up" : (j.detailedError?.message || j.error?.description || "TomTom error " + r.status).slice(0, 90); return { off, sec: null }; }
+    return { off, sec: j.routes?.[0]?.summary?.travelTimeInSeconds || null }; } catch (e) { LV.err ||= /timeout|abort/i.test(String(e)) ? "TomTom didn't answer" : "no connection"; return { off, sec: null }; } }));
   LV.busy = false; if (key === lvKey()) LV.res = res; if (N.routes?.length && !N.nav) renderRoutes();
 }
 document.addEventListener("click", e => { if (e.target.closest("[data-leave]")) leaveCheck(); });
