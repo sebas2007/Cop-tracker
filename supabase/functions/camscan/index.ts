@@ -28,7 +28,7 @@ function okUrl(u: string): URL | null {
   } catch { return null; }
 }
 
-async function scan(url: URL, key: string): Promise<{ verdict?: string; confidence?: number; note?: string; error?: string }> {
+async function scan(url: URL, key: string): Promise<{ verdict?: string; confidence?: number; note?: string; error?: string; buf?: Uint8Array; type?: string }> {
   try {
     const ac = new AbortController(), t = setTimeout(() => ac.abort(), 9000);
     const img = await fetch(url, { signal: ac.signal, headers: { "User-Agent": "LI-Heat-camscan/1.0", Accept: "image/*" } }).finally(() => clearTimeout(t));
@@ -57,7 +57,7 @@ async function scan(url: URL, key: string): Promise<{ verdict?: string; confiden
       const m2 = text.match(/\{[\s\S]*\}/);                                    // the JSON part, even if the model added words around it
       try { o = JSON.parse(m2 ? m2[0] : text); } catch { o = { verdict: "unclear", confidence: 0, note: "unreadable answer: " + text.slice(0, 60) }; }
       return { verdict: ["police", "emergency", "none", "unclear"].includes(String(o.verdict)) ? o.verdict : "unclear",
-        confidence: Math.max(0, Math.min(100, Math.round(Number(o.confidence) || 0))), note: String(o.note || "").slice(0, 160) };
+        confidence: Math.max(0, Math.min(100, Math.round(Number(o.confidence) || 0))), note: String(o.note || "").slice(0, 160), buf, type };
     }
     return { error: busy ? "Gemini busy" : "no Gemini model available" };
   } catch (e) { return { error: String(e).slice(0, 80) }; }
@@ -95,9 +95,16 @@ Deno.serve(async (req) => {
       left = l;
       const r = await scan(c.u, key);
       if (r.error) { results.push({ url: c.u.href, error: r.error }); return; }
-      const row = { url: c.u.href, lat: c.lat, lon: c.lon, name: c.name, verdict: r.verdict, conf: r.confidence, note: r.note, at: new Date().toISOString() };
+      // police / emergency: keep the picture the AI looked at (setup23.sql bucket), so the alert can show it under the live feed
+      let snap: string | null = null;
+      if ((r.verdict === "police" || r.verdict === "emergency") && r.buf) {
+        const path = new Date().toISOString().slice(0, 10).replace(/-/g, "") + "/g" + crypto.randomUUID().slice(0, 16) + (r.type === "image/png" ? ".png" : ".jpg");
+        const { error: se } = await admin.storage.from("camsnaps").upload(path, r.buf, { contentType: r.type || "image/jpeg", upsert: true });
+        if (!se) snap = admin.storage.from("camsnaps").getPublicUrl(path).data.publicUrl;
+      }
+      const row = { url: c.u.href, lat: c.lat, lon: c.lon, name: c.name, verdict: r.verdict, conf: r.confidence, note: r.note, at: new Date().toISOString(), ...(snap ? { snap } : {}) };
       await admin.from("cam_ai").upsert(row);
-      results.push(row);
+      results.push({ ...row });
     }));
     admin.from("cam_ai").delete().lt("at", new Date(Date.now() - 864e5).toISOString()).then(() => {}, () => {});   // keep the table small
     if (!results.length && stopped) return json({ error: stopped }, stopped.includes("limit") ? 429 : 500);

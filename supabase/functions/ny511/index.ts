@@ -6,15 +6,17 @@
 //      → Supabase secrets NY511_USER and NY511_PASS (the same hub login as the GitHub secrets)
 //   2. 511ny.org developer API → Supabase secret NY511_KEY (optional)
 // Deploy: Supabase → Edge Functions → ny511 → paste this file → Deploy.
+// Recording (setup20.sql): Supabase Cron job every 5 min → this function, POST, body {"record": 1}.
 // Everyone shares one copy for 60 seconds, so the hub is asked at most once a minute.
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "GET, OPTIONS" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const HUB = "https://nysdot.carsprogram.org/hub/";
 type Ev = { id: string; type: string; sub: string; lat: number; lon: number; road: string; dir: string; desc: string; lanes: string; sev: string; planned: boolean; pub: number; src: string };
 
 const num = (v: unknown) => { const n = Number(v); return isFinite(n) ? n : null; };
 const deg = (v: unknown) => { const n = num(v); return n == null ? null : Math.abs(n) > 1000 ? n / 1e6 : n; };
 const unx = (s: string) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]+>/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
-const rx = (n: string, g = "") => new RegExp(`<(?:[\\w-]+:)?${n}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w-]+:)?${n}>`, g);
+const RX: Record<string, RegExp> = {};                  // compiled once (building them per tag per event used up the CPU limit)
+const rx = (n: string, g = "") => RX[n + g] ??= new RegExp(`<(?:[\\w-]+:)?${n}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w-]+:)?${n}>`, g);
 const tag = (b: string, n: string) => { const m = b.match(rx(n)); return m ? unx(m[1]) : ""; };
 const tags = (b: string, n: string) => [...b.matchAll(rx(n, "g"))].map(m => unx(m[1])).filter(Boolean);
 
@@ -45,22 +47,34 @@ async function hub(path: string): Promise<string> {
   if (!r.ok) throw new Error(`${path} ${r.status}`); return await r.text();
 }
 // FEU-g (full event update): one block per event, with a location (micro-degrees) and description text
+const LEAF = /<(?:[\w-]+:)?([\w-]+)(?:\s[^>]*)?>([^<]*)<\/(?:[\w-]+:)?\1>/g;
+const CDATA = /<!\[CDATA\[([\s\S]*?)\]\]>/g;
+const ent = (s: string) => s.indexOf("&") < 0 ? s.trim() : s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 export function parseFeu(x: string): Ev[] {
-  let blocks = x.match(/<(?:[\w-]+:)?full-event-update\b[\s\S]*?<\/(?:[\w-]+:)?full-event-update>/g);
-  if (!blocks?.length) blocks = x.match(/<(?:[\w-]+:)?event-element-detail\b[\s\S]*?<\/(?:[\w-]+:)?event-element-detail>/g) ?? [];
   const out: Ev[] = [];
-  for (const b of blocks) {
-    const lat = deg(tag(b, "latitude")), lon = deg(tag(b, "longitude")); if (!lat || !lon) continue;
-    const descs = [...tags(b, "description"), ...tags(b, "headline"), ...tags(b, "additional-text")];
-    const text = [...descs, ...tags(b, "event-type"), ...tags(b, "event-category"), ...tags(b, "phrase"), ...tags(b, "incident"), ...tags(b, "roadwork"), ...tags(b, "closures")].join(" · ");
-    const road = tag(b, "link-name") || tag(b, "link-designator") || tag(b, "route-designator") || tag(b, "roadway-name");
+  let open = /<(?:[\w-]+:)?full-event-update\b/g, close = /<\/(?:[\w-]+:)?full-event-update>/g;
+  if (!open.test(x)) { open = /<(?:[\w-]+:)?event-element-detail\b/g; close = /<\/(?:[\w-]+:)?event-element-detail>/g; }
+  open.lastIndex = 0;
+  for (let m: RegExpExecArray | null; (m = open.exec(x));) {
+    close.lastIndex = open.lastIndex; const c = close.exec(x); if (!c) break;
+    let b = x.slice(m.index, c.index); open.lastIndex = close.lastIndex;
+    if (b.indexOf("CDATA") >= 0) b = b.replace(CDATA, (_, t) => t.replace(/</g, "&lt;").replace(/>/g, "&gt;"));
+    const T: Record<string, string[]> = {};                     // every <tag>text</tag> in this event, in one pass
+    for (const l of b.matchAll(LEAF)) { const v = ent(l[2]); if (v) (T[l[1]] ??= []).push(v); }
+    const one = (n: string) => T[n]?.[0] ?? "", all = (n: string) => T[n] ?? [];
+    const lat = deg(one("latitude")), lon = deg(one("longitude")); if (!lat || !lon) continue;
+    const descs = [...all("description"), ...all("headline"), ...all("headline-text"), ...all("additional-text")];
+    const kinds: string[] = [];                                  // event type codes, wherever FEU nests them (<accidents-and-incidents>, <roadwork>, …)
+    for (const k in T) if (/type|categor|phrase|incident|roadwork|closure|accident|obstruction|disturbance|activit|condition/.test(k)) kinds.push(...T[k]);
+    const text = [...descs, ...kinds].join(" · ");
+    const road = one("link-name") || one("link-designator") || one("route-designator") || one("roadway-name");
     if (/no active reporting|no reported (events|incidents)|^\s*$/i.test(descs[0] || text)) continue;     // status rows for road segments, not incidents
     // police only if the headline says so ("roadwork" that mentions police in its fine print stays roadwork)
-    let [type, sub] = kind(text); if (type === "POLICE" && !/\bpolice\b|law enforcement/i.test([descs[0] || "", ...tags(b, "event-type")].join(" "))) [type, sub] = kind(text.replace(/\bpolice\b|law enforcement/gi, ""));
-    const id = tag(b, "event-id") || `${lat.toFixed(4)},${lon.toFixed(4)}`;
-    out.push({ id: "feu" + id, type, sub, lat, lon, road, dir: tag(b, "link-direction") || tag(b, "direction"), desc: (descs[0] || text).slice(0, 220),
-      lanes: tag(b, "lanes-affected") || tag(b, "lane-status"), sev: tag(b, "severity") || tag(b, "event-severity"), planned: PLANNED.test(text) && !/crash|accident|disabled/i.test(text),
-      pub: when(tag(b, "date"), tag(b, "time"), tag(b, "utc-offset")) ?? Date.now(), src: "511NY" });
+    let [type, sub] = kind(text); if (type === "POLICE" && !/\bpolice\b|law enforcement/i.test([descs[0] || "", ...all("event-type")].join(" "))) [type, sub] = kind(text.replace(/\bpolice\b|law enforcement/gi, ""));
+    const id = one("event-id") || `${lat.toFixed(4)},${lon.toFixed(4)}`;
+    out.push({ id: "feu" + id, type, sub, lat, lon, road, dir: one("link-direction") || one("direction"), desc: (descs[0] || text).slice(0, 220),
+      lanes: one("lanes-affected") || one("lane-status"), sev: one("severity") || one("event-severity"), planned: PLANNED.test(text) && !/crash|accident|disabled/i.test(text),
+      pub: when(one("date"), one("time"), one("utc-offset")) ?? Date.now(), src: "511NY" });
   }
   return out;
 }
@@ -138,9 +152,14 @@ const SRC: [string, number[], () => Promise<Ev[]>][] = [
   ["Washington", [-124.9, 45.5, -116.9, 49.1], wsdot],
 ];
 const C: Record<string, { t: number; ev: Ev[]; stat: string }> = {};
+const BUSY: Record<string, Promise<{ t: number; ev: Ev[]; stat: string }>> = {};   // requests arriving together share one download + parse
 const hit = (a: number[], b: number[]) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
-async function src(n: string, fn: () => Promise<Ev[]>) {
-  const c = C[n]; if (c && Date.now() - c.t < (c.stat.startsWith("off: no") ? 600000 : 60000)) return c;
+function src(n: string, fn: () => Promise<Ev[]>) {
+  const c = C[n]; if (c && Date.now() - c.t < (c.stat.startsWith("off: no") ? 600000 : 90000)) return Promise.resolve(c);
+  return BUSY[n] ??= src1(n, fn).finally(() => delete BUSY[n]);
+}
+async function src1(n: string, fn: () => Promise<Ev[]>) {
+  const c = C[n];
   try { const ev = await fn(); C[n] = { t: Date.now(), ev, stat: String(ev.length) }; }
   catch (e) { C[n] = { t: Date.now(), ev: c?.ev ?? [], stat: "off: " + String(e).replace(/^Error: /, "").slice(0, 60) }; }   // keep the last good copy
   return C[n];
@@ -148,13 +167,34 @@ async function src(n: string, fn: () => Promise<Ev[]>) {
 if (typeof Deno !== "undefined" && Deno.serve) Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const u = new URL(req.url), b = (u.searchParams.get("bbox") || "").split(",").map(Number), box = b.length === 4 && b.every(isFinite) ? b : null;   // minLon,minLat,maxLon,maxLat
+  // ?record=1 (Supabase Cron, every 5 min): save every crash + police event from every feed into event_log (setup20.sql),
+  // the history behind police predictions where there's no city crash data
+  let rec = u.searchParams.get("record") === "1";
+  if (!rec && req.method === "POST") { try { rec = !!(await req.clone().json())?.record; } catch { /* no body */ } }
+  if (rec) {
+    const all = await Promise.all(SRC.map(s => src(s[0], s[2])));
+    const rows = all.flatMap(g => g.ev).filter(e => (e.type === "ACCIDENT" || e.type === "POLICE") && !e.planned)
+      .map(e => ({ id: e.id, type: e.type, lat: e.lat, lon: e.lon, pub: e.pub, road: e.road, src: e.src }));
+    const key = Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    let saved: unknown = 0;
+    try { const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/log_events`, { method: "POST", headers: { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_rows: rows }), signal: AbortSignal.timeout(20000) }); saved = r.ok ? await r.json() : "error " + r.status + " " + (await r.text()).slice(0, 120); }
+    catch (e) { saved = "error " + String(e).slice(0, 120); }
+    console.log("record", rows.length, "events, new:", saved);
+    return new Response(JSON.stringify({ seen: rows.length, saved }), { headers: { ...CORS, "Content-Type": "application/json" } });
+  }
   const want = SRC.filter(s => !box || hit(s[1], box));
   const got = await Promise.all(want.map(s => src(s[0], s[2])));
   const stat: Record<string, string> = {}, out: Ev[] = [];
   want.forEach((s, i) => stat[s[0]] = got[i].stat);
-  for (const g of got) for (const e of g.ev) {                       // the same crash from two feeds → keep one (hub events first)
+  const grid = new Map<string, Ev[]>();                              // the same crash from two feeds → keep one (hub events first)
+  for (const g of got) for (const e of g.ev) {
     if (box && !(e.lon >= box[0] && e.lon <= box[2] && e.lat >= box[1] && e.lat <= box[3])) continue;
-    if (!out.some(o => o.type === e.type && Math.abs(o.lat - e.lat) < .0015 && Math.abs(o.lon - e.lon) < .002)) out.push(e);
+    const gx = Math.floor(e.lon / .002), gy = Math.floor(e.lat / .0015); let dup = false;
+    for (let dx = -1; dx <= 1 && !dup; dx++) for (let dy = -1; dy <= 1 && !dup; dy++)
+      dup = !!grid.get(`${gx + dx},${gy + dy}`)?.some(o => o.type === e.type && Math.abs(o.lat - e.lat) < .0015 && Math.abs(o.lon - e.lon) < .002);
+    if (dup) continue;
+    out.push(e); const k = `${gx},${gy}`; (grid.get(k) ?? grid.set(k, []).get(k)!).push(e);
   }
   return new Response(JSON.stringify({ t: Date.now(), stat, ev: out }), { headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "max-age=30" } });
 });

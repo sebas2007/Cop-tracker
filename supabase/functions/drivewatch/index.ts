@@ -1,0 +1,57 @@
+// LI Heat "drivewatch" edge function: runs every minute (Supabase Cron). Ends drives whose phone went quiet
+// (no movement for 6+ minutes), saves them, and sends "🏁 X finished a drive · 12 mi · 23 min · top 61 mph".
+// Also sends the "🔍 YOLO scan done" push (setup24.sql).
+// Deploy: Supabase → Edge Functions → Deploy a new function → name it  drivewatch  → paste → Deploy → turn Verify JWT OFF.
+// Then Supabase → Integrations → Cron → Create job → every minute (* * * * *) → type Supabase Edge Function → drivewatch.
+import webpush from "npm:web-push@3.6.7";
+import { createClient } from "npm:@supabase/supabase-js@2";
+const json = (b: unknown) => new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json" } });
+
+Deno.serve(async () => {
+  const key = Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, key, { auth: { persistSession: false } });
+  const { data: done, error } = await admin.rpc("close_stale_drives");
+  if (error) console.error(error.message);               // setup14.sql not run: skip drives, still do the YOLO push below
+  let sent = 0;
+  for (const d of (done || []) as { uid: string; mi: number; mins: number; top: number; dest: string | null }[]) {
+    const { data: targets } = await admin.rpc("drive_done_targets", { p_uid: d.uid, p_mi: d.mi, p_mins: d.mins, p_top: d.top, p_to: d.dest || "", p_demo: false });
+    if (!targets?.length) continue;
+    webpush.setVapidDetails("mailto:liheat@example.com", Deno.env.get("VAPID_PUBLIC")!, Deno.env.get("VAPID_PRIVATE")!);
+    await Promise.all(targets.map((t: { endpoint: string; p256dh: string; auth: string; title: string; body: string; follow: string }) =>
+      webpush.sendNotification({ endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth } },
+        JSON.stringify({ title: t.title, body: t.body, tag: "drive-" + t.follow,
+          url: `?done=${t.follow}&t=${encodeURIComponent(t.title)}&b=${encodeURIComponent(t.body)}` }), { TTL: 1800 })
+        .then(() => { sent++; })
+        .catch(async (e: { statusCode?: number }) => { if (e.statusCode === 404 || e.statusCode === 410) await admin.rpc("drop_push", { p_endpoint: t.endpoint }); })));
+  }
+  // GitHub's own 15-minute timer for the camera watch is unreliable (it often skips for hours), so start it from here
+  try { await camwatchTick(); } catch (e) { console.warn("camwatch tick", String(e).slice(0, 120)); }
+  // YOLO camera scans that finished while the app was closed (setup24.sql): "🔍 YOLO scan done"
+  try {
+    const { data: ys } = await admin.rpc("yolo_done_targets");
+    if (ys?.length) {
+      webpush.setVapidDetails("mailto:liheat@example.com", Deno.env.get("VAPID_PUBLIC")!, Deno.env.get("VAPID_PRIVATE")!);
+      await Promise.all(ys.map((t: { scan_id: number; endpoint: string; p256dh: string; auth: string; found: number; failed: boolean }) =>
+        webpush.sendNotification({ endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth } },
+          JSON.stringify({ title: t.failed ? "🔍 YOLO scan didn't finish" : t.found ? `🔍 YOLO scan done: ${t.found} possible police` : "🔍 YOLO scan done",
+            body: t.failed ? "Something went wrong on GitHub. Try again in a few minutes." : t.found ? "Tap to see them on the map. Not double-checked." : "No high-confidence matches on any camera right now.",
+            tag: "yolo-" + t.scan_id, url: `?yolo=${t.scan_id}` }), { TTL: 1800 })
+          .then(() => { sent++; })
+          .catch(async (e: { statusCode?: number }) => { if (e.statusCode === 404 || e.statusCode === 410) await admin.rpc("drop_push", { p_endpoint: t.endpoint }); })));
+    }
+  } catch { /* setup24.sql not run yet */ }
+  return json({ closed: (done || []).length, sent });
+});
+
+// Starts the GitHub "Camera watch" (YOLO + Gemini) about every 15 minutes. Needs the GH_TOKEN secret (same one yoloscan uses).
+async function camwatchTick() {
+  const tok = Deno.env.get("GH_TOKEN"); if (!tok) return;
+  if (new Date().getUTCMinutes() % 15 !== 4) return;                     // :04 :19 :34 :49
+  const repo = Deno.env.get("GH_REPO") || "sebas2007/Cop-tracker", ref = Deno.env.get("GH_REF") || "main";
+  const hd = { Authorization: `Bearer ${tok}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "LI-Heat", "Content-Type": "application/json" };
+  const base = `https://api.github.com/repos/${repo}/actions/workflows/camwatch.yml`;
+  const r = await fetch(`${base}/runs?per_page=10`, { headers: hd }); if (!r.ok) return;
+  const runs = ((await r.json()).workflow_runs || []).filter((x: { display_title?: string }) => x.display_title !== "YOLO scan");
+  if (runs.some((x: { created_at: string; status: string }) => Date.now() - Date.parse(x.created_at) < 12 * 6e4 || x.status === "queued")) return;
+  await fetch(`${base}/dispatches`, { method: "POST", headers: hd, body: JSON.stringify({ ref, inputs: { mode: "gemini" } }) });
+}
