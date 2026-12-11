@@ -742,6 +742,16 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 .car.mv .uni3 .l2,.car.mv .uni3 .l4{animation:ugal .45s ease-in-out infinite reverse}
 .car.mv .uni3 .spk{animation:uspk 1.2s linear infinite}.car.mv .uni3 .spk:nth-of-type(2){animation-delay:-.4s}.car.mv .uni3 .spk:nth-of-type(3){animation-delay:-.8s}
 @keyframes ubob{50%{transform:translateY(-3px)}}
+/* bunny: twitches its ears standing still, hops when moving */
+.uni3.bunny .ub{animation:none}.uni3.bunny .ears{transform-box:fill-box;transform-origin:20% 100%;animation:bear 3.2s ease-in-out infinite}
+.car.mv .uni3.bunny .ub{animation:bhop .5s cubic-bezier(.3,0,.4,1) infinite;transform-box:fill-box;transform-origin:50% 100%}
+.car.mv .uni3.bunny .bk1,.car.mv .uni3.bunny .bk2{transform-origin:20% 50%;animation:bkick .5s ease-in-out infinite}
+.car.mv .uni3.bunny .fr1{transform-origin:50% 0;animation:bfr .5s ease-in-out infinite}.car.mv .uni3.bunny .ears{animation:bearf .5s ease-in-out infinite}
+@keyframes bhop{0%,100%{transform:translateY(0) rotate(0)}15%{transform:translateY(1px) scaleY(.95)}50%{transform:translateY(-14px) rotate(-6deg)}80%{transform:translateY(-2px) rotate(2deg)}}
+@keyframes bkick{0%,100%{transform:rotate(0)}50%{transform:rotate(18deg) translateX(-3px)}}
+@keyframes bfr{0%,100%{transform:rotate(0)}50%{transform:rotate(-25deg)}}
+@keyframes bear{0%,86%,100%{transform:rotate(0)}90%{transform:rotate(-8deg)}94%{transform:rotate(4deg)}}
+@keyframes bearf{0%,100%{transform:rotate(0)}50%{transform:rotate(-14deg)}}
 @keyframes uwave{50%{transform:rotate(7deg) skewX(4deg)}}
 @keyframes uwavef{0%{transform:rotate(-6deg) skewX(-8deg)}50%{transform:rotate(10deg) skewX(10deg)}100%{transform:rotate(-6deg) skewX(-8deg)}}
 @keyframes ugal{0%{transform:rotate(28deg)}50%{transform:rotate(-26deg)}100%{transform:rotate(28deg)}}
@@ -986,6 +996,8 @@ details.dset>summary::-webkit-details-marker{display:none}details.dset>summary::
 #yoloProg .ypp{font-weight:800;font-variant-numeric:tabular-nums;color:#c4b5fd}#yoloProg .x{background:none;border:0;color:var(--dim);font-size:15px;padding:2px 4px;cursor:pointer}
 #yoloProg .ypbar{height:8px;border-radius:5px;background:rgba(255,255,255,.1);overflow:hidden;margin:7px 0 5px}#yoloProg .ypbar i{display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,#7c3aed,#c084fc);transition:width .9s linear}
 #yoloProg small{display:block;font-size:12px;color:var(--dim)}#yoloProg.ok{border-color:#22c55e}#yoloProg.ok .ypbar i{background:#22c55e}#yoloProg.bad{border-color:#ef4444}#yoloProg.bad .ypbar i{background:#ef4444}
+.frm .fcar.wa svg{overflow:visible}
+.tidem.sm{font-size:11px;padding:2px 7px;background:rgba(8,47,73,.82);border-color:rgba(56,189,248,.7)}
 .tidem{padding:3px 8px;border-radius:11px;background:rgba(8,47,73,.92);border:1.5px solid #38bdf8;color:#e0f2fe;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 .yolom.old{opacity:.6}.copm.ycop{border-color:#c084fc}
 .yolom{display:flex;align-items:center;gap:3px;padding:3px 8px 3px 6px;border-radius:12px;background:#2e1065;border:1.5px solid #a855f7;color:#fff;font-size:12px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer;white-space:nowrap}
@@ -1177,7 +1189,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v124";
+const APP_VERSION = "v125";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1441,6 +1453,8 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  125: ["🐰 New Bunny in Settings → Your car (pick its color, it hops when you drive)", "🌊 More tide pills on the map in Boat and Fish mode: every nearby NOAA station shows its height now and ↑/↓ (tap one for the next high/low)",
+    "↻ Reload button at the top of the Boat and Fish tabs gets fresh weather, tides and boats", "🔔 Tapping a \"started driving\" notification follows them again, and switches you to Drive mode first if you're in Boat, Fly or Fish", "⛵✈️ Your car turns into a boat in Boat/Fish mode and a plane in Fly mode, and friends you follow show as a boat or plane when they're in those modes"],
   124: ["⛽ Fuel plan is clearer: \"You need 2 gas stops\", with Plan A or Plan B to pick from (and \"or\" between single-stop choices)"],
   123: ["⛽ Fuel plan says the tank % assumes you filled up at the stop before, and how little the last stop needs to finish the trip"],
   122: ["⛽ Add stop → Gas now opens the Fuel plan for your route (it used to only sort stations near you)"],
@@ -1471,7 +1485,7 @@ function whatsNew(force) {
     <button class="ttbtn ok" data-wn style="width:100%;margin-top:8px">Got it</button></div>`;
   w.addEventListener("click", e => { if (e.target === w || e.target.closest("[data-wn]")) w.remove(); }); document.body.appendChild(w);
 }
-setTimeout(() => { if (!S.drive) whatsNew(); }, 3200);
+setTimeout(() => { if (!S.drive && !window.NOTIF_OPEN && !FOL?.id) whatsNew(); }, 3200);
 function askReload(title, sub, go) {
   if (document.querySelector(".updbar")) return; const b = document.createElement("button"); b.className = "updbar"; b.innerHTML = `${title} · <b>${sub}</b>`;
   b.onclick = go || (() => location.reload()); document.body.appendChild(b);
@@ -2556,13 +2570,32 @@ const VEH = {      // [body outline, details drawn on top]; front at the top, 48
   pickup: ["M11 8Q11 3 17 3H31Q37 3 37 8L38.5 21Q39.5 28 39 36V81Q39 86 34 86H14Q9 86 9 81V36Q8.5 28 9.5 21Z",
     `<path d="M13.5 19Q24 14.5 34.5 19L33 27Q24 25 15 27Z" fill="url(#vg)"/><path d="M15 29H33V41H15Z" fill="url(#vr)"/><path d="M15.5 42.5H32.5L32 45.5H16Z" fill="url(#vg)"/>
      <rect x="12" y="48" width="24" height="35" rx="1.5" fill="#12141a" stroke="url(#vd)" stroke-width="2.4"/><path d="M14 54H34M14 61H34M14 68H34M14 75H34" stroke="#2a2d36" stroke-width="1.2"/>`],
+  // ⛵ boat (Boat/Fish mode): pointed bow, white deck, center console, outboard
+  boat: ["M24 1C31 9 38 22 38.5 38L38.5 80Q38.5 86 33 86H15Q9.5 86 9.5 80L9.5 38C10 22 17 9 24 1Z",
+    `<path d="M24 6C29 13 34.5 24 35 38L35 78Q35 82.5 31 82.5H17Q13 82.5 13 78L13 38C13.5 24 19 13 24 6Z" fill="#eef2f6"/>
+     <path d="M24 6C29 13 34.5 24 35 38M24 6C19 13 13.5 24 13 38" stroke="#9aa5b4" stroke-width="1" fill="none"/>
+     <rect x="16.5" y="40" width="15" height="13" rx="2.5" fill="#cfd6df" stroke="#8a95a5" stroke-width=".8"/><path d="M16 40Q24 35 32 40L31 43Q24 40 17 43Z" fill="url(#vg)"/>
+     <rect x="17" y="58" width="14" height="6" rx="2" style="fill:var(--cd)"/><rect x="17" y="70" width="14" height="5" rx="2" style="fill:var(--cd)"/>
+     <rect x="18.5" y="84" width="11" height="8" rx="2" fill="#1d2129"/><rect x="21.5" y="91" width="5" height="3" rx="1" fill="#3a3f4b"/>
+     <circle cx="15.5" cy="24" r="1.3" fill="#ff2d44"/><circle cx="32.5" cy="24" r="1.3" fill="#22e06a"/>`],
+  // ✈️ plane (Fly mode): low-wing single (like a PA-28), white with a stripe in your color
+  plane: ["M24 2C27 2 28.5 6 28.5 12L28.5 28L68 31Q70 31.5 70 34L70 37Q70 39 68 39L28.5 40L27 74L39 77Q40 77.5 40 79V82Q40 83 39 83L25.5 82L24 86L22.5 82L9 83Q8 83 8 82V79Q8 77.5 9 77L21 74L19.5 40L-20 39Q-22 39 -22 37V34Q-22 31.5 -20 31L19.5 28L19.5 12C19.5 6 21 2 24 2Z",
+    `<path d="M-21 34.5H69" style="stroke:var(--cm)" stroke-width="2.2"/><path d="M24 8V80" style="stroke:var(--cm)" stroke-width="2.4"/><path d="M9 80H39" style="stroke:var(--cm)" stroke-width="1.6"/>
+     <path d="M20.5 15Q24 12 27.5 15L27.5 26Q24 27.5 20.5 26Z" fill="url(#vg)"/><rect x="14" y="1" width="20" height="2" rx="1" fill="#3a3f4b" opacity=".85"/>
+     <circle cx="-20.5" cy="35" r="1.6" fill="#ff2d44"/><circle cx="68.5" cy="35" r="1.6" fill="#22e06a"/><circle cx="24" cy="85" r="1.2" fill="#fff"/>`],
 };
+const WATERAIR = k => k === "boat" || k === "plane";
 function vehSVG(kind, layer) {
   const [body, det] = VEH[kind] || VEH.sedan, defs = `<defs>
     <linearGradient id="vb" x1="0" x2="1"><stop offset="0" style="stop-color:var(--cd)"/><stop offset=".25" style="stop-color:var(--cm)"/><stop offset=".5" style="stop-color:var(--cl)"/><stop offset=".75" style="stop-color:var(--cm)"/><stop offset="1" style="stop-color:var(--cd)"/></linearGradient>
     <linearGradient id="vr" x1="0" x2="1"><stop offset="0" style="stop-color:var(--cm)"/><stop offset=".5" style="stop-color:var(--cl)"/><stop offset="1" style="stop-color:var(--cm)"/></linearGradient>
     <linearGradient id="vd" x1="0" x2="1"><stop offset="0" style="stop-color:var(--ck)"/><stop offset="1" style="stop-color:var(--cd)"/></linearGradient>
-    <linearGradient id="vg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fb4e0"/><stop offset=".35" stop-color="#22324f"/><stop offset="1" stop-color="#0a1020"/></linearGradient></defs>`;
+    <linearGradient id="vg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fb4e0"/><stop offset=".35" stop-color="#22324f"/><stop offset="1" stop-color="#0a1020"/></linearGradient>
+    <linearGradient id="vw" x1="0" x2="1"><stop offset="0" stop-color="#c9d0da"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#c9d0da"/></linearGradient></defs>`;
+  if (WATERAIR(kind)) {                                     // no wheels, mirrors or car lights
+    if (layer === "under") return `<svg viewBox="0 0 48 88" class="vl">${defs}<path d="${body}" style="fill:var(--ck)"/></svg>`;
+    if (layer === "mid") return `<svg viewBox="0 0 48 88" class="vl">${defs}<path d="${body}" fill="${kind === "plane" ? "#9aa3b2" : "url(#vd)"}"/></svg>`;
+    return `<svg viewBox="0 0 48 88" class="vl">${defs}<path d="${body}" fill="${kind === "plane" ? "url(#vw)" : "url(#vb)"}" stroke="rgba(255,255,255,.55)" stroke-width="1"/>${det}</svg>`; }
   if (layer === "under") return `<svg viewBox="0 0 48 88" class="vl">${defs}
     <rect x="6.5" y="15" width="6" height="15" rx="2.5" fill="#0b0c10"/><rect x="35.5" y="15" width="6" height="15" rx="2.5" fill="#0b0c10"/>
     <rect x="6.5" y="60" width="6" height="15" rx="2.5" fill="#0b0c10"/><rect x="35.5" y="60" width="6" height="15" rx="2.5" fill="#0b0c10"/>
@@ -2651,14 +2684,37 @@ const COW = () => `<div class="uni3 cow"><div class="ush"></div><svg viewBox="0 
     <path d="M86 21l-8-3 3 6z" fill="#fafafa" stroke="#9a9a9a" stroke-width=".9"/>
     <circle cx="98" cy="23" r="2.2" fill="#111"/><circle cx="98.7" cy="22.3" r=".7" fill="#fff"/>
   </g></svg></div>`;
-const ANIMALS = { unicorn: () => UNI(C.carColor === "#3f74ff" ? "#ffffff" : C.carColor), reindeer: DEER, cow: COW };
+/* 🐰 bunny: long ears, cotton tail, pink nose; hops when you move (pick any color) */
+const BUNNY = c => `<div class="uni3 bunny"><div class="ush"></div><svg viewBox="0 0 120 100">
+  <defs><linearGradient id="bfur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${shade(c, .35)}"/><stop offset="1" stop-color="${shade(c, -.1)}"/></linearGradient></defs>
+  <path class="spk" d="M14 50l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fde68a"/><path class="spk" d="M10 38l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z" fill="#f9a8d4"/>
+  <path class="spk" d="M20 62l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z" fill="#fff"/>
+  <g class="ub">
+    <g class="leg bk2"><ellipse cx="44" cy="82" rx="13" ry="4.5" fill="${shade(c, -.25)}"/></g>
+    <g class="tail"><circle cx="33" cy="58" r="7.5" fill="#ffffff"/><circle cx="30" cy="55" r="3.5" fill="#ffffff"/><circle cx="36" cy="61" r="3.5" fill="#f3f4f6"/></g>
+    <ellipse cx="57" cy="62" rx="24" ry="17" fill="url(#bfur)" stroke="${shade(c, -.35)}" stroke-width="1.2"/>
+    <ellipse cx="45" cy="66" rx="13" ry="13" fill="url(#bfur)" stroke="${shade(c, -.35)}" stroke-width="1"/>
+    <ellipse cx="62" cy="70" rx="12" ry="6" fill="#ffffff" opacity=".55"/>
+    <g class="leg bk1"><ellipse cx="47" cy="82" rx="13" ry="4.8" fill="url(#bfur)" stroke="${shade(c, -.35)}" stroke-width="1"/></g>
+    <g class="leg fr1"><ellipse cx="74" cy="80" rx="5.5" ry="4" fill="url(#bfur)" stroke="${shade(c, -.35)}" stroke-width="1"/></g>
+    <g class="ears"><path d="M80 34c-5-12-5-26 0-33 6 4 8 18 5 33z" fill="url(#bfur)" stroke="${shade(c, -.35)}" stroke-width="1.1"/><path d="M81 30c-3-9-3-19 0-25 3 4 4 14 2 25z" fill="#f9a8d4"/>
+      <path d="M89 34c1-13 6-25 13-30 4 6 0 20-8 32z" fill="url(#bfur)" stroke="${shade(c, -.35)}" stroke-width="1.1"/><path d="M91 31c1-9 5-18 9-22 2 5-1 14-6 23z" fill="#f9a8d4"/></g>
+    <circle cx="86" cy="46" r="14" fill="url(#bfur)" stroke="${shade(c, -.35)}" stroke-width="1.2"/>
+    <ellipse cx="80" cy="52" rx="4" ry="2.5" fill="#f9a8d4" opacity=".6"/>
+    <circle cx="91" cy="42" r="2.6" fill="#1f1235"/><circle cx="91.8" cy="41.2" r=".9" fill="#fff"/>
+    <path d="M98 47l3 1.5-3 1.5z" fill="#f472b6"/><path d="M99 50c-1 3-4 4-6 2" fill="none" stroke="#6b3a4a" stroke-width=".9" stroke-linecap="round"/>
+    <g stroke="#ffffff" stroke-opacity=".8" stroke-width=".6" stroke-linecap="round"><path d="M100 48l9-3M100 49.5l10 0M100 51l9 3"/></g>
+  </g></svg></div>`;
+const ANIMALS = { unicorn: () => UNI(C.carColor === "#3f74ff" ? "#ffffff" : C.carColor), reindeer: DEER, cow: COW, bunny: () => BUNNY(C.carColor === "#3f74ff" ? "#e9dccb" : C.carColor) };
 const isAnimal = () => !!ANIMALS[C.carStyle];
 const RIMS = { silver: "#c9ced8", black: "#2a2d34", gold: "#e0b84a", red: "#e5323b" };
-const carHTML = () => isAnimal() ? ANIMALS[C.carStyle]()
-  : `<div class="c3" style="${carVars(C.carColor || "#3f74ff")};--rim:${RIMS[C.carRims] || RIMS.silver}${C.carGlow ? ";--glow:" + C.carGlow : ""}"><div class="shd"></div>${C.carGlow ? '<div class="glow"></div>' : ""}${(SHAPES[C.carStyle] || SHAPES.sedan)()}</div>`;
+const modeVeh = m => m === "fly" ? "plane" : m === "boat" || m === "fish" ? "boat" : null;     // what you're in for each mode
+const carHTML = (prev) => { const wv = !prev && typeof md === "function" ? modeVeh(md()) : null;
+  return isAnimal() ? ANIMALS[C.carStyle]()
+  : `<div class="c3${wv ? " " + wv : ""}" style="${carVars(C.carColor || "#3f74ff")};--rim:${RIMS[C.carRims] || RIMS.silver}${C.carGlow && !wv ? ";--glow:" + C.carGlow : ""}"><div class="shd"></div>${C.carGlow && !wv ? '<div class="glow"></div>' : ""}${(SHAPES[wv || C.carStyle] || SHAPES.sedan)()}</div>`; };
 function applyCar() {
   if (carM) { const e = carM.getElement(); e.className = "car" + (isAnimal() ? " uni" : ""); e.innerHTML = carHTML(); carPose(carM, carH || 0); }
-  const pv = $("#carPrev"); if (pv) pv.innerHTML = `<div class="car${isAnimal() ? " uni mv" : ""}">${carHTML()}</div>`;
+  const pv = $("#carPrev"); if (pv) pv.innerHTML = `<div class="car${isAnimal() ? " uni mv" : ""}">${carHTML(true)}</div>`;
 }
 function carPose(m, h) { const e = m.getElement(), z = map.getZoom();
   e.style.setProperty("--sc", Math.max(.16, Math.min(.76, .16 + (z - 10) * .09)).toFixed(3));   // shrinks as you zoom out (tiny at city view)
@@ -3371,8 +3427,8 @@ function renderSettings() { setTimeout(svcLoad, 50);
   <div class="h3"><span>Your car</span></div>
   <div class="group"><div class="set col">
     <div class="carprev" id="carPrev"></div>
-    ${CHIPS("carStyle", [["sedan", "🚗 Sedan"], ["suv", "🚙 SUV"], ["sports", "🏎️ Sports"], ["pickup", "🛻 Pickup"], ["unicorn", "🦄 Unicorn"], ["reindeer", "🦌 Reindeer"], ["cow", "🐄 Cow"]])}
-    <div class="carx" style="${isAnimal() && C.carStyle !== "unicorn" ? "display:none" : ""}"><div class="lb" style="margin-top:6px"><span>${C.carStyle === "unicorn" ? "Unicorn color" : "Color"}</span></div>
+    ${CHIPS("carStyle", [["sedan", "🚗 Sedan"], ["suv", "🚙 SUV"], ["sports", "🏎️ Sports"], ["pickup", "🛻 Pickup"], ["unicorn", "🦄 Unicorn"], ["reindeer", "🦌 Reindeer"], ["cow", "🐄 Cow"], ["bunny", "🐰 Bunny"]])}
+    <div class="carx" style="${isAnimal() && !["unicorn", "bunny"].includes(C.carStyle) ? "display:none" : ""}"><div class="lb" style="margin-top:6px"><span>${C.carStyle === "unicorn" ? "Unicorn color" : C.carStyle === "bunny" ? "Bunny color" : "Color"}</span></div>
     <div class="swatches">${CARCOLORS.map(([c, n]) => `<button class="sw${C.carColor === c ? " on" : ""}" data-col="${c}" title="${n}" aria-label="${n}" style="background:${c}"></button>`).join("")}</div></div>
     <div class="carx" style="${isAnimal() ? "display:none" : ""}">
       <div class="lb" style="margin-top:12px"><span>Underglow lights</span></div>
@@ -5126,9 +5182,9 @@ function myTrail() {
 }
 function myNav() {
   const tr = S.me ? myTrail() : {};
-  if (!N.nav || !N.dest) return { demo: !!S.sim, since: S.driveT0 || Date.now(), ...tr };
+  if (!N.nav || !N.dest) return { demo: !!S.sim, since: S.driveT0 || Date.now(), mode: md(), ...tr };
   const g = N.nav.r.geom, i0 = N.nav.r.idx?.near(S.me)?.i || 0, rest = g.slice(i0), step = Math.max(1, Math.ceil(rest.length / 80));
-  return { demo: !!S.sim, since: S.driveT0 || Date.now(), ...tr, dest: N.dest.name, eta: Math.round(N.info?.left || 0), route: rest.filter((_, i) => i % step === 0 || i === rest.length - 1).map(p => [r5(p[0]), r5(p[1])]) };
+  return { demo: !!S.sim, since: S.driveT0 || Date.now(), mode: md(), ...tr, dest: N.dest.name, eta: Math.round(N.info?.left || 0), route: rest.filter((_, i) => i % step === 0 || i === rest.length - 1).map(p => [r5(p[0]), r5(p[1])]) };
 }
 let frBusy2 = 0;
 async function frTick() {
@@ -5194,13 +5250,14 @@ function drawFriends() {
   const keep = new Set(), now = Date.now();
   for (const f of FR.live) {
     keep.add(f.id); let m = FR.markers[f.id]; const o = frFix(f);
-    if (!m) { const e = document.createElement("div"); e.className = "frm"; e.innerHTML = `<div class="ar">${ARROW}</div><div class="fcar" style="${carVars(/^#[0-9a-f]{6}$/i.test(f.color) ? f.color : "#3d7bff")}">${vehSVG("sedan", "top")}</div><div class="tag"></div>`;
+    if (!m) { const e = document.createElement("div"); e.className = "frm"; e.innerHTML = `<div class="ar">${ARROW}</div><div class="fcar" style="${carVars(/^#[0-9a-f]{6}$/i.test(f.color) ? f.color : "#3d7bff")}"></div><div class="tag"></div>`;
       e.onclick = ev => { ev.stopPropagation(); flyFriend(f.id); };
       m = FR.markers[f.id] = new maplibregl.Marker({ element: e, subpixelPositioning: true }).setLngLat([f.lon, f.lat]).addTo(map); }
-    const e = m.getElement(), age = (now - o.fix.t) / 1000;
+    const e = m.getElement(), age = (now - o.fix.t) / 1000, vk = frVeh(f), fc = e.querySelector(".fcar");
+    if (fc._k !== vk) { fc._k = vk; fc.innerHTML = vehSVG(vk, "top"); fc.classList.toggle("wa", vk !== "sedan"); }
     e.querySelector(".ar").style.background = f.color; e.querySelector(".ar svg").style.transform = `rotate(${(f.heading || 0) - map.getBearing()}deg)`; e.querySelector(".fcar").style.transform = `rotate(${(f.heading || 0) - map.getBearing()}deg)`;
     const ago = age > 45 ? ` · ${age < 90 ? "1 min" : Math.round(age / 60) + " min"} ago` : "";
-    e.querySelector(".tag").textContent = f.name + (f.nav?.demo ? " · demo" : "") + (f.speed > 1 && age < 90 ? " · " + Math.round(f.speed * 2.237) + " mph" : "") + ago;
+    e.querySelector(".tag").textContent = (vk === "plane" ? "✈️ " : vk === "boat" ? "⛵ " : "") + f.name + (f.nav?.demo ? " · demo" : "") + (f.speed > 1 && age < 90 ? " · " + Math.round(f.speed * 2.237) + " mph" : "") + ago;
     e.classList.toggle("stale", age > 90);
     e.style.display = FOL.id === f.id ? "none" : "";
   }
@@ -5883,7 +5940,7 @@ function startFollow(id) {
   if (!folM) { const el = document.createElement("div"); el.className = "car"; el.innerHTML = CAR3D;
     folM = new maplibregl.Marker({ element: el, rotationAlignment: "viewport", pitchAlignment: "viewport", anchor: "center", subpixelPositioning: true }).setLngLat([f.lon, f.lat]).addTo(map); }
   // the car you follow: the same drawn car as yours, in their color
-  folM.getElement().innerHTML = `<div class="c3" style="${carVars(/^#[0-9a-f]{6}$/i.test(f.color) ? f.color : "#3d7bff")};--rim:#c9ced8"><div class="shd"></div>${SHAPES.sedan()}</div>`;
+  folVeh(f, true);
   folM.getElement().style.display = "";
   FOL.trail = [];
   feedFollow(f, true); drawFriends();
@@ -5891,6 +5948,11 @@ function startFollow(id) {
   FOL.lastT = 0; cancelAnimationFrame(FOL.raf); FOL.raf = requestAnimationFrame(folFrame);
   clearInterval(FOL.timer); FOL.timer = setInterval(followPoll, 2000);
 }
+// a friend in Boat/Fish mode shows as a boat, in Fly mode as a plane (OwnTracks has no mode: over ~150 mph must be flying)
+const frVeh = f => modeVeh(f.nav?.mode) || ((f.speed || 0) > 67 ? "plane" : "sedan");
+function folVeh(f, force) { const k = frVeh(f); if (!folM || (!force && FOL.veh === k)) return; FOL.veh = k;
+  folM.getElement().innerHTML = `<div class="c3${k !== "sedan" ? " " + k : ""}" style="${carVars(/^#[0-9a-f]{6}$/i.test(f.color) ? f.color : "#3d7bff")};--rim:#c9ced8"><div class="shd"></div>${SHAPES[k]()}</div>`;
+  if (!force && k !== "sedan") toast("info", `${esc(f.name)} is ${k === "plane" ? "flying ✈️" : "on a boat ⛵"}`, "", 2500); }
 function stopFollow(quiet) {
   if (!FOL.id) return; FOL.id = null; clearInterval(FOL.timer); cancelAnimationFrame(FOL.raf);
   if (folM) folM.getElement().style.display = "none"; 
@@ -5938,6 +6000,7 @@ function feedFollow(f, force) {
       const [ta, td] = routeAlong(R, cum, [p.lat, p.lon]), [fa, fd] = routeAlong(R, cum, [FOL.from.lat, FOL.from.lon]);
       if (td < 40 && fd < 60) { FOL.R = R; FOL.Rc = cum; FOL.toA = ta; FOL.fromA = Math.min(fa, ta); } } FOL.t0 = now; FOL.lastAt = now;
   }
+  folVeh(f);
   // route: solid blue line, no turn-by-turn
   const r = f.nav?.route;
   setSrc("folroute", FC(r?.length > 1 ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: r.map(q => [q[1], q[0]]) } }] : []));
@@ -6256,7 +6319,12 @@ async function openFromNotif(q) {
       const a = AIREP.find(p => Math.abs(p.lat - la) < 3e-4 && Math.abs(p.lon - lo) < 3e-4) || await rpc("ai_police_near", { p_lat: la, p_lon: lo, p_km: .2 }).then(r => r?.[0] && { url: r[0].url, street: r[0].name, lat: r[0].lat, lon: r[0].lon, note: r[0].note, snap: r[0].snap }).catch(() => null);
       if (a) { for (let i = 0; i < 20 && !TC.index; i++) await new Promise(r => setTimeout(r, 300)); aiOpen(a); } })(); } }
   if (fid && frOn()) {
-    if (S.drive) return toast("info", "You're in Drive mode", "Exit Drive mode to follow them", 3000);
+    window.NOTIF_OPEN = true;
+    if (md() !== "drive") applyMode("drive", true);                   // Boat / Fly / Fish: switch to Drive mode first, then follow
+    if (S.drive && !N.nav) setDrive(false);                            // just cruising in Drive mode: leave it so you can watch them
+    if (S.drive) return toast("info", "You're navigating", "End your trip to follow them", 3500);
+    if (FOL.id === fid) return;                                        // already following them
+    toast("info", "Finding your friend…", "", 2500);
     for (let i = 0; i < 12; i++) {                         // wait for sign-in + their latest position
       try { if (!FR.groups.length) await loadGroups(); FR.live = await rpc("friends_live") || []; } catch {}
       if (FR.live.some(f => f.id === fid)) { drawFriends(); return startFollow(fid); }
@@ -6266,7 +6334,14 @@ async function openFromNotif(q) {
   }
 }
 { const q = new URLSearchParams(location.search); if (q.get("follow") || q.get("cop") || q.get("done") || q.get("report") || q.get("yolo")) { history.replaceState(null, "", location.pathname); setTimeout(() => openFromNotif(q), 800); } }
-navigator.serviceWorker?.addEventListener?.("message", e => { if (e.data?.type === "open" && e.data.url) openFromNotif(new URL(e.data.url, location.href).searchParams); });
+let notifLast = "";
+const notifGo = url => { if (!url || url === notifLast) return; notifLast = url; setTimeout(() => { if (notifLast === url) notifLast = ""; }, 15000); openFromNotif(new URL(url, location.href).searchParams); };
+navigator.serviceWorker?.addEventListener?.("message", e => { if (e.data?.type === "open" && e.data.url) notifGo(e.data.url); });
+async function notifPending() {                                // the service worker also leaves the tapped link here
+  try { const c = await caches.open("liheat-pending"), r = await c.match("pending"); if (!r) return; await c.delete("pending");
+    const j = await r.json(); if (Date.now() - j.t < 90000) notifGo(j.url); } catch {}
+}
+setTimeout(notifPending, 900); document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(notifPending, 300); });
 /* ?drive=1 → open straight into Drive mode (for the CarPlay / Bluetooth shortcut) */
 if (new URLSearchParams(location.search).get("drive") === "1") {
   history.replaceState(null, "", location.pathname);
@@ -6334,7 +6409,7 @@ function applyMode(m, quiet) {
   legEnd(true); boxClose();
   const paneOk = m === "drive" ? !/^m[12]$/.test(S.pane) : !["live", "predict", "traffic"].includes(S.pane);
   if (m !== was || !quiet || !paneOk) { const wasOpen = typeof open !== "undefined" ? open : true; setPane(m === "drive" ? "live" : "m1"); if (quiet && !wasOpen) setOpen(false); }
-  syncLayers(); modeLayers(); modeRefresh(true); render();
+  syncLayers(); modeLayers(); modeRefresh(true); render(); try { applyCar(); } catch {}
   if (m !== "drive" && store.get("loc.ok", 0) && S.watch === null) { try { startLocate(true); } catch {} }
   if (!quiet) toast("info", `${MODES[m][0]} ${MODES[m][1]} mode`, { drive: "Cops, cameras, traffic and navigation", boat: "Nautical charts, marine weather, tides and boats nearby",
     fly: "Sectional charts, airport weather, weight & balance", fish: "Fishing spots, bite times and catch reports" }[m], 2600);
@@ -7025,13 +7100,13 @@ async function tides(force) {
       hilo: (hl.predictions || []).map(p => ({ t: P(p.t), v: +p.v, k: p.type })), curve: (hr.predictions || []).map(p => ({ t: P(p.t), v: +p.v })) };
     MS.tideAt = Date.now();
   } catch (e) { console.warn("tides", e); if (!MS.tide) MS.tide = { err: true, lat: c[0], lon: c[1] }; }
-  finally { MS.busy.tide = false; modeUi(); tideMark(); }
+  finally { MS.busy.tide = false; modeUi(); tideMark(); try { tideMore(); } catch {} }
 }
 /* the tide station on the map: height right now + rising/falling; tap for the full tide card */
 function tideHt() { const cv = MS.tide?.curve || [], i = cv.findIndex(x => x.t > Date.now()); return i > 0 ? cv[i - 1].v + (cv[i].v - cv[i - 1].v) * (Date.now() - cv[i - 1].t) / (cv[i].t - cv[i - 1].t) : null; }
 function tideMark() {
   const T = MS.tide, m = md(), on = (m === "boat" || m === "fish") && T?.curve?.length;
-  if (!on) { MS.tideM?.remove(); MS.tideM = null; return; }
+  if (!on) { MS.tideM?.remove(); MS.tideM = null; try { tideMoreDraw(); } catch {} return; }
   const h = tideHt(), td = tideNow(), txt = `🌊 ${h != null ? h.toFixed(1) + " ft" : "Tide"} ${td ? (td.rising ? "↑" : "↓") : ""}`;
   if (!MS.tideM || MS.tideM._id !== T.id) { MS.tideM?.remove(); const e = document.createElement("div"); e.className = "tidem";
     e.onclick = ev => { ev.stopPropagation(); const t = tideNow(); toast("info", `🌊 ${esc(T.name)}`, `${h != null ? tideHt().toFixed(1) + " ft now, " : ""}${t ? (t.rising ? "rising" : "falling") + ` · ${t.next.k === "H" ? "high" : "low"} ${t.next.v.toFixed(1)} ft at ${fmtClock(t.next.t)}` : ""}`, 5000, () => { setOpen(true); setPane("m1"); }); };
@@ -7039,6 +7114,42 @@ function tideMark() {
   MS.tideM.getElement().textContent = txt;
 }
 setInterval(tideMark, 60000);
+/* more tide pills: other NOAA stations around you (Long Island has dozens), each with its height now + ↑/↓ */
+MS.tx = MS.tx || {}; MS.txM = MS.txM || {};
+const hiloHt = (H, t) => { const i = H.findIndex(x => x.t > t); if (i < 1) return null; const a = H[i - 1], b = H[i];
+  return { h: a.v + (b.v - a.v) * (1 - Math.cos(Math.PI * (t - a.t) / (b.t - a.t))) / 2, rising: b.k === "H", next: b }; };   // tides follow a cosine between high and low
+async function tideMore() {
+  const m = md(); if ((m !== "boat" && m !== "fish") || !MS.tStations?.length || C.tideMore === false) return tideMoreDraw();
+  if (tideMore.busy) return; tideMore.busy = true;
+  try {
+    const c = center(), z = map.getZoom(), rMi = Math.min(45, Math.max(6, 18 * Math.pow(2, 10 - z))), gap = rMi / 6;   // closer together when zoomed in
+    const near = MS.tStations.map(s => ({ s, d: miles(c, [s[2], s[3]]) })).filter(x => x.d < rMi && x.s[0] !== MS.tide?.id).sort((a, b) => a.d - b.d), pick = [];
+    for (const x of near) { if (pick.length >= 14) break; if ([...pick, ...(MS.tide?.id ? [{ s: [MS.tide.id, "", MS.tide.lat, MS.tide.lon] }] : [])].every(p => miles([p.s[2], p.s[3]], [x.s[2], x.s[3]]) > gap)) pick.push(x); }
+    MS.txOn = new Set(pick.map(x => x.s[0]));
+    const d0 = new Date(Date.now() - 18 * 36e5), ymd = d => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+    const P = s => { const [a, b] = s.split(" "); const [y, mo, da] = a.split("-").map(Number), [h, mi] = b.split(":").map(Number); return new Date(y, mo - 1, da, h, mi).getTime(); };
+    await Promise.all(pick.filter(x => !MS.tx[x.s[0]] || Date.now() - MS.tx[x.s[0]].at > 6 * 36e5).map(async x => { const id = x.s[0];
+      const url = `https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=predictions&datum=MLLW&station=${id}&time_zone=lst_ldt&units=english&format=json&application=LIHeat&begin_date=${ymd(d0)}&range=48&interval=hilo`;
+      const j = await mFetch(url).catch(() => fnApi("aviation", `op=tide&station=${id}&interval=hilo&begin=${ymd(d0)}`)).catch(() => null);
+      const H = (j?.predictions || []).map(p => ({ t: P(p.t), v: +p.v, k: p.type }));
+      if (H.length > 1) MS.tx[id] = { id, name: x.s[1], lat: x.s[2], lon: x.s[3], H, at: Date.now() }; }));
+  } catch (e) { console.warn("tideMore", e); }
+  finally { tideMore.busy = false; tideMoreDraw(); }
+}
+function tideMoreDraw() {
+  const m = md(), on = (m === "boat" || m === "fish") && C.tideMore !== false, now = Date.now();
+  for (const id in MS.txM) if (!on || !MS.txOn?.has(id) || id === MS.tide?.id) { MS.txM[id].remove(); delete MS.txM[id]; }
+  if (!on || !MS.txOn) return;
+  for (const id of MS.txOn) { const T = MS.tx[id]; if (!T) continue; const r = hiloHt(T.H, now); if (!r) continue;
+    let mk = MS.txM[id];
+    if (!mk) { const e = document.createElement("div"); e.className = "tidem sm";
+      e.onclick = ev => { ev.stopPropagation(); const q = hiloHt(T.H, Date.now());
+        toast("info", `🌊 ${esc(T.name)}`, q ? `${q.h.toFixed(1)} ft now, ${q.rising ? "rising" : "falling"} · ${q.next.k === "H" ? "high" : "low"} ${q.next.v.toFixed(1)} ft at ${fmtClock(q.next.t)}` : "", 5000); };
+      mk = MS.txM[id] = new maplibregl.Marker({ element: e }).setLngLat([T.lon, T.lat]).addTo(map); }
+    mk.getElement().textContent = `🌊 ${r.h.toFixed(1)} ${r.rising ? "↑" : "↓"}`; }
+}
+setInterval(tideMoreDraw, 60000);
+let tideMoreT = 0; map.on("moveend", () => { clearTimeout(tideMoreT); const m = md(); if (m === "boat" || m === "fish") tideMoreT = setTimeout(tideMore, 700); });
 function tideNow() {                                                     // stage right now: rising/falling, next high/low
   const T = MS.tide; if (!T?.hilo?.length) return null; const now = Date.now();
   const next = T.hilo.find(x => x.t > now), prev = [...T.hilo].reverse().find(x => x.t <= now); if (!next) return null;
@@ -7433,7 +7544,7 @@ function modeUi() { modeMeter(); if (S.pane === "m1" || S.pane === "m2") renderM
 function boatPane() {
   const w = MS.wx, v = boatVerdict(), T = MS.tide, td = tideNow(), z = MS.zone, chart = (C.mChart || {}).boat !== false;
   const ais = MS.ais.filter(x => x.lat != null).map(x => ({ x, d: nmi(center(), [x.lat, x.lon]) })).sort((a, b) => a.d - b.d).slice(0, 8);
-  return `<div class="mchips"><button data-mx="depth" class="${C.mDepth !== false ? "on" : ""}">🌊 Depths</button><button data-mx="draft">⛵ Draft ${C.draft || 3} ft</button><button data-mx="chart" class="${chart ? "on" : ""}">🗺️ Nautical chart</button>${chart ? `<button data-mx="cstyle">${(C.mChart || {}).style === "paper" ? "📜 Paper look (slow)" : "⚡ Fast chart"}</button>` : ""}${MS.aisSetup ? `<button data-mx="ais" class="${C.mAis !== false ? "on" : ""}">🚢 Boats (AIS)</button>` : ""}<button data-mx="radar" class="${C.radar ? "on" : ""}">🌧 Radar</button></div>
+  return `<div class="mchips"><button data-mx="reload">↻ Reload</button><button data-mx="depth" class="${C.mDepth !== false ? "on" : ""}">🌊 Depths</button><button data-mx="draft">⛵ Draft ${C.draft || 3} ft</button><button data-mx="chart" class="${chart ? "on" : ""}">🗺️ Nautical chart</button>${chart ? `<button data-mx="cstyle">${(C.mChart || {}).style === "paper" ? "📜 Paper look (slow)" : "⚡ Fast chart"}</button>` : ""}${MS.aisSetup ? `<button data-mx="ais" class="${C.mAis !== false ? "on" : ""}">🚢 Boats (AIS)</button>` : ""}<button data-mx="radar" class="${C.radar ? "on" : ""}">🌧 Radar</button></div>
     ${v ? `<div class="${v.lvl === "red" ? "mwarn red" : v.lvl === "warn" ? "mwarn" : "mgood"}"><b>${esc(v.t)}</b><br>${esc(v.s)}</div>` : ""}
     ${outlookHTML()}
     <div class="mcard"><h4>Conditions <span class="r">${w ? "updated " + fmtClock(w.t) : ""}</span></h4>${w ? `<div class="mgrid">
@@ -7495,7 +7606,7 @@ function flyFlight() {
 function fishPane() {
   const b = MS.bite || bite(), td = tideNow(), me = S.me || center(), col = b.s >= 70 ? "#34d399" : b.s >= 50 ? "#22d3ee" : b.s >= 35 ? "#fbbf24" : "#f87171";
   const spots = MS.hot.map(c => ({ c, d: miles(me, [c.lat, c.lon]) })).filter(x => x.d < 30).sort((x, y) => y.c.sc / (1 + x.d / 6) - x.c.sc / (1 + y.d / 6)).slice(0, 8);
-  return `<div class="mcard"><h4>Bite right now</h4><div class="biteb"><div class="ring"><svg viewBox="0 0 36 36" width="64" height="64"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.2" stroke-dashoffset="${94.2 * (1 - b.s / 100)}" transform="rotate(-90 18 18)"/></svg><b>${b.s}</b></div>
+  return `<div class="mchips"><button data-mx="reload">↻ Reload</button></div><div class="mcard"><h4>Bite right now</h4><div class="biteb"><div class="ring"><svg viewBox="0 0 36 36" width="64" height="64"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.2" stroke-dashoffset="${94.2 * (1 - b.s / 100)}" transform="rotate(-90 18 18)"/></svg><b>${b.s}</b></div>
       <ul><li><b style="color:${col}">${b.lvl}</b></li>${b.why.slice(0, 5).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
       ${td ? `<p class="mnote">Next ${td.next.k === "H" ? "high" : "low"} tide ${fmtClock(td.next.t)} (${esc(MS.tide.name)})</p>` : ""}</div>
     <div class="mcard"><h4>Species</h4><div class="spchips" data-spf>${["all", ...SPECIES].map(s => `<button class="${MS.sp === s ? "on" : ""}" data-v="${esc(s)}">${s === "all" ? "All fish" : esc(s)}</button>`).join("")}</div></div>
@@ -7582,6 +7693,11 @@ document.addEventListener("click", e => {
   const fd = t.closest("[data-fdel]"); if (fd) { rpc("fish_delete", { p_id: +fd.dataset.fdel }).then(() => { MS.fish = MS.fish.filter(r => r.id !== +fd.dataset.fdel); fishPredict(); modeUi(); }).catch(() => toast("warn", "Couldn't delete", "Check your signal", 2500)); return; }
   if (!t.closest("#m1Body,#m2Body,#settingsBody")) return;
   const mx = t.closest("[data-mx]")?.dataset.mx;
+  if (mx === "reload") { const b = t.closest("[data-mx]"); if (b.disabled) return; b.disabled = true; b.textContent = "↻ Reloading…";
+    // forget the saved copies so everything is fetched again: weather + marine forecast, tides (all pills), boats, seamarks, depths, fish
+    MS.wxAt = 0; MS.wxKey = ""; MS.tideAt = 0; MS.tx = {}; MS.aisAt = 0; MS.aisKey = "";
+    modeRefresh(true); setTimeout(() => { try { tideMore(); } catch {} }, 2500);
+    setTimeout(() => { toast("info", "↻ Updated", MS.wx ? "Weather, tides and boats are fresh" : "Couldn't reach the weather service. No signal?", 2500); modeUi(); }, 4000); return; }
   if (mx === "depth") { C.mDepth = C.mDepth === false; saveC(); modeVis(); modeUi(); if (C.mDepth) loadDepth(true);
     if (C.mDepth) toast("info", "🌊 Depth shading on", "Blue tint = shallow water (stronger = shallower), green = dries at low tide. Red = too shallow for your boat at low tide. Zoom in to see it.", 4500); return; }
   if (mx === "draft") { const v = prompt("Your boat's draft in feet (how deep the boat sits). Water shallower than this + 1 ft shows red.", C.draft || 3); const n = parseFloat(v);

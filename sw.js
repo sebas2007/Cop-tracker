@@ -15,8 +15,10 @@ self.addEventListener("notificationclick", e => {
   e.notification.close();
   e.waitUntil((async () => {
     const url = e.notification.data?.url || self.registration.scope;
+    // leave the link for the app too: on iPhone the message below can get lost while the app wakes up
+    try { const c = await caches.open("liheat-pending"); await c.put("pending", new Response(JSON.stringify({ url, t: Date.now() }), { headers: { "Content-Type": "application/json" } })); } catch {}
     const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    for (const c of all) if ("focus" in c) { await c.focus(); c.postMessage({ type: "open", url }); return; }   // app already open: follow / show the cop
+    for (const c of all) { try { c.postMessage({ type: "open", url }); if ("focus" in c) await c.focus(); return; } catch {} }   // app already open: follow / show the cop
     return self.clients.openWindow(url);                                                                    // app closed: open straight to it
   })());
 });
