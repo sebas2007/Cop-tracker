@@ -192,16 +192,20 @@ def main():
     rows, cops = [], 0
     for s, cam, b in flagged[:MAX_GEMINI]:
         ans, err = gemini(b, key)
+        if err and "busy" in err:          # free tier: a few requests a minute. Wait for the minute to roll over, try once more
+            print(f"  {s:.2f}  {cam[2]}: Gemini busy, waiting 40 s...")
+            time.sleep(40)
+            ans, err = gemini(b, key)
         if err:
             print(f"  {s:.2f}  {cam[2]}: {err}")
             if "busy" in err:
-                break
+                break                      # still busy: today's quota is probably used up, try again next run
             continue
         cops += ans["verdict"] == "police"
         print(f"  {s:.2f}  {cam[2]}: {ans['verdict']} {ans['confidence']}%  {ans['note']}")
         rows.append({"url": cam[3], "lat": cam[0], "lon": cam[1], "name": str(cam[2])[:80], "verdict": ans["verdict"],
                      "conf": ans["confidence"], "note": ans["note"], "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
-        time.sleep(4)                      # stay under the free tier's per-minute limit
+        time.sleep(7)                      # stay under the free tier's per-minute limit
     print(f"Gemini confirmed {cops} police of {len(rows)} checked. {save(rows)}. Took {time.time() - t0:.0f}s.")
 
 
