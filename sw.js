@@ -22,21 +22,28 @@ self.addEventListener("notificationclick", e => {
 });
 
 /* ---------- offline ----------
-   app files: the newest copy from the internet when there's signal (gives up after 4 s), the saved copy when there isn't.
+   app files: the newest copy from the internet when there's signal. If that takes over 4 s and we have a saved copy, the
+   saved copy is used; with NO saved copy (first visit, or the phone cleared it) we keep waiting for the internet.
    map library + fonts (versioned, never change): saved copy first.
-   map tiles: a saved copy if we have one (an area you downloaded, or one you looked at recently), otherwise the internet,
-   and a copy is kept of recently viewed tiles (up to ~3000) so roads you drove keep working without signal. */
-const SHELL = "lih-shell-v1", RECENT = "lih-tiles-recent", MAPHOST = /(^|\.)(cartocdn\.com|openfreemap\.org)$/;
+   map style (style.json): internet first, saved copy only without signal (so Carto's style/font updates reach the app).
+   map tiles: a saved copy if it's under 30 days old (an area you downloaded, or one you looked at recently), otherwise
+   the internet; up to ~3000 recently viewed tiles are kept so roads you drove keep working without signal. */
+const SHELL = "lih-shell-v1", RECENT = "lih-tiles-recent", MAPHOST = /(^|\.)(cartocdn\.com|openfreemap\.org)$/, TILE_DAYS = 30;
 let recentPuts = 0;
-async function trimRecent() { const c = await caches.open(RECENT), k = await c.keys(); if (k.length > 3200) await Promise.all(k.slice(0, k.length - 3000).map(r => c.delete(r))); }
+async function trimRecent() { const c = await caches.open(RECENT), k = await c.keys(); if (k.length > 3100) await Promise.all(k.slice(0, k.length - 3000).map(r => c.delete(r))); }
+const fresh = r => { const d = Date.parse(r.headers.get("date") || ""); return !isFinite(d) || Date.now() - d < TILE_DAYS * 864e5; };
 self.addEventListener("fetch", e => {
   const req = e.request; if (req.method !== "GET") return;
   const u = new URL(req.url);
+  if (u.origin === location.origin && /version\.json$/.test(u.pathname)) return;        // update check: always the network
   if (req.mode === "navigate" || (u.origin === location.origin && /\.(html|webmanifest|png)$|\/$/.test(u.pathname))) {
     e.respondWith((async () => {
-      try { const r = await Promise.race([fetch(req), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 4000))]);
-        if (r.ok) { const c = await caches.open(SHELL); c.put(req.mode === "navigate" ? self.registration.scope : req, r.clone()); } return r; }
-      catch { return (await caches.match(req, { ignoreSearch: true })) || (await caches.match(self.registration.scope, { ignoreSearch: true })) || Response.error(); }
+      const saved = async () => (await caches.match(req, { ignoreSearch: true })) || (await caches.match(self.registration.scope, { ignoreSearch: true }));
+      const net = fetch(req).then(async r => { if (r.ok) { const c = await caches.open(SHELL); await c.put(req.mode === "navigate" ? self.registration.scope : req, r.clone()); } return r; });
+      const have = await saved();
+      if (!have) { try { return await net; } catch { return Response.error(); } }   // nothing saved: wait as long as the internet needs
+      try { return await Promise.race([net, new Promise((_, no) => setTimeout(() => no(new Error("slow")), 4000))]); }
+      catch { return have; }
     })()); return;
   }
   if (u.hostname === "cdn.jsdelivr.net" || u.hostname === "fonts.gstatic.com") {
@@ -44,10 +51,11 @@ self.addEventListener("fetch", e => {
       const r = await fetch(req); if (r.ok) (await caches.open(SHELL)).put(req, r.clone()); return r; })()); return;
   }
   if (MAPHOST.test(u.hostname)) {
+    const style = /style\.json$/.test(u.pathname);
     e.respondWith((async () => {
-      const hit = await caches.match(req); if (hit) return hit;
-      try { const r = await fetch(req); if (r.ok) { (await caches.open(RECENT)).put(req, r.clone()); if (++recentPuts % 200 === 0) trimRecent(); } return r; }
-      catch { return Response.error(); }
+      if (!style) { const hit = await caches.match(req); if (hit && fresh(hit)) return hit; }
+      try { const r = await fetch(req); if (r.ok) { (await caches.open(RECENT)).put(req, r.clone()); if (++recentPuts % 50 === 0) trimRecent(); } return r; }
+      catch { return (await caches.match(req)) || Response.error(); }          // no signal: an old copy beats nothing
     })());
   }
 });

@@ -26,6 +26,9 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html _site/
+          # tiny file the app checks for updates (instead of re-downloading index.html)
+          v=$(grep -o 'APP_VERSION = "v[0-9]*"' index.html | grep -o 'v[0-9]*' | head -1)
+          echo "{\"v\":\"$v\"}" > _site/version.json && cat _site/version.json
           for f in sw.js manifest.webmanifest icon-180.png icon-512.png; do
             [ -f "$f" ] && cp "$f" _site/ || echo "skipping $f (not in repo)"
           done

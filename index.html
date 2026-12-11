@@ -28,6 +28,14 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 .g{font-family:"Space Grotesk Variable","Inter Variable",sans-serif}
 .num{font-variant-numeric:tabular-nums}
 #map{position:fixed;inset:0;background:#0d0e12}
+#mapFail{position:fixed;z-index:900;left:50%;top:calc(76px + var(--st,0px));transform:translateX(-50%);width:min(380px,calc(100vw - 24px));display:none;flex-direction:column;gap:6px;padding:14px 16px;border-radius:16px;background:rgba(20,20,28,.96);border:1px solid #f59e0b;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#mapFail.on{display:flex}
+#welcome{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px}
+#welcome .wbox{width:min(400px,100%);background:#15171f;border:1px solid var(--line);border-radius:22px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+#welcome h3{margin:0 0 4px;font-size:20px}#welcome p{margin:0 0 12px;color:var(--dim);font-size:14px}
+#welcome .wcard{display:flex;align-items:center;gap:10px;padding:10px;border-radius:14px;background:var(--card2);margin-bottom:8px}
+#welcome .wcard>i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#2563eb;font-style:normal;font-weight:800;flex:none}
+#welcome .wcard.ok>i{background:#16a34a}#welcome .wcard span{flex:1;display:flex;flex-direction:column}#welcome .wcard small{color:var(--dim);font-size:12.5px}#mapFail b{font-size:15px}#mapFail span{font-size:13px;color:var(--dim)}#mapFail .ttbtn{align-self:flex-start}
 .sat .shade{position:fixed;left:0;right:0;top:0;height:140px;pointer-events:none;z-index:450;background:linear-gradient(#0a0b0f 0%,rgba(10,11,15,0))}
 .glass{background:var(--card);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);
   border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.45)}
@@ -70,6 +78,7 @@ body.booting .drivebtn{pointer-events:none}
   padding:0 16px calc(10px + var(--sb));display:flex;flex-direction:column;transition:height .45s var(--ease),transform .45s var(--ease);border-bottom:0}
 .handle{height:24px;display:flex;justify-content:center;align-items:center;flex:none;cursor:grab;touch-action:none}
 .handle span{width:38px;height:5px;border-radius:9px;background:rgba(255,255,255,.2)}
+@media(min-width:1200px){.sheet{width:480px!important}.meter{left:504px!important}}
 @media(min-width:860px){
   .sheet{left:12px;right:auto;top:calc(72px + var(--st));bottom:12px;width:400px;height:auto!important;border-radius:22px;border-bottom:1px solid var(--line);padding-top:14px}
   .handle{display:none}
@@ -520,6 +529,8 @@ body.placepeek .search{opacity:0;pointer-events:none}body.placepeek #sheet,body.
 .go:disabled{opacity:.5}
 .go svg{width:24px;height:24px;fill:#fff}
 .go small{font-size:20px;opacity:.85;font-weight:600}
+.cheapgas{display:block;width:calc(100% - 24px);margin:4px 12px 10px;height:48px;border-radius:14px;background:#16a34a;color:#fff;font-size:16px;font-weight:800;box-shadow:0 4px 14px rgba(22,163,74,.35)}
+.cheapgas:disabled{opacity:.7}
 .fsect{margin:12px 2px 4px;font-size:12px;font-weight:800;letter-spacing:.02em;color:var(--dim);text-transform:uppercase}
 .flagm{position:relative;width:26px;height:34px;pointer-events:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
 .flagm .pole{position:absolute;left:2px;bottom:0;width:3px;height:34px;border-radius:2px;background:#e5e7eb}
@@ -1009,7 +1020,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
     <button class="gear" data-p="settings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
 
   <div class="pane on" id="p-live">
-    <div class="hero" id="hero"></div>
+    <div class="hero" id="hero"><div style="flex:1;padding:4px 2px"><div class="w">Checking your area…</div></div></div>
     <div class="scroll"><div class="h3"><span>Reports</span><span id="liveCount"></span></div><div id="liveList"></div>
       <div id="hzWrap"><div class="h3" style="margin-top:14px"><span>Accidents &amp; hazards</span><span id="hzCount"></span></div><div id="hazList"></div></div></div>
   </div>
@@ -1073,6 +1084,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
     <button data-t="amenity=cafe"><svg class="lic" viewBox="0 0 24 24"><path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10h1.6a2.4 2.4 0 0 1 0 4.8H16M8.2 3.5v2.2M11.2 3.5v2.2"/></svg> Coffee</button><button data-t="amenity=parking"><svg class="lic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M10 16V8h3.2a2.5 2.5 0 0 1 0 5H10"/></svg> Parking</button><button data-t="shop=supermarket"><svg class="lic" viewBox="0 0 24 24"><path d="M3 4.5h2.5l2 10.5h10l2-7H6.8"/><circle cx="9" cy="19" r="1.3"/><circle cx="17" cy="19" r="1.3"/></svg> Groceries</button>
     <button data-t="amenity=pharmacy"><svg class="lic" viewBox="0 0 24 24"><path d="M9.3 4h5.4v5.3H20v5.4h-5.3V20H9.3v-5.3H4V9.3h5.3z"/></svg> Pharmacy</button><button data-t="amenity=charging_station"><svg class="lic" viewBox="0 0 24 24"><path d="M9 3v4M15 3v4M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/></svg> EV charging</button>
   </div>
+  <button class="cheapgas" id="cheapGas" style="display:none">⛽ Cheapest gas on my route</button>
   <div class="saved" id="saved"></div>
   <button class="smapbtn" id="sMapBtn">🗺️ Show on map</button>
   <div class="sres" id="sres"></div>
@@ -1154,7 +1166,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v116";
+const APP_VERSION = "v118";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1166,7 +1178,7 @@ const CARTO_KEY = "cb1_5mu5_1_ac224bca8f30ed6ccdca75e3";
 /* ---------- settings (saved on this device) ---------- */
 const DEF = { theme: "dark", cops: true, traffic: true, cams: true, alpr: true, alertAlpr: false, share: true, heatLive: false, maxAge: 120,
   alertCops: true, copPush: true, air: true, radar: false, wxAlerts: true, radius: 2, alertCams: true, camDist: .3, sound: true, voice: false, follow: true, wake: true, b3d: true, terrain: false,
-  routePref: "bal", betterRoute: "ask", mpg: 30, kwhPrice: 0.2, speedAlert: true, overBy: 10, glare: true, school: true, events: true, radar: false, noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, pred: true, tcam: true, aiWatch: true, yoloRoute: true, predWarn: true, hotLvl: "hot", carStyle: "sedan", carColor: "#3f74ff", carGlow: "", carRims: "silver", ttKey: "", ttCap: 200 };
+  routePref: "bal", betterRoute: "ask", mpg: 30, kwhPrice: 0.2, speedAlert: true, overBy: 10, glare: true, school: true, events: true, noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, pred: true, tcam: true, aiWatch: true, yoloRoute: true, predWarn: true, hotLvl: "hot", carStyle: "sedan", carColor: "#3f74ff", carGlow: "", carRims: "silver", ttKey: "", ttCap: 200 };
 const store = { get(k, d) { try { const v = localStorage.getItem("liheat." + k); return v ? JSON.parse(v) : d; } catch { return d; } },
                 set(k, v) { try { localStorage.setItem("liheat." + k, JSON.stringify(v)); } catch {} } };
 const C = Object.assign({}, DEF, store.get("settings", {}));
@@ -1192,10 +1204,23 @@ const satStyle = () => ({ version: 8, sources: {
     { id: "rd", type: "raster", source: "rd", paint: { "raster-opacity": .7 } }, { id: "pl", type: "raster", source: "pl" }] });
 /* battery / heat: iPhones draw at 3x; 2x looks the same for a map and is about half the GPU work */
 const LOWPOW = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-const map = new maplibregl.Map({ container: "map", pixelRatio: Math.min(devicePixelRatio || 1, LOWPOW ? 2 : 3), style: C.theme === "sat" ? satStyle() : darkStyle(), attributionControl: false, fadeDuration: 0,
+/* if the map can't start (no WebGL, map library blocked, locked-down phone), the rest of the app must still work:
+   swap in a do-nothing stand-in so every map call below is harmless, and show "Map couldn't start · Retry" */
+function mapStub() { const f = function () {}; const P = new Proxy(f, { get: (t, k) => k === Symbol.toPrimitive ? () => NaN : k === "then" ? undefined : k === "toString" ? () => "" : P, apply: () => P, construct: () => P }); return P; }
+let MAPFAIL = null;
+const map = (() => { try { if (!window.maplibregl?.Map) throw new Error("the map library didn't load");
+  return new maplibregl.Map({ container: "map", pixelRatio: Math.min(devicePixelRatio || 1, LOWPOW ? 2 : 3), style: C.theme === "sat" ? satStyle() : darkStyle(), attributionControl: false, fadeDuration: 0,
   bounds: [[AREA[0][1], AREA[0][0]], [AREA[1][1], AREA[1][0]]], fitBoundsOptions: { padding: { top: 90, bottom: 230, left: 10, right: 10 } },
   maxPitch: 72, minZoom: 4, maxZoom: 19.5, dragRotate: false, pitchWithRotate: false, touchPitch: true,     // two fingers up/down tilts into 3D anywhere
   transformRequest: url => ({ url: url.includes("cartocdn.com") && !url.includes("key=") ? url + (url.includes("?") ? "&" : "?") + "key=" + CARTO_KEY : url }) });
+  } catch (e) { MAPFAIL = e; console.error("map", e); window.maplibregl = mapStub(); return mapStub(); } })();
+function mapFailUi(msg) {
+  let el = document.getElementById("mapFail"); if (!el) { el = document.createElement("div"); el.id = "mapFail"; document.body.appendChild(el); }
+  el.innerHTML = `<b>🗺️ The map couldn't start</b><span>${msg || "Your browser couldn't draw the map (WebGL is off or blocked)."} Lists, Friends and Settings still work.</span><button class="ttbtn" onclick="location.reload()">Retry</button>`;
+  el.classList.add("on");
+}
+if (MAPFAIL) setTimeout(() => mapFailUi(/library/.test(MAPFAIL.message) ? "The map files didn't download (weak signal or blocked)." : ""), 0);
+else map.on("webglcontextlost", () => mapFailUi("The phone took the map's graphics away (low memory)."));
 map.touchZoomRotate.disableRotation();
 map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: "Hotspots: Indianapolis & NYC open crash data" }), "bottom-left");
 const DM = map;
@@ -1285,7 +1310,7 @@ map.on("click", "plan-hit", e => { const i = +e.features[0].properties.i; if (i 
 map.on("click", "tcams-cl", e => { const f = e.features[0]; map.getSource("tcams").getClusterExpansionZoom(f.properties.cluster_id).then(zz => map.easeTo({ center: f.geometry.coordinates, zoom: Math.min(zz + .3, 16), duration: 600 })).catch(() => map.easeTo({ center: f.geometry.coordinates, zoom: map.getZoom() + 2 })); });
 map.on("click", "tcams", e => { e.preventDefault?.(); const f = e.features[0]; openCam({ ...f.properties, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] }); });
 ["jams", "cams", "tcams", "tcams-cl", "alpr", "plan-hit"].forEach(l => { map.on("mouseenter", l, () => map.getCanvas().style.cursor = "pointer"); map.on("mouseleave", l, () => map.getCanvas().style.cursor = ""); });
-map.on("click", e => { if (!S.drive && innerWidth < 860 && open && !document.body.classList.contains("planning")) setOpen(false); });
+map.on("click", e => { if (!S.drive && innerWidth < 860 && sheetOpen && !document.body.classList.contains("planning")) setOpen(false); });
 /* long-press (or right-click) the map to drop a pin and get directions there */
 let lpT = null, lpPos = null;
 const dropPin = async (ll) => {
@@ -1355,8 +1380,9 @@ const getJSON = async p => { const r = await fetch(`${p}?t=${Date.now()}`, { cac
 async function loadLive() {
   try {
     const j = await getJSON(GH + "live.json");
-    if (S.demo) { if (!S.drive && !N.nav) { store.set("hadLive", 1); location.reload(); } return; }   // real data showed up: leave demo mode
-    if (j && j.updated) { S.live = j; S.liveErr = 0; store.set("hadLive", 1); }
+    if (S.demo) { store.set("hadLive", 1); askReload("📡 Live data is ready", "Tap to switch from demo"); return; }   // real data showed up: offer to leave demo mode
+    if (j && j.updated) { const changed = S.live?.updated !== j.updated; S.live = j; S.liveErr = 0; store.set("hadLive", 1);
+      if (changed && S.histFor && S.histFor !== j.updated) loadHist(); }                // hotspots only re-download when the data job actually ran
   } catch (e) {
     S.liveErr = (S.liveErr || 0) + 1;
     if (!S.live && !S.demo) { if (e === 404 && !store.get("hadLive", 0)) demo(); else render(); }   // 404 = logger never set up
@@ -1381,9 +1407,35 @@ function cellsFromHist(rows) {
   return [...m.values()].map(c => { const [street, city] = Object.entries(c.names).sort((a, b) => b[1] - a[1])[0][0].split("|");
     return { lat: c.lat / c.n, lon: c.lon / c.n, street, city, wk: c.wk, we: c.we, aw: c.w / c.n }; });
 }
+/* one "tap to reload" bar for new data / new version (never reloads by itself mid-use) */
+setTimeout(() => { const t = $("#liveT"); if (t && /^Loading/.test(t.textContent)) { t.textContent = MAPFAIL ? "Map off · tap to retry" : "No data yet · tap"; $("#live").className = "live bad"; } try { render(); } catch {} }, 10000);
+document.addEventListener("click", e => { if (!e.target.closest("#live")) return; const t = $("#liveT")?.textContent || "";
+  if (/tap/.test(t)) { if (MAPFAIL) location.reload(); else { $("#liveT").textContent = "Retrying…"; loadLive().then(() => loadHist()); } } });
+/* first time only: three quick steps instead of an empty "Clear, 0 in view" */
+function welcome() {
+  if (store.get("welcomed", 0) || S.drive) return;
+  const done = k => store.get(k, 0), w = document.createElement("div"); w.id = "welcome";
+  const card = (n, ic, t, sub, btn, act, ok) => `<div class="wcard${ok ? " ok" : ""}"><i>${ok ? "✓" : n}</i><span><b>${ic} ${t}</b><small>${sub}</small></span>${ok ? "" : `<button class="ttbtn" data-w="${act}">${btn}</button>`}</div>`;
+  const draw = () => { w.innerHTML = `<div class="wbox"><h3>Welcome to LI Heat 👋</h3><p>Police, speed cameras and traffic from your friends and public traffic cameras. Three quick steps:</p>
+    ${card(1, "📍", "Allow location", "So it can warn you about what's ahead.", "Allow", "loc", S.watch !== null)}
+    ${card(2, "🔔", "Turn on alerts", "Get a notification when a friend reports police near you.", "Turn on", "alerts", typeof Notification !== "undefined" && Notification.permission === "granted")}
+    ${card(3, "🚦", "Live traffic (optional)", "Free TomTom key for traffic colors and traffic-aware times.", "Add key", "tt", !!C.ttKey)}
+    <button class="ttbtn ok" data-w="done" style="width:100%;margin-top:6px">Start</button></div>`; };
+  draw(); document.body.appendChild(w);
+  w.addEventListener("click", async e => { const a = e.target.closest("[data-w]")?.dataset.w; if (!a) return;
+    if (a === "loc") { unlockAudio?.(); startLocate(); setTimeout(draw, 2500); }
+    if (a === "alerts") { try { await Notification.requestPermission(); } catch {} setPane("friends"); setOpen(true); draw(); }
+    if (a === "tt" || a === "done") { store.set("welcomed", 1); w.remove(); if (a === "tt") { setOpen(true); setPane("settings"); setTimeout(() => $("#ttKey")?.scrollIntoView({ block: "center" }), 300); } } });
+}
+setTimeout(welcome, 2500);
+function askReload(title, sub, go) {
+  if (document.querySelector(".updbar")) return; const b = document.createElement("button"); b.className = "updbar"; b.innerHTML = `${title} · <b>${sub}</b>`;
+  b.onclick = go || (() => location.reload()); document.body.appendChild(b);
+}
 async function loadHist() {
   if (!S.demo) {
-    try { const h = await getJSON(GH + "hotspots.json");
+    try { const v = S.live?.updated || Math.floor(Date.now() / 36e5);                  // same address until the data changes → the browser cache can answer
+      const h = await (async () => { const r = await fetch(`${GH}hotspots.json?u=${v}`); if (!r.ok) throw r.status; return r.json(); })(); S.histFor = S.live?.updated || null;
       S.cells = h.cells.map(c => ({ lat: c[0], lon: c[1], street: c[2], city: c[3], wk: c[4], we: c[5], aw: c[6], st: c[7] })); S.histTotal = h.total; S.histSince = h.since; S.histSrc = h.source || ""; }
     catch { try { const rows = parseHist(await getJSON(GH + "history.json")); S.cells = cellsFromHist(rows); S.histTotal = rows.length; S.histSince = rows[0]?.first; }
       catch { if (!S.cells?.length) demo(); } }
@@ -1623,7 +1675,6 @@ setInterval(() => ttIncidents(), 60000);
 /* ---------- hazards: accidents, objects on the road, stopped cars, closures (from the logger) ---------- */
 /* ===== one consistent line-icon set (instead of emojis, which look different on every phone) ===== */
 const ICP = {
-  plug: '<path d="M9 3v5M15 3v5M6.5 8h11v3a5.5 5.5 0 0 1-11 0zM12 16.5V21"/>',
   nav: '<path d="M20.5 3.5 3.8 10.6l7 2.6 2.6 7z"/>',
   phone: '<path d="M6.6 3.8h3l1.5 4-2 1.3a10.5 10.5 0 0 0 5.8 5.8l1.3-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 6a2 2 0 0 1 2-2.2z"/>',
   globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.4 5.2 3.4 8.5s-1 6.1-3.4 8.5c-2.4-2.4-3.4-5.2-3.4-8.5s1-6.1 3.4-8.5z"/>',
@@ -2064,7 +2115,7 @@ function render() {
   if (S.demo) { el.className = "live warn"; $("#liveT").textContent = "Demo data"; }
   else if (S.live && liveOn()) { const slow = liveEvery() >= 60;
     el.className = "live" + (!slow && liveAge() > 7 ? " warn" : ""); $("#liveT").textContent = slow ? `Updated ${ago(S.live.updated)} ago` : `Connected · ${ago(S.live.updated)}`; }
-  else { el.className = "live bad"; $("#liveT").textContent = S.live ? (liveEvery() >= 60 ? `Data late · ${ago(S.live.updated)}` : `Disconnected · ${ago(S.live.updated)}`) : "Disconnected"; }
+  else { el.className = "live bad"; $("#liveT").textContent = S.live ? (liveEvery() >= 60 ? `Data late · ${ago(S.live.updated)}` : `Disconnected · ${ago(S.live.updated)}`) : "No data yet · tap"; }
   // meter: near you if we know where you are, otherwise what's on screen
   const near = me ? live.filter(p => miles(me, [p.lat, p.lon]) <= 5) : live.filter(p => map.getBounds().contains([p.lon, p.lat]));
   const n = near.length;
@@ -2088,13 +2139,13 @@ function render() {
     hero.innerHTML = `<div class="arrow"><svg viewBox="0 0 24 24" style="transform:rotate(${relB(me, [p.lat, p.lon])}deg)"><path d="M12 2l7 18-7-4-7 4z"/></svg></div>
       <div style="min-width:0;flex:1"><div class="d g num">${fmtMi(d)}</div><div class="w">Nearest · <b>${where(p)}</b> · ${ago(p.pub)}</div></div>${camX}`; }
   else { hero.className = "hero clear"; hero.removeAttribute("data-id"); hero.removeAttribute("data-act");
-    hero.innerHTML = `<div class="arrow"><svg viewBox="0 0 24 24"><path d="M9 16.2l-4.2-4.2-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg></div><div style="flex:1"><div class="d g">Clear</div><div class="w">No police reported right now</div></div>${camX}`; }
+    hero.innerHTML = `<div class="arrow"><svg viewBox="0 0 24 24"><path d="M9 16.2l-4.2-4.2-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg></div><div style="flex:1"><div class="d g">Clear</div><div class="w">No reports from your friends or the AI camera watch nearby</div></div>${camX}`; }
   $("#liveCount").textContent = live.length ? live.length + " active" : "";
-  if (S.pane === "live" || !open) $("#liveList").innerHTML = byDist.map(p => { const d = me ? miles(me, [p.lat, p.lon]) : null;
+  if (S.pane === "live" || !sheetOpen) $("#liveList").innerHTML = byDist.map(p => { const d = me ? miles(me, [p.lat, p.lon]) : null;
     return `<div class="row" data-id="${esc(p.id)}"><div class="badge pb${isHid(p) ? " hid" : ""}">${SHIELD}</div>
       <div class="mid"><div class="a">${where(p)}</div><div class="b">${town(p) ? town(p) + " · " : ""}${isHid(p) ? "Hidden" : "Visible"}${p.reports > 1 ? " · " + p.reports + " reports" : ""}${p.thumbs ? " · " + p.thumbs + " 👍" : ""} · <span style="color:${conf(p) > .66 ? "#ff8a90" : conf(p) > .33 ? "var(--warn)" : "var(--faint)"}">${confWord(p)}</span></div></div>
-      <div class="end num">${d != null ? d.toFixed(1) + " mi<small>" + ago(p.pub) + " ago</small>" : ago(p.pub) + "<small>ago</small>"}</div></div>`; }).join("") || `<div class="empty"><b>Nothing reported</b>No one in your groups has reported police nearby. See one? Tap REPORT.</div>`;
-  if (S.pane === "live" || !open) {
+      <div class="end num">${d != null ? d.toFixed(1) + " mi<small>" + ago(p.pub) + " ago</small>" : ago(p.pub) + "<small>ago</small>"}</div></div>`; }).join("") || `<div class="empty"><b>Nothing reported</b>Police reports come from your friends (Friends tab) and the AI camera watch on public traffic cameras. ${(() => { try { return FR.groups.length; } catch { return 0; } })() ? "Nobody has reported police nearby." : `<a href="#" onclick="setPane('friends');return false">Add friends</a> to share reports.`} See one? Tap REPORT.</div>`;
+  if (S.pane === "live" || !sheetOpen) {
     const hz = liveHaz().filter(h => C.hazards).map(h => ({ h, d: me ? miles(me, [h.lat, h.lon]) : null }))
       .sort((a, b) => me ? a.d - b.d : b.h.pub - a.h.pub).filter(x => x.d == null || x.d < 15).slice(0, 6);
     $("#hzWrap").style.display = hz.length ? "" : "none"; $("#hzCount").textContent = liveHaz().length ? liveHaz().length + " active" : "";
@@ -3122,8 +3173,11 @@ $("#simBtn").onclick = async () => {
 };
 
 /* ---------- location ---------- */
+/* battery: precise GPS (and the full redraw on every fix) only while driving, navigating or moving;
+   just looking at the map uses low-power location and processes at most one fix every 5 s */
+function gpsHi() { let fol = false; try { fol = !!FOL.id; } catch {} return !!(S.drive || N.nav || S.autoDrive || (S.speed || 0) > 4 || fol); }
 function startLocate(quiet) {
-  if (S.watch !== null) return;
+  if (S.watch !== null) return; S.watchHi = gpsHi();
   if (!navigator.geolocation) { toast("warn", "No GPS", "This browser can't share location."); return; }
   $("#locBtn").classList.add("on"); let first = !quiet;
   S.watch = navigator.geolocation.watchPosition(pos => {
@@ -3137,6 +3191,8 @@ function startLocate(quiet) {
     S.acc = pos.coords.accuracy;
     if (Number.isFinite(pos.coords.heading) && pos.coords.speed > 2) S.heading = pos.coords.heading;
     S.alt = Number.isFinite(pos.coords.altitude) ? pos.coords.altitude : null;
+    if (!first && !S.watchHi && prev && meters(prev, here) < 15 && S.fixT - (S.fullFixT || 0) < 5000) { S.me = prev; return; }   // browsing: skip tiny moves
+    S.fullFixT = S.fixT;
     setMe();
     if (first) { if (!S.drive) map.flyTo({ center: [S.me[1], S.me[0]], zoom: 13, duration: 1200 }); first = false; camsNearMe(); }
     else if (S.camAt && miles(S.camAt, S.me) > 3) camsNearMe();
@@ -3144,7 +3200,7 @@ function startLocate(quiet) {
   }, er => {
     // only "denied" turns GPS off; a lost signal (tunnel, weak GPS, app briefly in the background) keeps the watch going
     if (er && er.code === 1) { stopLocate(); store.set("loc.ok", 0); toast("warn", "Location blocked", "Allow location for this site in your phone's settings."); }
-  }, { enableHighAccuracy: true, maximumAge: 2000 });
+  }, S.watchHi ? { enableHighAccuracy: true, maximumAge: 2000 } : { enableHighAccuracy: false, maximumAge: 15000 });
   S.fixT = S.fixT || Date.now();
 }
 /* load cameras in a ~10 mile box around you (cached a week per area), wherever you are */
@@ -3155,7 +3211,10 @@ function camsNearMe() {
 }
 /* GPS watchdog: no fix for 30 s while the app is open → restart the watch (some phones go quiet after a signal loss or after being backgrounded) */
 setInterval(() => { if (S.autoDrive && !S.sim && Date.now() - (S.fixT || 0) > 300000) { S.autoDrive = false; try { finishTrip(); } catch {} }   // no GPS for 5 min: that drive is over
-  if (S.watch !== null && !S.sim && !document.hidden && Date.now() - (S.fixT || 0) > 30000) { navigator.geolocation.clearWatch(S.watch); S.watch = null; S.fixT = Date.now(); startLocate(true); } }, 10000);
+  // switch between precise and low-power GPS when you start/stop driving
+  if (S.watch !== null && !S.sim && gpsHi() !== S.watchHi) { navigator.geolocation.clearWatch(S.watch); S.watch = null; startLocate(true); return; }
+  // no new fix: restart the watch. Driving: after 30 s. Parked / browsing: a phone sitting still often sends nothing, so wait 3 min
+  if (S.watch !== null && !S.sim && !document.hidden && Date.now() - (S.fixT || 0) > (S.watchHi ? 30000 : 180000)) { navigator.geolocation.clearWatch(S.watch); S.watch = null; S.fixT = Date.now(); startLocate(true); } }, 10000);
 // leaving LI Heat mid-drive (screen off / other app): send your exact spot now, so OwnTracks picks up from the right place; back again: update at once
 document.addEventListener("visibilitychange", () => { if (S.drive || S.autoDrive) { FR.lastPush = 0; try { frTick(); } catch {} } });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S.watch === null && !S.sim && store.get("loc.ok", 0) && (S.drive || FR.groups?.length)) startLocate(true); });
@@ -3313,7 +3372,8 @@ $("#settingsBody").addEventListener("click", async e => {
   const ok = await ttTest(key); b.disabled = false;
   if (ok) { C.ttKey = key; C.ttOK = true; saveC(); ttLayer(); S.tt.t = 0; ttIncidents?.(true); b.className = "ttbtn ok"; b.textContent = "✓ Connected";
     toast("info", "TomTom connected", "Live traffic colors and traffic-aware route times are on.", 3000); }
-  else { C.ttOK = false; saveC(); b.className = "ttbtn bad"; b.textContent = "✕ Didn't work"; toast("warn", "TomTom key didn't work", "Check you copied the whole key (it's case-sensitive), or try again in a minute.", 5000); }
+  else { b.className = "ttbtn bad"; b.textContent = "✕ Didn't work";             // the old (working) key stays; the bad one is never saved
+    toast("warn", "TomTom key didn't work", (C.ttKey ? "Kept your previous key. " : "") + "Check you copied the whole key (it's case-sensitive), or try again in a minute.", 5000); }
 });
 /* Admin: start the GitHub data job (password is checked by the "rundata" Supabase function, never stored in this app) */
 $("#settingsBody").addEventListener("click", async e => {
@@ -3331,7 +3391,8 @@ $("#settingsBody").addEventListener("click", async e => {
   b.disabled = false;
 });
 $("#settingsBody").addEventListener("input", e => { if (e.target.id === "ttKey") { const b = $("#ttConnect"); if (b) { b.className = "ttbtn"; b.textContent = "Connect"; } } });
-$("#settingsBody").addEventListener("change", e => { if (e.target.id === "ttKey") { C.ttOK = false; C.ttKey = e.target.value.trim(); saveC(); ttLayer(); toast("info", C.ttKey ? "TomTom key saved" : "TomTom key removed", C.ttKey ? "Live traffic is on for route planning." : "Using free traffic data only.", 3000); } });
+// typing a key saves nothing: only "Connect" saves it, after TomTom says it works. Emptying the box (and leaving it) removes the key.
+$("#settingsBody").addEventListener("change", e => { if (e.target.id === "ttKey" && !e.target.value.trim() && C.ttKey) { C.ttOK = false; C.ttKey = ""; saveC(); ttLayer(); toast("info", "TomTom key removed", "Using free traffic data only.", 3000); } });
 $("#settingsBody").addEventListener("input", e => {
   if (e.target.id !== "rad") return; C.radius = +e.target.value; saveC();
   e.target.style.setProperty("--p", ((C.radius - .5) / 4.5 * 100) + "%"); $("#radV").textContent = C.radius + " mi";
@@ -3348,7 +3409,7 @@ function setPane(p) {
   if (p === "traffic") ttIncidents(true);
   if (p === "settings") renderSettings(); else if (p === "friends") { renderFriends(); loadMeetups(); pushCheck(); } else if (p === "m1" || p === "m2") { renderModePane(p); modeRefresh(false); } else render();
   if (p === "predict" && frOn()) { const c = S.me || ref(); loadAreaHotspots(c); }
-  syncLayers(); if (!open) setOpen(true);
+  syncLayers(); if (!sheetOpen) setOpen(true);
 }
 $("#seg").onclick = e => { const b = e.target.closest("button"); if (b) setPane(b.dataset.p); };
 addEventListener("resize", () => setPane(S.pane));
@@ -3376,8 +3437,8 @@ let camMoveT = null;
 map.on("moveend", () => { if (!S.me) render(); clearTimeout(camMoveT); camMoveT = setTimeout(camsInView, 700); });
 
 /* sheet: tap or drag the handle */
-let open = false;
-function setOpen(o) { open = o; document.documentElement.style.setProperty("--h", o ? "min(68vh, 580px)" : "208px"); }
+let sheetOpen = false;
+function setOpen(o) { sheetOpen = o; document.documentElement.style.setProperty("--h", o ? "min(68vh, 580px)" : "208px"); }
 /* drag the panel with your finger: from the top area anywhere, or swipe down when the list is at the top */
 (() => {
   const sh = $("#sheet"); let d = null;
@@ -3391,7 +3452,7 @@ function setOpen(o) { open = o; document.documentElement.style.setProperty("--h"
     if (!d) return; const y = e.touches[0].clientY, dy = y - d.y0;
     if (!d.on) {
       if (Math.abs(dy) < 6) return;
-      const fromList = d.sc && !(d.top <= 0 && dy > 0) && open;     // let the list scroll normally
+      const fromList = d.sc && !(d.top <= 0 && dy > 0) && sheetOpen;     // let the list scroll normally
       const onSlider = e.target.closest("input[type=range],#clock,.bscroll");
       if (fromList || onSlider) { d = null; return; }
       d.on = true; sh.classList.add("dragging");
@@ -3407,7 +3468,7 @@ function setOpen(o) { open = o; document.documentElement.style.setProperty("--h"
     setOpen(was.v < -.35 ? true : was.v > .35 ? false : h > mid);
   };
   sh.addEventListener("touchend", end); sh.addEventListener("touchcancel", end);
-  $("#handle").addEventListener("click", () => setOpen(!open));
+  $("#handle").addEventListener("click", () => setOpen(!sheetOpen));
 })();
 
 
@@ -3484,7 +3545,7 @@ function stepText(s) {
 
 /* ---- search (Photon, free) ---- */
 let sTimer = null, sAbort = null;
-function openSearch() { sMini(false); searchMode = "auto"; paintSearchArea(); document.body.classList.add("searching"); $("#saved").classList.remove("edit"); renderSaved(); setTimeout(() => $("#q").focus(), 350); if (!$("#q").value) showRecent(); }
+function openSearch() { const cg = $("#cheapGas"); if (cg) cg.style.display = N.pick === "stop" && (N.nav || N.routes?.length) && !car()?.ev ? "" : "none"; sMini(false); searchMode = "auto"; paintSearchArea(); document.body.classList.add("searching"); $("#saved").classList.remove("edit"); renderSaved(); setTimeout(() => $("#q").focus(), 350); if (!$("#q").value) showRecent(); }
 function closeSearch() { document.body.classList.remove("searching", "sres-on"); sMini(false); clearPins(); $("#q").blur(); if (N.pick === "home" || N.pick === "work" || N.pick === "from") N.pick = null; $("#q").placeholder = "Where to?"; }
 function placeLine(p) { const a = [[p.housenumber, p.street].filter(Boolean).join(" "), p.city || p.county, p.state, p.postcode].filter(Boolean); return a.join(", "); }
 /* ---------- saved places: Home, Work and ❤️ favorites (kept on this phone) ---------- */
@@ -4022,10 +4083,39 @@ async function openFuel(mode, want) {             // mode: "route" (planned / cu
     + `<p class="pgoog">Prices and charger status from Google Maps; they can be a few hours old.</p>`;
   return R.list;
 }
+/* ⛽ one tap, made for driving: a cheap station that's not far ahead and fits your range.
+   Looks at stations you can reach in the next ~40 mi (or 60% of your range if that's less), takes the cheapest total
+   (gas + detour + time), and picks the CLOSEST one within $1 of it, so you don't drive 30 mi to save 20 cents. */
+async function cheapGas() {
+  const b = $("#cheapGas"), r = N.nav ? N.nav.r : N.routes?.[N.sel]; if (!r) return toast("info", "Start a route first", "", 2500);
+  if (b) { b.disabled = true; b.textContent = "Finding cheap gas ahead…"; }
+  try {
+    const g = r.geom, k = Math.max(1, Math.ceil(g.length / 280)), pts = g.filter((_, i) => i % k === 0 || i === g.length - 1);
+    const j = await fuelApi({ op: "stations", kind: "gas", poly: encPoly(pts) }, 15000);
+    if (!j.list) return toast("warn", "Couldn't get gas prices", j.limit ? "Today's lookups are used up" : "No signal?", 3500);
+    j.list.forEach(s => FSC.set(s.id, s));
+    const R = rankFuel(j.list, { r, from: S.me || ref(), ev: false });
+    const ok = R.list.filter(x => x.reach !== false && x.total != null);
+    if (!ok.length) return toast("info", "No prices along your route", "Try Gas in the list for all stations", 3500);
+    let cap = Math.min(40, R.range ? R.range * .6 : 40), C1 = ok.filter(x => x.toMi <= cap);
+    if (C1.length < 2) C1 = ok.filter(x => x.toMi <= (R.range ? R.range * .9 : 80));
+    if (!C1.length) C1 = ok;
+    const best = Math.min(...C1.map(x => x.total)), pick = C1.filter(x => x.total <= best + 1).sort((a, b) => a.toMi - b.toMi)[0];
+    const prices = C1.map(x => x.pr).sort((a, b) => a - b), med = prices[Math.floor(prices.length / 2)], save = med && pick.pr ? (med - pick.pr) * R.need : 0;
+    closeSearch(); N.pick = null; addFuelStop(pick);
+    toast("info", `⛽ ${esc(pick.name)} · $${pick.pr.toFixed(2)}`, `${pick.toMi < 1 ? "Right ahead" : "In " + Math.round(pick.toMi) + " mi"}${pick.detMin > 1 ? ` · +${pick.detMin} min` : ", on your route"}${save > .5 ? ` · about $${save.toFixed(2)} less than a typical station here` : ""}`, 6000);
+    try { say(`Added ${pick.name}, ${pick.pr.toFixed(2)} a gallon, ${pick.toMi < 1 ? "right ahead" : Math.round(pick.toMi) + " miles ahead"}.`); } catch {}
+  } catch { toast("warn", "Couldn't get gas prices", "No signal?", 3000); }
+  finally { if (b) { b.disabled = false; b.textContent = "⛽ Cheapest gas on my route"; } }
+}
+document.addEventListener("click", e => { if (e.target.closest("#cheapGas")) cheapGas(); });
 function addFuelStop(s) {
   const f = { name: s.name, lat: s.lat, lon: s.lon, addr: s.addr || "", kind: s.ev ? "charging_station" : "fuel" };
-  if (N.nav) { N.stops.push(f); reroute(true); toast("info", "Stop added", esc(s.name), 2500); }
-  else if (N.dest) { N.stops.push(f); planTo(N.dest); }
+  // put it in driving order (a gas station 5 mi ahead goes before a stop 20 mi ahead), not just at the end
+  const r = N.nav ? N.nav.r : N.routes?.[N.sel], at = x => { try { return routeOff(r, [x.lat, x.lon])?.along ?? 1e12; } catch { return 1e12; } };
+  const ins = () => { const a = at(f), i = N.stops.findIndex(x => at(x) > a); i < 0 ? N.stops.push(f) : N.stops.splice(i, 0, f); };
+  if (N.nav) { ins(); reroute(true); toast("info", "Stop added", esc(s.name), 2500); }
+  else if (N.dest) { ins(); planTo(N.dest); }
   else { N.stops = []; N.from = null; planTo(f); }
 }
 function carPick() {                              // "Which car are you driving?" — one tap
@@ -4326,7 +4416,8 @@ function renderRoutes() {
       <div class="rf">${tags}</div></div><i class="radio"></i></div>`;
   }).join("");
   $("#fuelRow").innerHTML = rs.length ? fuelRowHTML() : "";
-  $("#leaveRow").innerHTML = rs.length && C.ttKey && !N.from ? leaveHTML() : "";
+  $("#leaveRow").innerHTML = (rs.length && C.ttKey && !N.from ? leaveHTML() : "")
+    + (C.ttKey && N.tt.d === new Date().toDateString() && N.tt.n >= (C.ttCap || 200) * .8 ? `<p class="fsnote" style="margin:6px 2px">${N.tt.n >= (C.ttCap || 200) ? "⚠️ Today's TomTom traffic checks are used up: times below ignore live traffic until tomorrow." : `TomTom checks today: ${N.tt.n}/${C.ttCap || 200}. Traffic times stop when you hit the limit.`}</p>` : "");
   $("#goBtn").disabled = !rs.length; $("#goT").textContent = rs.length ? "· " + fmtDur(rs[N.sel].eta) + (N.from ? " · preview" : "") : "";
   drawPlan(N.noFit);
 }
@@ -6001,8 +6092,9 @@ let updShown = false;
 async function checkUpdate() {
   if (updShown || document.hidden || !location.hostname.endsWith("github.io")) return;
   try {
-    const t = await (await fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" })).text();
-    const v = (t.match(/APP_VERSION = "v(\d+)"/) || [])[1];
+    // tiny version.json (written by the Deploy map job) instead of downloading the whole app (230 KB) to compare
+    let v = null; try { const r = await fetch(location.pathname.replace(/[^/]*$/, "") + "version.json?t=" + Date.now(), { cache: "no-store" }); if (r.ok) v = String((await r.json()).v || "").replace(/^v/, ""); } catch {}
+    if (!v) { const t = await (await fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" })).text(); v = (t.match(/APP_VERSION = "v(\d+)"/) || [])[1]; }
     if (v && +v > +APP_VERSION.slice(1)) { updShown = true;
       const b = document.createElement("button"); b.className = "updbar"; b.innerHTML = `✨ LI Heat v${v} is ready · <b>Tap to update</b>`;
       b.onclick = () => location.replace(location.pathname + "?v=" + v + location.hash);   // a new address skips the old cached copy
@@ -6013,11 +6105,12 @@ setTimeout(checkUpdate, 6000); setInterval(checkUpdate, 15 * 6e4);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(checkUpdate, 1500); });
 /* battery: skip background refreshes while the app is in the background; catch up the moment it's opened again */
 const whenSeen = fn => () => { if (!document.hidden) fn(); };
-setInterval(whenSeen(loadLive), 6e4); setInterval(whenSeen(loadHist), 6e5); setInterval(whenSeen(render), 3e4);
+// live.json: every minute while a live logger runs, every 5 min when the data only updates every few hours. Hotspots reload from loadLive when they change.
+setInterval(whenSeen(() => { if (liveEvery() < 60 || Date.now() - (S.liveT || 0) > 5 * 6e4) { S.liveT = Date.now(); loadLive(); } }), 6e4); setInterval(whenSeen(render), 3e4);
 let hiddenAt = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
-  if (Date.now() - hiddenAt > 30000) { loadLive(); ttIncidents(); if (Date.now() - hiddenAt > 6e5) loadHist(); }
+  if (Date.now() - hiddenAt > 30000) { loadLive(); ttIncidents(); }
 });
 
 /* ===================================================================================================
@@ -6585,7 +6678,7 @@ setInterval(() => { if (!C.yoloRoute || !N.nav || S.sim || S.preview || document
 /* opened from the "scan done" push */
 async function yoloResult(id) { YS.id = id; YS.t0 = Date.now(); YS.until = Date.now() + 6e4; YS.go = true;
   const r = (await rpc("yolo_scan_status", { p_id: id }).catch(() => null))?.[0];
-  YS.since = r?.created_at ? Date.parse(r.created_at) - 6e4 : Date.now() - 45 * 6e4;       // only THIS scan's matches
+  const c0 = Date.parse(r?.created_at || ""); YS.since = isFinite(c0) ? c0 - 6e4 : Date.now() - 45 * 6e4;       // only THIS scan's matches
   return yoloFinish(!!r?.failed); }
 /* the progress bar: real numbers from camwatch.py (setup24.sql), otherwise an estimate from the time */
 function yoloPct() {

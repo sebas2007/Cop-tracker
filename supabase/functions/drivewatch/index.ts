@@ -7,7 +7,9 @@ import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
 const json = (b: unknown) => new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json" } });
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
+  // only the Supabase Cron job may run this: it sends the CRON_SECRET (Edge Function secret) in an "x-cron-secret" header
+  const want = Deno.env.get("CRON_SECRET"); if (want && req.headers.get("x-cron-secret") !== want) return new Response("no", { status: 401 });
   const key = Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, key, { auth: { persistSession: false } });
   const { data: done, error } = await admin.rpc("close_stale_drives");
@@ -16,7 +18,7 @@ Deno.serve(async () => {
   for (const d of (done || []) as { uid: string; mi: number; mins: number; top: number; dest: string | null }[]) {
     const { data: targets } = await admin.rpc("drive_done_targets", { p_uid: d.uid, p_mi: d.mi, p_mins: d.mins, p_top: d.top, p_to: d.dest || "", p_demo: false });
     if (!targets?.length) continue;
-    webpush.setVapidDetails("mailto:liheat@example.com", Deno.env.get("VAPID_PUBLIC")!, Deno.env.get("VAPID_PRIVATE")!);
+    webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT") || "mailto:liheat@example.com", Deno.env.get("VAPID_PUBLIC")!, Deno.env.get("VAPID_PRIVATE")!);
     await Promise.all(targets.map((t: { endpoint: string; p256dh: string; auth: string; title: string; body: string; follow: string }) =>
       webpush.sendNotification({ endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth } },
         JSON.stringify({ title: t.title, body: t.body, tag: "drive-" + t.follow,
@@ -30,7 +32,7 @@ Deno.serve(async () => {
   try {
     const { data: ys } = await admin.rpc("yolo_done_targets");
     if (ys?.length) {
-      webpush.setVapidDetails("mailto:liheat@example.com", Deno.env.get("VAPID_PUBLIC")!, Deno.env.get("VAPID_PRIVATE")!);
+      webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT") || "mailto:liheat@example.com", Deno.env.get("VAPID_PUBLIC")!, Deno.env.get("VAPID_PRIVATE")!);
       await Promise.all(ys.map((t: { scan_id: number; endpoint: string; p256dh: string; auth: string; found: number; failed: boolean }) =>
         webpush.sendNotification({ endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth } },
           JSON.stringify({ title: t.failed ? "🔍 YOLO scan didn't finish" : t.found ? `🔍 YOLO scan done: ${t.found} possible police` : "🔍 YOLO scan done",

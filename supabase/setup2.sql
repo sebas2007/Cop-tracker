@@ -94,6 +94,7 @@ language sql security definer set search_path = public as $$
   delete from push_subs where endpoint = p_endpoint and user_id = auth.uid();
 $$;
 -- used ONLY by the "notify" edge function (server side, secret key): who should hear about this report?
+drop function if exists push_targets(bigint, uuid);
 create or replace function push_targets(p_report bigint, p_uid uuid) returns table (endpoint text, p256dh text, auth text, title text, body text)
 language plpgsql security definer set search_path = public as $$
 declare r reports; who text;
