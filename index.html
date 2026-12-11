@@ -1235,7 +1235,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v126";
+const APP_VERSION = "v127";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1499,6 +1499,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  127: ["🛣️ Following a friend's navigation: their route line now follows the roads (it used to cut corners)"],
   126: ["🎨 Car picker is now cards you swipe through, with a picture of each one (no more cut-off Bunny)", "⚙️ Settings are tidy sections you tap to open: Your car, Alerts, Map, Navigation and more",
     "🏠 Home, Work and recent places are one tap away on the Live tab", "↩️ Removed something by mistake? Tap Undo (stops, cars, drives, offline areas, reports, reset settings)",
     "🏁 Following a friend who's navigating shows a flag where they're headed", "✨ Nicer buttons, chip rows you can slide, loading placeholders, and a smoother bottom panel (drag it up for full screen)"],
@@ -5299,11 +5300,29 @@ function myTrail() {
   if (!last) T.push(here); else { const d = meters(last, here); if (d > 35 && d < 2000) { FR.mi += d / 1609.34; T.push(here); if (T.length > 60) T.shift(); } }
   return { trail: T, mi: Math.round(FR.mi * 100) / 100 };
 }
+/* keep the shape of a route with far fewer points: drops points that sit on a straight-ish line (within tolM meters),
+   keeps every bend. Taking every Nth point instead cut corners, so friends saw your route drawn through buildings. */
+function rdp(pts, tolM) {
+  if (pts.length < 3) return pts.slice();
+  const k = Math.cos(pts[0][0] * Math.PI / 180) * 111320, P = pts.map(p => [p[1] * k, p[0] * 110540]), keep = new Uint8Array(pts.length), st = [[0, pts.length - 1]];
+  keep[0] = keep[pts.length - 1] = 1;
+  while (st.length) { const [a, b] = st.pop(); let md = 0, mi = -1; const [ax, ay] = P[a], [bx, by] = P[b], dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1;
+    for (let i = a + 1; i < b; i++) { const t = Math.max(0, Math.min(1, ((P[i][0] - ax) * dx + (P[i][1] - ay) * dy) / L)), ex = ax + t * dx - P[i][0], ey = ay + t * dy - P[i][1], d = ex * ex + ey * ey;
+      if (d > md) { md = d; mi = i; } }
+    if (mi > 0 && md > tolM * tolM) { keep[mi] = 1; st.push([a, mi], [mi, b]); } }
+  return pts.filter((_, i) => keep[i]);
+}
+function navShape(rest) {                                  // as detailed as fits: ~6 m accuracy, looser only on very long routes
+  for (const tol of [6, 12, 25, 50, 100]) { const r = rdp(rest, tol); if (r.length <= 450) return r; }
+  const r = rdp(rest, 200), step = Math.ceil(r.length / 450); return r.filter((_, i) => i % step === 0 || i === r.length - 1);
+}
 function myNav() {
   const tr = S.me ? myTrail() : {};
   if (!N.nav || !N.dest) return { demo: !!S.sim, since: S.driveT0 || Date.now(), mode: md(), ...tr };
-  const g = N.nav.r.geom, i0 = N.nav.r.idx?.near(S.me)?.i || 0, rest = g.slice(i0), step = Math.max(1, Math.ceil(rest.length / 80));
-  return { demo: !!S.sim, since: S.driveT0 || Date.now(), mode: md(), ...tr, dest: N.dest.name, to: [r5(N.dest.lat), r5(N.dest.lon)], eta: Math.round(N.info?.left || 0), route: rest.filter((_, i) => i % step === 0 || i === rest.length - 1).map(p => [r5(p[0]), r5(p[1])]) };
+  const g = N.nav.r.geom, i0 = N.nav.r.idx?.near(S.me)?.i || 0, rest = g.slice(i0);
+  if (!N.shp || N.shp.g !== g || i0 - N.shp.i0 > 25 || i0 < N.shp.i0) N.shp = { g, i0, r: navShape(rest).map(p => [r5(p[0]), r5(p[1])]) };   // recomputed as you move along
+  else { const me = S.me, r = N.shp.r; let j = 0; while (j < r.length - 2 && miles(me, r[j + 1]) < miles(me, r[j])) j++; if (j) N.shp.r = r.slice(j); }
+  return { demo: !!S.sim, since: S.driveT0 || Date.now(), mode: md(), ...tr, dest: N.dest.name, to: [r5(N.dest.lat), r5(N.dest.lon)], eta: Math.round(N.info?.left || 0), route: N.shp.r };
 }
 let frBusy2 = 0;
 async function frTick() {
