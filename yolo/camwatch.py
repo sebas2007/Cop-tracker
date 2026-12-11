@@ -214,6 +214,30 @@ def cleanup_snaps():
             pass
 
 
+# ---------------------------------------------------------------- progress bar for the app's "Scan cameras now" (setup24.sql)
+SCAN = (os.environ.get("CAMWATCH_SCAN") or "").strip()
+_prog = {"t": 0.0}
+
+
+def progress(stage, done=0, total=0, found=0, end=False, failed=False):
+    """Writes how far the scan is into yolo_scans, at most every 2 s (always at the end)."""
+    if not SCAN.isdigit() or (not end and time.time() - _prog["t"] < 2):
+        return
+    base, key = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_SERVICE_KEY", "")
+    if not (base and key):
+        return
+    _prog["t"] = time.time()
+    body = {"stage": stage, "done": int(done), "total": int(total), "found": int(found)}
+    if end:
+        body.update(finished_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), failed=failed)
+    req = urllib.request.Request(f"{base}/rest/v1/yolo_scans?id=eq.{SCAN}", data=json.dumps(body).encode(), method="PATCH",
+                                 headers={"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json", "Prefer": "return=minimal"})
+    try:
+        urllib.request.urlopen(req, timeout=10).read()
+    except Exception:
+        pass
+
+
 # ---------------------------------------------------------------- Supabase
 def save(rows):
     url, key = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_SERVICE_KEY", "")
@@ -237,12 +261,18 @@ def main():
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     model = Police(MODEL)
     cams = load_cams()
+    progress("download", 0, len(cams), end=False)
+    frames = []
     with cf.ThreadPoolExecutor(32) as ex:
-        frames = [f for f in ex.map(grab, cams) if f]
+        for i, f in enumerate(cf.as_completed([ex.submit(grab, c) for c in cams]), 1):
+            if f.result():
+                frames.append(f.result())
+            progress("download", i, len(cams))
     print(f"{len(cams)} cameras, {len(frames)} pictures in {time.time() - t0:.0f}s")
 
     flagged, seen = [], set()
-    for cam, b in frames:
+    for n, (cam, b) in enumerate(frames, 1):
+        progress("yolo", n, len(frames), len(flagged))
         h = hashlib.md5(b).hexdigest()
         if h in seen:                      # the same camera listed by two sources
             continue
@@ -258,12 +288,17 @@ def main():
 
     if MODE == "yolo":                     # YOLO only: no Gemini; saved as 'yolo' (unchecked), never as 'police'
         now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-        rows = [{"url": cam[3] + "#yolo", "lat": cam[0], "lon": cam[1], "name": str(cam[2])[:80], "verdict": "yolo", "conf": int(round(s * 100)),
-                 "note": f"YOLO only, not double-checked: possible police car ({int(round(s * 100))}% sure)", "at": now,
-                 "snap": upload_snap(b, dets, cam[3])} for s, cam, b, dets in flagged[:200]]
+        rows, top = [], flagged[:200]
+        for i, (s, cam, b, dets) in enumerate(top, 1):
+            progress("save", i, len(top), len(top))
+            rows.append({"url": cam[3] + "#yolo", "lat": cam[0], "lon": cam[1], "name": str(cam[2])[:80], "verdict": "yolo", "conf": int(round(s * 100)),
+                         "note": f"YOLO only, not double-checked: possible police car ({int(round(s * 100))}% sure)", "at": now,
+                         "snap": upload_snap(b, dets, cam[3])})
         for r in rows:
             print(f"  {r['conf']}%  {r['name']}")
-        print(f"YOLO-only scan: {len(rows)} matches. {save(rows)}. Took {time.time() - t0:.0f}s.")
+        res = save(rows)
+        progress("done", len(rows), len(rows), len(rows), end=True, failed=res.startswith("Supabase HTTP"))
+        print(f"YOLO-only scan: {len(rows)} matches. {res}. Took {time.time() - t0:.0f}s.")
         return
 
     if not key:
@@ -303,4 +338,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except BaseException:
+        progress("failed", end=True, failed=True)     # the app's progress bar shows the failure instead of hanging
+        raise
