@@ -535,6 +535,7 @@ body.placepeek .search{opacity:0;pointer-events:none}body.placepeek #sheet,body.
 .svcl{display:flex;flex-direction:column;gap:6px;margin-top:8px}.svc{display:flex;gap:10px;align-items:flex-start;font-size:14px}.svc>b{width:20px;flex:none;text-align:center}.svc>b.ok{color:#22c55e}.svc>b.no{color:#f87171}
 .svc span{display:flex;flex-direction:column}.svc small{color:var(--dim);font-size:11.5px}
 .rwx{margin:8px 2px;padding:10px 12px;border-radius:14px;background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.3);font-size:13px;line-height:1.5}.rwx>b{display:block;margin-bottom:2px}
+.steta{display:block;font-size:11.5px;color:#93c5fd;font-weight:600}
 .nxst{font-size:11.5px;color:var(--dim);font-weight:600}
 .fplan{margin:4px 0 10px;padding:12px;border-radius:14px;background:rgba(22,163,74,.12);border:1px solid rgba(34,197,94,.35)}.fplan>b{display:block;font-size:15px}.fplan>small{display:block;color:var(--dim);font-size:12.5px;margin-bottom:6px}
 .fplan.ok{background:rgba(34,197,94,.1)}.fpst{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.fpst>i{width:24px;height:24px;border-radius:50%;background:#2563eb;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:12px;flex:none}
@@ -1174,7 +1175,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v120";
+const APP_VERSION = "v121";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1438,6 +1439,8 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  121: ["🕐 Each stop in Directions shows when you'll get there and how long after the stop before", "💾 Saved offline areas only download the map you're looking at (no radar or traffic)",
+        "⛽ Fuel plan also shows on long trips when Google finds no stations near the start"],
   120: ["🌦 Weather on the way: storms, snow, ice or fog along your route at the time you'll be there", "🌧 Sharper radar in the US (NOAA NEXRAD, works zoomed in)",
         "🔌 Settings → Services: see which features are connected and what's missing", "⛽ Long trips: the gas list no longer calls a station near the start ‘Best value’"],
   119: ["⛽ Fuel plan for long trips: stops where you'll actually need gas, picked by price + how far off the route", "⏱ Next stop and time to it under your arrival time",
@@ -4142,7 +4145,8 @@ async function openFuel(mode, want) {             // mode: "route" (planned / cu
     if (rec.length) { R.list = [...rec, ...near, ...R.list.filter(x => !rec.includes(x) && !near.includes(x))];
       SECT = { 0: "⭐ Recommended: best price for the gas you have", [rec.length]: near.length ? "📍 Close by with a good price" : null, [rec.length + near.length]: "All stations" }; } }
   FS.list = R.list;
-  if (!R.list.length) { B.innerHTML = `<p class="pnote">No ${ev ? "chargers" : "gas stations"} found ${r ? "along this route" : "nearby"}.</p>`; return []; }
+  if (!R.list.length) { B.innerHTML = (longTrip0 ? `<div id="fplanBox"><div class="rload"><i></i>Planning where to stop for gas…</div></div>` : "") + `<p class="pnote">No ${ev ? "chargers" : "gas stations"} found ${r ? "near the start of this route" : "nearby"}.</p>`;
+    if (longTrip0) fuelPlan(r).then(P => { FPLAN = P; const bx = $("#fplanBox"); if (bx) bx.innerHTML = fuelPlanHTML(P); }); return []; }
   const longTrip = r && !ev && R.range != null && !R.enough && R.tripLeft > 40;
   B.innerHTML = (longTrip ? `<div id="fplanBox"><div class="rload"><i></i>Planning where to stop for gas…</div></div>` : "") + (R.low ? `<p class="fsnote" style="color:#fca5a5"><b>⚠️ About ${R.range} mi left.</b> Stations you can reach come first, closer ones weighted more.</p>` : "")
     + (R.enough && !R.low ? `<p class="fsnote" style="color:#86efac">✅ You have ~${R.range} mi of ${ev ? "charge" : "gas"}: enough for this trip (${Math.round(R.tripLeft)} mi). Stop only if a price below is worth it.</p>` : "")
@@ -4517,7 +4521,7 @@ async function planTo(f) {
   N.dest = f; N.routes = []; N.sel = 0; setMini(false); document.body.classList.add("planning"); stopPlay(); syncLayers();
   $("#dName").textContent = f.name; $("#dAddr").textContent = f.addr || "";
   $("#fromName").textContent = N.from ? N.from.name : "My Location"; $("#fromAddr").textContent = N.from ? N.from.addr || "" : "";
-  $("#ftStops").innerHTML = N.stops.map((st, i) => `<div class="ftsep"></div><div class="ftrow"><div class="d s">${i + 1}</div><div style="min-width:0"><b>${esc(st.name)}</b><span>${esc(st.addr || "")}</span></div><button class="rm" data-rs="${i}">×</button></div>`).join("");
+  $("#ftStops").innerHTML = N.stops.map((st, i) => `<div class="ftsep"></div><div class="ftrow"><div class="d s">${i + 1}</div><div style="min-width:0"><b>${esc(st.name)}</b><span>${esc(st.addr || "")}</span><span class="steta" id="steta${i}"></span></div><button class="rm" data-rs="${i}">×</button></div>`).join("");
   $$("#prefs [data-rp]").forEach(b => b.classList.toggle("on", b.dataset.rp === (C.routePref || "bal")));
   $$("#prefs [data-x]").forEach(b => b.classList.toggle("on", !!C[b.dataset.x]));
   $("#routeList").innerHTML = `<div class="rload"><i></i>Finding the best routes…</div>`; $("#goBtn").disabled = true; $("#rCount").textContent = "";
@@ -4558,9 +4562,16 @@ function renderRoutes() {
   $("#fuelRow").innerHTML = rs.length ? fuelRowHTML() : "";
   $("#leaveRow").innerHTML = (rs.length && C.ttKey && !N.from ? leaveHTML() : "")
     + (C.ttKey && N.tt.d === new Date().toDateString() && N.tt.n >= (C.ttCap || 200) * .8 ? `<p class="fsnote" style="margin:6px 2px">${N.tt.n >= (C.ttCap || 200) ? "⚠️ Today's TomTom traffic checks are used up: times below ignore live traffic until tomorrow." : `TomTom checks today: ${N.tt.n}/${C.ttCap || 200}. Traffic times stop when you hit the limit.`}</p>` : "");
-  routeWx(rs[N.sel]);
+  routeWx(rs[N.sel]); stopEtas(rs[N.sel]);
   $("#goBtn").disabled = !rs.length; $("#goT").textContent = rs.length ? "· " + fmtDur(rs[N.sel].eta) + (N.from ? " · preview" : "") : "";
   drawPlan(N.noFit);
+}
+/* each stop in the Directions list: when you'll get there and how long from now (and from the stop before) */
+function stopEtas(r) {
+  if (!r || !N.stops?.length) return; let prevT = 0;
+  N.stops.forEach((st, i) => { const el = $("#steta" + i); if (!el) return; const o = routeOff(r, [st.lat, st.lon]); if (!o) { el.textContent = ""; return; }
+    const t = (r.eta || 0) * o.along / Math.max(1, r.dist);
+    el.textContent = `Arrive ${fmtClock(Date.now() + t * 1000)} · ${fmtDur(t)} from now${i ? ` · ${fmtDur(Math.max(60, t - prevT))} after stop ${i}` : ""}`; prevT = t; });
 }
 /* 🌦 weather on the way: for trips over ~40 mi, the forecast at each part of the route for the time you'll be there
    (Open-Meteo, free, no key). Only bad stuff is shown: storms, snow/ice, heavy rain, fog, strong wind. */
