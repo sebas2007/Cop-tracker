@@ -6136,8 +6136,9 @@ function modeLayers() {
     lay({ id: "m-noaa", type: "raster", source: "m-noaa", minzoom: 5, paint: { "raster-opacity": .95, "raster-fade-duration": 150 } });
     lay({ id: "m-encc", type: "raster", source: "m-encc", minzoom: 6.5, paint: { "raster-opacity": .96, "raster-fade-duration": 100 } });
     lay({ id: "m-ench", type: "raster", source: "m-ench", minzoom: 11, paint: { "raster-opacity": 1, "raster-fade-duration": 100 } });
-    lay({ id: "m-depth", type: "fill", source: "m-depth", minzoom: 10.5, paint: { "fill-color": ["step", ["get", "a"], "#1d4ed8", .01, "#3b82f6", 1.83, "#60a5fa", 3.66, "#93c5fd"],
-      "fill-opacity": ["interpolate", ["linear"], ["zoom"], 10.5, .25, 13, .42] } });
+    // shade by how deep the water gets (DRVAL2): dries at low tide = green, under 6 ft = strongest blue, 6–12 ft lighter, 12–20 ft faint
+    lay({ id: "m-depth", type: "fill", source: "m-depth", minzoom: 10.5, paint: { "fill-color": ["step", ["get", "b"], "#4d7c0f", .01, "#1e40af", 1.84, "#2563eb", 3.67, "#60a5fa"],
+      "fill-opacity": ["step", ["get", "b"], .32, .01, .28, 1.84, .16, 3.67, .07], "fill-antialias": false } });
     lay({ id: "m-shoal", type: "fill", source: "m-depth", minzoom: 11, filter: ["<", ["get", "b"], 1.2], paint: { "fill-color": "#ef4444", "fill-opacity": .32, "fill-outline-color": "#b91c1c" } });
     // fly: the chart IS the map (opacity 1, no fade-in, the street map underneath is switched off in baseDetail)
     lay({ id: "m-sec", type: "raster", source: "m-sec", paint: { "raster-opacity": 1, "raster-fade-duration": 0 } });
@@ -7152,7 +7153,7 @@ function fishPane() {
     <div class="mcard"><h4>Likely spots <span class="r">${MS.fishErr === "setup" ? "" : MS.fish.length + " reports nearby"}</span></h4>
       ${MS.fishErr === "setup" ? `<p class="mnote">Run <b>setup21.sql</b> in Supabase to share fishing reports. Your reports are saved on this phone until then.</p>` : ""}
       ${spots.length ? spots.map(({ c, d }) => `<button class="mrow" data-fspot="${c.lat},${c.lon}"><i class="mi" style="background:${c.sc >= 2 ? "#047857" : "#0e7490"}">🎣</i><span><b>${c.top ? esc(c.top) : "Mixed"}${c.sc >= 2 ? " · hot" : ""}</b><small>${c.n} report${c.n > 1 ? "s" : ""} · last ${((d0) => d0 < 1 ? "today" : d0 === 1 ? "yesterday" : d0 + " days ago")(Math.floor((Date.now() - c.last) / 864e5))}</small></span><em>${d < 10 ? d.toFixed(1) : Math.round(d)} mi</em></button>`).join("")
-        : `<p class="mnote">No predicted spots yet${MS.sp !== "all" ? " for " + esc(MS.sp) : ""}. Every report you add (even "none") makes the predictions better for everyone. Blue dots on the map are public piers, fishing areas and boat ramps.</p>`}</div>
+        : `<p class="mnote">No predicted spots yet${MS.sp !== "all" ? " for " + esc(MS.sp) : ""}. Every report you add (even "none") makes the predictions better for everyone. Dots on the map: orange = wrecks and reefs (they hold fish), blue = piers and fishing areas, purple = marinas and ramps.</p>`}</div>
     <div class="mchips"><button data-mx="chart" class="${(C.mChart || {}).fish === true ? "on" : ""}">🗺️ Depth chart</button><button data-mx="radar" class="${C.radar ? "on" : ""}">🌧 Radar</button></div>`;
 }
 function fishLog() {
@@ -7233,7 +7234,7 @@ document.addEventListener("click", e => {
   if (!t.closest("#m1Body,#m2Body,#settingsBody")) return;
   const mx = t.closest("[data-mx]")?.dataset.mx;
   if (mx === "depth") { C.mDepth = C.mDepth === false; saveC(); modeVis(); modeUi(); if (C.mDepth) loadDepth(true);
-    if (C.mDepth) toast("info", "🌊 Depth shading on", "Darker blue = shallower (under 20 ft). Red = too shallow for your boat at low tide. Zoom in to see it.", 4500); return; }
+    if (C.mDepth) toast("info", "🌊 Depth shading on", "Blue tint = shallow water (stronger = shallower), green = dries at low tide. Red = too shallow for your boat at low tide. Zoom in to see it.", 4500); return; }
   if (mx === "draft") { const v = prompt("Your boat's draft in feet (how deep the boat sits). Water shallower than this + 1 ft shows red.", C.draft || 3); const n = parseFloat(v);
     if (isFinite(n) && n > 0 && n < 30) { C.draft = Math.round(n * 10) / 10; saveC(); shoalPaint(); modeUi(); } return; }
   if (mx === "cstyle") { const c = C.mChart = { ...(C.mChart || {}) }; c.style = c.style === "paper" ? "enc" : "paper"; saveC(); modeVis(); modeUi();
