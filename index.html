@@ -948,7 +948,7 @@ details.dset>summary::-webkit-details-marker{display:none}details.dset>summary::
 .fc-VFR{background:#16a34a}.fc-MVFR{background:#2563eb}.fc-IFR{background:#dc2626}.fc-LIFR{background:#c026d3}.fc-NA{background:#4b5563}
 /* in-motion strip for boat / fly */
 #mHud{position:fixed;z-index:640;left:50%;top:calc(64px + var(--st,0px));transform:translate(-50%,calc(-100% - 140px));visibility:hidden;display:flex;gap:4px;padding:7px 8px;border-radius:16px;background:rgba(14,16,22,.92);border:1px solid var(--line);box-shadow:0 8px 26px rgba(0,0,0,.5);transition:transform .3s var(--ease);pointer-events:auto}
-#mHud.on{transform:translate(-50%,0);visibility:visible}#mHud div{display:flex;flex-direction:column;align-items:center;min-width:58px}#mHud b{font-size:18px;font-weight:750;font-variant-numeric:tabular-nums}#mHud span{font-size:10px;color:var(--dim);font-weight:700;letter-spacing:.05em}
+#mHud.on{transform:translate(-50%,0);visibility:visible}#mHud b{white-space:nowrap}body.mhud #meter{opacity:0;pointer-events:none;transition:opacity .2s}#mHud div{display:flex;flex-direction:column;align-items:center;min-width:58px}#mHud b{font-size:18px;font-weight:750;font-variant-numeric:tabular-nums}#mHud span{font-size:10px;color:var(--dim);font-weight:700;letter-spacing:.05em}
 #mHud .x{width:30px;height:30px;align-self:center;border-radius:50%;border:0;background:#262a35;color:#fff;cursor:pointer;margin-left:2px}
 .fishm{display:flex;align-items:center;gap:3px;padding:3px 8px 3px 5px;border-radius:12px;background:#0c2a33;border:1.5px solid #22d3ee;color:#fff;font-size:12px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer;white-space:nowrap}
 .fishm.hi{background:#0e3b2a;border-color:#34d399}
@@ -1137,7 +1137,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v100";
+const APP_VERSION = "v101";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -6007,7 +6007,7 @@ function modeLayers() {
     noaaProto();
     add("m-noaa", { type: "raster", tileSize: 256, minzoom: 3, maxzoom: 16, attribution: "Charts: NOAA Office of Coast Survey · not for navigation", tiles: ["noaachart://{z}/{x}/{y}"] });
     add("m-sec", esri("VFR_Sectional", 8, 12)); add("m-tac", esri("VFR_Terminal", 10, 12)); add("m-ifr", esri("IFR_AreaLow", 5, 12));
-    for (const id of ["m-ais", "m-apt", "m-tfr", "m-leg", "m-fsp", "m-fhot", "m-sea", "m-wpt"]) add(id, { type: "geojson", data: D[id] || FC() });
+    for (const id of ["m-ais", "m-apt", "m-tfr", "m-leg", "m-fsp", "m-fhot", "m-sea", "m-wpt", "m-btrk", "m-anc"]) add(id, { type: "geojson", data: D[id] || FC() });
     const font = (map.getStyle().layers.find(l => l.layout?.["text-font"]) || {}).layout?.["text-font"];   // the base map's own font (always has glyphs)
     const TF = font ? { "text-font": font } : {};
     lay({ id: "m-noaa", type: "raster", source: "m-noaa", minzoom: 5, paint: { "raster-opacity": .95, "raster-fade-duration": 150 } });
@@ -6019,6 +6019,9 @@ function modeLayers() {
     lay({ id: "m-fhot", type: "heatmap", source: "m-fhot", maxzoom: 16, paint: { "heatmap-weight": ["get", "w"], "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 8, 10, 12, 26, 15, 50],
       "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 8, .5, 14, 1.4], "heatmap-opacity": .75,
       "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(0,0,0,0)", .2, "#0e7490", .5, "#22d3ee", .8, "#34d399", 1, "#fde047"] } });
+    lay({ id: "m-anc-f", type: "fill", source: "m-anc", paint: { "fill-color": "#fbbf24", "fill-opacity": .12 } }, true);
+    lay({ id: "m-anc-l", type: "line", source: "m-anc", paint: { "line-color": "#fbbf24", "line-width": 2.5, "line-dasharray": [2, 1.5] } }, true);
+    lay({ id: "m-btrk", type: "line", source: "m-btrk", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#06b6d4", "line-width": 4, "line-opacity": .9 } }, true);
     lay({ id: "m-leg-case", type: "line", source: "m-leg", layout: { "line-cap": "round" }, paint: { "line-color": "#0b1220", "line-width": 8, "line-opacity": .7 } }, true);
     lay({ id: "m-leg", type: "line", source: "m-leg", layout: { "line-cap": "round" }, paint: { "line-color": "#d946ef", "line-width": 4.5 } }, true);
     lay({ id: "m-fsp", type: "circle", source: "m-fsp", minzoom: 9, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 3, 14, 7], "circle-color": "#0ea5e9",
@@ -6030,17 +6033,17 @@ function modeLayers() {
     lay({ id: "m-apt-t", type: "symbol", source: "m-apt", minzoom: 7.5, layout: { ...TF, "text-field": ["get", "id"], "text-size": 11.5, "text-offset": [0, 1.15], "text-anchor": "top", "text-allow-overlap": false },
       paint: { "text-color": "#fff", "text-halo-color": "#0b1220", "text-halo-width": 1.6 } }, true);
     boatImg(); seaImgs();
-    lay({ id: "m-sea-r", type: "symbol", source: "m-sea", minzoom: 11, filter: ["==", ["get", "k"], "region"], layout: { ...TF, "text-field": ["get", "s"], "text-size": 12, "text-letter-spacing": .04, "text-max-width": 8 },
+    lay({ id: "m-sea-r", type: "symbol", source: "m-sea", minzoom: 10, filter: ["==", ["get", "k"], "region"], layout: { ...TF, "text-field": ["get", "s"], "text-size": 12, "text-letter-spacing": .04, "text-max-width": 8 },
       paint: { "text-color": "#334155", "text-halo-color": "rgba(255,255,255,.85)", "text-halo-width": 1.6 } }, true);
-    lay({ id: "m-sea", type: "symbol", source: "m-sea", minzoom: 10, filter: ["!=", ["get", "k"], "region"], layout: { "icon-image": ["get", "i"], "icon-allow-overlap": true,
-      "icon-size": ["interpolate", ["linear"], ["zoom"], 10, .5, 13, .85, 16, 1.25], "icon-anchor": "bottom" } }, true);
-    lay({ id: "m-sea-t", type: "symbol", source: "m-sea", minzoom: 12.5, filter: ["all", ["!=", ["get", "k"], "region"], ["!=", ["get", "s"], ""]], layout: { ...TF,
-      "text-field": ["step", ["zoom"], ["get", "s"], 15, ["get", "f"]], "text-size": ["step", ["zoom"], 11, 15, 11.5], "text-anchor": "top", "text-offset": [0, .25], "text-optional": true, "text-max-width": 11 },
+    lay({ id: "m-sea", type: "symbol", source: "m-sea", minzoom: 9, filter: ["!=", ["get", "k"], "region"], layout: { "icon-image": ["get", "i"], "icon-allow-overlap": true,
+      "icon-size": ["interpolate", ["linear"], ["zoom"], 9, .42, 11, .62, 13, .9, 16, 1.25], "icon-anchor": "bottom" } }, true);
+    lay({ id: "m-sea-t", type: "symbol", source: "m-sea", minzoom: 11, filter: ["all", ["!=", ["get", "k"], "region"], ["!=", ["get", "s"], ""]], layout: { ...TF,
+      "text-field": ["step", ["zoom"], ["get", "s"], 14, ["get", "f"]], "text-size": ["step", ["zoom"], 11, 14, 11.5], "text-anchor": "top", "text-offset": [0, .25], "text-optional": true, "text-max-width": 11 },
       paint: { "text-color": "#0f172a", "text-halo-color": "rgba(255,255,255,.9)", "text-halo-width": 1.5 } }, true);
     lay({ id: "m-wpt", type: "symbol", source: "m-wpt", layout: { "icon-image": "wpt", "icon-allow-overlap": true, "icon-size": ["interpolate", ["linear"], ["zoom"], 8, .5, 14, .8] } }, true);
     lay({ id: "m-wpt-t", type: "symbol", source: "m-wpt", layout: { ...TF, "text-field": ["get", "n"], "text-size": 12, "text-anchor": "top", "text-offset": [0, .9], "text-optional": true },
       paint: { "text-color": "#fde68a", "text-halo-color": "#111827", "text-halo-width": 1.8 } }, true);
-    drawWpt();
+    drawWpt(); ancCircle();
     lay({ id: "m-ais", type: "symbol", source: "m-ais", minzoom: 8, layout: { "icon-image": "boat-ic", "icon-rotate": ["get", "h"], "icon-rotation-alignment": "map", "icon-allow-overlap": true,
       "icon-ignore-placement": true, "icon-size": ["interpolate", ["linear"], ["zoom"], 8, .45, 14, .9] },
       paint: { "icon-color": ["match", ["get", "k"], "cargo", "#22c55e", "tanker", "#ef4444", "pass", "#3b82f6", "fish", "#f59e0b", "sail", "#e879f9", "pleasure", "#a78bfa", "tug", "#14b8a6", "#cbd5e1"] } }, true);
@@ -6057,7 +6060,7 @@ function modeVis() {
   vis("m-tfr-fill", m === "fly"); vis("m-tfr-line", m === "fly"); vis("m-apt", m === "fly"); vis("m-apt-t", m === "fly");
   vis("m-ais", m === "boat" && C.mAis !== false); vis("m-ais-t", m === "boat" && C.mAis !== false);
   vis("m-fsp", m === "fish"); vis("m-fsp-t", m === "fish"); vis("m-fhot", m === "fish");
-  const sea = m === "boat" || m === "fish"; vis("m-sea", sea); vis("m-sea-t", sea); vis("m-sea-r", sea); vis("m-wpt", m !== "drive"); vis("m-wpt-t", m !== "drive");
+  const sea = m === "boat" || m === "fish"; vis("m-sea", sea); vis("m-sea-t", sea); vis("m-sea-r", sea); vis("m-wpt", m !== "drive"); vis("m-wpt-t", m !== "drive"); for (const id of ["m-btrk", "m-anc-f", "m-anc-l"]) vis(id, m === "boat");
   vis("m-leg", !!MS.leg); vis("m-leg-case", !!MS.leg); baseDetail();
   for (const k in MS.fishM) MS.fishM[k].getElement().style.display = m === "fish" ? "" : "none";
   try { const dark = m === "fly" || m === "boat"; if (map.getLayer("bld3d")) map.setLayoutProperty("bld3d", "visibility", dark ? "none" : "visible"); } catch {}
@@ -6085,10 +6088,11 @@ function litTxt(a) {                                                      // "Fl
   const col = (nul(a.COLOUR) || "").split(",").map(x => COLL[+x]).filter(Boolean).join(""), per = nul(a.SIGPER);
   return [c + g, col, per ? per + "s" : ""].filter(Boolean).join(" ");
 }
-async function seaLayers(svc) {
-  if (SEA.lay[svc]) return SEA.lay[svc]; const c = store.get("enc." + svc, null); if (c?.length) return SEA.lay[svc] = c;
-  const j = await mFetch(ENC(svc) + "/layers?f=json", {}, 20000);
-  const ids = (j.layers || []).filter(l => SEA_RE.test(l.name || "")).map(l => l.id); if (ids.length) { store.set("enc." + svc, ids); SEA.lay[svc] = ids; } return ids;
+async function seaLayers(svc) {                                          // which layers are buoys/lights/etc. and which of their fields we need
+  if (SEA.lay[svc]) return SEA.lay[svc]; const c = store.get("enc2." + svc, null); if (c?.length) return SEA.lay[svc] = c;
+  const j = await mFetch(ENC(svc) + "/layers?f=json", {}, 20000), WANT = ["OBJNAM", "COLOUR", "LITCHR", "SIGGRP", "SIGPER", "CATWRK", "CATLND", "BOYSHP"];
+  const L = (j.layers || []).filter(l => SEA_RE.test(l.name || "")).map(l => { const f = (l.fields || []).map(x => x.name); return { id: l.id, n: l.name, f: WANT.filter(w => f.includes(w)) }; });
+  if (L.length) { store.set("enc2." + svc, L); SEA.lay[svc] = L; } return L;
 }
 function seaImgs() {                                                     // little chart symbols drawn once
   const mk = (id, draw) => { if (map.hasImage(id)) return; const c = document.createElement("canvas"); c.width = c.height = 48; const x = c.getContext("2d"); x.translate(24, 24);
@@ -6121,19 +6125,33 @@ function seaKind(layer, a) {
 }
 const SEAT = { red: "Red buoy (keep on your right heading in from sea)", green: "Green buoy (keep on your left heading in from sea)", yellow: "Special-purpose buoy", safe: "Safe-water buoy (open water all round)",
   danger: "Isolated danger buoy", card: "Cardinal buoy", bred: "Red day beacon", bgreen: "Green day beacon", bcn: "Day beacon / marker", light: "Light", wreck: "Wreck", rock: "Rock (underwater or awash)", region: "" };
+/* marks are fetched per 0.2° square and kept, so panning around doesn't download them again (~240 KB for the whole south shore) */
+SEA.cells = new Map();
+async function seaCell(cx, cy) {
+  const k = cx + ":" + cy; if (SEA.cells.has(k)) return SEA.cells.get(k);
+  const bb = [cx * .2, cy * .2, cx * .2 + .2, cy * .2 + .2], out = [];
+  const job = (async () => { await Promise.all(["enc_harbour", "enc_coastal"].map(async svc => { let L; try { L = await seaLayers(svc); } catch { return; }
+      await Promise.all(L.map(async l => { try {
+        const p = new URLSearchParams({ where: "1=1", geometry: bb.join(","), geometryType: "esriGeometryEnvelope", inSR: "4326", spatialRel: "esriSpatialRelIntersects",
+          outFields: (l.f.length ? l.f : ["OBJECTID"]).join(","), returnGeometry: "true", outSR: "4326", f: "geojson", geometryPrecision: "6" });
+        const j = await mFetch(`${ENC(svc)}/${l.id}/query?${p}`, {}, 20000);
+        for (const f of j.features || []) { const c = f.geometry?.coordinates; if (c && isFinite(c[0])) out.push({ layerName: l.n, attributes: f.properties || {}, geometry: { x: c[0], y: c[1] } }); }
+      } catch { /* one layer failed: keep the rest */ } })); }));
+    if (SEA.cells.size > 120) SEA.cells.delete(SEA.cells.keys().next().value); return out; })();
+  SEA.cells.set(k, job); job.catch(() => SEA.cells.delete(k)); return job;
+}
 async function loadSeamarks(force) {
   const m = md(); if (m !== "boat" && m !== "fish") return; const z = map.getZoom();
-  if (z < 10) { if (SEA.f.length) { SEA.f = []; setSrc("m-sea", FC()); } SEA.key = ""; return; }
-  const b = map.getBounds(), q = v => Math.round(v * 50) / 50, svcs = z >= 11.5 ? ["enc_harbour", "enc_approach"] : ["enc_approach", "enc_coastal"];
-  const bb = [q(b.getWest()) - .02, q(b.getSouth()) - .02, q(b.getEast()) + .02, q(b.getNorth()) + .02], key = bb.join(",") + svcs[0];
-  if (SEA.busy || (!force && key === SEA.key)) return; SEA.busy = true;
+  if (z < 9) { if (SEA.f.length) { SEA.f = []; setSrc("m-sea", FC()); } SEA.key = ""; return; }
+  const b = map.getBounds(), x0 = Math.floor(b.getWest() / .2), x1 = Math.floor(b.getEast() / .2), y0 = Math.floor(b.getSouth() / .2), y1 = Math.floor(b.getNorth() / .2);
+  if ((x1 - x0 + 1) * (y1 - y0 + 1) > 16) return;                         // too big an area for small marks
+  const key = [x0, x1, y0, y1].join(","); if (SEA.busy || (!force && key === SEA.key)) return; SEA.busy = true;
   try {
-    const all = (await Promise.all(svcs.map(async s => { try { const ids = await seaLayers(s); if (!ids.length) return [];
-      const p = new URLSearchParams({ geometry: bb.join(","), geometryType: "esriGeometryEnvelope", sr: "4326", layers: "all:" + ids.join(","), tolerance: "0", mapExtent: bb.join(","), imageDisplay: "800,600,96", returnGeometry: "true", f: "json" });
-      const j = await mFetch(ENC(s) + "/identify?" + p, {}, 20000); return j.results || []; } catch { return []; } }))).flat();
+    const jobs = []; for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) jobs.push(seaCell(x, y));
+    const all = (await Promise.all(jobs.map(j => j.catch(() => [])))).flat();
     const lights = [], pts = [], seen = new Set();
     for (const r of all) { const g = r.geometry; if (!g || !isFinite(g.x) || !isFinite(g.y)) continue; const a = r.attributes || {}, k = seaKind(r.layerName || "", a);
-      const nm = nul(a.OBJNAM), id = k + ":" + g.x.toFixed(5) + "," + g.y.toFixed(5) + (nm || ""); if (seen.has(id)) continue; seen.add(id);
+      const nm = nul(a.OBJNAM), id = k + ":" + g.x.toFixed(4) + "," + g.y.toFixed(4) + (nm || ""); if (seen.has(id)) continue; seen.add(id);
       if (k === "light") { lights.push({ x: g.x, y: g.y, t: litTxt(a), nm }); continue; }
       if (k === "region" && !nm) continue;
       pts.push({ x: g.x, y: g.y, k, nm, col: (nul(a.COLOUR) || "").split(",").map(c => COLN[+c]).filter(Boolean).join(" & "), shp: nul(a.BOYSHP), cat: nul(a.CATWRK) || nul(a.CATLND) }); }
@@ -6193,6 +6211,100 @@ document.addEventListener("click", e => {
 });
 map.on("click", "m-wpt", e => { const id = e.features[0].properties.id, x = WPT.find(z => z.id === id); if (x) { e.originalEvent?.stopPropagation?.(); wptForm(x); } });
 
+/* ---------------- BOAT extras: hourly outlook, sun times, trip log, man overboard, anchor alarm ---------------- */
+function sunTimes(lat, lon) {                                            // today's sunrise / sunset (scan the sun's height every 2 min)
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0); let rise = null, set = null, prev = null;
+  for (let m = 0; m <= 1440; m += 2) { const t = new Date(d0.getTime() + m * 6e4), el = sunPos(lat, lon, t).el - (-0.83);
+    if (prev != null) { if (prev < 0 && el >= 0 && !rise) rise = t.getTime(); if (prev >= 0 && el < 0) set = t.getTime(); } prev = el; }
+  return { rise, set };
+}
+function hourGood(h) { const b = boatCur(), small = !b || (b.len || 20) < 24, g = Math.max(h.g || 0, h.w || 0), wv = h.wave ?? 0;
+  return g >= (small ? 25 : 30) || wv >= (small ? 4 : 6) ? "red" : g >= (small ? 18 : 22) || wv >= (small ? 2.5 : 4) ? "warn" : "good"; }
+function outlookHTML() {
+  const w = MS.wx; if (!w?.hrs?.length) return ""; const me = S.me || center(), st = sunTimes(me[0], me[1]);
+  const H = w.hrs.filter((h, i) => i % 2 === 0).slice(0, 8);
+  let day = w.hrs.filter(h => (!st.rise || h.t >= st.rise - 36e5) && (!st.set || h.t <= st.set) && h.t >= Date.now() - 36e5), when = "today";
+  if (!day.length && st.rise && st.set) { day = w.hrs.filter(h => h.t >= st.rise + 864e5 - 36e5 && h.t <= st.set + 864e5); when = "tomorrow"; }   // after dark: plan tomorrow
+  let best = null, run = null; for (const h of day) { if (hourGood(h) === "good") { run = run ? { a: run.a, b: h.t } : { a: h.t, b: h.t }; if (!best || run.b - run.a > best.b - best.a) best = { ...run }; } else run = null; }
+  const arrow = d => `<i style="display:inline-block;font-style:normal;transform:rotate(${(d + 180) % 360}deg)">↑</i>`;
+  return `<div class="mcard"><h4>Next hours <span class="r">${st.rise ? "☀️ " + fmtClock(st.rise) : ""}${st.set ? " · 🌙 " + fmtClock(st.set) : ""}</span></h4>
+    <div class="lvch">${H.map(h => { const c = hourGood(h); return `<span class="${c === "good" ? "best" : ""}" style="${c === "red" ? "background:rgba(239,68,68,.18);color:#fca5a5" : c === "warn" ? "background:rgba(245,158,11,.16);color:#fcd34d" : ""}">${new Date(h.t).toLocaleTimeString([], { hour: "numeric" })}<b>${Math.round(h.w)}${h.g > h.w + 4 ? "<small style='font-size:10px'>G" + Math.round(h.g) + "</small>" : ""}</b>${arrow(h.d)} ${h.wave != null ? h.wave.toFixed(1) + "′" : ""}</span>`; }).join("")}</div>
+    <p class="mnote">${best && best.b > best.a ? `Best window ${when}: <b>${fmtClock(best.a)} – ${fmtClock(Math.min(best.b + 36e5, st.set + (when === "tomorrow" ? 864e5 : 0)))}</b>` : day.length ? `No calm stretch in ${when === "today" ? "today's" : "tomorrow's"} daylight.` : "No forecast for daylight hours yet."} · wind in kt (arrow = where it blows), waves in ft</p></div>`;
+}
+
+/* trip log: record a boat trip's track, distance, speeds, fuel and cost */
+var BLOG = store.get("boatLog", []), BL = null;
+function blStart() { if (!S.me) { toast("warn", "No GPS yet", "Turn on location to log a trip", 3000); return; } BL = { t0: Date.now(), pts: [[S.me[1], S.me[0]]], nm: 0, max: 0, last: S.me };
+  try { if (S.watch === null) startLocate(true); } catch {} wakeOn(); toast("info", "⏺ Logging your trip", "Distance, speed and the track are recorded until you stop", 2600); modeUi(); }
+function blStop() { if (!BL) return; const b = boatCur(), h = (Date.now() - BL.t0) / 36e5, run = BL.nm / Math.max(.1, boatKts(b || {})), gal = b ? run * boatGph(b) : null;
+  const e = { t0: BL.t0, t1: Date.now(), nm: +BL.nm.toFixed(2), max: +BL.max.toFixed(1), avg: h > 0 ? +(BL.nm / h).toFixed(1) : 0, gal: gal != null ? +gal.toFixed(1) : null,
+    usd: gal != null ? +(gal * (C.marinePrice || 5.5)).toFixed(2) : null, path: BL.pts.filter((p, i, a) => a.length < 600 || i % Math.ceil(a.length / 600) === 0 || i === a.length - 1) };
+  BL = null; wakeOff(); setSrc("m-btrk", FC());
+  if (e.nm >= .05) { BLOG.unshift(e); BLOG = BLOG.slice(0, 40); store.set("boatLog", BLOG); toast("info", "Trip saved", `${fmtNm(e.nm)} · ${hm((e.t1 - e.t0) / 36e5)}${e.usd ? " · about " + usd(e.usd) + " of fuel" : ""}`, 4000); }
+  else toast("info", "Trip too short to save", "", 2000); modeUi(); }
+setInterval(() => { if (!BL || !S.me || md() !== "boat") return; const d = nmi(BL.last, S.me);
+  if (d * 1852 >= 12 && (S.acc || 0) < 40) { BL.nm += d; BL.last = S.me; BL.pts.push([S.me[1], S.me[0]]); setSrc("m-btrk", FC([{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: BL.pts } }])); }
+  BL.max = Math.max(BL.max, (S.speed || 0) * 1.94384); }, 2000);
+function blogHTML() {
+  return `<div class="mcard"><h4>⏺ Trip log</h4>${BL ? `<div class="mgrid"><div><b>${fmtNm(BL.nm)}</b><span>so far</span></div><div><b>${hm((Date.now() - BL.t0) / 36e5)}</b><span>time</span></div><div><b>${BL.max.toFixed(1)} kt</b><span>top speed</span></div></div>
+      <button class="mbtn full" data-blstop style="margin-top:10px;background:#7f1d1d">⏹ Stop and save</button>`
+    : `<button class="mbtn pri full" data-blstart>⏺ Start logging a trip</button>`}
+    ${BLOG.slice(0, 6).map((e, i) => `<button class="mrow" data-blshow="${i}"><i class="mi" style="background:#0e7490">⛵</i><span><b>${new Date(e.t0).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })} · ${fmtNm(e.nm)}</b><small>${hm((e.t1 - e.t0) / 36e5)} · avg ${e.avg} kt · top ${e.max} kt${e.gal != null ? " · " + e.gal + " gal" : ""}</small></span><em>${e.usd != null ? usd(e.usd) : ""}</em></button>`).join("")}</div>`;
+}
+
+/* man overboard: mark the spot this instant and steer back to it */
+function mob() {
+  if (!S.me) { toast("warn", "No GPS position", "Turn on location. Throw a flotation device and keep eyes on the person.", 8000); return; }
+  MS.mob = { lat: S.me[0], lon: S.me[1], t: Date.now() }; try { navigator.vibrate?.([400, 150, 400, 150, 400]); } catch {}
+  WPT.push({ id: Date.now().toString(36), name: "MOB " + fmtClock(Date.now()), lat: +S.me[0].toFixed(6), lon: +S.me[1].toFixed(6), t: Date.now() }); saveWpt();
+  MS.leg = { name: "MAN OVERBOARD", mob: true, to: [MS.mob.lat, MS.mob.lon], from: S.me, dist: 0, tc: 0, alt: 0 }; MS.legOn = true; modeVis();
+  boxOpen(`<div class="mbh"><div class="t"><b style="color:#f87171">🆘 Man overboard marked</b><span>${MS.mob.lat.toFixed(5)}, ${MS.mob.lon.toFixed(5)} at ${fmtClock(MS.mob.t)}</span></div><button class="x" data-mbx>✕</button></div>
+    <p class="mnote" style="margin-top:0;font-size:14px;color:var(--text)">1. Shout "man overboard" and point. Keep someone watching the person.<br>2. Throw a life ring or anything that floats.<br>3. Steer back using the distance and bearing at the top of the screen.<br>4. Call for help:</p>
+    <div class="mbtns"><a class="mbtn pri" style="display:flex;align-items:center;justify-content:center;text-decoration:none;background:#dc2626" href="tel:911">📞 Call 911</a><button class="mbtn" data-mbx>VHF channel 16</button></div>`);
+  say("Man overboard marked"); mHud();
+}
+
+/* anchor alarm: warns if the boat drifts out of the circle (keep the app open; the screen stays on) */
+var ANC = store.get("anchor", null), ancBad = 0, ancHush = 0, ancAudio = null;
+function ancCircle() { if (!ANC) return setSrc("m-anc", FC()); const n = 64, R = ANC.r / 3.28084, pts = [];
+  for (let i = 0; i <= n; i++) { const a = i / n * 2 * Math.PI; pts.push([ANC.lon + R * Math.sin(a) / (111320 * Math.cos(ANC.lat * Math.PI / 180)), ANC.lat + R * Math.cos(a) / 110540]); }
+  setSrc("m-anc", FC([{ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [pts] } }])); }
+function ancSet(r) { if (!S.me) { toast("warn", "No GPS yet", "Turn on location first", 2500); return; } ANC = { lat: S.me[0], lon: S.me[1], r, t: Date.now() }; store.set("anchor", ANC); ancBad = 0; ancCircle(); wakeOn();
+  try { if (S.watch === null) startLocate(true); } catch {} toast("info", "⚓ Anchor alarm on", `Alarm if you drift more than ${r} ft. Keep LI Heat open.`, 3500); modeUi(); }
+function ancOff() { ANC = null; store.set("anchor", null); ancCircle(); ancBeep(false); if (!BL) wakeOff(); modeUi(); }
+function ancBeep(on) {
+  if (!on) { if (ancAudio) { clearInterval(ancAudio.iv); try { ancAudio.ctx.close(); } catch {} ancAudio = null; } return; } if (ancAudio) return;
+  try { const ctx = new (window.AudioContext || window.webkitAudioContext)(), tone = () => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(.5, ctx.currentTime); g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + .45); o.start(); o.stop(ctx.currentTime + .5); };
+    tone(); ancAudio = { ctx, iv: setInterval(tone, 900) }; } catch {}
+}
+setInterval(() => { if (!ANC || !S.me) return; const d = miles(S.me, [ANC.lat, ANC.lon]) * 5280, out = d > ANC.r + Math.min(S.acc || 0, 60) * 3.28084 * .5;
+  ancBad = out ? ancBad + 1 : 0; ANC.d = d;
+  if (ancBad >= 4 && Date.now() > ancHush) { ancBeep(true); try { navigator.vibrate?.([600, 200, 600]); } catch {}
+    if (!$("#mBox.on [data-anchush]")) boxOpen(`<div class="mbh"><div class="t"><b style="color:#f87171">⚓ Anchor dragging!</b><span>${Math.round(d)} ft from where you dropped it (limit ${ANC.r} ft)</span></div></div>
+      <div class="mbtns"><button class="mbtn" data-anchush>I'm OK (quiet 2 min)</button><button class="mbtn pri" data-ancoff>Raise anchor</button></div>`); }
+  else if (!out) ancBeep(false);
+  if (S.pane === "m2" && md() === "boat") { const el = $("#ancD"); if (el) el.textContent = Math.round(d) + " ft"; } }, 1500);
+function ancHTML() {
+  return `<div class="mcard"><h4>⚓ Anchor alarm</h4>${ANC ? `<div class="mgrid g2"><div><b id="ancD">${ANC.d != null ? Math.round(ANC.d) + " ft" : "–"}</b><span>from the anchor</span></div><div><b>${ANC.r} ft</b><span>alarm circle</span></div></div>
+      <button class="mbtn full" data-ancoff style="margin-top:10px">Raise anchor (alarm off)</button><p class="mnote">Keep LI Heat open: the screen stays on and it beeps if you drift.</p>`
+    : `<p class="mnote" style="margin-top:0">Drop anchor, then set a circle. It beeps and vibrates if you drift out of it.</p><div class="mchips" style="margin:0" data-anc>${[100, 150, 250, 400].map(r => `<button data-v="${r}">${r} ft</button>`).join("")}</div>`}</div>`;
+}
+var WAKE = null;
+async function wakeOn() { try { if (!WAKE && navigator.wakeLock) { WAKE = await navigator.wakeLock.request("screen"); WAKE.addEventListener("release", () => WAKE = null); } } catch {} }
+function wakeOff() { try { WAKE?.release(); } catch {} WAKE = null; }
+document.addEventListener("visibilitychange", () => { if (!document.hidden && (ANC || BL)) wakeOn(); });
+document.addEventListener("click", e => {
+  const t = e.target;
+  if (t.closest("[data-blstart]")) return blStart(); if (t.closest("[data-blstop]")) return blStop();
+  const bs = t.closest("[data-blshow]"); if (bs) { const x = BLOG[+bs.dataset.blshow]; if (!x?.path?.length) return; setSrc("m-btrk", FC([{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: x.path } }]));
+    const b = new maplibregl.LngLatBounds(); x.path.forEach(p => b.extend(p)); if (innerWidth < 860) setOpen(false); map.fitBounds(b, { padding: 60, maxZoom: 15, duration: 700 }); return; }
+  if (t.closest("[data-mob]")) return mob();
+  const an = t.closest("[data-anc] button"); if (an) return ancSet(+an.dataset.v);
+  if (t.closest("[data-ancoff]")) { boxClose(); return ancOff(); }
+  if (t.closest("[data-anchush]")) { ancHush = Date.now() + 120000; ancBeep(false); boxClose(); return; }
+});
+
 /* ---------------- refresh loop ---------------- */
 async function modeRefresh(force) {
   const m = md(); if (m === "drive" || document.hidden) return;
@@ -6214,14 +6326,16 @@ async function marineWx(force) {
   try {
     const q = `latitude=${c[0].toFixed(3)}&longitude=${c[1].toFixed(3)}&timezone=auto`;
     const [w, s] = await Promise.all([
-      mFetch(`https://api.open-meteo.com/v1/forecast?${q}&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure,weather_code,visibility&hourly=wind_speed_10m,wind_gusts_10m,surface_pressure&wind_speed_unit=kn&temperature_unit=fahrenheit&forecast_days=2&past_days=1`),
+      mFetch(`https://api.open-meteo.com/v1/forecast?${q}&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure,weather_code,visibility&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,surface_pressure&wind_speed_unit=kn&temperature_unit=fahrenheit&forecast_days=2&past_days=1`),
       mFetch(`https://marine-api.open-meteo.com/v1/marine?${q}&current=wave_height,wave_direction,wave_period,sea_surface_temperature&hourly=wave_height&length_unit=imperial&forecast_days=2`).catch(() => null)]);
     const cur = w.current || {}, H = w.hourly || {}, now = Date.now(), ti = (H.time || []).findIndex(t => Date.parse(t) > now) - 1;
     const pr = H.surface_pressure || [], p6 = ti >= 6 ? pr[ti] - pr[ti - 6] : null;
     const next6 = ti >= 0 ? (H.wind_gusts_10m || []).slice(ti, ti + 7) : [];
     MS.wx = { t: Date.now(), wind: cur.wind_speed_10m, gust: cur.wind_gusts_10m, dir: cur.wind_direction_10m, temp: cur.temperature_2m, code: cur.weather_code, vis: cur.visibility,
       press: cur.surface_pressure, p6, gust6: next6.length ? Math.max(...next6) : null,
-      wave: s?.current?.wave_height ?? null, wper: s?.current?.wave_period ?? null, wdir: s?.current?.wave_direction ?? null, sst: s?.current?.sea_surface_temperature ?? null };
+      wave: s?.current?.wave_height ?? null, wper: s?.current?.wave_period ?? null, wdir: s?.current?.wave_direction ?? null, sst: s?.current?.sea_surface_temperature ?? null,
+      hrs: (H.time || []).map((t, i) => ({ t: Date.parse(t), w: H.wind_speed_10m?.[i], g: H.wind_gusts_10m?.[i], d: H.wind_direction_10m?.[i] ?? 0,
+        wave: (() => { const k = (s?.hourly?.time || []).indexOf(t); return k >= 0 ? s.hourly.wave_height[k] : null; })() })).filter(h => h.t >= Date.now() - 36e5 && h.w != null).slice(0, 25) };
     MS.wxKey = key; MS.wxAt = Date.now();
   } catch (e) { console.warn("marine wx", e); }
   MS.busy.wx = false;
@@ -6432,17 +6546,19 @@ function floatPlan() {
 /* ---------------- moving: SOG / GS, course, altitude, distance + time to go ---------------- */
 function mHud() {
   const m = md(); let el = $("#mHud");
+  document.body.classList.toggle("mhud", false);
   if (m !== "boat" && m !== "fly") { el?.classList.remove("on"); return; }
   const moving = (S.speed || 0) > 1.2 && S.fixT && Date.now() - S.fixT < 15000;
   if (!moving && !MS.legOn) { el?.classList.remove("on"); return; }
-  if (!el) { el = document.createElement("div"); el.id = "mHud"; document.body.appendChild(el); el.addEventListener("click", e => { if (e.target.closest(".x")) legEnd(); }); }
+  if (!el) { el = document.createElement("div"); el.id = "mHud"; document.body.appendChild(el); el.addEventListener("click", e => { if (e.target.closest(".x") && !e.target.closest("[data-mob]")) legEnd(); }); }
   const kt = (S.speed || 0) * 1.94384, L = MS.legOn ? MS.leg : null, d = L && S.me ? nmi(S.me, L.to) : null;
   el.innerHTML = `<div><b>${kt.toFixed(kt < 10 ? 1 : 0)}</b><span>${m === "fly" ? "GS KT" : "SOG KT"}</span></div><div><b>${S.heading != null && kt > 1 ? deg3(S.heading) : "–"}</b><span>${m === "fly" ? "TRK" : "COG"}</span></div>`
     + (m === "fly" ? `<div><b>${S.alt != null ? Math.round(S.alt * 3.28084 / 10) * 10 : "–"}</b><span>GPS ALT FT</span></div>` : "")
-    + (L ? `<div><b>${fmtNm(d)}</b><span>TO GO</span></div><div><b>${kt > 2 ? hm(d / kt) : "–"}</b><span>ETE</span></div><button class="x" title="End trip">✕</button>` : "");
-  el.classList.add("on");
+    + (L ? `<div><b>${fmtNm(d)}</b><span>TO GO</span></div><div><b>${L.mob ? deg3(bearing(S.me, L.to)) : kt > 2 ? hm(d / kt) : "–"}</b><span>${L.mob ? "STEER" : "ETE"}</span></div><button class="x" title="End trip">✕</button>` : "")
+    + (m === "boat" && !(L && L.name === "MAN OVERBOARD") ? `<button class="x" data-mob title="Man overboard" style="background:#b91c1c;font-size:10px;font-weight:800;width:38px;border-radius:15px">MOB</button>` : "");
+  el.classList.add("on"); document.body.classList.add("mhud");
   if (L && S.me) { setSrc("m-leg", FC([{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[S.me[1], S.me[0]], [L.to[1], L.to[0]]] } }]));
-    if (d < (m === "fly" ? .5 : .05)) { toast("info", `Arrived: ${esc(L.name)}`, "", 3000); legEnd(true); } }
+    if (!L.mob && d < (m === "fly" ? .5 : .05)) { toast("info", `Arrived: ${esc(L.name)}`, "", 3000); legEnd(true); } }
 }
 setInterval(mHud, 1000);
 
@@ -6620,8 +6736,9 @@ function modeUi() { modeMeter(); if (S.pane === "m1" || S.pane === "m2") renderM
 function boatPane() {
   const w = MS.wx, v = boatVerdict(), T = MS.tide, td = tideNow(), z = MS.zone, chart = (C.mChart || {}).boat !== false;
   const ais = MS.ais.filter(x => x.lat != null).map(x => ({ x, d: nmi(center(), [x.lat, x.lon]) })).sort((a, b) => a.d - b.d).slice(0, 8);
-  return `<div class="mchips"><button data-mx="chart" class="${chart ? "on" : ""}">🗺️ Nautical chart</button><button data-mx="ais" class="${C.mAis !== false ? "on" : ""}">🚢 Boats (AIS)</button><button data-mx="radar" class="${C.radar ? "on" : ""}">🌧 Radar</button></div>
+  return `<div class="mchips"><button data-mx="chart" class="${chart ? "on" : ""}">🗺️ Nautical chart</button>${MS.aisSetup ? `<button data-mx="ais" class="${C.mAis !== false ? "on" : ""}">🚢 Boats (AIS)</button>` : ""}<button data-mx="radar" class="${C.radar ? "on" : ""}">🌧 Radar</button></div>
     ${v ? `<div class="${v.lvl === "red" ? "mwarn red" : v.lvl === "warn" ? "mwarn" : "mgood"}"><b>${esc(v.t)}</b><br>${esc(v.s)}</div>` : ""}
+    ${outlookHTML()}
     <div class="mcard"><h4>Conditions <span class="r">${w ? "updated " + fmtClock(w.t) : ""}</span></h4>${w ? `<div class="mgrid">
       <div><b>${Math.round(w.wind || 0)} kt</b><span>wind ${cmp(w.dir)}${w.gust > w.wind + 3 ? ", gusts " + Math.round(w.gust) : ""}</span></div>
       <div><b>${w.wave != null ? w.wave.toFixed(1) + " ft" : "–"}</b><span>waves${w.wper ? " · " + Math.round(w.wper) + " s" : ""}</span></div>
@@ -6630,7 +6747,7 @@ function boatPane() {
     <div class="mcard"><h4>Tides <span class="r">${T?.name ? esc(T.name) : ""}</span></h4>
       ${td ? `<div class="mgrid g2"><div><b>${td.rising ? "Rising ↑" : "Falling ↓"}</b><span>right now</span></div><div><b>${td.next.k === "H" ? "High" : "Low"} ${fmtClock(td.next.t)}</b><span>${td.next.v.toFixed(1)} ft · in ${hm(td.toTurn)}</span></div></div>${tideSvg()}`
         : T?.none ? `<p class="mnote">No tide station within 40 miles.</p>` : T?.err ? `<p class="mnote">Couldn't load tides.</p>` : `<p class="mnote">Loading…</p>`}</div>
-    ${C.mAis !== false ? `<div class="mcard"><h4>Boats nearby <span class="r">${MS.ais.length || ""}</span></h4>${MS.aisSetup === false ? `<p class="mnote">To see ships and boats with AIS: get a free key at aisstream.io, add it in Supabase → Edge Functions → Secrets as <b>AIS_KEY</b>, and deploy the <b>ais</b> function.</p>`
+    ${C.mAis !== false && MS.aisSetup ? `<div class="mcard"><h4>Boats nearby <span class="r">${MS.ais.length || ""}</span></h4>${MS.aisSetup === false ? `<p class="mnote">To see ships and boats with AIS: get a free key at aisstream.io, add it in Supabase → Edge Functions → Secrets as <b>AIS_KEY</b>, and deploy the <b>ais</b> function.</p>`
       : ais.length ? ais.map(({ x, d }) => { const [k, kt] = AISK(x.type || 0); return `<button class="mrow" data-ais="${x.lat},${x.lon}"><i class="mi" style="background:#1e3a8a">🚢</i><span><b>${esc(x.name || "MMSI " + x.mmsi)}</b><small>${kt} · ${x.sog != null ? x.sog.toFixed(1) + " kt" : "–"}${x.cog != null && x.sog > .5 ? " " + cmp(x.cog) : ""}</small></span><em>${fmtNm(d)}</em></button>`; }).join("")
       : `<p class="mnote">No AIS boats in view right now. Most small boats don't broadcast AIS.</p>`}</div>` : ""}
     <p class="mnote">Charts and data are for planning, not navigation.</p>`;
@@ -6641,6 +6758,8 @@ function boatTrip() {
       <div class="mchips" style="margin:8px 0 0" data-lvl>${[[1, "Full"], [.75, "¾"], [.5, "½"], [.25, "¼"]].map(([v, l]) => `<button class="${Math.abs((b.level ?? 1) - v) < .01 ? "on" : ""}" data-v="${v}">⛽ ${l}</button>`).join("")}</div>
       ${b.tank && boatGph(b) ? `<p class="mnote">About ${hm(b.tank * (b.level ?? 1) / boatGph(b))} of fuel at cruise · ${fmtNm(b.tank * (b.level ?? 1) / boatGph(b) * boatKts(b))} of range. Keep a third for the way back and a third spare.</p>` : ""}</div>`
     : `<div class="mcard"><h4>Your boat</h4><p class="mnote" style="margin-top:0">Add your boat to get trip time, fuel and cost.</p><button class="mbtn pri full" data-mx="vset">+ Add a boat</button></div>`}
+    <button class="mbtn full" data-mob style="margin:0 0 12px;height:48px;background:#b91c1c;color:#fff;font-size:15px">🆘 Man overboard: mark this spot</button>
+    ${blogHTML()}${ancHTML()}
     <div class="mcard"><h4>📍 Waypoints <span class="r">${WPT.length || ""}</span></h4>${wptListHTML()}</div>
     <div class="mcard"><h4>Plan a trip</h4><p class="mnote" style="margin-top:0">Search for a marina, inlet or place, or long-press the map, to see distance, time, fuel and cost.</p>
       <div class="mbtns"><button class="mbtn pri" data-mx="search">🔍 Where to?</button><button class="mbtn" data-float>📋 Float plan</button></div></div>
