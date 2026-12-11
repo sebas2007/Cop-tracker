@@ -1009,6 +1009,12 @@ em.late{color:#fbbf24;font-style:normal;font-weight:700}em.ok{color:#34d399;font
 .tme{width:40px;height:44px;border-radius:12px;background:var(--card3);font-size:17px;flex:none}.tme.on{background:rgba(37,99,235,.25)}
 #tFrom.isme{color:#93c5fd;font-weight:600}
 .tlab{font-size:12px;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:.05em;margin:12px 0 6px}.tnote{display:block;color:var(--faint);font-size:12px;margin-top:6px}
+#lowFuelBtn{position:fixed;right:14px;top:calc(env(safe-area-inset-top) + 132px);z-index:904;display:flex;align-items:center;gap:6px;height:40px;padding:0 12px;border-radius:20px;background:rgba(127,29,29,.92);border:1px solid #ef4444;color:#fff;font-weight:700;font-size:13px;animation:lfp 1.8s ease-in-out infinite}
+#lowFuelBtn.ev{background:rgba(120,53,15,.92);border-color:#f59e0b}#lowFuelBtn svg{width:18px;height:18px}body:not(.m-drive) #lowFuelBtn{display:none}body:has(#trGo) #lowFuelBtn{top:calc(env(safe-area-inset-top) + 196px)}
+@keyframes lfp{50%{box-shadow:0 0 0 6px rgba(239,68,68,.18)}}
+.lfrec{padding:12px;border-radius:14px;background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.3);margin-bottom:10px;display:flex;flex-direction:column;gap:2px}
+.lfrec small{color:#86efac;font-size:12px;font-weight:700}.lfrec b{font-size:16px}.lfrec span{color:var(--dim);font-size:13px}.lfrec em{font-style:normal;color:#34d399;font-weight:800}
+.tvia{font-size:12.5px;color:var(--dim);margin-bottom:4px}.tvia b{color:#e5e7eb;font-weight:650}
 .tleave{margin-top:8px;font-size:13.5px;color:#cbd5e1}.tleave b{color:#fff}.tleave.soon{color:#fbbf24}.tlast{font-size:13.5px}
 .twalk{max-height:46vh;overflow:auto}.tws{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}.tws i{width:22px;height:22px;border-radius:50%;background:var(--card3);display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:800;flex:none}.tws span{display:flex;flex-direction:column}.tws small{color:var(--dim);font-size:12px}
 #trGo{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 132px);z-index:905;max-width:min(440px,94vw);display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 16px;border-radius:16px;background:rgba(17,24,39,.94);border:1px solid rgba(96,165,250,.5);box-shadow:0 8px 28px rgba(0,0,0,.5);text-align:left;color:#fff}
@@ -1264,7 +1270,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v131";
+const APP_VERSION = "v132";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1528,6 +1534,9 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  132: ["🧭 Transit planner finds different ways, best first: e.g. Penn or Grand Central, and getting off at New Hyde Park or Stewart Manor, with ⏭ Later trains",
+    "🔔 Trip reminders are real notifications now (even with your phone locked): 10 minutes left, time to go, your ticket, your stop is next",
+    "⛽ Low on gas or charge: a popup recommends the best station near you (or on your route), with a small icon to bring it back"],
   131: ["📍 Transit planner: tap 📍 (or \"My location\") for where you are, ⇅ to swap", "✨ Auto picks walking in the city and drive-and-park on Long Island, using real sidewalk walking times",
     "⏳ Each trip says how long until you have to leave, with a comfortable cushion at the platform (Just in time / Comfortable / Relaxed)",
     "▶ Start a trip: a countdown at the top, a 10-minute heads-up, \"Time to go\" with walking directions or navigation, a ticket reminder, and \"your stop is next\". Live LIRR delays move the times",
@@ -4508,15 +4517,43 @@ function fuelHint() { const t = $("#schips button.on")?.dataset.t || "";
   return /amenity=fuel|charging_station/.test(t) ? `<button class="fuelrow" ${onRoute ? "data-fuelroute" : "data-fuelnear"}>${ic(ev ? "plug" : "fuel")}<span><b>${onRoute ? (ev ? "Best chargers on your route" : "⛽ Fuel plan + best prices on your route") : "Sort by best price"}</b><small>${onRoute ? (ev ? "Ranked by detour and free plugs" : "Where to stop for gas, by price, detour and your tank") : car() ? "Using your car's fuel + tank" : "With live prices from Google"}</small></span>›</button>` : ""; }
 document.addEventListener("click", e => { if (e.target.closest("[data-fuelroute]")) openFuel("route"); if (e.target.closest("[data-fuelnear]")) openFuel("near"); });
 
+/* ---- low fuel: "⛽ Fuel low · we recommend Shell $3.19, 1.2 mi" (once per low tank, then a small icon to reopen) ---- */
+const LF = { shown: 0, busy: false, pick: null };
+async function lowFuel(c) {
+  if (LF.busy || (LF.shown && Date.now() - LF.shown < 45 * 6e4)) { lowFuelBtn(c); return; }
+  LF.busy = true; LF.shown = Date.now(); const ev = !!c.ev;
+  try {
+    const r = N.nav ? N.nav.r : null; let j;
+    if (r) { const g = r.geom, k = Math.max(1, Math.ceil(g.length / 280)), pts = g.filter((_, i) => i % k === 0 || i === g.length - 1); j = await fuelApi({ op: "stations", kind: ev ? "ev" : "gas", poly: encPoly(pts) }, 15000); }
+    else { const me = S.me || ref(); j = await fuelApi({ op: "stations", kind: ev ? "ev" : "gas", lat: me[0], lon: me[1] }, 15000); }
+    const R = j?.list?.length ? rankFuel(j.list, { r, from: S.me || ref(), ev }) : null;
+    LF.pick = R?.list.find(x => x.reach !== false) || R?.list[0] || null;
+  } catch { LF.pick = null; } finally { LF.busy = false; }
+  lowFuelCard(c, true); lowFuelBtn(c);
+}
+function lowFuelBtn(c) {                                       // small pulsing icon that brings the card back
+  if (md() !== "drive") return; let b = $("#lowFuelBtn");
+  if (!b) { b = document.createElement("button"); b.id = "lowFuelBtn"; b.onclick = () => lowFuelCard(car()); document.body.appendChild(b); }
+  b.innerHTML = `${ic(c.ev ? "plug" : "fuel")}<span>${carRange(c)} mi</span>`; b.className = c.ev ? "ev" : "";
+}
+function lowFuelCard(c, first) {
+  const ev = !!c.ev, s = LF.pick, mi = carRange(c);
+  if (first) { try { unlockAudio(); beep("warn"); navigator.vibrate?.([200, 100, 200]); } catch {} say?.(ev ? `Battery low. About ${mi} miles left.` : `Low on gas. About ${mi} miles left.`); }
+  boxOpen(`<div class="mbh"><div class="t"><b>${ev ? "🔋 Battery is low" : "⛽ Your gas is low"}</b><span>About ${mi} mi left${N.nav ? " · on your route" : ""}</span></div><button class="x" onclick="boxClose()">✕</button></div>
+    ${s ? `<div class="lfrec"><small>${ev ? "We recommend this charger" : "We recommend this station"}</small><b>${esc(s.name || (ev ? "Charger" : "Gas station"))}</b>
+      <span>${!ev && s.pr ? `<em>$${s.pr.toFixed(2)}</em> · ` : ""}${ev && s.kw ? `${Math.round(s.kw)} kW${s.free ? ` · ${s.free} free` : ""} · ` : ""}${s.toMi != null ? s.toMi.toFixed(1) + " mi" + (N.nav ? " ahead" : " away") : ""}${s.detMin > 1 && N.nav ? ` · +${s.detMin} min` : ""}</span></div>
+      <div class="fabtns"><button class="ttbtn" id="lfGo">${N.nav ? "Add as a stop" : "Go there"}</button><button class="ttbtn sec" id="lfMore">See other ${ev ? "chargers" : "stations"}</button></div>`
+    : `<p class="mnote">${LF.busy ? "Finding the best station…" : "Couldn't load stations right now."}</p><div class="fabtns"><button class="ttbtn" id="lfMore">Find ${ev ? "chargers" : "gas"}</button></div>`}`);
+  $("#lfGo")?.addEventListener("click", () => { boxClose(); if (N.nav) addFuelStop(s); else planTo({ name: s.name || "Gas", lat: s.lat, lon: s.lon }); });
+  $("#lfMore")?.addEventListener("click", () => { boxClose(); openFuel(N.nav ? "route" : "near"); });
+}
 /* ---- watcher: stopped at a gas station? low on fuel while navigating? ---- */
 const FW = { at: null, since: 0, busy: false, asked: null, askedT: 0 };
 async function fuelWatch() {
   if (md() !== "drive") return;
   const c = car(); if (!c || !S.me || (!S.sim && (!S.fixT || Date.now() - S.fixT > 6e4))) return;
-  // low fuel while navigating: suggest the best stop ahead, once per trip
-  if (N.nav && !N.lowFuel && carRange(c) < (c.ev ? 30 : 40)) { N.lowFuel = true;
-    toast("warn", c.ev ? "Battery getting low" : "Low on gas", `About ${carRange(c)} mi left. Finding the best stop ahead…`, 3500); say?.(c.ev ? "Battery low. Finding a charger on your route." : "Low on gas. Finding the best gas station on your route.");
-    setTimeout(() => openFuel("route"), 1200); }
+  // low on gas / charge: a popup with ONE recommended station (on your route if you're navigating, else nearby)
+  if (carRange(c) < (c.ev ? 30 : 40)) lowFuel(c); else if (carRange(c) > (c.ev ? 45 : 60)) { LF.shown = 0; $("#lowFuelBtn")?.remove(); }
   if (S.sim || (S.speed ?? 0) > 1.3) { FW.at = null; return; }      // gas-station stops: real drives only
   if (!FW.at || meters(FW.at, S.me) > 40) { FW.at = S.me.slice(); FW.since = Date.now(); return; }
   if (Date.now() - FW.since < 75e3 || FW.busy || $("#fuelAsk.on")) return;
@@ -7954,7 +7991,7 @@ function trDayTrips(p, D) {                                  // trips running on
   out.sort((a, c) => a.times[0] - c.times[0]); return p.day[D] = out;
 }
 /* RAPTOR: round k = trips taken. src: [{s, t, acc}], tgt: Map(stop → walk minutes at the end). Returns journeys (fewest rides first) */
-function trRaptor(N, D, src, tgt, K = 5, buf = [0, 0]) {
+function trRaptor(N, D, src, tgt, K = 5, buf = [0, 0], ban = null) {
   const INF = 1e9, n = N.n, tau = [], lab = [], best = new Float64Array(n).fill(INF); let bestT = INF; const out = [];
   for (let k = 0; k <= K; k++) { tau.push(new Float64Array(n).fill(INF)); lab.push(new Array(n)); }
   let marked = new Set();
@@ -7970,7 +8007,7 @@ function trRaptor(N, D, src, tgt, K = 5, buf = [0, 0]) {
     for (const [pi, pos0] of Q) { const P = N.pats[pi], trips = trDayTrips(P, D); if (!trips.length) continue; let cur = null, bpos = -1;
       for (let pos = pos0; pos < P.s.length; pos++) { const s = P.s[pos];
         if (cur) { const t = cur.times[pos]; if (t < best[s] && t < bestT) { tau[k][s] = best[s] = t; lab[k][s] = { k: "ride", p: pi, tr: cur, b: bpos, a: pos }; marked.add(s); } }
-        const prev = tau[k - 1][s]; if (prev >= INF) continue;
+        const prev = tau[k - 1][s]; if (prev >= INF || (ban && ban.has(s))) continue;      // ban: "not from this station" (to find other ways)
         // 2 min to change trains at the same station; before the first train, your cushion at the platform (LIRR / subway)
         const ready = prev + (lab[k - 1][s]?.k === "ride" ? 2 : k === 1 ? buf[P.k === "l" ? 0 : 1] : 0);
         if (cur && cur.times[pos] <= ready) continue;
@@ -8110,13 +8147,16 @@ function trResHTML() {
   if (P.when === "arr" && J[0]) h += `<div class="mgood"><b>Leave by ${fmtM(J[0].dep)}</b><br>to get there by ${fmtM(P.tm)} (arrives ${fmtM(J[0].arr)})</div>`;
   const nowM = nyParts().m + (P.D && P.D !== nyParts().d ? 1440 : 0);
   h += J.map((j, i) => { const left = Math.round(j.dep - nowM), fb = j.legs.find(l => l.k === "ride");
-    return `<div class="mcard topt${i === TR.sel ? " sel" : ""}" data-topt="${i}"><div class="toh"><b>${fmtM(j.dep)} → ${fmtM(j.arr)}</b><span>${durM(j.arr - j.dep)}${j.rides > 1 ? " · " + (j.rides - 1) + " change" + (j.rides > 2 ? "s" : "") : ""}</span></div>
+    const rr = j.legs.filter(l => l.k === "ride"), fr = rr.find(l => l.mode === "l") || rr[0], lr = rr.at(-1), short = id => trName(id).replace(/ Station$/, "").replace(/-.*$/, "");
+    return `${i === 0 && J.length > 1 && P.when !== "arr" ? `<div class="tlab" style="margin-top:4px">⭐ Best way</div>` : i === 1 && P.when !== "arr" ? `<div class="tlab">Other ways</div>` : ""}<div class="mcard topt${i === TR.sel ? " sel" : ""}" data-topt="${i}">
+      ${fr && lr ? `<div class="tvia">${fr.mode === "l" ? "From" : "Via"} <b>${esc(short(fr.from))}</b> → off at <b>${esc(short(lr.to))}</b></div>` : ""}<div class="toh"><b>${fmtM(j.dep)} → ${fmtM(j.arr)}</b><span>${durM(j.arr - j.dep)}${j.rides > 1 ? " · " + (j.rides - 1) + " change" + (j.rides > 2 ? "s" : "") : ""}</span></div>
     <div class="tleave${left <= 5 ? " soon" : ""}">${left < 0 ? "⚠️ You'd have had to leave " + durM(-left) + " ago" : left <= 1 ? "🏃 Leave now" : `⏳ Leave in <b>${durM(left)}</b>`}${fb ? ` · at ${esc(trName(fb.from))} by ${fmtM(fb.dep - (j.buf || 0))}` : ""}</div>
     <div class="tpills">${j.legs.map(l => l.k === "ride" ? (l.mode === "l" ? trPill(l.r.n, l.r.c) : trBullet(l.r.n, l.r.c)) : l.k === "acc" ? `<i class="tli">${l.drive ? "🚗" : "🚶"}</i>` : l.k === "egr" ? `<i class="tli">${l.ride ? "🚕" : "🚶"}</i>` : "").join('<i class="tsep">›</i>')}</div>
     ${i === TR.sel ? `<div class="tlegs">${j.legs.map(trLegHTML).join("")}</div>
       <div class="fabtns">${j.acc && !j.acc.drive ? `<button class="ttbtn sec" data-tx="walkdir">🚶 Walking directions</button>` : j.acc?.drive ? `<button class="ttbtn sec" data-tx="drivedir">🚗 Navigate to ${esc(trName(j.acc.to || "").split(" ")[0] || "station")}</button>` : ""}
       <button class="ttbtn" data-tx="start">▶ Start this trip</button></div>` : ""}</div>`; }).join("");
   if (!J.length) h += `<div class="mwarn">No train trip found for that time. Try a later time, or "Drive & park".</div>`;
+  else if (P.when !== "arr") h += `<button class="ttbtn sec" data-tx="later" style="width:100%;margin:0 0 12px">⏭ Later trains</button>`;
   if (P.last) h += `<div class="mcard tlast">🌙 <b>Last train tonight:</b> leave by ${fmtM(P.last.dep)} (${esc(trName(P.last.legs.find(l => l.k === "ride")?.from || ""))} ${fmtM(P.last.legs.find(l => l.k === "ride")?.dep || 0)}, arrives ${fmtM(P.last.arr)})</div>`;
   if (dr) { const best = J[0], diff = best ? Math.round((best.arr - best.dep) - dr.min) : null;
     h += `<div class="mcard"><h4>Drive vs. train</h4><div class="tleg"><i class="tli">🚗</i><span><b>Drive the whole way: ${durM(dr.min)}</b><small>${dr.mi.toFixed(0)} mi · about $${dr.gas.toFixed(0)} in gas${dr.city ? " + Manhattan parking and the congestion toll" : ""} · no traffic counted</small></span></div>
@@ -8150,21 +8190,39 @@ async function trPlan() {
     const acc = [...accW, ...accD]; if (!acc.length) throw new Error("No station within walking distance. Pick \"Drive & park\".");
     const BUF = TBUF[C.tBuf || "comfy"] || TBUF.comfy;
     // getting off: walk up to ~1 mi; if no station is that close, the last bit by car
-    let egr = near(B, 1600).slice(0, 12).map(x => ({ s: x.i, m: Math.ceil(x.d * 1.3 / 80), ride: false }));
-    if (!egr.length) egr = near(B, 16000).slice(0, 6).map(x => ({ s: x.i, m: Math.ceil(x.d * 1.35 / 1609 / 25 * 60) + 3, ride: true }));
+    const ec = near(B, 2600).slice(0, 12), em = await trWalkMins([B.lat, B.lon], ec.map(x => N.xy[x.i]));    // walk up to ~30 min, real sidewalk times
+    let egr = ec.map((x, k) => ({ s: x.i, m: em?.[k] ?? Math.ceil(x.d * 1.3 / 80), ride: false })).filter(e => e.m <= 32);
+    if (!egr.some(e => e.m <= 15)) egr.push(...near(B, 9000).filter(x => !egr.some(e => e.s === x.i) && N.ids[x.i].startsWith("L:")).slice(0, 5)
+      .map(x => ({ s: x.i, m: Math.ceil(x.d * 1.35 / 1609 / 25 * 60) + 3, ride: true })));          // far from a station: the last bit by car (pickup / taxi)
     if (!egr.length) throw new Error("No train station near there.");
     const tgt = new Map(); for (const e of egr) if (!tgt.has(e.s) || e.m < tgt.get(e.s)) tgt.set(e.s, e.m);
-    const run = T => { const src = acc.map(a => ({ s: a.s, t: T + a.m, acc: a })); return trRaptor(N, D, src, tgt, 5, BUF); };
+    const run = (T, ban, tg) => { const src = acc.map(a => ({ s: a.s, t: T + a.m, acc: a })); return trRaptor(N, D, src, tg || tgt, 5, BUF, ban); };
     const pick = js => js.length ? js.reduce((b, j) => (j.arr < b.arr - 4 || (j.arr <= b.arr + 4 && j.rides < b.rides)) ? j : b) : null;
     const opts = [];
     if (TR.when === "arr") {                                    // latest departure that still gets you there in time
       let lo = tm - 240, hi = tm, ok = null;
       for (let i = 0; i < 9; i++) { const mid = Math.round((lo + hi) / 2), j = pick(run(mid)); if (j && j.arr <= tm) { ok = j; lo = mid + 1; } else hi = mid - 1; if (lo > hi) break; }
       if (ok) opts.push(ok); const e = pick(run(ok ? ok.dep - 45 : tm - 150)); if (e && e.arr <= tm && (!ok || e.dep !== ok.dep)) opts.push(e);
-    } else { let T = t0; for (let i = 0; i < 3; i++) { const j = pick(run(T)); if (!j) break; if (!opts.some(o => o.dep === j.dep && o.arr === j.arr)) opts.push(j); T = j.dep + 1; } }
+    } else {
+      /* different ways, not just later trains: after the best trip, try again without its first LIRR station
+         (Penn → Grand Central) and without its last station (New Hyde Park → Stewart Manor), and so on */
+      const rides = j => j.legs.filter(l => l.k === "ride"), keyOf = j => { const r = rides(j), f = r.find(l => l.mode === "l") || r[0]; return (f?.from || "") + ">" + (r.at(-1)?.to || ""); };
+      const combos = new Map(), seen = new Set(), Q = [{ ban: [], out: [] }]; let runs = 0;
+      while (Q.length && runs < 10) { const c = Q.shift(), sig = [...c.ban].sort().join() + "|" + [...c.out].sort().join(); if (seen.has(sig)) continue; seen.add(sig);
+        const tg = new Map([...tgt].filter(([st]) => !c.out.includes(st))); if (!tg.size) continue;
+        const j = pick(run(t0, c.ban.length ? new Set(c.ban) : null, tg)); runs++; if (!j || j.arr - t0 > 300) continue;
+        const k = keyOf(j); if (!combos.has(k) || j.arr < combos.get(k).arr) combos.set(k, j);
+        const r = rides(j), f = r.find(l => l.mode === "l"), last = r.at(-1);
+        if (f) Q.push({ ban: [...c.ban, N.idx.get(f.from)], out: c.out });
+        if (last) Q.push({ ban: c.ban, out: [...c.out, N.idx.get(last.to)] }); }
+      opts.push(...combos.values());
+    }
     // drop a trip that leaves earlier but gets in no sooner than another one
-    for (let i = opts.length - 1; i >= 0; i--) if (opts.some((o, k) => k !== i && o.dep >= opts[i].dep && o.arr <= opts[i].arr && !(o.dep === opts[i].dep && o.arr === opts[i].arr && k > i))) opts.splice(i, 1);
-    opts.sort((a, b) => TR.when === "arr" ? b.dep - a.dep : a.arr - b.arr);       // arrive by: the latest you can leave comes first
+    const kk = j => { const r = j.legs.filter(l => l.k === "ride"), f = r.find(l => l.mode === "l") || r[0]; return (f?.from || "") + ">" + (r.at(-1)?.to || ""); };   // (other stations stay as choices)
+    for (let i = opts.length - 1; i >= 0; i--) if (opts.some((o, k) => k !== i && kk(o) === kk(opts[i]) && o.dep >= opts[i].dep && o.arr <= opts[i].arr && !(o.dep === opts[i].dep && o.arr === opts[i].arr && k > i))) opts.splice(i, 1);
+    // best first: arrival time, with a little extra for each change of train and for a long walk at the end
+    const score = j => j.arr + 4 * (j.rides - 1) + Math.max(0, (j.egress || 0) - 10) * .5;
+    opts.sort((a, b) => TR.when === "arr" ? b.dep - a.dep : (score(a) - score(b)) || (b.dep - a.dep));      // same arrival: leaving later wins opts.splice(6);
     for (const j of opts) { const eg = egr.find(e => e.s === N.idx.get(j.legs.filter(l => l.k !== "walk").at(-1)?.to ?? "")) || egr[0];
       const fr = j.legs.find(l => l.k === "ride"); j.buf = fr ? BUF[fr.mode === "l" ? 0 : 1] : 0;
       if (j.acc) { j.dep -= j.buf; j.legs.unshift({ k: "acc", drive: j.acc.drive, m: j.acc.m, to: N.ids[j.acc.s] }); j.acc.to = N.ids[j.acc.s]; }
@@ -8172,7 +8230,7 @@ async function trPlan() {
       if (j.egress) j.legs.push({ k: "egr", ride: eg?.ride, m: j.egress, to: B.name.split(",")[0] }); }
     // drive the whole way, for comparison
     let drive = null; try { const rs = await Promise.race([osrmOnly([A.lat, A.lon], [[B.lat, B.lon]]), new Promise((_, no) => setTimeout(no, 8000))]), r = rs?.[0];
-      if (r) { const mi = (r.dist || r.distance || 0) / 1609.34, min = (r.dur || r.duration || 0) / 60; drive = { mi, min, gas: mi / carMpg(car()) * 3.4, city: B.lat > 40.70 && B.lat < 40.80 && B.lon > -74.02 && B.lon < -73.93 }; } } catch {}
+      if (r) { const mi = (r.dist || r.distance || 0) / 1609.34, min = (r.dur || r.duration || 0) / 60; drive = { mi, min, gas: mi / carMpg(car()) * (store.get("lastPrice", 0) || 3.4), city: B.lat > 40.70 && B.lat < 40.80 && B.lon > -74.02 && B.lon < -73.93 }; } } catch {}
     TR.plan = { opts, drive, when: TR.when, tm, D, A, B }; trPlanDraw(); trPlanLive();
     if (TR.when !== "arr" && opts.length) setTimeout(async () => {     // 🌙 the last train you can still take tonight
       let lo = opts[0].dep + 1, hi = 1440 + 240, last = null;
@@ -8212,10 +8270,24 @@ function trStart(j) {
   TR.go = { D, leave: trEpoch(D, j.dep), board: trEpoch(D, fb.dep), arr: trEpoch(D, lb.arr), at: trEpoch(D, fb.dep) - (j.buf || 0) * 60000,
     st: fb.from, stName: trName(fb.from), lirr: j.legs.some(l => l.k === "ride" && l.mode === "l"), tid: fb.tid, schedM: fb.dep, mode: fb.mode, line: fb.r.n, c: fb.r.c,
     acc: j.acc ? { drive: j.acc.drive, m: j.acc.m } : null, last: trName(lb.to), from: P.A ? [P.A.lat, P.A.lon] : null, done: {}, delay: 0 };
-  store.set("trGo", TR.go); trGoTick(); toast("info", "▶ Trip started", `I'll tell you when to leave${TR.go.lirr ? ", remind you about your ticket" : ""} and when your stop is next.`, 4000);
-  try { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch {}
+  store.set("trGo", TR.go); trGoTick(); trPushSync();
+  if (C.push) toast("info", "▶ Trip started", `You'll get a notification when it's time to leave${TR.go.lirr ? ", for your ticket" : ""} and before your stop, even with your phone locked.`, 5000);
+  else toast("warn", "▶ Trip started · turn on notifications?", "Tap here to get the reminders with your phone locked (otherwise only while LI Heat is open).", 9000,
+    () => pushOn().then(() => trPushSync()).catch(e => toast("warn", "Couldn't turn on notifications", esc(e.message || ""), 6000)));
 }
-function trStop() { TR.go = null; store.set("trGo", null); $("#trGo")?.remove(); }
+function trStop() { TR.go = null; store.set("trGo", null); $("#trGo")?.remove(); trPushSync(); }
+/* the same alerts as real notifications, sent by the server at their time, so they come even with the phone locked (setup28.sql) */
+function trPushSync() {
+  if (!frOn()) return; const G = TR.go, list = [];
+  if (G) { const d = G.delay * 60000, at = t => fmtM(nyParts(t).m), how = G.acc?.drive ? "Drive" : "Walk", now = Date.now();
+    const add = (k, t, title, body) => { if (t > now + 30000) list.push({ k, at: Math.round(t), t: title, b: body, u: "?trip=1" }); };
+    add("w10", G.leave + d - 10 * 60000, "⏳ 10 minutes left", `Leave by ${at(G.leave + d)} to make the ${at(G.board + d)} at ${G.stName} comfortably.`);
+    add("go", G.leave + d, "🏃 Time to go", `${how} ${G.acc?.m || 0} min to ${G.stName}. Your train leaves at ${at(G.board + d)}.`);
+    if (G.lirr) add("tix", G.board + d - 6 * 60000, "🎫 Get your ticket ready", "Buy and activate your LIRR ticket in TrainTime before you board (the conductor charges the onboard fare).");
+    add("stop", G.arr + d - 3 * 60000, "🔔 Your stop is next", `Get ready to get off at ${G.last}.`); }
+  rpc("trip_alerts_set", { p_alerts: list }).then(n => { if (G) G.pushN = n; }).catch(() => { if (G) G.pushN = -1; });
+}
+const trDone = k => { if (frOn()) rpc("trip_alert_done", { p_k: k }).catch(() => {}); };     // shown on screen: the server skips it
 function trPop(icon, title, text, btns = []) {                 // a big card in the middle of the screen, with a chime
   if ($("#trPop")) { (TR.popQ = TR.popQ || []).push([icon, title, text, btns]); return; }     // one at a time: the next shows when this closes
   const el = document.createElement("div"); el.id = "trPop";
@@ -8228,12 +8300,12 @@ function trPop(icon, title, text, btns = []) {                 // a big card in 
 }
 const TT_APP = "https://apps.apple.com/app/id1104885987";
 async function trGoTick() {
-  const G = TR.go; if (!G) return; const now = Date.now(), d = G.delay * 60000, leave = G.leave + d, board = G.board + d, arr = G.arr + d;
+  const G = TR.go; if (!G || (document.hidden && G.pushN > 0)) return; const now = Date.now(), d = G.delay * 60000, leave = G.leave + d, board = G.board + d, arr = G.arr + d;
   if (now > arr + 5 * 60000) { trStop(); return; }
   // live: is the first train late? (every ~60 s, LIRR only)
   if (G.mode === "l" && now < board && now - (G.lv || 0) > 60000) { G.lv = now;
     trLive([G.st]).then(lv => { const e = (lv.dep || []).find(x => x.st === G.st && (x.trip === G.tid || Math.abs(nyParts((x.t - (x.delay || 0)) * 1000).m - (G.schedM % 1440)) <= 1)); if (!e) return;
-      const nd = Math.max(0, Math.round((e.delay || 0) / 60)); if (nd !== G.delay) { const was = G.delay; G.delay = nd; store.set("trGo", G);
+      const nd = Math.max(0, Math.round((e.delay || 0) / 60)); if (nd !== G.delay) { const was = G.delay; G.delay = nd; store.set("trGo", G); trPushSync();
         if (nd - was >= 2) toast("warn", `Your train is ${nd} min late`, `You have ${nd - was} more minute${nd - was > 1 ? "s" : ""} before you need to leave.`, 6000); trGoTick(); } }).catch(() => {}); }
   const mins = t => Math.round((t - now) / 60000);
   let el = $("#trGo"); if (!el) { el = document.createElement("button"); el.id = "trGo"; document.body.appendChild(el); el.onclick = () => trGoBox(); }
@@ -8241,16 +8313,16 @@ async function trGoTick() {
   const low = typeof N !== "undefined" && !!N.nav ? " low" : "";       // navigating in Drive mode: sit low, out of the way of the turn arrows
   if (now < leave) { const m = mins(leave); el.className = (m <= 5 ? "soon" : "") + low;
     el.innerHTML = `<b>${m >= 60 ? "⏳ " + durM(m) + " left" : "⏳ Leave in " + m + " min"}</b><span>${G.acc?.drive ? "drive" : "walk"} ${G.acc?.m || 0} min · ${lineTag} ${fmtM(nyParts(board).m)} at ${esc(G.stName)}</span>`;
-    if (m <= 10 && m > 6 && !G.done.w10) { G.done.w10 = 1; trPop("⏳", "10 minutes left", `Start wrapping up: leave by <b>${fmtM(nyParts(leave).m)}</b> to make the ${fmtM(nyParts(board).m)} at ${esc(G.stName)} comfortably.`); } }
+    if (m <= 10 && m > 6 && !G.done.w10) { G.done.w10 = 1; trDone("w10"); trPop("⏳", "10 minutes left", `Start wrapping up: leave by <b>${fmtM(nyParts(leave).m)}</b> to make the ${fmtM(nyParts(board).m)} at ${esc(G.stName)} comfortably.`); } }
   else if (now < board) { const m = mins(board); el.className = "go" + low;
     el.innerHTML = `<b>🏃 Go now · train in ${m} min</b><span>${G.acc?.drive ? "drive" : "walk"} to ${esc(G.stName)} · ${lineTag} ${fmtM(nyParts(board).m)}${G.delay ? ` (${G.delay} min late)` : ""}</span>`;
-    if (!G.done.go) { G.done.go = 1; trPop(G.acc?.drive ? "🚗" : "🚶", "Time to go", `${G.acc?.drive ? "Drive" : "Walk"} to <b>${esc(G.stName)}</b> (${G.acc?.m || 0} min). Your train leaves at <b>${fmtM(nyParts(board).m)}</b>.`,
+    if (!G.done.go) { G.done.go = 1; trDone("go"); trPop(G.acc?.drive ? "🚗" : "🚶", "Time to go", `${G.acc?.drive ? "Drive" : "Walk"} to <b>${esc(G.stName)}</b> (${G.acc?.m || 0} min). Your train leaves at <b>${fmtM(nyParts(board).m)}</b>.`,
       G.acc && !G.acc.drive && G.from ? [["🚶 Walking directions", () => trWalkBox(S.me || G.from, G.st)]] : G.acc?.drive ? [["🚗 Navigate", () => trDriveTo(G.st)]] : []); }
-    if (G.lirr && m <= 6 && !G.done.tix) { G.done.tix = 1; trPop("🎫", "Get your ticket ready", "Buy and activate your LIRR ticket in the TrainTime app before you board. Without one, the conductor charges the onboard fare.", [["Open TrainTime", () => window.open(TT_APP, "_blank")], ["Bought it ✓", () => { G.done.tixok = 1; store.set("trGo", G); }]]); } }
+    if (G.lirr && m <= 6 && !G.done.tix) { G.done.tix = 1; trDone("tix"); trPop("🎫", "Get your ticket ready", "Buy and activate your LIRR ticket in the TrainTime app before you board. Without one, the conductor charges the onboard fare.", [["Open TrainTime", () => window.open(TT_APP, "_blank")], ["Bought it ✓", () => { G.done.tixok = 1; store.set("trGo", G); }]]); } }
   else { const m = mins(arr); el.className = "ride" + low;
     el.innerHTML = `<b>🚆 On your way · arrive ${fmtM(nyParts(arr).m)}</b><span>${lineTag} get off at ${esc(G.last)}${m > 0 ? " · " + m + " min" : ""}</span>`;
     if (G.lirr && !G.done.tixok && !G.done.tix2 && now > board + 60000) { G.done.tix2 = 1; trPop("🎫", "Ticket?", "If you haven't yet, buy your ticket in TrainTime now, before the conductor comes by.", [["Open TrainTime", () => window.open(TT_APP, "_blank")]]); }
-    if (m <= 3 && m >= 0 && !G.done.stop) { G.done.stop = 1; trPop("🔔", "Your stop is next", `Get ready to get off at <b>${esc(G.last)}</b>.`); } }
+    if (m <= 3 && m >= 0 && !G.done.stop) { G.done.stop = 1; trDone("stop"); trPop("🔔", "Your stop is next", `Get ready to get off at <b>${esc(G.last)}</b>.`); } }
   store.set("trGo", G);
 }
 function trGoBox() {
@@ -8265,7 +8337,7 @@ function trGoBox() {
       ${G.lirr ? `<button class="ttbtn sec" onclick="window.open('${TT_APP}','_blank')">🎫 TrainTime</button>` : ""}<button class="ttbtn bad" onclick="trStop();boxClose()">End trip</button></div>`);
 }
 function trDriveTo(id) { const s = TR.sById[id]; if (!s) return; boxClose(); applyMode("drive", true); setTimeout(() => planTo({ name: s[1] + " station", lat: s[2], lon: s[3] }), 300); }
-setInterval(trGoTick, 15000);
+setInterval(trGoTick, 15000); document.addEventListener("visibilitychange", () => { if (!document.hidden) trGoTick(); });
 setTimeout(() => { const g = store.get("trGo", null); if (g && Date.now() < g.arr + 5 * 60000) { TR.go = g; trGoTick(); } }, 1500);
 async function trPlanLive() {                                 // live delays for the LIRR legs
   const legs = (TR.plan?.opts || []).flatMap(j => j.legs.filter(l => l.k === "ride" && l.mode === "l"));
@@ -8291,6 +8363,7 @@ document.addEventListener("click", async e => {
   if (tx === "swap") { const a = TR.from, b = TR.to; TR.to = a || (() => { const me = S.me || center(); return { name: "My location", lat: me[0], lon: me[1] }; })(); TR.from = b?.name === "My location" ? null : b; modeUi(); return; }
   if (tx === "walkdir") { const j = TR.plan?.opts?.[TR.sel]; if (j?.acc) trWalkBox([TR.plan.A.lat, TR.plan.A.lon], j.acc.to); return; }
   if (tx === "drivedir") { const j = TR.plan?.opts?.[TR.sel]; if (j?.acc) trDriveTo(j.acc.to); return; }
+  if (tx === "later") { const j = TR.plan?.opts?.[0]; if (!j) return; TR.when = "dep"; TR.whenT = fmtHHMM(Math.min(...TR.plan.opts.map(o => o.dep)) + 15); trPlan(); return; }
   if (tx === "start") { const j = TR.plan?.opts?.[TR.sel]; if (j) trStart(j); return; }
   const ac = t.closest("[data-tacc]"); if (ac) { TR.acc = ac.dataset.tacc; modeUi(); return; }
   const bf = t.closest("[data-tbuf]"); if (bf) { C.tBuf = bf.dataset.tbuf; saveC(); modeUi(); return; }

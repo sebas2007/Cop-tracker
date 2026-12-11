@@ -45,6 +45,18 @@ Deno.serve(async (req) => {
           .catch(async (e: { statusCode?: number }) => { if (e.statusCode === 404 || e.statusCode === 410) await admin.rpc("drop_push", { p_endpoint: t.endpoint }); })));
     }
   } catch { /* setup24.sql not run yet */ }
+  // 🚆 Transit trip alerts (setup28.sql): "Time to go", ticket reminder, "your stop is next", sent at their time
+  try {
+    const { data: ta } = await admin.rpc("trip_alerts_due");
+    if (ta?.length) {
+      webpush.setVapidDetails(SUBJ(), Deno.env.get("VAPID_PUBLIC")!, Deno.env.get("VAPID_PRIVATE")!);
+      await Promise.all(ta.map((t: { ak: string; atitle: string; abody: string; aurl: string; endpoint: string; p256dh: string; auth: string }) =>
+        webpush.sendNotification({ endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth } },
+          JSON.stringify({ title: t.atitle, body: t.abody, tag: "trgo-" + t.ak, url: t.aurl || "?trip=1" }), { TTL: 600, urgency: "high" })
+          .then(() => { sent++; })
+          .catch(async (e: { statusCode?: number }) => { if (e.statusCode === 404 || e.statusCode === 410) await admin.rpc("drop_push", { p_endpoint: t.endpoint }); })));
+    }
+  } catch { /* setup28.sql not run yet */ }
   return json({ closed: (done || []).length, sent });
 });
 
