@@ -520,6 +520,11 @@ body.placepeek .search{opacity:0;pointer-events:none}body.placepeek #sheet,body.
 .go:disabled{opacity:.5}
 .go svg{width:24px;height:24px;fill:#fff}
 .go small{font-size:20px;opacity:.85;font-weight:600}
+.flagm{position:relative;width:26px;height:34px;pointer-events:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
+.flagm .pole{position:absolute;left:2px;bottom:0;width:3px;height:34px;border-radius:2px;background:#e5e7eb}
+.flagm .cloth{position:absolute;left:5px;top:1px;width:21px;height:15px;border-radius:0 3px 3px 0;border:1.5px solid #fff;display:grid;place-items:center;font:800 10px/1 system-ui;font-style:normal;color:#fff}
+.flagm.fin .cloth{background:conic-gradient(#111 25%,#fff 0 50%,#111 0 75%,#fff 0) 0 0/8px 8px}
+.flagm.stop .cloth{background:#2563eb}
 .dpin{width:30px;height:30px;border-radius:50% 50% 50% 0;background:var(--accent);transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.5)}
 .rmark{width:16px;height:16px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 3px rgba(255,59,69,.5)}
 
@@ -1148,7 +1153,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v114";
+const APP_VERSION = "v115";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -3935,26 +3940,38 @@ function routeOff(r, p) {                         // how far a point is from the
   const g = r.geom, c = r.idx?.c || cumDist(g); let best = null;
   for (let i = 0; i < g.length - 1; i++) { const [d, t] = segDist(p, g[i], g[i + 1]); if (!best || d < best.d) best = { d, along: c[i] + (c[i + 1] - c[i]) * t }; }
   return best; }
+/* which station is really best, from where you are, how much gas you have and the price:
+   total = gas to fill up + gas the detour burns + your time on the detour (default $15/h)
+   - stations you can't reach on what's left (with a 10% reserve) are dropped (or shown last, marked, if none are reachable)
+   - running low (under ~40 mi left): closer stations count for more, even if they're a bit pricier */
 function rankFuel(list, ctx) {
   const c0 = car(), wantEv = ctx.ev ?? !!c0?.ev, c = c0 && !!c0.ev === wantEv ? c0 : null;      // switched to the other fuel: rank without your car's numbers
   const grade = carGrade(c), mpg = carMpg(c), need = c && !c.ev ? Math.max(3, (c.tank || 13) * (1 - (c.level ?? .5))) : 10;
-  const out = [];
+  const range = c ? carRange(c) : null, low = range != null && range < 40, perMin = (C.timeVal ?? 15) / 60 * (low ? 2.5 : 1);
+  const trav = N.nav && ctx.r === N.nav.r ? N.nav.trav : 0, out = [];
   for (const s of list) {
-    let off, ahead = true;
-    if (ctx.r) { const o = routeOff(ctx.r, [s.lat, s.lon]); if (!o || o.d > 2500) continue; off = o.d; if (N.nav && ctx.r === N.nav.r && o.along < N.nav.trav - 150) ahead = false; s.along = o.along; }
-    else off = meters(ctx.from, [s.lat, s.lon]);
+    let off, ahead = true, toMi;
+    if (ctx.r) { const o = routeOff(ctx.r, [s.lat, s.lon]); if (!o || o.d > 2500) continue; off = o.d; if (trav && o.along < trav - 150) ahead = false; s.along = o.along;
+      toMi = (o.along - trav + o.d) / 1609; }
+    else { off = meters(ctx.from, [s.lat, s.lon]); toMi = off * 1.25 / 1609; }
     if (!ahead) continue;
     const detMi = ctx.r ? 2 * off * 1.3 / 1609 : off * 1.25 / 1609, detMin = Math.round(detMi / 28 * 60);
+    const reach = range == null || toMi <= range * .9, leftMi = range != null ? Math.round(range - toMi) : null;
     const pr = s.prices?.[grade]?.p ?? null, cost = pr ? pr * need + (ctx.r ? detMi : 0) / mpg * pr : null;
+    const total = cost != null ? cost + detMin * perMin : null;
     const free = s.ev ? s.ev.plugs.reduce((a, p) => a + (p.free ?? 0), 0) : 0, kw = s.ev ? Math.max(0, ...s.ev.plugs.map(p => p.kw || 0)) : 0;
-    out.push({ ...s, off, detMi, detMin, pr, cost, free, kw, score: wantEv ? (free > 0 ? 0 : 500) + detMin * 4 - kw / 8 : cost ?? 1e6 + detMi });
+    const score = (reach ? 0 : 1e7) + (wantEv ? (free > 0 ? 0 : 500) + detMin * 4 - kw / 8 + (low ? toMi * 3 : 0) : (total != null ? total + (low ? toMi * .35 : 0) : 1e6 + detMi * 10 + (low ? toMi * 5 : 0)));
+    out.push({ ...s, off, detMi, detMin, pr, cost, total, free, kw, reach, toMi, leftMi, score });
   }
   out.sort((a, b) => a.score - b.score);
-  const priced = out.filter(x => x.cost != null), base = priced.length ? priced.reduce((a, b) => a.detMi <= b.detMi ? a : b) : null;
+  const priced = out.filter(x => x.total != null && x.reach), base = priced.length ? priced.reduce((a, b) => a.detMi <= b.detMi ? a : b) : null;
   out.forEach(x => { x.save = base && x.cost != null ? base.cost - x.cost : 0; });
   if (priced.length) { const avg = priced.slice(0, 5).reduce((a, x) => a + x.pr, 0) / Math.min(5, priced.length), P = store.get("prices", {});
     P[grade] = { p: Math.round(avg * 1000) / 1000, t: Date.now() }; store.set("prices", P); if (grade === "regular") store.set("lastPrice", P[grade].p); }
-  return { list: out, need, grade };
+  // do you even need gas for this trip?
+  const tripLeft = ctx.r ? Math.max(0, (ctx.r.dist - trav) / 1609) : null;
+  const enough = range != null && tripLeft != null && range > tripLeft + 40;
+  return { list: out, need, grade, range, low, enough, tripLeft };
 }
 const FS = { busy: false }, FSC = new Map();      // every station seen, with prices, for place pages
 async function openFuel(mode, want) {             // mode: "route" (planned / current route) or "near"; want: "gas" / "ev" (default: your car)
@@ -3978,7 +3995,9 @@ async function openFuel(mode, want) {             // mode: "route" (planned / cu
   if (!j.list) { B.innerHTML = `<p class="pnote">${j.setup === false ? "Gas prices need the Google key + the  fuel  function in Supabase." : j.limit ? "Today's gas-price lookups are used up (resets tomorrow)." : "Couldn't load stations (no signal?)."}</p>`; return []; }
   j.list.forEach(s => FSC.set(s.id, s)); const R = rankFuel(j.list, { r, from: S.me || ref(), ev }); FS.list = R.list;
   if (!R.list.length) { B.innerHTML = `<p class="pnote">No ${ev ? "chargers" : "gas stations"} found ${r ? "along this route" : "nearby"}.</p>`; return []; }
-  B.innerHTML = (!ev && c ? `<p class="fsnote">Ranked by total cost to fill ~${R.need.toFixed(0)} gal of ${GRADE[R.grade].toLowerCase()}, counting the gas the detour uses.</p>` : "")
+  B.innerHTML = (R.low ? `<p class="fsnote" style="color:#fca5a5"><b>⚠️ About ${R.range} mi left.</b> Stations you can reach come first, closer ones weighted more.</p>` : "")
+    + (R.enough && !R.low ? `<p class="fsnote" style="color:#86efac">✅ You have ~${R.range} mi of ${ev ? "charge" : "gas"}: enough for this trip (${Math.round(R.tripLeft)} mi). Stop only if a price below is worth it.</p>` : "")
+    + (!ev && c ? `<p class="fsnote">Ranked by total cost: ~${R.need.toFixed(0)} gal of ${GRADE[R.grade].toLowerCase()} + gas the detour burns + your time on it ($${C.timeVal ?? 15}/h).</p>` : "")
     + R.list.slice(0, 12).map((s, i) => {
       const left = ev ? `<b>${s.free != null && s.ev ? s.free : "?"}<small>/${s.ev?.n || "?"}</small></b><span>free</span>` : s.pr ? `<b>$${s.pr.toFixed(2)}</b><span>${GRADE[R.grade]}</span>` : `<b>–</b><span>no price</span>`;
       const age = !ev && s.prices?.[R.grade]?.t ? otAgo(s.prices[R.grade].t) : "";
@@ -3986,7 +4005,8 @@ async function openFuel(mode, want) {             // mode: "route" (planned / cu
       const tag = i === 0 && (ev ? s.free > 0 : s.cost != null) ? `<span class="fbest">${ev ? "Best pick" : "Best value"}</span>` : "";
       const save = !ev && s.save > .3 ? `<span class="fsave">saves $${s.save.toFixed(2)}</span>` : "";
       return `<div class="fst" data-fs="${i}"><div class="fpr">${left}</div><div class="fmid"><b>${esc(s.name)}</b>
-        <span>${r ? (s.off < 120 ? "On your route" : `+${Math.max(1, s.detMin)} min detour`) : `${(s.off / 1609).toFixed(1)} mi away`}${age ? " · " + age : ""}</span>${plugs ? `<span>${esc(plugs)}</span>` : ""}<span>${tag}${save}</span></div>
+        <span>${r ? (s.off < 120 ? "On your route" : `+${Math.max(1, s.detMin)} min detour`) : `${(s.off / 1609).toFixed(1)} mi away`}${r && s.toMi != null ? ` · in ${Math.round(s.toMi)} mi` : ""}${age ? " · " + age : ""}</span>
+        ${s.reach === false ? `<span style="color:#f87171">Too far for what's left in the tank</span>` : s.leftMi != null && s.leftMi < 30 ? `<span style="color:#fbbf24">You'd get there with ~${Math.max(0, s.leftMi)} mi left</span>` : ""}${plugs ? `<span>${esc(plugs)}</span>` : ""}<span>${tag}${save}</span></div>
         ${r || N.dest ? `<button class="ttbtn ok" data-fadd="${i}">Add stop</button>` : ""}</div>`; }).join("")
     + `<p class="pgoog">Prices and charger status from Google Maps; they can be a few hours old.</p>`;
   return R.list;
@@ -4331,13 +4351,27 @@ function drawPlan(noFit) {
   const r = N.routes[N.sel]; if (!r) return;
   setSrc("plan", FC([...N.routes.map((x, i) => i === N.sel ? null : ln(x.geom, { k: "alt", i })).filter(Boolean), ln(r.geom, { k: "sel" })]));
   setSrc("planpts", FC([...r.cops.map(({ p }) => pt(p.lat, p.lon, { c: "#ff3b45" })), ...r.cams.map(({ c }) => pt(c.lat, c.lon, { c: "#fbbf24" }))]));
-  if (!destM) { const e = document.createElement("div"); e.className = "dpin"; destM = new maplibregl.Marker({ element: e, anchor: "bottom", subpixelPositioning: true }); }
-  destM.setLngLat([N.dest.lon, N.dest.lat]).addTo(map);
+  drawFlags();
   drawEtas();
   map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
   if (!noFit) fitPlan();
 }
-function clearPlan() { setSrc("plan", FC()); setSrc("planpts", FC()); destM?.remove(); etaMs.forEach(m => m.remove()); etaMs = []; }
+/* 🏁 checkered flag on the destination, numbered flags on each stop (gas, waypoints); they stay while you navigate */
+let stopMs = [];
+function flagEl(kind, n, title) {
+  const e = document.createElement("div"); e.className = "flagm " + kind; e.title = title || "";
+  e.innerHTML = `<i class="pole"></i><i class="cloth">${kind === "stop" ? n : ""}</i>`; return e;
+}
+function drawFlags() {
+  stopMs.forEach(m => m.remove()); stopMs = [];
+  if (!N.dest) { destM?.remove(); return; }
+  if (!destM || !destM.getElement().classList.contains("flagm")) { destM?.remove(); destM = new maplibregl.Marker({ element: flagEl("fin", 0, "Destination"), anchor: "bottom-left", offset: [-2, 0], subpixelPositioning: true }); }
+  destM.setLngLat([N.dest.lon, N.dest.lat]).addTo(map);
+  (N.stops || []).forEach((st, i) => { if (st?.lat == null) return;
+    stopMs.push(new maplibregl.Marker({ element: flagEl("stop", i + 1, st.name || "Stop"), anchor: "bottom-left", offset: [-2, 0], subpixelPositioning: true }).setLngLat([st.lon, st.lat]).addTo(map)); });
+}
+function clearFlags() { destM?.remove(); stopMs.forEach(m => m.remove()); stopMs = []; }
+function clearPlan() { setSrc("plan", FC()); setSrc("planpts", FC()); if (!N.nav) clearFlags(); etaMs.forEach(m => m.remove()); etaMs = []; }
 function selRoute(i, fromMap) { N.sel = i; N.noFit = !!fromMap; renderRoutes(); N.noFit = false; }
 function closePlan() { document.body.classList.remove("planning"); setMini(false); clearPlan(); syncLayers(); }
 function setMini(m) {
@@ -4398,7 +4432,7 @@ function startNav(r, quiet) {
   if (!quiet) N.lowFuel = false;
   if (!quiet || !N.trip) N.trip = { t0: Date.now(), dist: 0, top: 0, last: null, cops: new Set(), cams: new Set(), haz: new Set(), reroutes: 0 };
   else N.trip.reroutes++;
-  document.body.classList.add("navon"); clearPlan(); poiVis();
+  document.body.classList.add("navon"); clearPlan(); drawFlags(); poiVis();
   if (S.simReset) S.simReset();
   if (S.me) { navUpdate(); }
   if (!S.drive) setDrive(true); else { dmRoute(true); if (!quiet) newFix(); }
@@ -4420,7 +4454,7 @@ function showTrip(tr, name) {
 }
 $("#tripDone").onclick = () => document.body.classList.remove("trip");
 $("#tripEnd").onclick = () => { document.body.classList.remove("trip"); setDrive(false); };
-function endNav() { if (!N.nav) return; N.nav = null; N.paused = false; $("#stopAsk")?.classList.remove("on"); document.body.classList.remove("navpaused"); setTimeout(poiVis, 0); if (S.preview) { S.preview = false; stopSim(); } N.info = null; N.stops = []; setTimeout(renderHud, 0); document.body.classList.remove("navon"); dmRoute(); $("#bscroll").innerHTML = ""; }
+function endNav() { if (!N.nav) return; N.nav = null; setTimeout(() => { if (!document.body.classList.contains("planning")) clearFlags(); }, 0); N.paused = false; $("#stopAsk")?.classList.remove("on"); document.body.classList.remove("navpaused"); setTimeout(poiVis, 0); if (S.preview) { S.preview = false; stopSim(); } N.info = null; N.stops = []; setTimeout(renderHud, 0); document.body.classList.remove("navon"); dmRoute(); $("#bscroll").innerHTML = ""; }
 function routePt(r, along) {                      // the point a given distance along the route
   const c = r.idx?.c || cumDist(r.geom), g = r.geom; let i = 0; while (i < c.length - 2 && c[i + 1] < along) i++;
   const t = Math.max(0, Math.min(1, (along - c[i]) / ((c[i + 1] - c[i]) || 1))); return [g[i][0] + (g[i + 1][0] - g[i][0]) * t, g[i][1] + (g[i + 1][1] - g[i][1]) * t]; }
