@@ -2249,7 +2249,10 @@ function routeTileURLs(geom) {
   const st = map.getStyle(), set = new Set();
   const pts = []; let acc = 1e9;                     // a point every ~120 m along the route
   for (let i = 0; i < geom.length; i++) { if (i) acc += meters(geom[i - 1], geom[i]); if (acc >= 120 || i === geom.length - 1) { pts.push(geom[i]); acc = 0; } }
+  // only sources a visible layer actually draws, over http(s) (not chart:// protocols), and never live layers that change by the minute (radar, traffic)
+  const used = new Set(st.layers.filter(l => l.source && (l.layout?.visibility ?? "visible") !== "none").map(l => l.source));
   for (const [id] of Object.entries(st.sources)) { const src = map.getSource(id); if (!src?.tiles?.length || !/^(vector|raster)$/.test(src.type)) continue;
+    if (!used.has(id) || !/^https?:/.test(src.tiles[0]) || /^(radar|ttflow)$/.test(id)) continue;
     const raster = src.type === "raster", zmax = Math.min(src.maxzoom ?? 14, raster ? 16 : 14), zmin = Math.max(src.minzoom ?? 0, 8);
     for (let z = zmin; z <= zmax; z++) { const pad = z >= 12 && z <= 15 ? 1 : 0;     // the tiles next to the route too (detours, side streets)
       for (const [la, lo] of pts) { const [x, y] = tileXY(la, lo, z);
@@ -2281,7 +2284,10 @@ function offPlan() {                                  // every tile URL the map 
   const a = map.unproject([R.left - M.left, R.top - M.top]), b = map.unproject([R.right - M.left, R.bottom - M.top]);
   const N = Math.max(a.lat, b.lat), S_ = Math.min(a.lat, b.lat), W = Math.min(a.lng, b.lng), E = Math.max(a.lng, b.lng);
   const urls = [], st = map.getStyle(), z0 = Math.max(6, Math.floor(map.getZoom()) - 4);
+  // only sources a visible layer actually draws, over http(s) (not chart:// protocols), and never live layers that change by the minute (radar, traffic)
+  const used = new Set(st.layers.filter(l => l.source && (l.layout?.visibility ?? "visible") !== "none").map(l => l.source));
   for (const [id] of Object.entries(st.sources)) { const src = map.getSource(id); if (!src?.tiles?.length || !/^(vector|raster)$/.test(src.type)) continue;
+    if (!used.has(id) || !/^https?:/.test(src.tiles[0]) || /^(radar|ttflow)$/.test(id)) continue;
     const zmax = Math.min(src.maxzoom ?? 14, src.type === "raster" ? 16 : 14), zmin = Math.max(src.minzoom ?? 0, z0);
     for (let z = zmin; z <= zmax; z++) { const [x0, y0] = tileXY(N, W, z), [x1, y1] = tileXY(S_, E, z);
       for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) urls.push(src.tiles[0].replace("{z}", z).replace("{x}", x).replace("{y}", y)); } }
