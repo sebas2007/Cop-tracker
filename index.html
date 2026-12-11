@@ -951,6 +951,8 @@ details.dset>summary::-webkit-details-marker{display:none}details.dset>summary::
 #mHud.on{transform:translate(-50%,0);visibility:visible}#mHud b{white-space:nowrap}body.mhud #meter{opacity:0;pointer-events:none;transition:opacity .2s}#mHud div{display:flex;flex-direction:column;align-items:center;min-width:58px}#mHud b{font-size:18px;font-weight:750;font-variant-numeric:tabular-nums}#mHud span{font-size:10px;color:var(--dim);font-weight:700;letter-spacing:.05em}
 #mHud .x{width:30px;height:30px;align-self:center;border-radius:50%;border:0;background:#262a35;color:#fff;cursor:pointer;margin-left:2px}
 .fishm{display:flex;align-items:center;gap:3px;padding:3px 8px 3px 5px;border-radius:12px;background:#0c2a33;border:1.5px solid #22d3ee;color:#fff;font-size:12px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer;white-space:nowrap}
+.yolom{display:flex;align-items:center;gap:3px;padding:3px 8px 3px 6px;border-radius:12px;background:#2e1065;border:1.5px solid #a855f7;color:#fff;font-size:12px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer;white-space:nowrap}
+body:not(.m-drive) .yolom{display:none!important}
 .fishm.hi{background:#0e3b2a;border-color:#34d399}
 .fishfab{position:fixed;z-index:830;right:14px;bottom:calc(var(--h,208px) + 14px);height:52px;padding:0 18px 0 14px;border-radius:26px;border:0;display:none;align-items:center;gap:8px;background:linear-gradient(135deg,#0ea5e9,#22c55e);color:#fff;font-size:15px;font-weight:800;font-family:inherit;box-shadow:0 8px 24px rgba(14,165,233,.45);cursor:pointer}
 body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.planning .fishfab{display:none}
@@ -1137,7 +1139,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v101";
+const APP_VERSION = "v102";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -3134,6 +3136,8 @@ function renderSettings() {
     ${TOG("cams", "📷", "rgba(251,191,36,.18)", "Speed & red light cameras", `${S.cams.length.toLocaleString()} loaded · some states (like Indiana) barely allow them`)}
     ${TOG("tcam", "🎥", "rgba(34,211,238,.16)", "Traffic camera feeds", `Tap a camera to watch it · ${TC.index ? Object.values(TC.index.tiles).reduce((a, b) => a + b, 0).toLocaleString() + " public DOT cameras" : "loading"} · purple = live video`)}
     ${TOG("aiWatch", "🤖", "rgba(239,68,68,.16)", "AI camera watch", "Every 2 min while driving, AI checks 4 traffic cameras ahead of you (on your route when navigating). Possible police show as police markers, not hotspots.")}
+    <div class="set col"><div class="top2"><div class="ic" style="background:rgba(168,85,247,.18)">🔍</div><div class="lb"><b>YOLO camera scan</b><span>One scan of every public traffic camera (Long Island, NYC, Indianapolis) with our police model only. Can be wrong.</span></div></div>
+      <button class="ttbtn" id="yoloBtn" style="align-self:flex-start">Scan cameras now</button></div>
     ${TOG("air", "🚁", "rgba(96,165,250,.18)", "Helicopters & planes", "Live aircraft near you. Police helicopters are highlighted, with a heads-up when one is overhead")}
     ${TOG("radar", "🌧️", "rgba(56,189,248,.16)", "Weather radar", "Live rain and snow on the map (updates every 10 min)")}
     ${TOG("wxAlerts", "⚠️", "rgba(245,158,11,.18)", "Weather warnings", "National Weather Service warnings where you are: floods, ice, storms")}
@@ -6304,6 +6308,52 @@ document.addEventListener("click", e => {
   if (t.closest("[data-ancoff]")) { boxClose(); return ancOff(); }
   if (t.closest("[data-anchush]")) { ancHush = Date.now() + 120000; ancBeep(false); boxClose(); return; }
 });
+
+
+/* ---------- YOLO-only camera scan (Settings → "Scan cameras now") ----------
+   Starts the GitHub "Camera watch" job in YOLO-only mode through the yoloscan function: no Gemini, only matches YOLO is ≥ 60% sure of.
+   Results are saved as 'yolo' (never 'police'), so they only show on this phone, marked as unchecked, for 30 minutes. */
+var YS = { since: 0, until: 0, poll: null, m: {}, shown: 0 };
+function yoloAsk() {
+  boxOpen(`<div class="mbh"><div class="t"><b>🔍 YOLO camera scan</b><span>Every public traffic camera on Long Island, NYC and in Indianapolis</span></div><button class="x" data-mbx>✕</button></div>
+    <div class="mwarn"><b>Heads up: this might not be accurate.</b> This scan uses ONLY our YOLO police model. Gemini doesn't double-check it, so white SUVs, taxis or utility trucks can show up as police, and real cops can be missed.</div>
+    <p class="mnote" style="margin-top:0">Only matches YOLO is at least 60% sure of are shown, as purple 🔍 markers on your map for 30 minutes (only on your phone). It takes about 3–5 minutes. The normal AI camera watch keeps working as usual.</p>
+    <div class="mbtns"><button class="mbtn" data-mbx>Cancel</button><button class="mbtn pri" data-yolostart>Start scan</button></div>`);
+}
+async function yoloStart() {
+  boxClose(); const b = $("#yoloBtn"); if (b) { b.disabled = true; b.textContent = "Starting…"; }
+  try { const tok = await sbAuth(); const r = await fetch(`${SB_URL}/functions/v1/yoloscan`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: "{}" });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { toast("warn", "YOLO scan didn't start", esc(j.error || (r.status === 404 ? "Deploy the yoloscan function in Supabase first" : "HTTP " + r.status)), 6000); return; }
+    YS.since = Date.now() - 60000; YS.until = Date.now() + 15 * 6e4; store.set("yoloScan", { since: YS.since, until: YS.until });
+    toast("info", "🔍 YOLO scan started", "Checking every camera. Results show up in about 3–5 minutes.", 4500); setTimeout(yoloPoll, 60000);
+  } catch { toast("warn", "Couldn't start the scan", "Check your signal", 3000); }
+  finally { if (b) { b.disabled = false; b.textContent = "Scan cameras now"; } }
+}
+async function yoloPoll() {
+  clearTimeout(YS.poll); if (!YS.since || Date.now() > YS.until) return;
+  try { const rows = (await rpc("ai_yolo_since", { p_since: new Date(YS.since).toISOString() })) || []; yoloDraw(rows);
+    const st = await fnApi("yoloscan", "x=1", 12000).catch(() => null);
+    if (st?.status === "completed" && Date.parse(st.updated) > YS.since + 60000) { YS.until = 0; store.set("yoloScan", null);
+      if (st.conclusion !== "success") toast("warn", "YOLO scan failed", "Check the Camera watch run on GitHub (Actions tab)", 6000);
+      else toast(rows.length ? "cop" : "info", rows.length ? `🔍 YOLO: ${rows.length} possible police car${rows.length > 1 ? "s" : ""}` : "🔍 YOLO scan done", rows.length ? "Purple markers on the map. Not double-checked: look at the picture." : "No high-confidence matches on any camera right now.", 6000);
+      return; }
+  } catch (e) { if (/function|schema|exist/i.test(e.message || "")) { toast("warn", "Run setup22.sql in Supabase", "The app can't read YOLO results yet", 6000); YS.until = 0; return; } }
+  YS.poll = setTimeout(yoloPoll, 30000);
+}
+function yoloDraw(rows) {
+  const keep = new Set();
+  for (const r of rows) { const k = r.url; keep.add(k); if (YS.m[k]) continue;
+    const e = document.createElement("div"); e.className = "yolom"; e.textContent = `🔍 YOLO ${r.conf}%`;
+    e.onclick = ev => { ev.stopPropagation(); const img = String(r.url).replace(/#yolo$/, "");
+      popup.setLngLat([r.lon, r.lat]).setHTML(`<b>Possible police (YOLO ${r.conf}%)</b><br><span style="color:#fcd34d">Not double-checked: it may be wrong.</span><br>${esc(r.name || "")} · ${fmtClock(Date.parse(r.at))}
+        <img src="${esc(img)}" style="display:block;width:240px;max-width:70vw;border-radius:8px;margin-top:6px" alt="camera picture" onerror="this.remove()">`).addTo(map); };
+    YS.m[k] = { mk: new maplibregl.Marker({ element: e }).setLngLat([r.lon, r.lat]).addTo(map), t: Date.parse(r.at) }; }
+  for (const k in YS.m) if (!keep.has(k) && Date.now() - YS.m[k].t > 30 * 6e4) { YS.m[k].mk.remove(); delete YS.m[k]; }
+}
+setInterval(() => { for (const k in YS.m) if (Date.now() - YS.m[k].t > 30 * 6e4) { YS.m[k].mk.remove(); delete YS.m[k]; } }, 60000);
+(() => { const s0 = store.get("yoloScan", null); if (s0 && Date.now() < s0.until) { YS.since = s0.since; YS.until = s0.until; setTimeout(yoloPoll, 5000); } })();   // reopened mid-scan
+document.addEventListener("click", e => { if (e.target.closest("#yoloBtn")) yoloAsk(); else if (e.target.closest("[data-yolostart]")) yoloStart(); });
 
 /* ---------------- refresh loop ---------------- */
 async function modeRefresh(force) {
