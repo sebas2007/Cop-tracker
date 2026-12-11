@@ -172,3 +172,16 @@ but only for states whose key is in **Supabase → Edge Functions → Secrets** 
 Use the same names as in GitHub: `GA511_KEY`, `WI511_KEY`, `UT511_KEY`, `LA511_KEY`, `ID511_KEY`, `AK511_KEY`, `OHGO_KEY`, `WSDOT_KEY`.
 A state is only asked when someone's map is looking at it, at most once a minute (511 sites allow 10 calls a minute).
 Police dots from 511 are operator-posted "police activity" events (not driver reports) and stay while the state lists them as active.
+
+## 12. Camera watch: YOLO + Gemini (`.github/workflows/camwatch.yml`)
+Every 15 minutes GitHub's servers check every public traffic camera around Long Island / NYC and Indianapolis.
+A police detector trained on real traffic-camera pictures (`yolo/police.onnx`, YOLO11s) screens them, and only the
+pictures it flags go to Gemini, which makes the final call. Gemini's answers go into the same Supabase `cam_ai` table
+the `camscan` function uses, so confirmed police show up as 🤖 AI markers and "Police ahead" alerts with no app change.
+YOLO never puts anything on the map by itself.
+1. **GitHub → Settings → Secrets and variables → Actions → New repository secret**, add:
+   - `GEMINI_API_KEY`: a key from aistudio.google.com/apikey (make it in a *new* Google project so it has its own free quota)
+   - `SUPABASE_URL`: `https://<your project>.supabase.co`
+   - `SUPABASE_SERVICE_KEY`: Supabase → Project Settings → API Keys → the **secret** (service_role) key
+2. Actions → **Camera watch (YOLO + Gemini)** → Run workflow, and open the run to see what it found.
+Retrain the model on more camera pictures with `collect_cops.py` / `train_v3.py` (kept on the laptop), then replace `yolo/police.onnx`.
