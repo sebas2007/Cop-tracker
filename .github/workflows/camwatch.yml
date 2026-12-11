@@ -1,4 +1,5 @@
 name: Camera watch (YOLO + Gemini)
+run-name: ${{ github.event.inputs.mode == 'yolo' && 'YOLO scan' || 'Camera watch' }}
 
 # Every 15 minutes on GitHub's servers (free for this public repo):
 # YOLO (yolo/police.onnx) screens every public traffic camera around Long Island / NYC and Indianapolis,
@@ -11,7 +12,7 @@ name: Camera watch (YOLO + Gemini)
 #   SUPABASE_SERVICE_KEY  Supabase → Project Settings → API keys → secret / service_role key
 on:
   schedule:
-    - cron: "4,19,34,49 * * * *"   # every 15 min, off the busy :00
+    - cron: "4,19,34,49 * * * *"   # every 15 min, off the busy :00 (GitHub often skips these, so Supabase's drivewatch also starts it)
   workflow_dispatch:               # "Run workflow" button for a test run, or the app's "YOLO camera scan" (via the yoloscan function)
     inputs:
       mode:
@@ -31,7 +32,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: camwatch
+  group: camwatch-${{ github.event.inputs.mode || 'gemini' }}     # a manual YOLO scan doesn't wait behind the regular watch
   cancel-in-progress: false
 
 jobs:
