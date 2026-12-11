@@ -1235,7 +1235,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v127";
+const APP_VERSION = "v128";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1499,6 +1499,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  128: ["🛣️ Following a friend's navigation: the blue line and their car sit exactly on the roads (the app redraws their route on the real road shape)"],
   127: ["🛣️ Following a friend's navigation: their route line now follows the roads (it used to cut corners)"],
   126: ["🎨 Car picker is now cards you swipe through, with a picture of each one (no more cut-off Bunny)", "⚙️ Settings are tidy sections you tap to open: Your car, Alerts, Map, Navigation and more",
     "🏠 Home, Work and recent places are one tap away on the Live tab", "↩️ Removed something by mistake? Tap Undo (stops, cars, drives, offline areas, reports, reset settings)",
@@ -6102,7 +6103,7 @@ function folVeh(f, force) { const k = frVeh(f); if (!folM || (!force && FOL.veh 
   folM.getElement().innerHTML = `<div class="c3${k !== "sedan" ? " " + k : ""}" style="${carVars(/^#[0-9a-f]{6}$/i.test(f.color) ? f.color : "#3d7bff")};--rim:#c9ced8"><div class="shd"></div>${SHAPES[k]()}</div>`;
   if (!force && k !== "sedan") toast("info", `${esc(f.name)} is ${k === "plane" ? "flying ✈️" : "on a boat ⛵"}`, "", 2500); }
 function stopFollow(quiet) {
-  if (!FOL.id) return; FOL.id = null; clearInterval(FOL.timer); cancelAnimationFrame(FOL.raf); FOL.flag?.remove(); FOL.flag = null;
+  if (!FOL.id) return; FOL.id = null; clearInterval(FOL.timer); cancelAnimationFrame(FOL.raf); FOL.flag?.remove(); FOL.flag = null; FOL.road = null;
   if (folM) folM.getElement().style.display = "none"; 
   setSrc("folroute", FC([])); setSrc("foltrail", FC([])); document.body.classList.remove("following", "fpaused", "flatview"); drawFriends();
   if (!quiet) { map.easeTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, zoom: Math.min(map.getZoom(), 14), duration: 900 }); setOpen(true); }
@@ -6143,17 +6144,17 @@ function feedFollow(f, force) {
     FOL.upd = f.updated_at; FOL.from = { ...FOL.cur }; FOL.to = p;
     if (FOL.real) FOL.iv = FOL.iv * .6 + Math.min(9000, now - FOL.lastAt) * .4;     // smoothed time between their updates (phones send every ~4.5 s)
     FOL.real = true; FOL.dur = Math.min(7000, Math.max(3000, FOL.iv));
-    const R = f.nav?.route; FOL.fromA = FOL.toA = null;
+    const R = folRoute(f); FOL.fromA = FOL.toA = null;
     if (R?.length > 1) { const cum = [0]; for (let i = 1; i < R.length; i++) cum.push(cum[i - 1] + meters(R[i - 1], R[i]));
       const [ta, td] = routeAlong(R, cum, [p.lat, p.lon]), [fa, fd] = routeAlong(R, cum, [FOL.from.lat, FOL.from.lon]);
       if (td < 40 && fd < 60) { FOL.R = R; FOL.Rc = cum; FOL.toA = ta; FOL.fromA = Math.min(fa, ta); } } FOL.t0 = now; FOL.lastAt = now;
   }
   folVeh(f);
   // route: solid blue line, no turn-by-turn
-  const r = f.nav?.route;
+  const r = folRoute(f);
   setSrc("folroute", FC(r?.length > 1 ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: r.map(q => [q[1], q[0]]) } }] : []));
   // 🏁 where they're headed (their destination, or the end of their route)
-  const to = Array.isArray(f.nav?.to) ? f.nav.to : r?.length > 1 ? r.at(-1) : null;
+  const to = Array.isArray(f.nav?.to) ? f.nav.to : f.nav?.route?.length > 1 ? f.nav.route.at(-1) : null;
   if (to && isFinite(to[0]) && isFinite(to[1])) {
     if (!FOL.flag) FOL.flag = new maplibregl.Marker({ element: flagEl("fin", 0, "Destination"), anchor: "bottom-left", offset: [-2, 0], subpixelPositioning: true }).setLngLat([to[1], to[0]]).addTo(map);
     else FOL.flag.setLngLat([to[1], to[0]]);
@@ -6256,6 +6257,31 @@ function otSeg(f) {
   if (meters(last.p, fix) < 8) return;                                      // parked / GPS wobble
   const gen = FOL.gen || 0; FOL.chain = (FOL.chain || Promise.resolve()).then(() => roadBetween(last.p, fix)).then(road => { if (gen === (FOL.gen || 0)) otAppend(road); }).catch(() => {});
 }
+/* their route as exact road shape: the route they send is thinned out to stay small, so we ask the router once for
+   the same path (through ~20 points of theirs) and draw that. Kept only if it really is their route. */
+function folRoute(f) {
+  const R = f?.nav?.route; if (!(R?.length > 1)) return R;
+  const end = R.at(-1).join(","), k = FOL.road;
+  if (k?.id === FOL.id && k.end === end && k.g) {
+    let off = 1e9; for (let i = 0; i < k.g.length - 1; i += 1) { const d = segDist(R[0], k.g[i], k.g[i + 1])[0]; if (d < off) off = d; if (off < 25) break; }
+    if (off > 80) folRefine(R, end);                      // they took a different way: get the new one (old one shows meanwhile)
+    return off > 150 ? R : k.g; }
+  folRefine(R, end); return R;
+}
+async function folRefine(R, end) {
+  if (FOL.roadBusy || (FOL.road?.id === FOL.id && FOL.road.end === end && Date.now() - (FOL.roadT || 0) < 20000)) return;
+  FOL.roadBusy = 1; FOL.roadT = Date.now(); const id = FOL.id; if (FOL.road?.id !== id || FOL.road.end !== end) FOL.road = { id, end, g: null };
+  try {
+    const cum = [0]; for (let i = 1; i < R.length; i++) cum.push(cum[i - 1] + meters(R[i - 1], R[i])); const L = cum.at(-1); if (L < 60) return;
+    const n = Math.max(1, Math.min(22, Math.ceil(L / 700))), pts = []; for (let i = 1; i <= n; i++) pts.push(routeAt(R, cum, L * i / n));
+    const rs = await Promise.race([osrmOnly(R[0], pts, null), new Promise((_, no) => setTimeout(no, 7000))]), g = rs?.[0]?.geom;
+    if (!(g?.length > 1) || FOL.id !== id) return;
+    const gl = cumDist(g).at(-1); if (gl > L * 1.15 + 300) return;                     // took a detour theirs doesn't: not their route
+    const step = Math.max(1, Math.floor(R.length / 40));
+    for (let i = 0; i < R.length; i += step) { let d = 1e9; for (let j = 0; j < g.length - 1; j++) { d = Math.min(d, segDist(R[i], g[j], g[j + 1])[0]); if (d < 40) break; } if (d >= 40) return; }
+    FOL.road = { id, end, g }; FOL.lineT = 0;
+  } catch {} finally { FOL.roadBusy = 0; }
+}
 async function roadBetween(a, b) {                   // the road path between two of their spots (straight line if the router disagrees)
   const st = meters(a, b); if (st < 30) return [a, b];
   try { const rs = await Promise.race([osrmOnly(a, [b]), new Promise((_, no) => setTimeout(no, 3500))]), g = rs?.[0]?.geom;
@@ -6299,7 +6325,7 @@ function folFrame() {
   }
   let c = FOL.cur;
   // navigating: sit exactly on their blue line, facing along it, and trim the line so it starts at the car
-  const R = FOL.f?.nav?.route;
+  const R = folRoute(FOL.f);
   if (R?.length > 1) { let bi = 0, bd = 1e9, bt = 0;
     for (let i = 0; i < R.length - 1; i++) { const [d, t] = segDist([c.lat, c.lon], R[i], R[i + 1]); if (d < bd) { bd = d; bi = i; bt = t; } }
     if (bd < 45 && !(bi === 0 && bt <= 0)) { const a = R[bi], b = R[bi + 1]; c = FOL.cur = { lat: a[0] + (b[0] - a[0]) * bt, lon: a[1] + (b[1] - a[1]) * bt, h: FOL.toA != null ? FOL.cur.h : bearing(a, b) };
