@@ -532,6 +532,9 @@ body.placepeek .search{opacity:0;pointer-events:none}body.placepeek #sheet,body.
 .go small{font-size:20px;opacity:.85;font-weight:600}
 .cheapgas{display:block;width:calc(100% - 24px);margin:4px 12px 10px;height:48px;border-radius:14px;background:#16a34a;color:#fff;font-size:16px;font-weight:800;box-shadow:0 4px 14px rgba(22,163,74,.35)}
 .cheapgas:disabled{opacity:.7}
+.svcl{display:flex;flex-direction:column;gap:6px;margin-top:8px}.svc{display:flex;gap:10px;align-items:flex-start;font-size:14px}.svc>b{width:20px;flex:none;text-align:center}.svc>b.ok{color:#22c55e}.svc>b.no{color:#f87171}
+.svc span{display:flex;flex-direction:column}.svc small{color:var(--dim);font-size:11.5px}
+.rwx{margin:8px 2px;padding:10px 12px;border-radius:14px;background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.3);font-size:13px;line-height:1.5}.rwx>b{display:block;margin-bottom:2px}
 .nxst{font-size:11.5px;color:var(--dim);font-weight:600}
 .fplan{margin:4px 0 10px;padding:12px;border-radius:14px;background:rgba(22,163,74,.12);border:1px solid rgba(34,197,94,.35)}.fplan>b{display:block;font-size:15px}.fplan>small{display:block;color:var(--dim);font-size:12.5px;margin-bottom:6px}
 .fplan.ok{background:rgba(34,197,94,.1)}.fpst{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.fpst>i{width:24px;height:24px;border-radius:50%;background:#2563eb;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:12px;flex:none}
@@ -1113,7 +1116,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
       <div class="sep"></div><button class="chip" data-x="noHwy">No highways</button><button class="chip" data-x="noToll">No tolls</button>
     </div>
     <div class="h3"><span>Routes</span><span id="rCount"></span></div>
-    <div id="routeList"></div><div id="fuelRow"></div><div id="leaveRow"></div>
+    <div id="routeList"></div><div id="fuelRow"></div><div id="leaveRow"></div><div id="wxRow"></div>
     <div class="rmini">Tap a route on the map to switch · swipe up for more</div>
   </div>
   <div class="gobar"><button class="go" id="goBtn" disabled><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg>Go <small id="goT"></small></button></div>
@@ -1171,7 +1174,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v119";
+const APP_VERSION = "v120";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1435,6 +1438,8 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  120: ["🌦 Weather on the way: storms, snow, ice or fog along your route at the time you'll be there", "🌧 Sharper radar in the US (NOAA NEXRAD, works zoomed in)",
+        "🔌 Settings → Services: see which features are connected and what's missing", "⛽ Long trips: the gas list no longer calls a station near the start ‘Best value’"],
   119: ["⛽ Fuel plan for long trips: stops where you'll actually need gas, picked by price + how far off the route", "⏱ Next stop and time to it under your arrival time",
         "✕ Ending Drive mode ends the route too (it used to stay on the map)", "✨ This What's new card after every update"],
   118: ["⛽ Cheapest gas on my route: one green button under Add stop", "🗺️ If the map can't start, the rest of the app still works (with Retry)",
@@ -2712,20 +2717,28 @@ const POI_C = { restaurant: "#ff8a3d", fast_food: "#ff8a3d", cafe: "#ff8a3d", ic
   fuel: "#3b9eff", charging_station: "#22d3ee", supermarket: "#a78bfa", convenience: "#a78bfa", pharmacy: "#f87171", hospital: "#f87171", clinic: "#f87171",
   hotel: "#e879f9", motel: "#e879f9", bank: "#34d399", atm: "#34d399", car_wash: "#60a5fa" };
 /* ===================== weather radar (RainViewer: free, credit required, zoom ≤ 7, refreshed every 10 min) ===================== */
-const RV = { t: 0, url: null };
+/* ===================== weather radar =====================
+   US: NOAA NEXRAD composite from Iowa State Mesonet (sharp up to street zoom, refreshed every 5 min).
+   Elsewhere: RainViewer (worldwide, but only up to zoom 7, so it gets blurry close in). One source, swapped by where you look. */
+const RV = { t: 0, url: null, us: null };
+const inUS = c => c[0] > 18 && c[0] < 50 && c[1] > -128 && c[1] < -64, mapC = () => { const c = map.getCenter(); return [c.lat, c.lng]; };
 async function addRadar() {
   try {
-    if (!C.radar) { if (map.getLayer("radar")) map.removeLayer("radar"); if (map.getSource("radar")) map.removeSource("radar"); return; }
-    if (!RV.url || Date.now() - RV.t > 10 * 6e4) { const j = await (await fetch("https://api.rainviewer.com/public/weather-maps.json", { signal: AbortSignal.timeout(8000) })).json();
-      const f = j.radar?.past?.at(-1); if (!f) return; RV.url = `${j.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`; RV.t = Date.now(); }
-    const src = map.getSource("radar");
-    if (src && src.tiles?.[0] === RV.url) return;
-    if (map.getLayer("radar")) map.removeLayer("radar"); if (src) map.removeSource("radar");
-    map.addSource("radar", { type: "raster", tiles: [RV.url], tileSize: 256, maxzoom: 7, attribution: '<a href="https://www.rainviewer.com/" target="_blank">Weather data by RainViewer</a>' });
-    const first = map.getStyle().layers.find(l => /^(heat|jams|route|cams|haz|pois)/.test(l.id))?.id;
-    map.addLayer({ id: "radar", type: "raster", source: "radar", paint: { "raster-opacity": .6, "raster-fade-duration": 300 } }, first);
+    if (!C.radar) { if (map.getLayer("radar")) map.removeLayer("radar"); if (map.getSource("radar")) map.removeSource("radar"); RV.url = null; return; }
+    const us = inUS(mapC()), slot = Math.floor(Date.now() / 3e5);                    // new picture every 5 min
+    let url, maxzoom, attribution;
+    if (us) { url = `https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913/{z}/{x}/{y}.png?_=${slot}`; maxzoom = 12; attribution = "Radar: NOAA NEXRAD via Iowa Environmental Mesonet"; }
+    else { if (!RV.rv || Date.now() - RV.t > 10 * 6e4) { const j = await (await fetch("https://api.rainviewer.com/public/weather-maps.json", { signal: AbortSignal.timeout(8000) })).json();
+        const f = j.radar?.past?.at(-1); if (!f) return; RV.rv = `${j.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`; RV.t = Date.now(); }
+      url = RV.rv; maxzoom = 7; attribution = '<a href="https://www.rainviewer.com/" target="_blank">Weather data by RainViewer</a>'; }
+    if (RV.url === url && map.getLayer("radar")) return;
+    if (map.getLayer("radar")) map.removeLayer("radar"); if (map.getSource("radar")) map.removeSource("radar");
+    map.addSource("radar", { type: "raster", tiles: [url], tileSize: 256, maxzoom, attribution }); RV.url = url;
+    const first = map.getStyle().layers.find(l => /^(heat|jams|route|cams|haz|pois)/.test(l.id))?.id || map.getStyle().layers.find(l => l.type === "symbol")?.id;
+    map.addLayer({ id: "radar", type: "raster", source: "radar", paint: { "raster-opacity": us ? .5 : .6, "raster-fade-duration": 300 } }, first);
   } catch (e) { console.warn("radar", e); }
 }
+map.on("moveend", () => { if (C.radar && RV.url && inUS(mapC()) !== RV.url.includes("mesonet")) addRadar(); });
 setInterval(() => { if (C.radar) addRadar(); }, 5 * 6e4);
 
 /* ===================== speeding warning (with police risk) ===================== */
@@ -3266,7 +3279,19 @@ $("#locBtn").onclick = () => { unlockAudio(); stopSim(); S.watch !== null ? (S.d
 /* ---------- settings UI ---------- */
 const TOG = (k, ic, bg, title, sub) => `<div class="set"><div class="ic" style="background:${bg}">${ic}</div><div class="lb"><b>${title}</b><span>${sub}</span></div><button class="tg${C[k] ? " on" : ""}" data-t="${k}"></button></div>`;
 const CHIPS = (k, opts) => `<div class="setchips">${opts.map(([v, l]) => `<button class="chip${C[k] === v ? " on" : ""}" data-c="${k}" data-v="${v}">${l}</button>`).join("")}</div>`;
-function renderSettings() {
+/* Settings → Services: which server keys are set (the "status" function only says yes/no, never the key) */
+const SVC = [["push", "🔔 Push alerts", "VAPID_PUBLIC + VAPID_PRIVATE"], ["pushEmail", "📧 Push contact email", "VAPID_SUBJECT = mailto:you@gmail.com"],
+  ["gemini", "🤖 AI camera check (Gemini)", "GEMINI_API_KEY"], ["github", "🔍 YOLO scans + camera watch", "GH_TOKEN"], ["google", "⛽ Gas prices + places", "GOOGLE_PLACES_KEY"],
+  ["ny511", "🚧 NY 511 incidents", "NY511_USER + NY511_PASS"], ["events", "🎟 Events near you", "SG_CLIENT_ID (SeatGeek)"], ["ais", "🚢 Boats (AIS)", "AIS_KEY"]];
+async function svcLoad() {
+  const el = $("#svcList"); if (!el) return;
+  try { const j = await (await fetch(`${SB_URL}/functions/v1/status`, { headers: { apikey: SB_KEY }, signal: AbortSignal.timeout(8000) })).json();
+    el.innerHTML = SVC.map(([k, n, how]) => `<div class="svc"><b class="${j[k] ? "ok" : "no"}">${j[k] ? "✓" : "✕"}</b><span>${n}${j[k] ? "" : `<small>Add secret: ${esc(how)}</small>`}</span></div>`).join("")
+      + `<div class="svc"><b class="${C.ttKey && C.ttOK ? "ok" : "no"}">${C.ttKey && C.ttOK ? "✓" : "✕"}</b><span>🚦 Live traffic (TomTom)${C.ttKey && C.ttOK ? "" : "<small>Paste your key above</small>"}</span></div>`
+      + (j.states?.length ? `<small style="color:var(--dim)">Other state 511 feeds: ${esc(j.states.join(", "))}</small>` : "");
+  } catch { el.innerHTML = `<small style="color:var(--dim)">Couldn't check (deploy the "status" function, or no signal).</small>`; }
+}
+function renderSettings() { setTimeout(svcLoad, 50);
   const pct = (v, a, b) => ((v - a) / (b - a) * 100) + "%";
   $("#settingsBody").innerHTML = `
   <div class="h3"><span>Map</span></div>
@@ -3326,6 +3351,9 @@ function renderSettings() {
       <div style="display:flex;gap:8px;align-items:center"><div class="sbox" style="height:44px;flex:1"><input id="ttKey" type="password" placeholder="Paste TomTom API key" value="${esc(C.ttKey)}" autocomplete="off"></div>
       <button class="ttbtn${C.ttKey && C.ttOK ? " ok" : ""}" id="ttConnect">${C.ttKey && C.ttOK ? "✓ Connected" : "Connect"}</button></div></div>
   </div>
+  <div class="h3"><span>Services</span></div>
+  <div class="group"><div class="set col"><div class="top2"><div class="ic" style="background:rgba(255,255,255,.08)">🔌</div><div class="lb"><b>What's connected</b><span>Server keys live in Supabase → Edge Functions → Secrets (never in the app). ✓ = working.</span></div></div>
+    <div id="svcList" class="svcl"><small style="color:var(--dim)">Checking…</small></div></div></div>
   <div class="h3"><span>Your car</span></div>
   <div class="group"><div class="set col">
     <div class="carprev" id="carPrev"></div>
@@ -4100,7 +4128,9 @@ async function openFuel(mode, want) {             // mode: "route" (planned / cu
   // on a route (gas): ⭐ Recommended = cheapest you can reach on the gas you have (may be far down the road),
   // then 📍 Close + good price = distance and price together, then everything else in the usual order
   let SECT = null;
-  if (r && !ev) { const ok = R.list.filter(x => x.reach !== false && x.total != null);
+  const longTrip0 = r && !ev && R.range != null && !R.enough && R.tripLeft > 40;
+  if (longTrip0) SECT = { 0: "Other stations (Google lists the ones near the start of a long route)" };
+  else if (r && !ev) { const ok = R.list.filter(x => x.reach !== false && x.total != null);
     const rec = [...ok].sort((a, b) => a.total - b.total).slice(0, 2);
     const near = ok.filter(x => !rec.includes(x)).sort((a, b) => (a.total + a.toMi * .3) - (b.total + b.toMi * .3)).slice(0, 2);
     if (rec.length) { R.list = [...rec, ...near, ...R.list.filter(x => !rec.includes(x) && !near.includes(x))];
@@ -4116,7 +4146,7 @@ async function openFuel(mode, want) {             // mode: "route" (planned / cu
       const left = ev ? `<b>${s.free != null && s.ev ? s.free : "?"}<small>/${s.ev?.n || "?"}</small></b><span>free</span>` : s.pr ? `<b>$${s.pr.toFixed(2)}</b><span>${GRADE[R.grade]}</span>` : `<b>–</b><span>no price</span>`;
       const age = !ev && s.prices?.[R.grade]?.t ? otAgo(s.prices[R.grade].t) : "";
       const plugs = ev && s.ev ? s.ev.plugs.map(p => `${PLUG[p.type] || p.type}${p.kw ? " " + Math.round(p.kw) + " kW" : ""}`).join(" · ") : "";
-      const tag = i === 0 && (ev ? s.free > 0 : s.cost != null) ? `<span class="fbest">${ev ? "Best pick" : SECT ? "Recommended" : "Best value"}</span>` : "";
+      const tag = i === 0 && !longTrip0 && (ev ? s.free > 0 : s.cost != null) ? `<span class="fbest">${ev ? "Best pick" : SECT ? "Recommended" : "Best value"}</span>` : "";
       const save = !ev && s.save > .3 ? `<span class="fsave">saves $${s.save.toFixed(2)}</span>` : "";
       return `${head}<div class="fst" data-fs="${i}"><div class="fpr">${left}</div><div class="fmid"><b>${esc(s.name)}</b>
         <span>${r ? (s.off < 120 ? "On your route" : `+${Math.max(1, s.detMin)} min detour`) : `${(s.off / 1609).toFixed(1)} mi away`}${r && s.toMi != null ? ` · in ${Math.round(s.toMi)} mi` : ""}${age ? " · " + age : ""}</span>
@@ -4522,8 +4552,34 @@ function renderRoutes() {
   $("#fuelRow").innerHTML = rs.length ? fuelRowHTML() : "";
   $("#leaveRow").innerHTML = (rs.length && C.ttKey && !N.from ? leaveHTML() : "")
     + (C.ttKey && N.tt.d === new Date().toDateString() && N.tt.n >= (C.ttCap || 200) * .8 ? `<p class="fsnote" style="margin:6px 2px">${N.tt.n >= (C.ttCap || 200) ? "⚠️ Today's TomTom traffic checks are used up: times below ignore live traffic until tomorrow." : `TomTom checks today: ${N.tt.n}/${C.ttCap || 200}. Traffic times stop when you hit the limit.`}</p>` : "");
+  routeWx(rs[N.sel]);
   $("#goBtn").disabled = !rs.length; $("#goT").textContent = rs.length ? "· " + fmtDur(rs[N.sel].eta) + (N.from ? " · preview" : "") : "";
   drawPlan(N.noFit);
+}
+/* 🌦 weather on the way: for trips over ~40 mi, the forecast at each part of the route for the time you'll be there
+   (Open-Meteo, free, no key). Only bad stuff is shown: storms, snow/ice, heavy rain, fog, strong wind. */
+const RWX = { key: "", html: "" };
+const WXBAD = c => c >= 95 ? ["⛈", "Thunderstorms", 5] : (c >= 71 && c <= 77) || c === 85 || c === 86 ? ["🌨", "Snow", 4] : c === 66 || c === 67 || c === 56 || c === 57 ? ["🧊", "Freezing rain", 5]
+  : c === 65 || c === 82 ? ["🌧", "Heavy rain", 3] : c === 63 || c === 81 ? ["🌧", "Rain", 2] : c === 45 || c === 48 ? ["🌫", "Fog", 2] : c === 61 || c === 80 || c === 51 || c === 53 || c === 55 ? ["🌦", "Light rain", 1] : null;
+async function routeWx(r) {
+  const el = $("#wxRow"); if (!el) return; if (!r || r.dist < 64000) { el.innerHTML = ""; return; }
+  const key = Math.round(r.dist) + ":" + Math.round(r.eta / 600); if (RWX.key === key) { el.innerHTML = RWX.html; return; } RWX.key = key; el.innerHTML = "";
+  try {
+    const cd = cumDist(r.geom), tot = cd.at(-1), n = Math.min(8, Math.max(3, Math.round(tot / 80000))), pts = [];
+    for (let k = 1; k <= n; k++) { const d = tot * k / n, i = Math.max(0, cd.findIndex(x => x >= d)); pts.push({ p: r.geom[i], d, t: Date.now() + r.eta * 1000 * k / n }); }
+    const q = `latitude=${pts.map(x => x.p[0].toFixed(3)).join(",")}&longitude=${pts.map(x => x.p[1].toFixed(3)).join(",")}&hourly=weather_code,temperature_2m,wind_gusts_10m,precipitation_probability&temperature_unit=fahrenheit&wind_speed_unit=mph&forecast_days=3&timezone=GMT`;
+    let j = await (await fetch(`https://api.open-meteo.com/v1/forecast?${q}`, { signal: AbortSignal.timeout(10000) })).json(); if (!Array.isArray(j)) j = [j];
+    const bad = [];
+    pts.forEach((x, k) => { const h = j[k]?.hourly; if (!h?.time) return; const i = h.time.findIndex(t => Date.parse(t + "Z") >= x.t - 18e5); if (i < 0) return;
+      let w = WXBAD(h.weather_code[i]); const tF = h.temperature_2m[i], g = h.wind_gusts_10m[i];
+      if (w && w[1].includes("rain") && tF <= 33) w = ["🧊", "Icy rain", 5];
+      if (!w && g >= 45) w = ["💨", `Gusts ${Math.round(g)} mph`, 2];
+      if (w) bad.push({ ...x, w, tF, pp: h.precipitation_probability?.[i] }); });
+    if (!bad.length) { RWX.html = `<p class="fsnote" style="margin:6px 2px">🌤 No bad weather expected along the way.</p>`; }
+    else { const worst = [...bad].sort((a, b) => b.w[2] - a.w[2]).slice(0, 3).sort((a, b) => a.d - b.d);
+      RWX.html = `<div class="rwx"><b>Weather on the way</b>${worst.map(x => `<div>${x.w[0]} <b>${esc(x.w[1])}</b> about ${Math.round(x.d / 1609)} mi in, around ${fmtClock(x.t)}${x.pp != null ? ` · ${x.pp}%` : ""} · ${Math.round(x.tF)}°F</div>`).join("")}</div>`; }
+    if (RWX.key === key) el.innerHTML = RWX.html;
+  } catch { el.innerHTML = ""; }
 }
 let etaMs = [];
 function bubbleAt(r, others) {                     // the spot on this route that's farthest from the others, so bubbles don't stack
@@ -5697,18 +5753,7 @@ map.on("click", "aircraft", e => { try { const hex = e.features[0].properties.he
   AIRS.pop?.remove(); AIRS.sel = hex; const [lat, lon] = airPos(x);
   AIRS.pop = new maplibregl.Popup({ offset: 14, maxWidth: "260px" }).setLngLat([lon, lat]).setHTML(airHTML(x.a)).addTo(map);
   AIRS.pop.on("close", () => { AIRS.sel = null; }); } catch {} });
-async function loadRadar() {
-  try {
-    if (!C.radar) { if (map.getLayer("radar")) map.removeLayer("radar"); if (map.getSource("radar")) map.removeSource("radar"); XL.radarPath = null; return; }
-    if (Date.now() - XL.radar < 5 * 6e4 && map.getLayer("radar")) return; XL.radar = Date.now();
-    const j = await getJ("https://api.rainviewer.com/public/weather-maps.json", null, 8000), fr = j?.radar?.past?.at(-1); if (!fr) return;
-    if (XL.radarPath === fr.path && map.getLayer("radar")) return; XL.radarPath = fr.path;
-    if (map.getLayer("radar")) map.removeLayer("radar"); if (map.getSource("radar")) map.removeSource("radar");
-    map.addSource("radar", { type: "raster", tiles: [`${j.host}${fr.path}/256/{z}/{x}/{y}/2/1_1.png`], tileSize: 256, maxzoom: 7, attribution: "Radar © RainViewer" });
-    const before = map.getStyle().layers.find(l => l.type === "symbol")?.id;
-    map.addLayer({ id: "radar", type: "raster", source: "radar", paint: { "raster-opacity": .55, "raster-fade-duration": 300 } }, before);
-  } catch {}
-}
+function loadRadar() { return addRadar(); }                   // one radar for every mode (it used to have two that fought over the same layer)
 const WXCOL = e => /tornado|extreme/i.test(e) ? "#a21caf" : /warning/i.test(e) ? "#ef4444" : /watch/i.test(e) ? "#f59e0b" : "#38bdf8";
 async function loadWxAlerts(force) {
   const at = S.me || ref();
