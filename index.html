@@ -76,7 +76,7 @@ body.booting .drivebtn{pointer-events:none}
 
 /* ---------- sheet ---------- */
 .sheet{position:fixed;z-index:700;left:0;right:0;bottom:0;height:var(--h,208px);border-radius:26px 26px 0 0;
-  padding:0 16px calc(10px + var(--sb));display:flex;flex-direction:column;transition:height .45s var(--ease),transform .45s var(--ease);border-bottom:0}
+  padding:0 16px calc(10px + var(--sb));display:flex;flex-direction:column;transition:height .5s cubic-bezier(.22,1.08,.36,1),transform .45s var(--ease);border-bottom:0}
 .handle{height:24px;display:flex;justify-content:center;align-items:center;flex:none;cursor:grab;touch-action:none}
 .handle span{width:38px;height:5px;border-radius:9px;background:rgba(255,255,255,.2)}
 @media(min-width:1200px){.sheet{width:480px!important}.meter{left:504px!important}}
@@ -216,8 +216,49 @@ body.sharing .sharepill{display:block}
 .tg.on{background:var(--good)} .tg.on::after{transform:translateX(20px)}
 .set.col{flex-direction:column;align-items:stretch;gap:10px}
 .set.col .top2{display:flex;align-items:center;gap:12px}
-.setchips{display:flex;gap:6px}
-.setchips .chip{flex:1;height:34px;padding:0}
+/* chip rows slide sideways when they don't fit (nothing cut off or squeezed onto two lines) */
+.setchips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;padding:1px;margin:-1px}
+.setchips::-webkit-scrollbar,.cpick::-webkit-scrollbar,.qdest::-webkit-scrollbar{display:none}
+.setchips.ovf,.cpick.ovf,.qdest.ovf{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+.setchips.ovf.end,.cpick.ovf.end,.qdest.ovf.end{-webkit-mask-image:none;mask-image:none}
+.setchips .chip{flex:1 0 auto;height:38px;padding:0 13px;white-space:nowrap;scroll-snap-align:start}
+/* car picker: cards with a little preview you swipe through */
+.cpick{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 1px 4px;margin:0 -1px}
+.cpk{flex:none;width:86px;height:92px;border-radius:14px;background:var(--card3);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;padding:0 0 8px;scroll-snap-align:start;border:2px solid transparent;transition:transform .12s,border-color .2s,background .2s;overflow:hidden}
+.cpk span{font-size:12.5px;font-weight:650;color:var(--dim)}.cpk.on{border-color:var(--accent);background:rgba(255,90,54,.12)}.cpk.on span{color:var(--accent)}
+.cpk .cpv{height:54px;display:grid;place-items:center;position:relative;width:100%}
+.cpk .cpv svg.vl{position:static;width:27px;height:50px;transform:rotate(90deg);filter:drop-shadow(0 3px 3px rgba(0,0,0,.45))}
+.cpk .cpa{position:relative;width:40px;height:44px}.cpk .cpa .uni3{--sc:.5;left:-22px;top:-14px}.cpk .cpa .ush{display:none}
+/* buttons: one look everywhere, a pressed feel, comfy tap sizes */
+button{-webkit-tap-highlight-color:transparent}
+.ttbtn,.chip,.btn,.cpk,.qd,.sv,.fuelrow{transition:transform .12s ease,filter .12s ease,background .2s,color .2s}
+.ttbtn:active:not(:disabled),.chip:active,.cpk:active,.qd:active,.fuelrow:active{transform:scale(.96);filter:brightness(1.12)}
+button:disabled,.ttbtn:disabled{opacity:.55;filter:saturate(.6)}
+.ttbtn.sec,.btn.sec{background:var(--card3)!important;color:var(--text)!important}
+.ttbtn.bad,.btn.bad{background:rgba(239,68,68,.15)!important;color:#fca5a5!important}
+.chip{height:36px}
+.grp .btn,.carbtns .ttbtn,.offrow .ttbtn{height:38px}
+.swatches button{width:34px;height:34px}
+/* settings: sections you open and close */
+.sg{margin-bottom:10px;border-radius:16px;background:var(--card2);overflow:hidden}
+.sg>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:13px 14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sg>summary::-webkit-details-marker{display:none}.sg>summary:active{background:var(--card3)}
+.sg>summary .ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:18px;flex:none}
+.sg>summary .lb{flex:1;display:flex;flex-direction:column;min-width:0}.sg>summary .lb b{font-size:15px}.sg>summary .lb span{font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sg>summary:after{content:"";width:8px;height:8px;border-right:2px solid var(--faint);border-bottom:2px solid var(--faint);transform:rotate(45deg);margin:-4px 4px 0 0;transition:transform .25s var(--ease)}
+.sg[open]>summary:after{transform:rotate(-135deg);margin-top:4px}
+.sg>.group{margin:0;border-radius:0;background:transparent;border-top:1px solid var(--line);animation:sgin .25s var(--ease)}
+@keyframes sgin{from{opacity:0;transform:translateY(-6px)}}
+/* quick places under the status card */
+.qdest{display:flex;gap:8px;overflow-x:auto;margin:2px 0 12px;padding:1px}
+.qd{flex:none;height:38px;padding:0 14px;border-radius:19px;background:var(--card2);border:1px solid var(--line);font-weight:600;font-size:13.5px;white-space:nowrap;display:flex;align-items:center;gap:6px;max-width:190px}
+.qd b{font-weight:600;overflow:hidden;text-overflow:ellipsis}.qd.set{color:var(--dim);border-style:dashed}
+body.navving .qdest,body.driving .qdest{display:none}
+/* undo bar in toasts */
+.toast .undo{margin-left:auto;flex:none;height:34px;padding:0 14px;border-radius:10px;background:rgba(255,255,255,.12);color:#fff;font-weight:700;font-size:13.5px;align-self:center}
+/* empty screens that say what to do */
+.emptyx{text-align:center;padding:14px 8px 6px}.emptyx .ei{font-size:30px;margin-bottom:4px}.emptyx b{display:block;font-size:15px;margin-bottom:2px}
+.emptyx p{color:var(--dim);font-size:13px;margin:0 0 10px;line-height:1.45}.emptyx .ttbtn{height:40px}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--accent) var(--p,50%),rgba(255,255,255,.14) var(--p,50%));margin:6px 0}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:0}
@@ -519,7 +560,12 @@ body.placepeek .search{opacity:0;pointer-events:none}body.placepeek #sheet,body.
 .ftag.hot{background:rgba(219,39,119,.16);color:#f472b6} .ftag.jam{background:rgba(251,146,60,.15);color:#fdba74} .ftag.ok{background:rgba(52,211,153,.14);color:var(--good)}
 .rc .radio{width:26px;height:26px;border-radius:50%;border:2.5px solid var(--faint);flex:none;position:relative}
 .rc.on .radio{border-color:var(--blue)} .rc.on .radio::after{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--blue)}
-.rload{padding:26px;text-align:center;color:var(--dim)}
+.rload{padding:16px 8px;text-align:center;color:var(--dim);font-size:13.5px}
+.rload:has(>i)::after{content:"";display:block;height:172px;margin:14px 0 0;border-radius:14px;
+  background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.07) 50%,transparent 70%) -100% 0/60% 100% no-repeat,
+  linear-gradient(var(--card2) 0 52px,transparent 52px 60px,var(--card2) 60px 112px,transparent 112px 120px,var(--card2) 120px 172px);animation:shim 1.25s linear infinite}
+.rload.sm:has(>i)::after{height:52px;background-size:60% 100%,100% 100%}
+@keyframes shim{to{background-position:200% 0,0 0}}
 .rsrc u{color:var(--blue);text-decoration:none;font-weight:700;opacity:1}
 .rsrc{padding:10px 12px 18px;text-align:center;color:var(--dim);font-size:12px;opacity:.75}
 .rmore{padding:12px;text-align:center;color:var(--dim);font-size:13px}.rmore i{display:inline-block;width:14px;height:14px;border:2px solid var(--card3);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite;vertical-align:middle;margin-right:6px}
@@ -1044,7 +1090,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
 
   <div class="pane on" id="p-live">
     <div class="hero" id="hero"><div style="flex:1;padding:4px 2px"><div class="w">Checking your area…</div></div></div>
-    <div class="scroll"><div class="h3"><span>Reports</span><span id="liveCount"></span></div><div id="liveList"></div>
+    <div class="scroll"><div class="qdest" id="qdest"></div><div class="h3"><span>Reports</span><span id="liveCount"></span></div><div id="liveList"></div>
       <div id="hzWrap"><div class="h3" style="margin-top:14px"><span>Accidents &amp; hazards</span><span id="hzCount"></span></div><div id="hazList"></div></div></div>
   </div>
 
@@ -1189,7 +1235,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v125";
+const APP_VERSION = "v126";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1448,11 +1494,14 @@ function welcome() {
   w.addEventListener("click", async e => { const a = e.target.closest("[data-w]")?.dataset.w; if (!a) return;
     if (a === "loc") { unlockAudio?.(); startLocate(); setTimeout(draw, 2500); }
     if (a === "alerts") { try { await Notification.requestPermission(); } catch {} setPane("friends"); setOpen(true); draw(); }
-    if (a === "tt" || a === "done") { store.set("welcomed", 1); w.remove(); if (a === "tt") { setOpen(true); setPane("settings"); setTimeout(() => $("#ttKey")?.scrollIntoView({ block: "center" }), 300); } } });
+    if (a === "tt" || a === "done") { store.set("welcomed", 1); w.remove(); if (a === "tt") setGo("#ttKey"); } });
 }
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  126: ["🎨 Car picker is now cards you swipe through, with a picture of each one (no more cut-off Bunny)", "⚙️ Settings are tidy sections you tap to open: Your car, Alerts, Map, Navigation and more",
+    "🏠 Home, Work and recent places are one tap away on the Live tab", "↩️ Removed something by mistake? Tap Undo (stops, cars, drives, offline areas, reports, reset settings)",
+    "🏁 Following a friend who's navigating shows a flag where they're headed", "✨ Nicer buttons, chip rows you can slide, loading placeholders, and a smoother bottom panel (drag it up for full screen)"],
   125: ["🐰 New Bunny in Settings → Your car (pick its color, it hops when you drive)", "🌊 More tide pills on the map in Boat and Fish mode: every nearby NOAA station shows its height now and ↑/↓ (tap one for the next high/low)",
     "↻ Reload button at the top of the Boat and Fish tabs gets fresh weather, tides and boats", "🔔 Tapping a \"started driving\" notification follows them again, and switches you to Drive mode first if you're in Boat, Fly or Fish", "⛵✈️ Your car turns into a boat in Boat/Fish mode and a plane in Fly mode, and friends you follow show as a boat or plane when they're in those modes"],
   124: ["⛽ Fuel plan is clearer: \"You need 2 gas stops\", with Plan A or Plan B to pick from (and \"or\" between single-stop choices)"],
@@ -2365,7 +2414,8 @@ document.addEventListener("click", async e => {
       map.addLayer({ id: "offarea", type: "line", source: "offarea", paint: { "line-color": "#34d399", "line-width": 2.5, "line-dasharray": [2, 1.5] } }); }
     setOpen(false); map.fitBounds([[W, S_], [E, N]], { padding: safePad({ top: 90, bottom: 120, left: 30, right: 30 }), duration: 800 });
     toast("info", a.name, "Saved for offline · shown in green", 3000); clearTimeout(OFF.hideT); OFF.hideT = setTimeout(() => setSrc("offarea", FC()), 12000); return; }
-  const d = e.target.closest("[data-offdel]"); if (d) { const a = OFF.areas[+d.dataset.offdel]; if (!a) return; await caches.delete(a.id); OFF.areas.splice(+d.dataset.offdel, 1); store.set("offAreas", OFF.areas); $("#offList").innerHTML = offListHTML(); toast("info", "Offline area deleted", "", 1800); }
+  const d = e.target.closest("[data-offdel]"); if (d) { const i = +d.dataset.offdel, a = OFF.areas[i]; if (!a) return; OFF.areas.splice(i, 1); store.set("offAreas", OFF.areas);
+    undoToast("Offline area deleted", esc(a.name || ""), () => { OFF.areas.splice(i, 0, a); store.set("offAreas", OFF.areas); const l = $("#offList"); if (l) l.innerHTML = offListHTML(); }, () => caches.delete(a.id)); $("#offList").innerHTML = offListHTML(); toast("info", "Offline area deleted", "", 1800); }
 });
 
 /* ---------- alerts: toast + sound + voice ---------- */
@@ -2388,6 +2438,14 @@ function toast(kind, title, sub, ms = 5000, onTap) {
   if (onTap) t.classList.add("tap");
   $("#toasts").prepend(t); while ($("#toasts").children.length > 3) $("#toasts").lastChild.remove();
   setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 300); }, ms);
+}
+/* "Removed · Undo" instead of an "Are you sure?" box: the change happens now, Undo puts it back (later() runs if you don't undo) */
+function undoToast(title, sub, undo, later, ms = 6000) {
+  const t = document.createElement("div"); t.className = "toast glass info"; let done = false;
+  t.innerHTML = `<div class="ti">${ic("check")}</div><div><b>${title}</b><span>${sub || ""}</span></div><button class="undo">Undo</button>`;
+  t.querySelector(".undo").onclick = e => { e.stopPropagation(); if (done) return; done = true; t.remove(); try { undo(); } catch (er) { console.warn(er); } };
+  $("#toasts").prepend(t); while ($("#toasts").children.length > 3) $("#toasts").lastChild.remove();
+  setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 300); if (!done) { done = true; try { later?.(); } catch (er) { console.warn(er); } } }, ms);
 }
 function checkAlerts() {
   if (md() !== "drive") return;
@@ -2707,6 +2765,13 @@ const BUNNY = c => `<div class="uni3 bunny"><div class="ush"></div><svg viewBox=
   </g></svg></div>`;
 const ANIMALS = { unicorn: () => UNI(C.carColor === "#3f74ff" ? "#ffffff" : C.carColor), reindeer: DEER, cow: COW, bunny: () => BUNNY(C.carColor === "#3f74ff" ? "#e9dccb" : C.carColor) };
 const isAnimal = () => !!ANIMALS[C.carStyle];
+const CARSTYLES = [["sedan", "Sedan"], ["suv", "SUV"], ["sports", "Sports"], ["pickup", "Pickup"], ["unicorn", "Unicorn"], ["reindeer", "Reindeer"], ["cow", "Cow"], ["bunny", "Bunny"]];
+function stylePick() {                                      // swipe through cards, each with a little picture of that ride
+  const col = C.carColor || "#3f74ff";
+  return `<div class="cpick" id="cpick">${CARSTYLES.map(([k, l]) => `<button class="cpk${(C.carStyle || "sedan") === k ? " on" : ""}" data-c="carStyle" data-v="${k}" aria-label="${l}">
+    ${ANIMALS[k] ? `<div class="cpv"><div class="cpa">${k === "unicorn" ? UNI(col === "#3f74ff" ? "#ffffff" : col) : k === "bunny" ? BUNNY(col === "#3f74ff" ? "#e9dccb" : col) : ANIMALS[k]()}</div></div>`
+      : `<div class="cpv" style="${carVars(col)}">${vehSVG(k, "top")}</div>`}<span>${l}</span></button>`).join("")}</div>`;
+}
 const RIMS = { silver: "#c9ced8", black: "#2a2d34", gold: "#e0b84a", red: "#e5323b" };
 const modeVeh = m => m === "fly" ? "plane" : m === "boat" || m === "fish" ? "boat" : null;     // what you're in for each mode
 const carHTML = (prev) => { const wv = !prev && typeof md === "function" ? modeVeh(md()) : null;
@@ -2875,7 +2940,7 @@ const isoLocal = d => { const o = -d.getTimezoneOffset(), p = n => String(Math.f
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:00${o >= 0 ? "+" : "-"}${p(o / 60)}:${p(o % 60)}`; };
 async function leaveCheck() {
   if (LV.busy) return;
-  if (!C.ttKey) { toast("warn", "Best time to leave needs TomTom", "Add your free TomTom key: Settings → TomTom live traffic", 5000, () => { setOpen(true); setPane("settings"); }); return; }
+  if (!C.ttKey) { toast("warn", "Best time to leave needs TomTom", "Add your free TomTom key: Settings → TomTom live traffic", 5000, () => setGo("#ttKey")); return; }
   if (!N.dest) { toast("info", "Pick a destination first", "", 2500); return; } const OFF = [0, 15, 30, 45, 60, 90]; LV.err = "";
   ttOK(); if (N.tt.n + OFF.length > (C.ttCap || 200)) { toast("warn", "TomTom limit reached", "Today's route checks are used up. Try tomorrow.", 3500); return; }
   const key = LV.key = lvKey(); LV.res = null; LV.busy = true; if (N.routes?.length && !N.nav) renderRoutes();
@@ -3212,7 +3277,8 @@ $("#mOverview").onclick = () => {
 };
 $("#mAdd").onclick = () => { closeMenu(); N.pick = "stop"; openSearch(); };
 $("#mEnd").onclick = () => { closeMenu(); stopSim(); endNav(); setDrive(false); toast("info", "Route ended", "", 2000); };
-$("#mStops").onclick = e => { const b = e.target.closest("[data-rs]"); if (!b) return; N.stops.splice(+b.dataset.rs, 1); closeMenu(); reroute(true); };
+$("#mStops").onclick = e => { const b = e.target.closest("[data-rs]"); if (!b) return; const i = +b.dataset.rs, [x] = N.stops.splice(i, 1); closeMenu(); reroute(true);
+  if (x) undoToast("Stop removed", esc(x.name || ""), () => { N.stops.splice(i, 0, x); reroute(true); }); };
 
 /* tap the "All clear / 2 cops nearby" pill: show those police reports on the map (you + them in view) */
 /* focus mode: everything but police fades for 10 s so the cops stand out; tap the map (or the pill) to end it */
@@ -3385,7 +3451,6 @@ function renderSettings() { setTimeout(svcLoad, 50);
     ${TOG("yoloRoute", "🛣️", "rgba(168,85,247,.18)", "Watch my whole route", "While navigating, every 5 min YOLO checks every camera along the rest of your route (up to 40 mi) and Gemini double-checks what it flags. Confirmed police show up like normal AI alerts.")}
     ${TOG("predWarn", "🚓", "rgba(245,158,11,.16)", "Police-likely heads-up", "In Drive mode, a heads-up when you're about to pass a spot where police are often at this hour (from past reports). A guess, not a sighting.")}
     ${TOG("air", "🚁", "rgba(96,165,250,.18)", "Helicopters & planes", "Live aircraft near you. Police helicopters are highlighted, with a heads-up when one is overhead")}
-    ${TOG("radar", "🌧️", "rgba(56,189,248,.16)", "Weather radar", "Live rain and snow on the map (updates every 10 min)")}
     ${TOG("wxAlerts", "⚠️", "rgba(245,158,11,.18)", "Weather warnings", "National Weather Service warnings where you are: floods, ice, storms")}
     ${TOG("alpr", "🟣", "rgba(167,139,250,.18)", "License plate readers", `${S.alpr.length.toLocaleString()} loaded · Flock & other plate cameras (no tickets)`)}
     ${TOG("hazards", "💥", "rgba(255,107,61,.18)", "Accidents & hazards", "Crashes, objects on the road, closures")}
@@ -3423,11 +3488,11 @@ function renderSettings() { setTimeout(svcLoad, 50);
   </div>
   <div class="h3"><span>Services</span></div>
   <div class="group"><div class="set col"><div class="top2"><div class="ic" style="background:rgba(255,255,255,.08)">🔌</div><div class="lb"><b>What's connected</b><span>Server keys live in Supabase → Edge Functions → Secrets (never in the app). ✓ = working.</span></div></div>
-    <div id="svcList" class="svcl"><small style="color:var(--dim)">Checking…</small></div></div></div>
+    <div id="svcList" class="svcl"><div class="rload sm"><i></i>Checking…</div></div></div></div>
   <div class="h3"><span>Your car</span></div>
   <div class="group"><div class="set col">
     <div class="carprev" id="carPrev"></div>
-    ${CHIPS("carStyle", [["sedan", "🚗 Sedan"], ["suv", "🚙 SUV"], ["sports", "🏎️ Sports"], ["pickup", "🛻 Pickup"], ["unicorn", "🦄 Unicorn"], ["reindeer", "🦌 Reindeer"], ["cow", "🐄 Cow"], ["bunny", "🐰 Bunny"]])}
+    ${stylePick()}
     <div class="carx" style="${isAnimal() && !["unicorn", "bunny"].includes(C.carStyle) ? "display:none" : ""}"><div class="lb" style="margin-top:6px"><span>${C.carStyle === "unicorn" ? "Unicorn color" : C.carStyle === "bunny" ? "Bunny color" : "Color"}</span></div>
     <div class="swatches">${CARCOLORS.map(([c, n]) => `<button class="sw${C.carColor === c ? " on" : ""}" data-col="${c}" title="${n}" aria-label="${n}" style="background:${c}"></button>`).join("")}</div></div>
     <div class="carx" style="${isAnimal() ? "display:none" : ""}">
@@ -3449,14 +3514,43 @@ function renderSettings() { setTimeout(svcLoad, 50);
     <div style="display:flex;gap:8px;align-items:center"><div class="sbox" style="height:44px;flex:1"><input id="runPass" type="password" placeholder="Password" autocomplete="off"></div>
     <button class="ttbtn" id="runData">Run</button></div></div></div>
   <div class="btnrow"><button class="btn pri" id="testA">Test alert</button><button class="btn" id="scanC">Find cameras here</button>
-    <button class="btn" id="whatsnew" onclick="whatsNew(true)">✨ What's new</button><button class="btn" id="refresh">Refresh data</button><button class="btn" id="reset">Reset settings</button></div>
+    <button class="btn" id="whatsnew" onclick="whatsNew(true)">✨ What's new</button><button class="btn" id="refresh">Refresh data</button><button class="btn bad" id="reset">Reset settings</button></div>
   <div class="foot"><b>Live data:</b> ${S.demo ? "demo (data server not running yet)" : liveOn() ? (liveEvery() >= 60 ? "hotspots refresh automatically every " + Math.round(liveEvery() / 60) + " h on GitHub · last " : "connected · updated ") + ago(S.live.updated) + " ago" : S.live ? (liveEvery() >= 60 ? "the automatic update is late (check GitHub → Actions) · last " : "disconnected (data server computer off or asleep) · last update ") + ago(S.live.updated) + " ago" : "disconnected"}<br>
     <b>Hotspots:</b> ${(S.histTotal || 0).toLocaleString()} ${S.histSrc === "crashes" ? "official crash reports (Indianapolis + NYC open data; police respond to every one)" : "police sightings"}, plus your groups' cop reports${S.histSince ? " over " + Math.max(1, Math.round((Date.now() - S.histSince) / 864e5)) + " days" : ""}<br>
     <b>Cameras:</b> OpenStreetMap community data. It can be incomplete, so don't rely on it alone.<br>
     Cop reports come from people in your groups and can be wrong or out of date.<br><b>App version:</b> ${APP_VERSION}</div>`;
-  applyCar();
+  setGroups(); applyCar(); chipFit();
   try { modeSettings(); } catch (e) { console.warn(e); }
 }
+/* turn "HEADER + list" pairs into sections you tap to open (remembers which ones you left open) */
+const SG = { "Your car": ["🎨", "rgba(244,114,182,.18)", "Your car on the map", "Style, color, lights and rims"],
+  "Alerts": ["🔔", "rgba(255,59,69,.18)", "Alerts", "Pop-ups, distance, sounds and voice"],
+  "Map": ["🗺️", "rgba(61,123,255,.18)", "Map & layers", "Police, cameras, traffic, weather, offline maps"],
+  "Navigation": ["🧭", "rgba(52,211,153,.16)", "Navigation", "Route style, highways, tolls, TomTom traffic"],
+  "My cars": ["⛽", "rgba(59,158,255,.16)", "My cars", "Fuel, range and gas prices"],
+  "Drive mode": ["🏙️", "rgba(251,191,36,.16)", "Drive mode", "3D, auto camera, keep screen on"],
+  "Services": ["🔌", "rgba(255,255,255,.08)", "Services", "What's connected on the server"],
+  "Admin": ["🛠", "rgba(255,255,255,.08)", "Admin", "Update the data now"] };
+function setGroups() {
+  const body = $("#settingsBody"), open = store.get("setOpen", []), first = body.firstElementChild, made = {};
+  [...body.querySelectorAll(":scope > .h3")].forEach(h => { const name = h.textContent.trim(), g = h.nextElementSibling, m = SG[name];
+    if (!m || !g?.classList.contains("group")) return;
+    const d = document.createElement("details"); d.className = "sg"; d.dataset.sg = name; if (open.includes(name)) d.open = true;
+    d.innerHTML = `<summary><div class="ic" style="background:${m[1]}">${m[0]}</div><div class="lb"><b>${m[2]}</b><span>${m[3]}</span></div></summary>`;
+    h.replaceWith(d); d.appendChild(g); made[name] = d;
+    d.addEventListener("toggle", () => { const o = new Set(store.get("setOpen", [])); d.open ? o.add(name) : o.delete(name); store.set("setOpen", [...o]); if (d.open) chipFit(); }); });
+  // most-used first
+  ["Your car", "Alerts", "Map", "Navigation", "My cars", "Drive mode", "Services", "Admin"].reverse().forEach(n => made[n] && body.prepend(made[n]));
+}
+/* open Settings straight at one setting (opens its section first) */
+function setGo(sel) { setOpen(true); setPane("settings");
+  setTimeout(() => { const el = $(sel); if (!el) return; const d = el.closest("details.sg"); if (d && !d.open) d.open = true; el.scrollIntoView({ block: "center", behavior: "smooth" }); }, 300); }
+/* chip rows that are wider than the screen get a fade on the right so you know they slide */
+function chipFit() { requestAnimationFrame(() => $$(".setchips,.cpick,.qdest").forEach(el => {
+  const o = el.scrollWidth > el.clientWidth + 4; el.classList.toggle("ovf", o); el.classList.toggle("end", el.scrollLeft + el.clientWidth >= el.scrollWidth - 6);
+  if (o && !el._fit) { el._fit = 1; el.addEventListener("scroll", () => el.classList.toggle("end", el.scrollLeft + el.clientWidth >= el.scrollWidth - 6), { passive: true }); }
+  const on = el.querySelector(".on"); if (o && on && !el._shown) { el._shown = 1; const r = on.offsetLeft + on.offsetWidth - el.clientWidth; if (r > 0) el.scrollLeft = r + 24; } })); }
+addEventListener("resize", () => chipFit());
 function modeSettings() {                                  // boat / fly / fish: that mode's settings first, the drive ones folded away
   const body = $("#settingsBody"); if (md() === "drive") return;
   const d = document.createElement("details"); d.className = "dset"; d.innerHTML = "<summary>Drive mode settings</summary>";
@@ -3478,16 +3572,19 @@ $("#settingsBody").addEventListener("click", async e => {
     if (k === "follow") { follow3d = C.follow; document.body.classList.toggle("paused", S.drive && !C.follow); }
     syncLayers(); render(); return; }
   const sw = e.target.closest("[data-col]");
-  if (sw) { C.carColor = sw.dataset.col; saveC(); $$(".sw").forEach(x => x.classList.toggle("on", x === sw)); applyCar(); return; }
+  if (sw) { C.carColor = sw.dataset.col; saveC(); $$(".sw").forEach(x => x.classList.toggle("on", x === sw)); applyCar();
+    const cp = $("#cpick"); if (cp) { const x = cp.scrollLeft; cp.outerHTML = stylePick(); $("#cpick").scrollLeft = x; chipFit(); } return; }
   if (ch) { const k = ch.dataset.c, v = isNaN(+ch.dataset.v) ? ch.dataset.v : +ch.dataset.v; C[k] = v; saveC();
-    ch.parentNode.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === ch));
-    if (k === "carStyle") { applyCar(); const sp = $("#settingsBody").closest(".scroll") || $("#settingsBody").parentElement, y = sp.scrollTop; renderSettings(); sp.scrollTop = y; }
+    ch.parentNode.querySelectorAll(".chip,.cpk").forEach(x => x.classList.toggle("on", x === ch));
+    if (k === "carStyle") { applyCar(); const sp = $("#settingsBody").closest(".scroll") || $("#settingsBody").parentElement, y = sp.scrollTop, x = $("#cpick")?.scrollLeft || 0;
+      renderSettings(); sp.scrollTop = y; const cp = $("#cpick"); if (cp) cp.scrollLeft = x; }
     if (k === "carGlow" || k === "carRims") applyCar();
     if (k === "theme") applyTheme(); if (k === "maxAge") { drawMap(); render(); } return; }
   const id = e.target.closest("button")?.id;
   if (id === "testA") { unlockAudio(); toast("cop", "Police 1.2 mi away", "Test alert · Sunrise Hwy · hidden", 5000); beep("cop"); say("Police reported, 1.2 miles away"); }
   if (id === "refresh") { await Promise.all([loadLive(), loadHist()]); toast("info", "Refreshed", S.demo ? "Still showing demo data" : "Latest data loaded", 2500); renderSettings(); }
-  if (id === "reset") { Object.assign(C, DEF); saveC(); applyTheme(); syncLayers(); render(); renderSettings(); toast("info", "Settings reset", "Back to defaults", 2500); }
+  if (id === "reset") { const old = JSON.parse(JSON.stringify(C)); Object.assign(C, DEF); saveC(); applyTheme(); syncLayers(); render(); renderSettings();
+    undoToast("Settings reset", "Back to defaults", () => { Object.assign(C, old); saveC(); applyTheme(); syncLayers(); render(); renderSettings(); applyCar(); }); }
   if (id === "scanC") {
     if (map.getZoom() < 9) return toast("info", "Zoom in first", "Zoom in to a town or city, then try again.", 3500);
     const b = map.getBounds(); e.target.textContent = "Searching…";
@@ -3577,7 +3674,7 @@ map.on("moveend", () => { if (!S.me) render(); clearTimeout(camMoveT); camMoveT 
 
 /* sheet: tap or drag the handle */
 let sheetOpen = false;
-function setOpen(o) { sheetOpen = o; document.documentElement.style.setProperty("--h", o ? "min(68vh, 580px)" : "208px"); }
+function setOpen(o) { sheetOpen = !!o; document.documentElement.style.setProperty("--h", o === "full" ? "88vh" : o ? "min(68vh, 580px)" : "208px"); }
 /* drag the panel with your finger: from the top area anywhere, or swipe down when the list is at the top */
 (() => {
   const sh = $("#sheet"); let d = null;
@@ -3585,26 +3682,29 @@ function setOpen(o) { sheetOpen = o; document.documentElement.style.setProperty(
   sh.addEventListener("touchstart", e => {
     if (innerWidth >= 860 || S.drive) return;
     const sc = e.target.closest(".scroll"), t = e.touches[0];
-    d = { y0: t.clientY, h0: curH(), sc, top: sc ? sc.scrollTop : 0, on: false, last: t.clientY, lt: performance.now(), v: 0 };
+    d = { x0: t.clientX, y0: t.clientY, h0: curH(), sc, top: sc ? sc.scrollTop : 0, on: false, last: t.clientY, lt: performance.now(), v: 0 };
   }, { passive: true });
   sh.addEventListener("touchmove", e => {
     if (!d) return; const y = e.touches[0].clientY, dy = y - d.y0;
     if (!d.on) {
       if (Math.abs(dy) < 6) return;
+      if (Math.abs(e.touches[0].clientX - d.x0) > Math.abs(dy) && e.target.closest(".setchips,.cpick,.qdest,.mchips,.chips")) { d = null; return; }   // sliding a chip row sideways
       const fromList = d.sc && !(d.top <= 0 && dy > 0) && sheetOpen;     // let the list scroll normally
       const onSlider = e.target.closest("input[type=range],#clock,.bscroll");
       if (fromList || onSlider) { d = null; return; }
       d.on = true; sh.classList.add("dragging");
     }
     const now = performance.now(); d.v = (y - d.last) / Math.max(1, now - d.lt); d.last = y; d.lt = now;
-    const h = Math.max(120, Math.min(innerHeight * .88, d.h0 - dy));
+    let h = d.h0 - dy; const lo = 160, hi = innerHeight * .88;
+    h = h < lo ? lo - (lo - h) * .3 : h > hi ? hi + (h - hi) * .3 : h;              // a little stretch past the ends instead of a hard stop
     document.documentElement.style.setProperty("--h", h + "px"); e.preventDefault();
   }, { passive: false });
   const end = () => {
     if (!d) return; const was = d; d = null; if (!was.on) return;
     sh.classList.remove("dragging");
-    const h = curH(), mid = (208 + openH()) / 2;
-    setOpen(was.v < -.35 ? true : was.v > .35 ? false : h > mid);
+    // snap to the nearest stop (closed / open / full), nudged by how fast you flicked
+    const h = curH() - was.v * 180, stops = [[208, false], [openH(), true], [innerHeight * .88, "full"]];
+    setOpen(stops.reduce((b, x) => Math.abs(x[0] - h) < Math.abs(b[0] - h) ? x : b)[1]);
   };
   sh.addEventListener("touchend", end); sh.addEventListener("touchcancel", end);
   $("#handle").addEventListener("click", () => setOpen(!sheetOpen));
@@ -3710,6 +3810,23 @@ function renderSaved() {
     + (P.home || P.work || P.favs.length ? `<button class="sv ed" data-sv="edit"><i>${el.classList.contains("edit") ? "✓" : "✎"}</i><b>${el.classList.contains("edit") ? "Done" : "Edit"}</b><small>&nbsp;</small></button>` : "");
 }
 function goPlace(f) { closeSearch(); N.stops = []; N.from = null; planTo(slim(f)); }
+/* one-tap places on the Live tab: Home, Work, then your last few searches */
+function renderQuick() {
+  const el = $("#qdest"); if (!el) return;
+  if (N.nav || S.drive || md() !== "drive") { if (el.innerHTML) el.innerHTML = ""; el.style.display = "none"; return; }
+  const P = PL(), same = (a, b) => a && b && Math.abs(a.lat - b.lat) < 1e-4 && Math.abs(a.lon - b.lon) < 1e-4, short = n => esc(String(n || "").split(",")[0].slice(0, 22));
+  const rec = store.get("recent", []).filter(f => f?.lat != null && !same(f, P.home) && !same(f, P.work)).slice(0, 3);
+  const L = [P.home ? ["home", "🏠", "Home"] : ["sethome", "🏠", "Set home"], P.work ? ["work", "💼", "Work"] : ["setwork", "💼", "Set work"],
+    ...P.favs.slice(0, 2).map((f, i) => ["f" + i, "❤️", short(f.name)]), ...rec.map((f, i) => ["r" + i, "🕘", short(f.name)])];
+  const html = L.map(([k, i, l]) => `<button class="qd${k.startsWith("set") ? " set" : ""}" data-qd="${k}">${i}<b>${l}</b></button>`).join("");
+  el.style.display = ""; if (el._h !== html) { el._h = html; el.innerHTML = html; el._fit = 0; chipFit(); }
+}
+$("#qdest").onclick = e => { const b = e.target.closest("[data-qd]"); if (!b) return; const k = b.dataset.qd, P = PL();
+  if (k === "sethome" || k === "setwork") { openSearch(); startPick(k === "setwork" ? "work" : "home"); return; }
+  const f = k === "home" ? P.home : k === "work" ? P.work : k[0] === "f" ? P.favs[+k.slice(1)]
+    : store.get("recent", []).filter(x => x?.lat != null && !(P.home && Math.abs(x.lat - P.home.lat) < 1e-4 && Math.abs(x.lon - P.home.lon) < 1e-4) && !(P.work && Math.abs(x.lat - P.work.lat) < 1e-4 && Math.abs(x.lon - P.work.lon) < 1e-4))[+k.slice(1)];
+  if (f) { N.stops = []; N.from = null; planTo(slim(f)); } };
+setInterval(renderQuick, 4000); setTimeout(renderQuick, 600);
 $("#saved").onclick = e => {
   const b = e.target.closest("[data-sv]"); if (!b) return; const k = b.dataset.sv, P = PL(), el = $("#saved"), editing = el.classList.contains("edit");
   if (k === "edit") { el.classList.toggle("edit"); renderSaved(); return; }
@@ -3906,7 +4023,7 @@ $("#sres").onclick = e => {
   if (N.pick === "from") { store.set("recent", [f, ...store.get("recent", []).filter(x => x.name !== f.name || x.lat !== f.lat)].slice(0, 8)); setFrom(slim(f)); return; }
   if (N.pick === "home" || N.pick === "work") { const P = PL(), k = N.pick; P[k] = slim(f); store.set("places", P); N.pick = null;
     $("#q").value = ""; $("#q").placeholder = "Where to?"; $("#sbox").classList.remove("hasq"); $$("#schips button").forEach(x => x.classList.remove("on"));
-    renderSaved(); showRecent(); toast("info", k === "home" ? "🏠 Home saved" : "💼 Work saved", esc(f.name), 2500); return; }
+    renderSaved(); renderQuick(); showRecent(); toast("info", k === "home" ? "🏠 Home saved" : "💼 Work saved", esc(f.name), 2500); return; }
   const rec = [f, ...store.get("recent", []).filter(x => x.name !== f.name || x.lat !== f.lat)].slice(0, 8); store.set("recent", rec);
   if (!N.pick && f.kind && KIND[f.kind]) { showPlace(f); return; }      // a business: its page (photos, reviews) first, then Directions
   closeSearch();
@@ -4102,7 +4219,8 @@ document.addEventListener("click", e => {
     CARS.act = CARS.list.length - 1; saveCars(); $("#carList").innerHTML = carsHTML();
     toast("info", "Car added", `${A.v.year} ${esc(A.v.make)} ${esc(A.v.model)} · set as your car`, 2500); if (N.routes?.length && !N.nav) renderRoutes(); return; }
   const pk = e.target.closest("[data-car]"); if (pk) { CARS.act = +pk.dataset.car; saveCars(); $("#carList").innerHTML = carsHTML(); if (N.routes?.length && !N.nav) renderRoutes(); return; }
-  const dl = e.target.closest("[data-cardel]"); if (dl) { CARS.list.splice(+dl.dataset.cardel, 1); CARS.act = 0; saveCars(); $("#carList").innerHTML = carsHTML(); return; }
+  const dl = e.target.closest("[data-cardel]"); if (dl) { const i = +dl.dataset.cardel, act = CARS.act, [x] = CARS.list.splice(i, 1); CARS.act = 0; saveCars(); $("#carList").innerHTML = carsHTML();
+    if (x) undoToast("Car removed", esc(x.name || ""), () => { CARS.list.splice(i, 0, x); CARS.act = act; saveCars(); const l = $("#carList"); if (l) l.innerHTML = carsHTML(); }); return; }
   const fu = e.target.closest("[data-carfuel]"); if (fu) { CARS.act = +fu.dataset.carfuel; saveCars(); fuelAsk(null); return; }
 });
 
@@ -4762,7 +4880,8 @@ $("#planX").onclick = () => { closePlan(); N.stops = []; N.from = null; };
 $("#addStop").onclick = () => { N.pick = "stop"; openSearch(); };
 $("#fromRow").onclick = () => { N.pick = "from"; openSearch(); $("#q").placeholder = "Choose a starting point"; showRecent(); };
 function setFrom(f) { N.from = f; N.pick = null; closeSearch(); if (N.dest) planTo(N.dest); }
-$("#ftStops").onclick = e => { const b = e.target.closest("[data-rs]"); if (!b) return; N.stops.splice(+b.dataset.rs, 1); planTo(N.dest); };
+$("#ftStops").onclick = e => { const b = e.target.closest("[data-rs]"); if (!b) return; const i = +b.dataset.rs, [x] = N.stops.splice(i, 1); planTo(N.dest);
+  if (x) undoToast("Stop removed", esc(x.name || ""), () => { N.stops.splice(i, 0, x); planTo(N.dest); }); };
 $("#prefs").onclick = e => { const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.rp) { C.routePref = b.dataset.rp; saveC(); $$("#prefs [data-rp]").forEach(x => x.classList.toggle("on", x === b));
     if (b.dataset.rp === "fuel" && !N.routes.some(r => r.short)) planTo(N.dest); else { rankRoutes(N.routes); N.sel = 0; renderRoutes(); } }   // re-rank locally when we can
@@ -5184,7 +5303,7 @@ function myNav() {
   const tr = S.me ? myTrail() : {};
   if (!N.nav || !N.dest) return { demo: !!S.sim, since: S.driveT0 || Date.now(), mode: md(), ...tr };
   const g = N.nav.r.geom, i0 = N.nav.r.idx?.near(S.me)?.i || 0, rest = g.slice(i0), step = Math.max(1, Math.ceil(rest.length / 80));
-  return { demo: !!S.sim, since: S.driveT0 || Date.now(), mode: md(), ...tr, dest: N.dest.name, eta: Math.round(N.info?.left || 0), route: rest.filter((_, i) => i % step === 0 || i === rest.length - 1).map(p => [r5(p[0]), r5(p[1])]) };
+  return { demo: !!S.sim, since: S.driveT0 || Date.now(), mode: md(), ...tr, dest: N.dest.name, to: [r5(N.dest.lat), r5(N.dest.lon)], eta: Math.round(N.info?.left || 0), route: rest.filter((_, i) => i % step === 0 || i === rest.length - 1).map(p => [r5(p[0]), r5(p[1])]) };
 }
 let frBusy2 = 0;
 async function frTick() {
@@ -5279,12 +5398,14 @@ function renderFriendsLive() {
   const el = $("#frLive"); if (!el) return;
   el.innerHTML = FR.live.length ? FR.live.map(f => `<div class="frdrv" data-f="${f.id}"><div class="lbdot" style="background:${f.color}"></div><div class="lb"><b>${esc(f.name)}${f.nav?.demo ? ' <span style="color:var(--dim);font-weight:500">· demo</span>' : ""}</b><span>${f.nav?.dest ? "→ " + esc(f.nav.dest) + " · " + fmtDur(f.nav.eta) : "Driving"} · ${Math.round((f.speed || 0) * 2.237)} mph${f.src === "ot" ? " · auto" : ""}${(f.age_s || 0) > 45 ? ` · ${Math.max(1, Math.round(f.age_s / 60))} min ago` : ""}</span></div><span style="color:var(--dim)">›</span></div>`).join("")
     + (FR.live.length ? `<p style="margin:8px 0 0;font-size:12px">Tap someone to follow their drive.</p>` : "")
+    : !FR.groups.length ? `<div class="emptyx"><div class="ei">👥</div><b>No friends here yet</b><p>Make a group and send the link. Friends show up here and on the map while they drive.</p><button class="ttbtn" data-fgo="new">Make a group</button></div>`
+    : FR.board.filter(r => !r.me).length === 0 ? `<div class="emptyx"><div class="ei">📨</div><b>Just you so far</b><p>Send your group's invite link so friends can join.</p><button class="ttbtn" data-inv="${FR.groups[0].code}">Invite friends</button></div>`
     : `<p style="margin:0">Nobody's driving right now. Friends show up here (and on the map) while they drive: with LI Heat open, or with OwnTracks (🛰) when it's closed.</p>`;
 }
 function renderBoard() {
   const el = $("#frBoard"); if (!el) return; const [_, fmt] = METRICS[FR.metric];
   const rows = [...FR.board].sort((a, b) => b[FR.metric] - a[FR.metric]);
-  el.innerHTML = rows.length ? rows.map((r, i) => `<div class="lbrow${r.me ? " mine" : ""}"><div class="rk">${i + 1}</div><div class="lbdot" style="background:${r.color}"></div><div class="nm">${esc(r.name)}${r.me ? " (you)" : ""}${FR.backup && r.id in FR.backup ? `<span class="otb${FR.backup[r.id] && !FR.otWarn?.[r.id] ? " on" : ""}${FR.otWarn?.[r.id] ? " warn" : ""}" title="${FR.backup[r.id] ? "OwnTracks backup on" : "No OwnTracks backup: disappears when LI Heat is paused"}">🛰</span>` : ""}</div><div class="v">${fmt(r[FR.metric])}</div></div>`).join("") : `<p style="margin:0">Join or create a group to see the leaderboard.</p>`;
+  el.innerHTML = rows.length ? rows.map((r, i) => `<div class="lbrow${r.me ? " mine" : ""}"><div class="rk">${i + 1}</div><div class="lbdot" style="background:${r.color}"></div><div class="nm">${esc(r.name)}${r.me ? " (you)" : ""}${FR.backup && r.id in FR.backup ? `<span class="otb${FR.backup[r.id] && !FR.otWarn?.[r.id] ? " on" : ""}${FR.otWarn?.[r.id] ? " warn" : ""}" title="${FR.backup[r.id] ? "OwnTracks backup on" : "No OwnTracks backup: disappears when LI Heat is paused"}">🛰</span>` : ""}</div><div class="v">${fmt(r[FR.metric])}</div></div>`).join("") : `<div class="emptyx"><div class="ei">🏆</div><b>No leaderboard yet</b><p>It fills in once you and your friends drive this week.</p></div>`;
 }
 async function loadBoard() { if (!FR.groups.length) return; await pushStats(); FR.board = await rpc("leaderboard", { p_week: weekKey() }).catch(() => []) || []; await loadBackup(); renderBoard(); }
 /* 🛰 who has OwnTracks as a backup (it keeps sharing when LI Heat is paused/closed). Needs setup11.sql; without it, no badges. */
@@ -5320,7 +5441,7 @@ function renderFriends() {
       <div id="frBoard"></div></div>
     <div class="fr-card"><h4>Your groups</h4>
       ${FR.groups.length ? FR.groups.map(g => `<div class="grp"><div class="lb"><b>${esc(g.name)}</b><span><span class="code">${g.code}</span> · ${g.members} ${g.members == 1 ? "member" : "members"}</span></div>
-        <button class="btn" data-meet="${g.code}" title="Set a meetup">📍</button><button class="btn" data-inv="${g.code}">Invite</button><button class="btn" data-leave="${g.code}">Leave</button></div>`).join("") : `<p>Make a group and send the invite link to friends, or join one with a code.</p>`}
+        <button class="btn" data-meet="${g.code}" title="Set a meetup">📍</button><button class="btn" data-inv="${g.code}">Invite</button><button class="btn bad" data-gleave="${g.code}">Leave</button></div>`).join("") : `<p style="color:var(--dim)">👋 Make a group below and send the invite link to friends, or join one with a code.</p>`}
       <div class="fr-in"><input id="frNew" maxlength="32" placeholder="New group name"><button class="btn pri" id="frCreate">Create</button></div>
       <div class="fr-in"><input id="frCode" maxlength="6" placeholder="Join with code" style="text-transform:uppercase"><button class="btn" id="frJoin">Join</button></div></div>
     <div class="group">${TOG("share", "📡", "rgba(34,197,94,.18)", "Share my drives", "Friends see your car + route only while you're driving: Drive mode, or automatically at 7+ mph while LI Heat is open")}
@@ -5345,7 +5466,8 @@ $("#friendsBody").addEventListener("click", async e => {
   if (t.id === "frJoin") { const c = $("#frCode").value.trim().toUpperCase(); if (c.length < 4) return;
     return busy(async () => { const g = await rpc("join_group", { p_code: c }); toast("info", "Joined " + esc(g), "", 2500); await loadGroups(); loadBoard(); }); }
   if (t.dataset.inv) { const g = FR.groups.find(x => x.code === t.dataset.inv); shareInvite(g.code, g.name); return; }
-  if (t.dataset.leave) { if (!confirmLeave(t)) return; return busy(async () => { await rpc("leave_group", { p_code: t.dataset.leave }); await loadGroups(); loadBoard(); }); }
+  if (t.dataset.fgo === "new") { const i = $("#frNew"); if (i) { i.scrollIntoView({ block: "center", behavior: "smooth" }); setTimeout(() => i.focus(), 350); } return; }
+  if (t.dataset.gleave) { if (!confirmLeave(t)) return; return busy(async () => { await rpc("leave_group", { p_code: t.dataset.gleave }); await loadGroups(); loadBoard(); }); }
   if (t.dataset.m) { FR.metric = t.dataset.m; $$("#frMet .chip").forEach(b => b.classList.toggle("on", b === t)); renderBoard(); return; }
   if (t.dataset.t === "share") { C.share = !C.share; saveC(); t.classList.toggle("on", C.share); if (!C.share) FR.lastPush = 0; frTick(); return; }
   const fd = t.closest("[data-f]"); if (fd) flyFriend(fd.dataset.f);
@@ -5361,7 +5483,8 @@ $("#friendsBody").addEventListener("click", async e => {
   const dv = t.closest("[data-trip]"); if (dv) { openDrives(); openDrive("l" + dv.dataset.trip); return; }
   if (t.id === "drvHide") { setSrc("drivepath", FC([])); return; }
   if (t.id === "drvAll") { openDrives(); return; }
-  if (t.id === "drvClear") { if (!confirmLeave(t)) return; DRV.trips = []; store.set("drv", DRV); setSrc("drivepath", FC([])); renderFriends(); return; }
+  if (t.id === "drvClear") { const keep = DRV.trips; DRV.trips = []; store.set("drv", DRV); setSrc("drivepath", FC([])); renderFriends();
+    undoToast("Drives cleared", "", () => { DRV.trips = keep; store.set("drv", DRV); renderFriends(); }); return; }
 });
 
 /* ===== 1. friend cop reports ===== */
@@ -5763,7 +5886,13 @@ function replayDrive() {
   DV.play.raf = requestAnimationFrame(step);
 }
 async function deleteDrive() {
-  const d = DV.cur; if (!d || !confirm("Delete this drive?")) return;
+  const d = DV.cur; if (!d) return;
+  if (d.k[0] === "l") { const i = +d.k.slice(1), t = DRV.trips[i]; DRV.trips.splice(i, 1); store.set("drv", DRV); backToList();
+    return undoToast("Drive deleted", "", () => { DRV.trips.splice(i, 0, t); store.set("drv", DRV); backToList(); },
+      () => { if (t?.sid) sbAuth().then(tok => fetch(`${SB_URL}/rest/v1/my_drives?id=eq.${t.sid}`, { method: "DELETE", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok } })).catch(() => {}); }); }
+  { const id = +d.k.slice(1), keep = DV.server; DV.server = DV.server.filter(x => "s" + x.id !== d.k); backToList();
+    return undoToast("Drive deleted", "", () => { DV.server = keep; backToList(); },
+      async () => { try { const tok = await sbAuth(); await fetch(`${SB_URL}/rest/v1/my_drives?id=eq.${id}`, { method: "DELETE", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok } }); } catch {} }); }
   if (d.k[0] === "l") { const t = DRV.trips[+d.k.slice(1)]; DRV.trips.splice(+d.k.slice(1), 1); store.set("drv", DRV);
     if (t?.sid) sbAuth().then(tok => fetch(`${SB_URL}/rest/v1/my_drives?id=eq.${t.sid}`, { method: "DELETE", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok } })).catch(() => {}); }
   else { try { const tok = await sbAuth(); await fetch(`${SB_URL}/rest/v1/my_drives?id=eq.${+d.k.slice(1)}`, { method: "DELETE", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok } }); } catch {}
@@ -5954,7 +6083,7 @@ function folVeh(f, force) { const k = frVeh(f); if (!folM || (!force && FOL.veh 
   folM.getElement().innerHTML = `<div class="c3${k !== "sedan" ? " " + k : ""}" style="${carVars(/^#[0-9a-f]{6}$/i.test(f.color) ? f.color : "#3d7bff")};--rim:#c9ced8"><div class="shd"></div>${SHAPES[k]()}</div>`;
   if (!force && k !== "sedan") toast("info", `${esc(f.name)} is ${k === "plane" ? "flying ✈️" : "on a boat ⛵"}`, "", 2500); }
 function stopFollow(quiet) {
-  if (!FOL.id) return; FOL.id = null; clearInterval(FOL.timer); cancelAnimationFrame(FOL.raf);
+  if (!FOL.id) return; FOL.id = null; clearInterval(FOL.timer); cancelAnimationFrame(FOL.raf); FOL.flag?.remove(); FOL.flag = null;
   if (folM) folM.getElement().style.display = "none"; 
   setSrc("folroute", FC([])); setSrc("foltrail", FC([])); document.body.classList.remove("following", "fpaused", "flatview"); drawFriends();
   if (!quiet) { map.easeTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, zoom: Math.min(map.getZoom(), 14), duration: 900 }); setOpen(true); }
@@ -6004,6 +6133,13 @@ function feedFollow(f, force) {
   // route: solid blue line, no turn-by-turn
   const r = f.nav?.route;
   setSrc("folroute", FC(r?.length > 1 ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: r.map(q => [q[1], q[0]]) } }] : []));
+  // 🏁 where they're headed (their destination, or the end of their route)
+  const to = Array.isArray(f.nav?.to) ? f.nav.to : r?.length > 1 ? r.at(-1) : null;
+  if (to && isFinite(to[0]) && isFinite(to[1])) {
+    if (!FOL.flag) FOL.flag = new maplibregl.Marker({ element: flagEl("fin", 0, "Destination"), anchor: "bottom-left", offset: [-2, 0], subpixelPositioning: true }).setLngLat([to[1], to[0]]).addTo(map);
+    else FOL.flag.setLngLat([to[1], to[0]]);
+    FOL.flag.getElement().title = f.nav?.dest ? `${f.name} → ${f.nav.dest}` : "Destination";
+  } else if (FOL.flag) { FOL.flag.remove(); FOL.flag = null; }
   // bar
   $("#fName").textContent = f.name; $("#fDot").title = f.nav?.demo ? "demo drive" : "driving";
   $("#fName").textContent = f.name + (f.nav?.demo ? " · demo" : "");
@@ -7690,7 +7826,8 @@ document.addEventListener("click", e => {
   const fg = t.closest("[data-fgo]"); if (fg) { const [la, lo] = fg.dataset.fgo.split(",").map(Number); boxClose(); planTo({ name: "Fishing spot", lat: la, lon: lo }); return; }
   const fr = t.closest("#frep .spchips button"); if (fr) { fr.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === fr)); return; }
   const pv = t.closest('#frep [data-g="priv"]'); if (pv) { pv.classList.toggle("on"); return; }
-  const fd = t.closest("[data-fdel]"); if (fd) { rpc("fish_delete", { p_id: +fd.dataset.fdel }).then(() => { MS.fish = MS.fish.filter(r => r.id !== +fd.dataset.fdel); fishPredict(); modeUi(); }).catch(() => toast("warn", "Couldn't delete", "Check your signal", 2500)); return; }
+  const fd = t.closest("[data-fdel]"); if (fd) { const id = +fd.dataset.fdel, gone = MS.fish.find(r => r.id === id); MS.fish = MS.fish.filter(r => r.id !== id); fishPredict(); modeUi();
+    return undoToast("Report deleted", "", () => { if (gone) { MS.fish.push(gone); fishPredict(); modeUi(); } }, () => rpc("fish_delete", { p_id: id }).catch(() => toast("warn", "Couldn't delete it", "Check your signal", 3000))); }
   if (!t.closest("#m1Body,#m2Body,#settingsBody")) return;
   const mx = t.closest("[data-mx]")?.dataset.mx;
   if (mx === "reload") { const b = t.closest("[data-mx]"); if (b.disabled) return; b.disabled = true; b.textContent = "↻ Reloading…";
