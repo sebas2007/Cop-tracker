@@ -1175,7 +1175,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v122";
+const APP_VERSION = "v123";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1439,6 +1439,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  123: ["⛽ Fuel plan says the tank % assumes you filled up at the stop before, and how little the last stop needs to finish the trip"],
   122: ["⛽ Add stop → Gas now opens the Fuel plan for your route (it used to only sort stations near you)"],
   121: ["🕐 Each stop in Directions shows when you'll get there and how long after the stop before", "💾 Saved offline areas only download the map you're looking at (no radar or traffic)",
         "⛽ Fuel plan also shows on long trips when Google finds no stations near the start"],
@@ -4238,14 +4239,15 @@ async function fuelPlan1(r) {
     if (!best) { if (!stops.length) return { err: "No gas stations found where you'll need gas." }; break; }
     best.inMi = (best.along - trav) / 1609; best.etaS = (best.along - trav) / Math.max(1, total - trav) * (r.eta || r.dur || 0);
     stops.push(best); pos = best.along; rangeMi = tankMi;                   // filled up
+    best.finishGal = (total - best.along) / 1609 < tankMi * .85 ? Math.ceil(((total - best.along) / 1609 + 30) / mpg) : null;   // last stop: just enough to finish
   }
   return { stops, tankMi, tripMi: (total - trav) / 1609, rangeNow: carRange(c) };
 }
 function fuelPlanHTML(P) {
   if (P.err) return `<p class="fsnote">${esc(P.err)}</p>`;
   if (P.none) return `<div class="fplan ok"><b>✅ No gas needed for this trip</b><small>About ${Math.round(P.rangeMi)} mi in the tank, the trip is ${Math.round(P.tripMi)} mi.</small></div>`;
-  return `<div class="fplan"><b>⛽ Fuel plan · ${P.stops.length} stop${P.stops.length > 1 ? "s" : ""} for ${Math.round(P.tripMi)} mi</b><small>Picked where you'll be around ¼ tank, by price and how far off the route.</small>
-    ${P.stops.map((s, i) => `<div class="fpst"><i>${i + 1}</i><span><b>${esc(s.name)}${s.pr ? ` · $${s.pr.toFixed(2)}` : ""}</b><small>in ${Math.round(s.inMi)} mi (~${fmtDur(s.etaS)}) · ~${s.arrivePct}% tank left${s.detMin > 1 ? ` · +${s.detMin} min off route` : " · on your route"}</small></span><button class="ttbtn" data-fpadd="${i}">Add</button></div>`).join("")}
+  return `<div class="fplan"><b>⛽ Fuel plan · ${P.stops.length} stop${P.stops.length > 1 ? "s" : ""} for ${Math.round(P.tripMi)} mi</b><small>Picked where you'll be around ¼ tank, by price and how far off the route.${P.stops.length > 1 ? " The tank % for each stop assumes you filled up at the one before." : ""}</small>
+    ${P.stops.map((s, i) => `<div class="fpst"><i>${i + 1}</i><span><b>${esc(s.name)}${s.pr ? ` · $${s.pr.toFixed(2)}` : ""}</b><small>in ${Math.round(s.inMi)} mi (~${fmtDur(s.etaS)}) · ~${s.arrivePct}% tank left${s.detMin > 1 ? ` · +${s.detMin} min off route` : " · on your route"}${i && s.finishGal ? ` · only ~${s.finishGal} gal needed to finish` : ""}</small></span><button class="ttbtn" data-fpadd="${i}">Add</button></div>`).join("")}
     ${P.stops.length > 1 ? `<button class="ttbtn ok" data-fpall style="width:100%;margin-top:6px">Add all ${P.stops.length} stops</button>` : ""}</div>`;
 }
 var FPLAN = null;
