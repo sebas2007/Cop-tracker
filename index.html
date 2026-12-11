@@ -3291,7 +3291,7 @@ const CHIPS = (k, opts) => `<div class="setchips">${opts.map(([v, l]) => `<butto
 /* Settings → Services: which server keys are set (the "status" function only says yes/no, never the key) */
 const SVC = [["push", "🔔 Push alerts", "VAPID_PUBLIC + VAPID_PRIVATE"], ["pushEmail", "📧 Push contact email", "VAPID_SUBJECT = mailto:you@gmail.com"],
   ["gemini", "🤖 AI camera check (Gemini)", "GEMINI_API_KEY"], ["github", "🔍 YOLO scans + camera watch", "GH_TOKEN"], ["google", "⛽ Gas prices + places", "GOOGLE_PLACES_KEY"],
-  ["ny511", "🚧 NY 511 incidents", "NY511_USER + NY511_PASS"], ["events", "🎟 Events near you", "SG_CLIENT_ID (SeatGeek)"], ["ais", "🚢 Boats (AIS)", "AIS_KEY"]];
+  ["ny511", "🚧 NY 511 incidents", "NY511_USER + NY511_PASS"], ["events", "🎟 Events near you", "SG_CLIENT_ID (SeatGeek)"], ["ais", "🚢 Boats (AIS)", "AIS_KEY or AISHUB_USER"]];
 async function svcLoad() {
   const el = $("#svcList"); if (!el) return;
   try { const j = await (await fetch(`${SB_URL}/functions/v1/status`, { headers: { apikey: SB_KEY }, signal: AbortSignal.timeout(8000) })).json();
