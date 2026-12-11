@@ -38,7 +38,10 @@ MODEL = HERE / "police.onnx"
 REPO = os.environ.get("GITHUB_REPOSITORY", "sebas2007/Cop-tracker")
 TILES = os.environ.get("CAMWATCH_TILES", "20_-36,20_-37,20_-38,19_-44").split(",")   # NYC + Long Island, Indianapolis
 MODE = (os.environ.get("CAMWATCH_MODE") or "gemini").strip().lower()                 # "gemini" (normal) or "yolo" (YOLO only)
-CONF = float(os.environ.get("CAMWATCH_CONF") or ("0.6" if MODE == "yolo" else "0.35"))   # YOLO threshold
+# YOLO threshold. Normal mode screens LOW (0.20) so it misses as few police cars as possible: more ordinary cars get flagged,
+# but Gemini throws those out. The YOLO-only button (no Gemini) keeps a high bar instead.
+CONF = float(os.environ.get("CAMWATCH_CONF") or ("0.6" if MODE == "yolo" else "0.20"))
+FALLBACK_CONF = 0.45                                    # Gemini out of checks: YOLO matches this sure still become (unconfirmed) alerts
 MAX_BOX = 0.15                                          # a real cop on a traffic camera is never most of the picture
 MAX_GEMINI = int(os.environ.get("CAMWATCH_MAX_GEMINI", "40"))
 UA = {"User-Agent": "LI-Heat-camwatch/1.0 (+https://github.com/sebas2007/Cop-tracker)"}
@@ -149,6 +152,68 @@ def gemini(img_bytes, key):
     return None, "Gemini busy" if busy else "no Gemini model available"
 
 
+# ---------------------------------------------------------------- the picture the AI saw, with a box around each match
+def boxed(b, dets):
+    img = cv2.imdecode(np.frombuffer(b, np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        return None
+    h, w = img.shape[:2]
+    t = max(2, round(min(w, h) / 160))
+    for s, cx, cy, bw, bh in dets:
+        x0, y0, x1, y1 = int((cx - bw / 2) * w), int((cy - bh / 2) * h), int((cx + bw / 2) * w), int((cy + bh / 2) * h)
+        pad = max(3, t * 2)
+        x0, y0, x1, y1 = max(0, x0 - pad), max(0, y0 - pad), min(w - 1, x1 + pad), min(h - 1, y1 + pad)
+        cv2.rectangle(img, (x0, y0), (x1, y1), (0, 0, 0), t + 2)
+        cv2.rectangle(img, (x0, y0), (x1, y1), (40, 40, 255), t)
+        label = f"POLICE? {int(round(s * 100))}%"
+        fs = max(.45, min(w, h) / 700)
+        (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, fs, max(1, t // 2))
+        ly = y0 - 6 if y0 - th - 10 > 0 else y1 + th + 8
+        cv2.rectangle(img, (x0, ly - th - 6), (x0 + tw + 8, ly + 4), (40, 40, 255), -1)
+        cv2.putText(img, label, (x0 + 4, ly), cv2.FONT_HERSHEY_SIMPLEX, fs, (255, 255, 255), max(1, t // 2), cv2.LINE_AA)
+    ok, out = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 82])
+    return out.tobytes() if ok else None
+
+
+def upload_snap(b, dets, url):
+    """Saves the boxed picture to the public Supabase Storage bucket `camsnaps` (setup23.sql) → its web address, or None."""
+    base, key = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_SERVICE_KEY", "")
+    if not (base and key):
+        return None
+    img = boxed(b, dets)
+    if not img:
+        return None
+    name = time.strftime("%Y%m%d", time.gmtime()) + "/" + hashlib.md5((url + str(time.time())).encode()).hexdigest()[:16] + ".jpg"
+    req = urllib.request.Request(f"{base}/storage/v1/object/camsnaps/{name}", data=img, method="POST",
+                                 headers={"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "image/jpeg", "x-upsert": "true"})
+    try:
+        urllib.request.urlopen(req, timeout=30).read()
+        return f"{base}/storage/v1/object/public/camsnaps/{name}"
+    except Exception as e:
+        print(f"  snapshot upload failed: {str(e)[:100]}")
+        return None
+
+
+def cleanup_snaps():
+    """Deletes boxed pictures older than ~2 days (keeps the free storage small)."""
+    base, key = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_SERVICE_KEY", "")
+    if not (base and key):
+        return
+    hd = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+    for days in (3, 4, 5):
+        day = time.strftime("%Y%m%d", time.gmtime(time.time() - days * 86400))
+        try:
+            req = urllib.request.Request(f"{base}/storage/v1/object/list/camsnaps", method="POST", headers=hd,
+                                         data=json.dumps({"prefix": day + "/", "limit": 1000}).encode())
+            names = [day + "/" + o["name"] for o in json.loads(urllib.request.urlopen(req, timeout=20).read()) if o.get("name")]
+            if names:
+                req = urllib.request.Request(f"{base}/storage/v1/object/camsnaps", method="DELETE", headers=hd, data=json.dumps({"prefixes": names}).encode())
+                urllib.request.urlopen(req, timeout=30).read()
+                print(f"  removed {len(names)} old pictures from {day}")
+        except Exception:
+            pass
+
+
 # ---------------------------------------------------------------- Supabase
 def save(rows):
     url, key = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_SERVICE_KEY", "")
@@ -161,7 +226,10 @@ def save(rows):
         urllib.request.urlopen(req, timeout=30).read()
         return f"saved {len(rows)} to cam_ai"
     except urllib.error.HTTPError as e:
-        return f"Supabase HTTP {e.code}: {e.read()[:200]!r}"
+        msg = e.read()[:300]
+        if b"snap" in msg and any("snap" in r for r in rows):   # setup23.sql not run yet: save without the pictures
+            return save([{k: v for k, v in r.items() if k != "snap"} for r in rows]) + " (pictures skipped: run setup23.sql)"
+        return f"Supabase HTTP {e.code}: {msg!r}"
 
 
 def main():
@@ -184,26 +252,27 @@ def main():
             continue
         dets = [d for d in model(img) if d[3] * d[4] <= MAX_BOX]
         if dets:
-            flagged.append((max(d[0] for d in dets), cam, b))
+            flagged.append((max(d[0] for d in dets), cam, b, dets))
     flagged.sort(key=lambda x: -x[0])
     print(f"YOLO flagged {len(flagged)} pictures at >= {CONF:.2f} ({time.time() - t0:.0f}s)")
 
     if MODE == "yolo":                     # YOLO only: no Gemini; saved as 'yolo' (unchecked), never as 'police'
         now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         rows = [{"url": cam[3] + "#yolo", "lat": cam[0], "lon": cam[1], "name": str(cam[2])[:80], "verdict": "yolo", "conf": int(round(s * 100)),
-                 "note": f"YOLO only, not double-checked: possible police car ({int(round(s * 100))}% sure)", "at": now} for s, cam, _ in flagged[:200]]
+                 "note": f"YOLO only, not double-checked: possible police car ({int(round(s * 100))}% sure)", "at": now,
+                 "snap": upload_snap(b, dets, cam[3])} for s, cam, b, dets in flagged[:200]]
         for r in rows:
             print(f"  {r['conf']}%  {r['name']}")
         print(f"YOLO-only scan: {len(rows)} matches. {save(rows)}. Took {time.time() - t0:.0f}s.")
         return
 
     if not key:
-        for s, cam, _ in flagged:
+        for s, cam, _, _ in flagged:
             print(f"  {s:.2f}  {cam[2]}")
         sys.exit("GEMINI_API_KEY isn't set: nothing was checked or saved.")
 
-    rows, cops = [], 0
-    for s, cam, b in flagged[:MAX_GEMINI]:
+    rows, cops, answered = [], 0, 0
+    for s, cam, b, dets in flagged[:MAX_GEMINI]:
         ans, err = gemini(b, key)
         if err and "busy" in err:          # free tier: a few requests a minute. Wait for the minute to roll over, try once more
             print(f"  {s:.2f}  {cam[2]}: Gemini busy, waiting 40 s...")
@@ -215,11 +284,22 @@ def main():
                 break                      # still busy: today's quota is probably used up, try again next run
             continue
         cops += ans["verdict"] == "police"
+        answered += 1
         print(f"  {s:.2f}  {cam[2]}: {ans['verdict']} {ans['confidence']}%  {ans['note']}")
+        hit = ans["verdict"] in ("police", "emergency")
         rows.append({"url": cam[3], "lat": cam[0], "lon": cam[1], "name": str(cam[2])[:80], "verdict": ans["verdict"],
-                     "conf": ans["confidence"], "note": ans["note"], "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+                     "conf": ans["confidence"], "note": ans["note"], "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                     "snap": upload_snap(b, dets, cam[3]) if hit else None})
         time.sleep(7)                      # stay under the free tier's per-minute limit
-    print(f"Gemini confirmed {cops} police of {len(rows)} checked. {save(rows)}. Took {time.time() - t0:.0f}s.")
+    if not answered and flagged:            # Gemini gave no answers at all (out of free checks): don't go blind.
+        now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())  # Strong YOLO matches still alert, clearly marked as unconfirmed.
+        for s, cam, b, dets in [f for f in flagged if f[0] >= FALLBACK_CONF][:15]:
+            rows.append({"url": cam[3], "lat": cam[0], "lon": cam[1], "name": str(cam[2])[:80], "verdict": "police", "conf": 55,
+                         "note": f"YOLO only (Gemini is out of checks right now): possible police car, {int(round(s * 100))}% sure", "at": now,
+                         "snap": upload_snap(b, dets, cam[3])})
+        print(f"Gemini unavailable: {len(rows)} strong YOLO matches saved as unconfirmed police.")
+    cleanup_snaps()
+    print(f"Gemini confirmed {cops} police of {answered} checked. {save(rows)}. Took {time.time() - t0:.0f}s.")
 
 
 if __name__ == "__main__":
