@@ -958,6 +958,7 @@ details.dset>summary::-webkit-details-marker{display:none}details.dset>summary::
 #yoloProg .ypp{font-weight:800;font-variant-numeric:tabular-nums;color:#c4b5fd}#yoloProg .x{background:none;border:0;color:var(--dim);font-size:15px;padding:2px 4px;cursor:pointer}
 #yoloProg .ypbar{height:8px;border-radius:5px;background:rgba(255,255,255,.1);overflow:hidden;margin:7px 0 5px}#yoloProg .ypbar i{display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,#7c3aed,#c084fc);transition:width .9s linear}
 #yoloProg small{display:block;font-size:12px;color:var(--dim)}#yoloProg.ok{border-color:#22c55e}#yoloProg.ok .ypbar i{background:#22c55e}#yoloProg.bad{border-color:#ef4444}#yoloProg.bad .ypbar i{background:#ef4444}
+.tidem{padding:3px 8px;border-radius:11px;background:rgba(8,47,73,.92);border:1.5px solid #38bdf8;color:#e0f2fe;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 .yolom.old{opacity:.6}.copm.ycop{border-color:#c084fc}
 .yolom{display:flex;align-items:center;gap:3px;padding:3px 8px 3px 6px;border-radius:12px;background:#2e1065;border:1.5px solid #a855f7;color:#fff;font-size:12px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer;white-space:nowrap}
 body:not(.m-drive) .yolom{display:none!important}
@@ -1147,7 +1148,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v112";
+const APP_VERSION = "v113";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -6197,6 +6198,7 @@ function modeVis() {
   const sea = m === "boat" || m === "fish"; vis("m-sea", sea); vis("m-sea-t", sea); vis("m-sea-r", sea); vis("m-wpt", m !== "drive"); vis("m-wpt-t", m !== "drive"); for (const id of ["m-btrk", "m-anc-f", "m-anc-l"]) vis(id, m === "boat");
   vis("m-leg", !!MS.leg); vis("m-leg-case", !!MS.leg); baseDetail();
   for (const k in MS.fishM) MS.fishM[k].getElement().style.display = m === "fish" ? "" : "none";
+  try { tideMark(); } catch {}
   try { const dark = m === "fly" || m === "boat"; if (map.getLayer("bld3d")) map.setLayoutProperty("bld3d", "visibility", dark ? "none" : "visible"); } catch {}
   try { if (m === "fly") { for (const id of ["pois", "pois-txt"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none"); } else poiVis(); } catch {}
 }
@@ -6625,8 +6627,11 @@ map.on("moveend", () => { if (md() !== "drive") { clearTimeout(MS.mvT); MS.mvT =
 document.addEventListener("visibilitychange", () => { if (!document.hidden) modeRefresh(false); });
 
 /* ---------------- marine weather (Open-Meteo, NWS marine zone) + tides (NOAA CO-OPS) ---------------- */
+/* the spot that boat/fish info (tides, marine weather, bite) is for: where you are, unless you're looking at the map
+   somewhere more than 15 mi away (planning a trip from Indianapolis, say): then the middle of the map */
+function seaSpot() { const c = center(); return S.me && miles(S.me, c) < 15 ? S.me : c; }
 async function marineWx(force) {
-  const c = S.me || center(), key = c[0].toFixed(1) + "," + c[1].toFixed(1);
+  const c = seaSpot(), key = c[0].toFixed(1) + "," + c[1].toFixed(1);
   if (MS.busy.wx || (!force && key === MS.wxKey && Date.now() - MS.wxAt < 15 * 6e4) || (key === MS.wxKey && Date.now() - MS.wxAt < 60000)) return;
   MS.busy.wx = true;
   try {
@@ -6668,7 +6673,7 @@ function boatVerdict() {                                                // simpl
   return { lvl: "good", t: "Good boating conditions", s: `Wind ${Math.round(w.wind || 0)} kt${wave ? " · waves " + wave.toFixed(1) + " ft" : ""}${gust > (w.wind || 0) + 4 ? " · gusts " + Math.round(gust) : ""}` };
 }
 async function tides(force) {
-  const c = S.me || center();
+  const c = seaSpot();
   if (MS.busy.tide || (!force && MS.tide && miles(c, [MS.tide.lat, MS.tide.lon]) < 8 && Date.now() - MS.tideAt < 30 * 6e4)) return;
   MS.busy.tide = true;
   try {
@@ -6688,8 +6693,20 @@ async function tides(force) {
       hilo: (hl.predictions || []).map(p => ({ t: P(p.t), v: +p.v, k: p.type })), curve: (hr.predictions || []).map(p => ({ t: P(p.t), v: +p.v })) };
     MS.tideAt = Date.now();
   } catch (e) { console.warn("tides", e); if (!MS.tide) MS.tide = { err: true, lat: c[0], lon: c[1] }; }
-  finally { MS.busy.tide = false; modeUi(); }
+  finally { MS.busy.tide = false; modeUi(); tideMark(); }
 }
+/* the tide station on the map: height right now + rising/falling; tap for the full tide card */
+function tideHt() { const cv = MS.tide?.curve || [], i = cv.findIndex(x => x.t > Date.now()); return i > 0 ? cv[i - 1].v + (cv[i].v - cv[i - 1].v) * (Date.now() - cv[i - 1].t) / (cv[i].t - cv[i - 1].t) : null; }
+function tideMark() {
+  const T = MS.tide, m = md(), on = (m === "boat" || m === "fish") && T?.curve?.length;
+  if (!on) { MS.tideM?.remove(); MS.tideM = null; return; }
+  const h = tideHt(), td = tideNow(), txt = `🌊 ${h != null ? h.toFixed(1) + " ft" : "Tide"} ${td ? (td.rising ? "↑" : "↓") : ""}`;
+  if (!MS.tideM || MS.tideM._id !== T.id) { MS.tideM?.remove(); const e = document.createElement("div"); e.className = "tidem";
+    e.onclick = ev => { ev.stopPropagation(); const t = tideNow(); toast("info", `🌊 ${esc(T.name)}`, `${h != null ? tideHt().toFixed(1) + " ft now, " : ""}${t ? (t.rising ? "rising" : "falling") + ` · ${t.next.k === "H" ? "high" : "low"} ${t.next.v.toFixed(1)} ft at ${fmtClock(t.next.t)}` : ""}`, 5000, () => { setOpen(true); setPane("m1"); }); };
+    MS.tideM = new maplibregl.Marker({ element: e }).setLngLat([T.lon, T.lat]).addTo(map); MS.tideM._id = T.id; }
+  MS.tideM.getElement().textContent = txt;
+}
+setInterval(tideMark, 60000);
 function tideNow() {                                                     // stage right now: rising/falling, next high/low
   const T = MS.tide; if (!T?.hilo?.length) return null; const now = Date.now();
   const next = T.hilo.find(x => x.t > now), prev = [...T.hilo].reverse().find(x => x.t <= now); if (!next) return null;
@@ -7019,7 +7036,7 @@ async function loadFishSpots(force) {
 /* bite score 0–100: dawn/dusk, moving tide, falling pressure, moon phase, not too windy, plus hot reports nearby */
 function moonPhase(d = new Date()) { const syn = 29.530588853, k = ((d.getTime() / 864e5 - 10962.25) % syn + syn) % syn; return k / syn; }   // 0 = new, .5 = full (epoch 2000-01-06)
 function bite() {
-  const me = S.me || center(), why = []; let s = 30;
+  const me = seaSpot(), why = []; let s = 30;
   const sun = sunPos(me[0], me[1]); if (sun.el > -6 && sun.el < 10) { s += 22; why.push("🌅 Dawn / dusk light"); } else if (sun.el > 45) { s -= 6; why.push("☀️ High sun: fish go deeper"); }
   const td = tideNow(); if (td) { if (td.sinceTurn != null && td.sinceTurn > .7 && td.toTurn > .7) { s += 18; why.push(`🌊 Tide ${td.rising ? "rising" : "falling"} (moving water)`); }
     else { s += 2; why.push(`🌊 Near ${td.toTurn < 1 ? (td.next.k === "H" ? "high" : "low") : (td.prev?.k === "H" ? "high" : "low")} tide (slack water)`); } }
@@ -7094,7 +7111,7 @@ function boatPane() {
       ${z?.fc?.length ? `<p class="mnote"><b>${esc(z.name || "Marine forecast")}</b><br>${z.fc.slice(0, 2).map(x => `<b>${esc(x.name)}:</b> ${esc(x.detailedForecast)}`).join("<br>")}</p>` : ""}</div>
     <div class="mcard"><h4>Tides <span class="r">${T?.name ? esc(T.name) : ""}</span></h4>
       ${td ? `<div class="mgrid g2"><div><b>${td.rising ? "Rising ↑" : "Falling ↓"}</b><span>right now</span></div><div><b>${td.next.k === "H" ? "High" : "Low"} ${fmtClock(td.next.t)}</b><span>${td.next.v.toFixed(1)} ft · in ${hm(td.toTurn)}</span></div></div>${tideSvg()}`
-        : T?.none ? `<p class="mnote">No tide station within 40 miles.</p>` : T?.err ? `<p class="mnote">Couldn't load tides.</p>` : `<p class="mnote">Loading…</p>`}</div>
+        : T?.none ? `<p class="mnote">No tide station within 40 miles of ${S.me && miles(S.me, center()) < 15 ? "you" : "the middle of the map"}. Tides are for the coast: move the map to the water you're going to (Long Island, the Sound…) and they'll load.</p>` : T?.err ? `<p class="mnote">Couldn't load tides.</p>` : `<p class="mnote">Loading…</p>`}</div>
     ${C.mAis !== false && MS.aisSetup ? `<div class="mcard"><h4>Boats nearby <span class="r">${MS.ais.length || ""}</span></h4>${MS.aisSetup === false ? `<p class="mnote">To see ships and boats with AIS: get a free key at aisstream.io, add it in Supabase → Edge Functions → Secrets as <b>AIS_KEY</b>, and deploy the <b>ais</b> function.</p>`
       : ais.length ? ais.map(({ x, d }) => { const [k, kt] = AISK(x.type || 0); return `<button class="mrow" data-ais="${x.lat},${x.lon}"><i class="mi" style="background:#1e3a8a">🚢</i><span><b>${esc(x.name || "MMSI " + x.mmsi)}</b><small>${kt} · ${x.sog != null ? x.sog.toFixed(1) + " kt" : "–"}${x.cog != null && x.sog > .5 ? " " + cmp(x.cog) : ""}</small></span><em>${fmtNm(d)}</em></button>`; }).join("")
       : `<p class="mnote">No AIS boats in view right now. Most small boats don't broadcast AIS.</p>`}</div>` : ""}
