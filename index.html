@@ -539,6 +539,8 @@ body.placepeek .search{opacity:0;pointer-events:none}body.placepeek #sheet,body.
 .nxst{font-size:11.5px;color:var(--dim);font-weight:600}
 .fplan{margin:4px 0 10px;padding:12px;border-radius:14px;background:rgba(22,163,74,.12);border:1px solid rgba(34,197,94,.35)}.fplan>b{display:block;font-size:15px}.fplan>small{display:block;color:var(--dim);font-size:12.5px;margin-bottom:6px}
 .fplan.ok{background:rgba(34,197,94,.1)}.fpst{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.fpst>i{width:24px;height:24px;border-radius:50%;background:#2563eb;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:12px;flex:none}
+.fpor{text-align:center;font-weight:800;font-size:12px;letter-spacing:.08em;color:var(--dim);text-transform:uppercase;margin:6px 0;display:flex;align-items:center;gap:10px}.fpor:before,.fpor:after{content:"";flex:1;border-top:1px solid var(--line)}
+.fpset{border:1px solid var(--line);border-radius:12px;padding:8px 10px 10px;background:rgba(0,0,0,.15)}.fplab{font-size:12px;font-weight:700;color:#86efac;padding-bottom:4px}.fpset .fpst:first-of-type{border-top:0}
 .fpst span{flex:1;display:flex;flex-direction:column;min-width:0}.fpst small{color:var(--dim);font-size:12px}
 .fsect{margin:12px 2px 4px;font-size:12px;font-weight:800;letter-spacing:.02em;color:var(--dim);text-transform:uppercase}
 .flagm{position:relative;width:26px;height:34px;pointer-events:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
@@ -1175,7 +1177,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v123";
+const APP_VERSION = "v124";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1439,6 +1441,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  124: ["⛽ Fuel plan is clearer: \"You need 2 gas stops\", with Plan A or Plan B to pick from (and \"or\" between single-stop choices)"],
   123: ["⛽ Fuel plan says the tank % assumes you filled up at the stop before, and how little the last stop needs to finish the trip"],
   122: ["⛽ Add stop → Gas now opens the Fuel plan for your route (it used to only sort stations near you)"],
   121: ["🕐 Each stop in Directions shows when you'll get there and how long after the stop before", "💾 Saved offline areas only download the map you're looking at (no radar or traffic)",
@@ -4219,7 +4222,17 @@ async function fuelPlan1(r) {
   const c = car(); if (!c || c.ev) return { err: "Add your gas car in Settings (tank size + how full it is) to plan fuel stops." };
   const mpg = carMpg(c), tankMi = (c.tank || 13) * mpg, g = r.geom, cd = r.idx?.c || cumDist(g), total = cd[cd.length - 1];
   const trav = N.nav && r === N.nav.r ? N.nav.trav : 0, grade = carGrade(c);
-  let pos = trav, rangeMi = carRange(c); const stops = [];
+  let pos = trav, rangeMi = carRange(c); const stops = [], wins = [];
+  const evalS = (s, pos, rangeMi, a) => { const o = routeOff(r, [s.lat, s.lon]); if (!o || o.d > 3000 || o.along < pos) return null;
+      const arriveMi = rangeMi - (o.along - pos) / 1609 - o.d * 1.3 / 1609; if (arriveMi < .08 * tankMi) return null;            // can't get there safely
+      const pr = s.prices?.[grade]?.p ?? null, gal = Math.max(1, (tankMi - arriveMi) / mpg), detMin = Math.round(2 * o.d * 1.3 / 1609 / 28 * 60);
+      // compare by price per gallon (× a typical fill), not by this stop's bill: an early stop buys fewer gallons
+      // but you'd just buy the rest later, so it isn't really cheaper
+      const cost = pr != null ? pr * (c.tank || 13) * .7 + detMin * ((C.timeVal ?? 15) / 60) : null;
+      const score = (cost ?? 1e4) - (o.along - a) / 1609 * .02;          // ties: a bit later in the window is better (more of the tank used)
+      return { ...s, along: o.along, off: o.d, detMin, pr, gal, cost, arrivePct: Math.max(0, Math.round(arriveMi / tankMi * 100)), score }; };
+  const fin = (best) => { best.inMi = (best.along - trav) / 1609; best.etaS = (best.along - trav) / Math.max(1, total - trav) * (r.eta || r.dur || 0);
+    best.finishGal = (total - best.along) / 1609 < tankMi * .85 ? Math.ceil(((total - best.along) / 1609 + 30) / mpg) : null; };   // last stop: just enough to finish
   if (rangeMi * 1609 > total - pos + 25 * 1609) return { none: true, rangeMi, tripMi: (total - pos) / 1609 };
   while (stops.length < 4 && pos + rangeMi * 1609 < total + 25 * 1609) {
     const a = pos + Math.max(0, (rangeMi - .45 * tankMi)) * 1609, b = pos + Math.max(5, rangeMi - .15 * tankMi) * 1609;   // ~45% left → 15% reserve
@@ -4228,32 +4241,35 @@ async function fuelPlan1(r) {
     if (!j.list) { if (!stops.length) return { err: j.limit ? "Today's gas-price lookups are used up (resets tomorrow)." : "Couldn't load gas prices." }; break; }
     j.list.forEach(x => FSC.set(x.id, x));
     let best = null;
-    for (const s of j.list) { const o = routeOff(r, [s.lat, s.lon]); if (!o || o.d > 3000 || o.along < pos) continue;
-      const arriveMi = rangeMi - (o.along - pos) / 1609 - o.d * 1.3 / 1609; if (arriveMi < .08 * tankMi) continue;              // can't get there safely
-      const pr = s.prices?.[grade]?.p ?? null, gal = Math.max(1, (tankMi - arriveMi) / mpg), detMin = Math.round(2 * o.d * 1.3 / 1609 / 28 * 60);
-      // compare by price per gallon (× a typical fill), not by this stop's bill: an early stop buys fewer gallons
-      // but you'd just buy the rest later, so it isn't really cheaper
-      const cost = pr != null ? pr * (c.tank || 13) * .7 + detMin * ((C.timeVal ?? 15) / 60) : null;
-      const score = (cost ?? 1e4) - (o.along - a) / 1609 * .02;          // ties: a bit later in the window is better (more of the tank used)
-      if (!best || score < best.score) best = { ...s, along: o.along, off: o.d, detMin, pr, gal, cost, arrivePct: Math.max(0, Math.round(arriveMi / tankMi * 100)), score }; }
+    for (const s of j.list) { const x = evalS(s, pos, rangeMi, a); if (x && (!best || x.score < best.score)) best = x; }
     if (!best) { if (!stops.length) return { err: "No gas stations found where you'll need gas." }; break; }
-    best.inMi = (best.along - trav) / 1609; best.etaS = (best.along - trav) / Math.max(1, total - trav) * (r.eta || r.dur || 0);
-    stops.push(best); pos = best.along; rangeMi = tankMi;                   // filled up
-    best.finishGal = (total - best.along) / 1609 < tankMi * .85 ? Math.ceil(((total - best.along) / 1609 + 30) / mpg) : null;   // last stop: just enough to finish
+    fin(best); wins.push({ list: j.list, a }); stops.push(best); pos = best.along; rangeMi = tankMi;                   // filled up
   }
-  return { stops, tankMi, tripMi: (total - trav) / 1609, rangeNow: carRange(c) };
+  // a second, different set of stations (same windows, no extra Google lookups) so you have a choice
+  let alt = [], p2 = trav, rg = carRange(c);
+  for (let k = 0; k < wins.length && alt; k++) { const A = stops[k]; let best = null;
+    for (const s of wins[k].list) { if (s.id === A.id || Math.hypot(s.lat - A.lat, (s.lon - A.lon) * .76) < .004) continue;   // not the same station
+      const x = evalS(s, p2, rg, wins[k].a); if (x && (!best || x.score < best.score)) best = x; }
+    if (!best) alt = null; else { fin(best); alt.push(best); p2 = best.along; rg = tankMi; } }
+  if (alt && (total - p2) / 1609 > rg - .08 * tankMi) alt = null;          // that set wouldn't get you there
+  return { stops, alt: alt?.length ? alt : null, tankMi, tripMi: (total - trav) / 1609, rangeNow: carRange(c) };
 }
 function fuelPlanHTML(P) {
   if (P.err) return `<p class="fsnote">${esc(P.err)}</p>`;
   if (P.none) return `<div class="fplan ok"><b>✅ No gas needed for this trip</b><small>About ${Math.round(P.rangeMi)} mi in the tank, the trip is ${Math.round(P.tripMi)} mi.</small></div>`;
-  return `<div class="fplan"><b>⛽ Fuel plan · ${P.stops.length} stop${P.stops.length > 1 ? "s" : ""} for ${Math.round(P.tripMi)} mi</b><small>Picked where you'll be around ¼ tank, by price and how far off the route.${P.stops.length > 1 ? " The tank % for each stop assumes you filled up at the one before." : ""}</small>
-    ${P.stops.map((s, i) => `<div class="fpst"><i>${i + 1}</i><span><b>${esc(s.name)}${s.pr ? ` · $${s.pr.toFixed(2)}` : ""}</b><small>in ${Math.round(s.inMi)} mi (~${fmtDur(s.etaS)}) · ~${s.arrivePct}% tank left${s.detMin > 1 ? ` · +${s.detMin} min off route` : " · on your route"}${i && s.finishGal ? ` · only ~${s.finishGal} gal needed to finish` : ""}</small></span><button class="ttbtn" data-fpadd="${i}">Add</button></div>`).join("")}
-    ${P.stops.length > 1 ? `<button class="ttbtn ok" data-fpall style="width:100%;margin-top:6px">Add all ${P.stops.length} stops</button>` : ""}</div>`;
+  const n = P.stops.length, row = (s, i, set, btn) => `<div class="fpst"><i>${i + 1}</i><span><b>${esc(s.name)}${s.pr ? ` · $${s.pr.toFixed(2)}` : ""}</b><small>in ${Math.round(s.inMi)} mi (~${fmtDur(s.etaS)}) · ~${s.arrivePct}% tank left${s.detMin > 1 ? ` · +${s.detMin} min off route` : " · on your route"}${i && s.finishGal ? ` · only ~${s.finishGal} gal needed to finish` : ""}</small></span>${btn ? `<button class="ttbtn" data-fpadd="${set}${i}">Add</button>` : ""}</div>`;
+  const OR = `<div class="fpor">or</div>`;
+  if (n === 1) return `<div class="fplan"><b>⛽ You need 1 gas stop for ${Math.round(P.tripMi)} mi</b><small>Pick one. Chosen where you'll be around ¼ tank, by price and how far off the route.</small>
+    ${row(P.stops[0], 0, "A", 1)}${P.alt ? OR + row(P.alt[0], 0, "B", 1) : ""}</div>`;
+  const set = (L, k, lab) => `<div class="fpset"><div class="fplab">${lab} · ${n} stops, ${n === 2 ? "both" : "all"} needed</div>${L.map((s, i) => row(s, i, k, 0)).join("")}<button class="ttbtn ok" data-fpall="${k}" style="width:100%;margin-top:6px">Add ${n === 2 ? "both" : "all " + n} stops</button></div>`;
+  return `<div class="fplan"><b>⛽ You need ${n} gas stops for ${Math.round(P.tripMi)} mi</b><small>One tank won't make it, so you stop ${n} times. Each tank % assumes you filled up at the stop before.${P.alt ? " Pick one plan:" : ""}</small>
+    ${set(P.stops, "A", P.alt ? "Plan A (cheapest)" : "Your plan")}${P.alt ? OR + set(P.alt, "B", "Plan B") : ""}</div>`;
 }
 var FPLAN = null;
 document.addEventListener("click", e => {
   const a = e.target.closest("[data-fpadd]"), all = e.target.closest("[data-fpall]"); if (!a && !all) return;
-  const list = all ? FPLAN?.stops || [] : [FPLAN?.stops?.[+a.dataset.fpadd]].filter(Boolean); $("#fuelSheet")?.classList.remove("on");
+  const L = k => (k === "B" ? FPLAN?.alt : FPLAN?.stops) || [];
+  const list = all ? L(all.dataset.fpall) : [L(a.dataset.fpadd[0])[+a.dataset.fpadd.slice(1)]].filter(Boolean); $("#fuelSheet")?.classList.remove("on");
   list.forEach((s, i) => addFuelStop(s, i < list.length - 1)); toast("info", `⛽ ${list.length > 1 ? list.length + " fuel stops added" : "Fuel stop added"}`, list.map(s => esc(s.name)).join(" → "), 4000);
 });
 function addFuelStop(s, noRoute) {
