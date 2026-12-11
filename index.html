@@ -1137,7 +1137,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v99";
+const APP_VERSION = "v100";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -6007,7 +6007,9 @@ function modeLayers() {
     noaaProto();
     add("m-noaa", { type: "raster", tileSize: 256, minzoom: 3, maxzoom: 16, attribution: "Charts: NOAA Office of Coast Survey · not for navigation", tiles: ["noaachart://{z}/{x}/{y}"] });
     add("m-sec", esri("VFR_Sectional", 8, 12)); add("m-tac", esri("VFR_Terminal", 10, 12)); add("m-ifr", esri("IFR_AreaLow", 5, 12));
-    for (const id of ["m-ais", "m-apt", "m-tfr", "m-leg", "m-fsp", "m-fhot"]) add(id, { type: "geojson", data: D[id] || FC() });
+    for (const id of ["m-ais", "m-apt", "m-tfr", "m-leg", "m-fsp", "m-fhot", "m-sea", "m-wpt"]) add(id, { type: "geojson", data: D[id] || FC() });
+    const font = (map.getStyle().layers.find(l => l.layout?.["text-font"]) || {}).layout?.["text-font"];   // the base map's own font (always has glyphs)
+    const TF = font ? { "text-font": font } : {};
     lay({ id: "m-noaa", type: "raster", source: "m-noaa", minzoom: 5, paint: { "raster-opacity": .95, "raster-fade-duration": 150 } });
     lay({ id: "m-sec", type: "raster", source: "m-sec", minzoom: 8, paint: { "raster-opacity": .92 } });
     lay({ id: "m-tac", type: "raster", source: "m-tac", minzoom: 10, paint: { "raster-opacity": .95 } });
@@ -6021,17 +6023,28 @@ function modeLayers() {
     lay({ id: "m-leg", type: "line", source: "m-leg", layout: { "line-cap": "round" }, paint: { "line-color": "#d946ef", "line-width": 4.5 } }, true);
     lay({ id: "m-fsp", type: "circle", source: "m-fsp", minzoom: 9, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 3, 14, 7], "circle-color": "#0ea5e9",
       "circle-stroke-color": "#e0f2fe", "circle-stroke-width": 1.6 } }, true);
-    lay({ id: "m-fsp-t", type: "symbol", source: "m-fsp", minzoom: 12.5, layout: { "text-field": ["get", "n"], "text-size": 11, "text-offset": [0, 1.1], "text-anchor": "top", "text-optional": true },
+    lay({ id: "m-fsp-t", type: "symbol", source: "m-fsp", minzoom: 12.5, layout: { ...TF, "text-field": ["get", "n"], "text-size": 11, "text-offset": [0, 1.1], "text-anchor": "top", "text-optional": true },
       paint: { "text-color": "#bae6fd", "text-halo-color": "#0b1220", "text-halo-width": 1.4 } }, true);
     lay({ id: "m-apt", type: "circle", source: "m-apt", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 4, 10, 7, 14, 10],
       "circle-color": ["match", ["get", "c"], "VFR", "#16a34a", "MVFR", "#2563eb", "IFR", "#dc2626", "LIFR", "#c026d3", "#6b7280"], "circle-stroke-color": "#fff", "circle-stroke-width": 1.8 } }, true);
-    lay({ id: "m-apt-t", type: "symbol", source: "m-apt", minzoom: 7.5, layout: { "text-field": ["get", "id"], "text-size": 11.5, "text-offset": [0, 1.15], "text-anchor": "top", "text-allow-overlap": false },
+    lay({ id: "m-apt-t", type: "symbol", source: "m-apt", minzoom: 7.5, layout: { ...TF, "text-field": ["get", "id"], "text-size": 11.5, "text-offset": [0, 1.15], "text-anchor": "top", "text-allow-overlap": false },
       paint: { "text-color": "#fff", "text-halo-color": "#0b1220", "text-halo-width": 1.6 } }, true);
-    boatImg();
+    boatImg(); seaImgs();
+    lay({ id: "m-sea-r", type: "symbol", source: "m-sea", minzoom: 11, filter: ["==", ["get", "k"], "region"], layout: { ...TF, "text-field": ["get", "s"], "text-size": 12, "text-letter-spacing": .04, "text-max-width": 8 },
+      paint: { "text-color": "#334155", "text-halo-color": "rgba(255,255,255,.85)", "text-halo-width": 1.6 } }, true);
+    lay({ id: "m-sea", type: "symbol", source: "m-sea", minzoom: 10, filter: ["!=", ["get", "k"], "region"], layout: { "icon-image": ["get", "i"], "icon-allow-overlap": true,
+      "icon-size": ["interpolate", ["linear"], ["zoom"], 10, .5, 13, .85, 16, 1.25], "icon-anchor": "bottom" } }, true);
+    lay({ id: "m-sea-t", type: "symbol", source: "m-sea", minzoom: 12.5, filter: ["all", ["!=", ["get", "k"], "region"], ["!=", ["get", "s"], ""]], layout: { ...TF,
+      "text-field": ["step", ["zoom"], ["get", "s"], 15, ["get", "f"]], "text-size": ["step", ["zoom"], 11, 15, 11.5], "text-anchor": "top", "text-offset": [0, .25], "text-optional": true, "text-max-width": 11 },
+      paint: { "text-color": "#0f172a", "text-halo-color": "rgba(255,255,255,.9)", "text-halo-width": 1.5 } }, true);
+    lay({ id: "m-wpt", type: "symbol", source: "m-wpt", layout: { "icon-image": "wpt", "icon-allow-overlap": true, "icon-size": ["interpolate", ["linear"], ["zoom"], 8, .5, 14, .8] } }, true);
+    lay({ id: "m-wpt-t", type: "symbol", source: "m-wpt", layout: { ...TF, "text-field": ["get", "n"], "text-size": 12, "text-anchor": "top", "text-offset": [0, .9], "text-optional": true },
+      paint: { "text-color": "#fde68a", "text-halo-color": "#111827", "text-halo-width": 1.8 } }, true);
+    drawWpt();
     lay({ id: "m-ais", type: "symbol", source: "m-ais", minzoom: 8, layout: { "icon-image": "boat-ic", "icon-rotate": ["get", "h"], "icon-rotation-alignment": "map", "icon-allow-overlap": true,
       "icon-ignore-placement": true, "icon-size": ["interpolate", ["linear"], ["zoom"], 8, .45, 14, .9] },
       paint: { "icon-color": ["match", ["get", "k"], "cargo", "#22c55e", "tanker", "#ef4444", "pass", "#3b82f6", "fish", "#f59e0b", "sail", "#e879f9", "pleasure", "#a78bfa", "tug", "#14b8a6", "#cbd5e1"] } }, true);
-    lay({ id: "m-ais-t", type: "symbol", source: "m-ais", minzoom: 12, layout: { "text-field": ["get", "n"], "text-size": 10.5, "text-offset": [0, 1.3], "text-anchor": "top", "text-optional": true },
+    lay({ id: "m-ais-t", type: "symbol", source: "m-ais", minzoom: 12, layout: { ...TF, "text-field": ["get", "n"], "text-size": 10.5, "text-offset": [0, 1.3], "text-anchor": "top", "text-optional": true },
       paint: { "text-color": "#e2e8f0", "text-halo-color": "#0b1220", "text-halo-width": 1.4 } }, true);
     modeVis();
   } catch (e) { console.warn("mode layers", e); }
@@ -6044,6 +6057,7 @@ function modeVis() {
   vis("m-tfr-fill", m === "fly"); vis("m-tfr-line", m === "fly"); vis("m-apt", m === "fly"); vis("m-apt-t", m === "fly");
   vis("m-ais", m === "boat" && C.mAis !== false); vis("m-ais-t", m === "boat" && C.mAis !== false);
   vis("m-fsp", m === "fish"); vis("m-fsp-t", m === "fish"); vis("m-fhot", m === "fish");
+  const sea = m === "boat" || m === "fish"; vis("m-sea", sea); vis("m-sea-t", sea); vis("m-sea-r", sea); vis("m-wpt", m !== "drive"); vis("m-wpt-t", m !== "drive");
   vis("m-leg", !!MS.leg); vis("m-leg-case", !!MS.leg); baseDetail();
   for (const k in MS.fishM) MS.fishM[k].getElement().style.display = m === "fish" ? "" : "none";
   try { const dark = m === "fly" || m === "boat"; if (map.getLayer("bld3d")) map.setLayoutProperty("bld3d", "visibility", dark ? "none" : "visible"); } catch {}
@@ -6057,13 +6071,135 @@ map.on("click", "m-fsp", e => { const f = e.features[0], p = f.properties, c = f
 map.on("click", "m-tfr-fill", e => { const p = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>TFR ${esc(p.id || "")}</b><br>${esc((p.d || "Temporary flight restriction").slice(0, 220))}<br><span style="color:#fca5a5">Check the NOTAM before you fly.</span>`).addTo(map); });
 for (const id of ["m-ais", "m-apt", "m-fsp"]) { map.on("mouseenter", id, () => map.getCanvas().style.cursor = "pointer"); map.on("mouseleave", id, () => map.getCanvas().style.cursor = ""); }
 
+/* ---------------- BOAT / FISH: buoys, lights, beacons, wrecks, rocks and place names from NOAA's electronic charts (ENC Direct) ----------------
+   One "identify" request per chart scale covers every aid-to-navigation layer in view. Free, no key; NOAA allows browsers to call it directly. */
+var SEA = { lay: {}, key: "", busy: false, at: 0, f: [] };
+const ENC = s => `https://encdirect.noaa.gov/arcgis/rest/services/encdirect/${s}/MapServer`;
+const SEA_RE = /Beacon_|Buoy_|Daymark_point|Light_point|Light_Float|Underwater_Awash_Rock_point|Wreck_point|Land_Region_point/;
+const LITCHR = { 1: "F", 2: "Fl", 3: "LFl", 4: "Q", 5: "VQ", 6: "UQ", 7: "Iso", 8: "Oc", 9: "IQ", 10: "IVQ", 11: "IUQ", 12: "Mo", 13: "FFl", 14: "Fl+LFl", 15: "Oc+Fl", 16: "FLFl",
+  17: "Al.Oc", 18: "Al.LFl", 19: "Al.Fl", 20: "Al.Gr", 25: "Q+LFl", 26: "VQ+LFl", 27: "UQ+LFl", 28: "Al", 29: "Al.FFl" };
+const COLL = { 1: "W", 2: "B", 3: "R", 4: "G", 6: "Y", 11: "Or" }, COLN = { 1: "white", 2: "black", 3: "red", 4: "green", 5: "blue", 6: "yellow", 11: "orange" };
+const nul = v => v == null || v === "Null" || String(v).trim() === "" ? null : String(v).trim();
+function litTxt(a) {                                                      // "Fl G 4s", "Fl(2+1) R 6s", "Mo(A) W 8s"
+  const c = LITCHR[+nul(a.LITCHR)] || null; if (!c) return null; let g = nul(a.SIGGRP) || ""; if (g === "(1)" || g === "()") g = "";
+  const col = (nul(a.COLOUR) || "").split(",").map(x => COLL[+x]).filter(Boolean).join(""), per = nul(a.SIGPER);
+  return [c + g, col, per ? per + "s" : ""].filter(Boolean).join(" ");
+}
+async function seaLayers(svc) {
+  if (SEA.lay[svc]) return SEA.lay[svc]; const c = store.get("enc." + svc, null); if (c?.length) return SEA.lay[svc] = c;
+  const j = await mFetch(ENC(svc) + "/layers?f=json", {}, 20000);
+  const ids = (j.layers || []).filter(l => SEA_RE.test(l.name || "")).map(l => l.id); if (ids.length) { store.set("enc." + svc, ids); SEA.lay[svc] = ids; } return ids;
+}
+function seaImgs() {                                                     // little chart symbols drawn once
+  const mk = (id, draw) => { if (map.hasImage(id)) return; const c = document.createElement("canvas"); c.width = c.height = 48; const x = c.getContext("2d"); x.translate(24, 24);
+    x.lineJoin = "round"; x.lineWidth = 3; x.strokeStyle = "#111827"; draw(x); map.addImage(id, x.getImageData(0, 0, 48, 48), { pixelRatio: 2 }); };
+  const buoy = (fill, shape) => x => { x.beginPath(); if (shape === "nun") { x.moveTo(0, -16); x.lineTo(11, 12); x.lineTo(-11, 12); x.closePath(); }
+    else if (shape === "can") { x.rect(-9, -13, 18, 25); } else if (shape === "dia") { x.moveTo(0, -15); x.lineTo(12, 0); x.lineTo(0, 15); x.lineTo(-12, 0); x.closePath(); }
+    else { x.arc(0, 0, 12, 0, 7); } x.fillStyle = fill; x.fill(); x.stroke(); };
+  mk("sea-red", buoy("#ef4444", "nun")); mk("sea-green", buoy("#22c55e", "can")); mk("sea-yellow", buoy("#facc15", "dia"));
+  mk("sea-safe", x => { x.beginPath(); x.arc(0, 0, 12, 0, 7); x.fillStyle = "#fff"; x.fill(); x.save(); x.clip(); x.fillStyle = "#ef4444"; x.fillRect(-3, -14, 6, 28); x.restore(); x.stroke(); });
+  mk("sea-danger", x => { x.beginPath(); x.arc(0, 0, 12, 0, 7); x.fillStyle = "#111"; x.fill(); x.fillStyle = "#ef4444"; x.fillRect(-12, -3, 24, 6); x.strokeStyle = "#fff"; x.stroke(); });
+  mk("sea-card", x => { x.beginPath(); x.arc(0, 0, 12, 0, 7); x.fillStyle = "#facc15"; x.fill(); x.fillStyle = "#111"; x.fillRect(-12, 0, 24, 12); x.stroke(); });
+  const post = (fill, top) => x => { x.fillStyle = "#111827"; x.fillRect(-2, -4, 4, 18); x.beginPath(); if (top === "tri") { x.moveTo(0, -18); x.lineTo(10, -2); x.lineTo(-10, -2); x.closePath(); } else x.rect(-9, -18, 18, 15);
+    x.fillStyle = fill; x.fill(); x.stroke(); };
+  mk("sea-bred", post("#ef4444", "tri")); mk("sea-bgreen", post("#22c55e", "sq")); mk("sea-bcn", post("#facc15", "sq"));
+  mk("sea-light", x => { x.beginPath(); x.moveTo(0, 14); x.quadraticCurveTo(12, -2, 0, -18); x.quadraticCurveTo(-12, -2, 0, 14); x.fillStyle = "#d946ef"; x.globalAlpha = .9; x.fill(); x.globalAlpha = 1; x.lineWidth = 2; x.strokeStyle = "#fff"; x.stroke(); });
+  mk("sea-wreck", x => { x.strokeStyle = "#111827"; x.lineWidth = 3; x.beginPath(); x.moveTo(-14, 0); x.lineTo(14, 0); x.moveTo(-6, -7); x.lineTo(-6, 7); x.moveTo(6, -7); x.lineTo(6, 7); x.moveTo(0, -9); x.lineTo(0, 9); x.stroke(); });
+  mk("sea-rock", x => { x.strokeStyle = "#111827"; x.lineWidth = 3; x.beginPath(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4; x.moveTo(Math.cos(a) * 11, Math.sin(a) * 11); x.lineTo(-Math.cos(a) * 11, -Math.sin(a) * 11); } x.stroke(); });
+  mk("wpt", x => { x.beginPath(); x.moveTo(0, -16); x.lineTo(13, 0); x.lineTo(0, 16); x.lineTo(-13, 0); x.closePath(); x.fillStyle = "#fbbf24"; x.fill(); x.lineWidth = 3; x.strokeStyle = "#111827"; x.stroke();
+    x.beginPath(); x.arc(0, 0, 4, 0, 7); x.fillStyle = "#111827"; x.fill(); });
+}
+function seaKind(layer, a) {
+  const col = (nul(a.COLOUR) || "").split(",").map(Number), c0 = col[0];
+  if (/Land_Region/.test(layer)) return "region";
+  if (/Wreck/.test(layer)) return "wreck"; if (/Rock/.test(layer)) return "rock";
+  if (/Light/.test(layer)) return "light";
+  if (/Safe_Water/.test(layer)) return "safe"; if (/Isolated_Danger/.test(layer)) return "danger"; if (/Cardinal/.test(layer)) return "card";
+  if (/Beacon_|Daymark/.test(layer)) return c0 === 3 ? "bred" : c0 === 4 ? "bgreen" : "bcn";
+  if (/Buoy_Lateral/.test(layer)) return c0 === 3 ? "red" : c0 === 4 ? "green" : "yellow";
+  return "yellow";
+}
+const SEAT = { red: "Red buoy (keep on your right heading in from sea)", green: "Green buoy (keep on your left heading in from sea)", yellow: "Special-purpose buoy", safe: "Safe-water buoy (open water all round)",
+  danger: "Isolated danger buoy", card: "Cardinal buoy", bred: "Red day beacon", bgreen: "Green day beacon", bcn: "Day beacon / marker", light: "Light", wreck: "Wreck", rock: "Rock (underwater or awash)", region: "" };
+async function loadSeamarks(force) {
+  const m = md(); if (m !== "boat" && m !== "fish") return; const z = map.getZoom();
+  if (z < 10) { if (SEA.f.length) { SEA.f = []; setSrc("m-sea", FC()); } SEA.key = ""; return; }
+  const b = map.getBounds(), q = v => Math.round(v * 50) / 50, svcs = z >= 11.5 ? ["enc_harbour", "enc_approach"] : ["enc_approach", "enc_coastal"];
+  const bb = [q(b.getWest()) - .02, q(b.getSouth()) - .02, q(b.getEast()) + .02, q(b.getNorth()) + .02], key = bb.join(",") + svcs[0];
+  if (SEA.busy || (!force && key === SEA.key)) return; SEA.busy = true;
+  try {
+    const all = (await Promise.all(svcs.map(async s => { try { const ids = await seaLayers(s); if (!ids.length) return [];
+      const p = new URLSearchParams({ geometry: bb.join(","), geometryType: "esriGeometryEnvelope", sr: "4326", layers: "all:" + ids.join(","), tolerance: "0", mapExtent: bb.join(","), imageDisplay: "800,600,96", returnGeometry: "true", f: "json" });
+      const j = await mFetch(ENC(s) + "/identify?" + p, {}, 20000); return j.results || []; } catch { return []; } }))).flat();
+    const lights = [], pts = [], seen = new Set();
+    for (const r of all) { const g = r.geometry; if (!g || !isFinite(g.x) || !isFinite(g.y)) continue; const a = r.attributes || {}, k = seaKind(r.layerName || "", a);
+      const nm = nul(a.OBJNAM), id = k + ":" + g.x.toFixed(5) + "," + g.y.toFixed(5) + (nm || ""); if (seen.has(id)) continue; seen.add(id);
+      if (k === "light") { lights.push({ x: g.x, y: g.y, t: litTxt(a), nm }); continue; }
+      if (k === "region" && !nm) continue;
+      pts.push({ x: g.x, y: g.y, k, nm, col: (nul(a.COLOUR) || "").split(",").map(c => COLN[+c]).filter(Boolean).join(" & "), shp: nul(a.BOYSHP), cat: nul(a.CATWRK) || nul(a.CATLND) }); }
+    for (const L of lights) {                                            // a light on a buoy/beacon belongs to that buoy's label
+      const host = pts.find(p => p.k !== "region" && Math.abs(p.x - L.x) < .0002 && Math.abs(p.y - L.y) < .00015);
+      if (host) host.lt = L.t; else pts.push({ x: L.x, y: L.y, k: "light", nm: L.nm, lt: L.t }); }
+    SEA.f = pts.map(p => { const num = p.nm && (p.nm.match(/(?:Buoy|Beacon|Daybeacon|Light|Lighted Buoy)\s+([A-Z0-9]+[A-Z]?)$/i) || [])[1];
+      return { type: "Feature", properties: { k: p.k, i: p.k === "region" ? "" : "sea-" + p.k, s: p.k === "region" ? p.nm : num || (p.lt && !p.nm ? p.lt : ""), f: p.k === "region" ? p.nm : [p.nm, p.lt].filter(Boolean).join("\n"),
+        n: p.nm || "", lt: p.lt || "", col: p.col || "", shp: p.shp || "", cat: p.cat || "" }, geometry: { type: "Point", coordinates: [p.x, p.y] } }; });
+    setSrc("m-sea", FC(SEA.f)); SEA.key = key; SEA.at = Date.now();
+  } catch (e) { console.warn("seamarks", e); }
+  SEA.busy = false;
+}
+map.on("click", "m-sea", e => { const f = e.features[0], p = f.properties, c = f.geometry.coordinates; if (p.k === "region") return;
+  MS.tap = { lat: c[1], lon: c[0], name: p.n || SEAT[p.k] };
+  popup.setLngLat(e.lngLat).setHTML(`<b>${esc(p.n || SEAT[p.k])}</b><br>${esc(p.n ? SEAT[p.k] : "")}${p.lt ? `<br>Light: <b>${esc(p.lt)}</b>` : ""}${p.cat ? `<br>${esc(p.cat)}` : ""}
+    ${S.me ? `<br><span style="color:#94a3b8">${fmtNm(nmi(S.me, [c[1], c[0]]))} · ${deg3(bearing(S.me, [c[1], c[0]]))} from you</span>` : ""}
+    <div style="display:flex;gap:6px;margin-top:8px"><button class="ttbtn" data-tapgo>Go here</button><button class="ttbtn" data-tapwpt>Save waypoint</button></div>`).addTo(map); });
+map.on("mouseenter", "m-sea", () => map.getCanvas().style.cursor = "pointer"); map.on("mouseleave", "m-sea", () => map.getCanvas().style.cursor = "");
+
+/* ---------------- waypoints (your own spots: Boat, Fly and Fish modes) ---------------- */
+var WPT = store.get("wpts", []);
+const saveWpt = () => { store.set("wpts", WPT); drawWpt(); };
+function drawWpt() { setSrc("m-wpt", FC((WPT || []).map(w => ({ type: "Feature", properties: { id: w.id, n: w.name }, geometry: { type: "Point", coordinates: [w.lon, w.lat] } })))); }
+function wptForm(w) {                                                    // new (lat/lon, no id) or rename (existing)
+  const isNew = !w.id; MS.wEdit = w;
+  boxOpen(`<div class="mbh"><div class="t"><b>📍 ${isNew ? "Save waypoint" : "Waypoint"}</b><span>${w.lat.toFixed(5)}, ${w.lon.toFixed(5)}${S.me ? " · " + fmtNm(nmi(S.me, [w.lat, w.lon])) + " " + deg3(bearing(S.me, [w.lat, w.lon])) + " from you" : ""}</span></div><button class="x" data-mbx>✕</button></div>
+    <div class="mform"><label><span>Name</span><input class="wide" id="wName" maxlength="30" value="${esc(w.name || "Waypoint " + (WPT.length + 1))}" style="width:62%"></label></div>
+    <div class="mbtns">${isNew ? "" : `<button class="mbtn" data-wdel="${w.id}">Delete</button>`}<button class="mbtn" data-wsave>Save</button>${md() === "fish" ? "" : `<button class="mbtn pri" data-wgo>Go</button>`}</div>`);
+  setTimeout(() => { const i = $("#wName"); if (i && isNew) { i.focus(); i.select(); } }, 350);
+}
+function pressCard(lat, lon) {                                            // long-press on the map
+  const m = md(); MS.tap = { lat, lon, name: "Dropped pin" };
+  boxOpen(`<div class="mbh"><div class="t"><b>Dropped pin</b><span>${lat.toFixed(5)}, ${lon.toFixed(5)}${S.me ? " · " + (m === "fish" ? (miles(S.me, [lat, lon]) < 10 ? miles(S.me, [lat, lon]).toFixed(1) : Math.round(miles(S.me, [lat, lon]))) + " mi" : fmtNm(nmi(S.me, [lat, lon]))) + " away" : ""}</span></div><button class="x" data-mbx>✕</button></div>
+    <div class="mbtns">${m === "fish" ? `<button class="mbtn" data-tapfish>🎣 Report a catch</button>` : `<button class="mbtn" data-tapgo>${m === "fly" ? "✈️ Direct to" : "➡️ Go here"}</button>`}<button class="mbtn pri" data-tapwpt>📍 Save waypoint</button></div>`);
+}
+function wptListHTML() {
+  if (!WPT.length) return `<p class="mnote" style="margin-top:0">Long-press the map, or tap a buoy, to save a waypoint.</p>`;
+  const me = S.me; return WPT.map(w => `<div class="mrow"><i class="mi" style="background:#b45309">📍</i><span><b>${esc(w.name)}</b><small>${me ? (md() === "fish" ? miles(me, [w.lat, w.lon]).toFixed(1) + " mi" : fmtNm(nmi(me, [w.lat, w.lon]))) + " · " + deg3(bearing(me, [w.lat, w.lon])) : w.lat.toFixed(4) + ", " + w.lon.toFixed(4)}</small></span>
+    <button class="mbtn" style="height:32px;padding:0 10px;font-size:12.5px" data-wedit="${w.id}">Edit</button><button class="mbtn pri" style="height:32px;padding:0 12px;font-size:12.5px" data-wto="${w.id}">${md() === "fish" ? "Map" : "Go"}</button></div>`).join("");
+}
+document.addEventListener("click", e => {
+  const t = e.target, tap = MS.tap;
+  if (t.closest("[data-tapgo]") && tap) { popup.remove(); boxClose(); if (md() === "fish") planTo({ name: tap.name, lat: tap.lat, lon: tap.lon }); else legTo({ name: tap.name, lat: tap.lat, lon: tap.lon }); return; }
+  if (t.closest("[data-tapwpt]") && tap) { popup.remove(); wptForm({ lat: tap.lat, lon: tap.lon, name: tap.name !== "Dropped pin" ? tap.name : "" }); return; }
+  if (t.closest("[data-tapfish]") && tap) { boxClose(); setTimeout(() => fishReport([tap.lat, tap.lon]), 250); return; }
+  const w = MS.wEdit;
+  if (t.closest("[data-wsave]") && w) { const n = ($("#wName")?.value || "").trim().slice(0, 30) || "Waypoint " + (WPT.length + 1);
+    if (w.id) { const x = WPT.find(z => z.id === w.id); if (x) x.name = n; } else WPT.push({ id: Date.now().toString(36), name: n, lat: +w.lat.toFixed(6), lon: +w.lon.toFixed(6), t: Date.now() });
+    saveWpt(); boxClose(); modeUi(); toast("info", "📍 Waypoint saved", esc(n), 2000); return; }
+  if (t.closest("[data-wgo]") && w) { const n = ($("#wName")?.value || "").trim() || w.name || "Waypoint"; if (!w.id) { WPT.push({ id: Date.now().toString(36), name: n, lat: +w.lat.toFixed(6), lon: +w.lon.toFixed(6), t: Date.now() }); saveWpt(); }
+    boxClose(); legTo({ name: n, lat: w.lat, lon: w.lon }); return; }
+  const wd = t.closest("[data-wdel]"); if (wd) { WPT = WPT.filter(z => z.id !== wd.dataset.wdel); saveWpt(); boxClose(); modeUi(); return; }
+  const we = t.closest("[data-wedit]"); if (we) { const x = WPT.find(z => z.id === we.dataset.wedit); if (x) wptForm(x); return; }
+  const wt = t.closest("[data-wto]"); if (wt) { const x = WPT.find(z => z.id === wt.dataset.wto); if (!x) return; if (innerWidth < 860) setOpen(false);
+    if (md() === "fish") map.easeTo({ center: [x.lon, x.lat], zoom: Math.max(map.getZoom(), 14), duration: 700 }); else legTo({ name: x.name, lat: x.lat, lon: x.lon }); return; }
+});
+map.on("click", "m-wpt", e => { const id = e.features[0].properties.id, x = WPT.find(z => z.id === id); if (x) { e.originalEvent?.stopPropagation?.(); wptForm(x); } });
+
 /* ---------------- refresh loop ---------------- */
 async function modeRefresh(force) {
   const m = md(); if (m === "drive" || document.hidden) return;
   try {
-    if (m === "boat") { marineWx(force); tides(force); if (C.mAis !== false) loadAis(force); }
+    if (m === "boat") { marineWx(force); tides(force); loadSeamarks(force); if (C.mAis !== false) loadAis(force); }
     if (m === "fly") { loadApts(force); loadTfr(force); }
-    if (m === "fish") { marineWx(force); tides(force); loadFish(force); loadFishSpots(force); }
+    if (m === "fish") { marineWx(force); tides(force); loadFish(force); loadFishSpots(force); loadSeamarks(force); }
   } catch (e) { console.warn(e); }
 }
 setInterval(() => modeRefresh(false), 30000);
@@ -6107,7 +6243,8 @@ function boatVerdict() {                                                // simpl
   const gust = Math.max(w.gust || 0, w.gust6 || 0), wave = w.wave ?? 0;
   if (adv) return { lvl: "red", t: adv.event, s: (adv.headline || "").slice(0, 160) };
   if (gust >= (small ? 25 : 30) || wave >= (small ? 4 : 6)) return { lvl: "red", t: "Rough out there", s: `Gusts to ${Math.round(gust)} kt${wave ? " · waves " + wave.toFixed(1) + " ft" : ""}. Not a day for a ${small ? "small boat" : "casual trip"}.` };
-  if (gust >= (small ? 18 : 22) || wave >= (small ? 2.5 : 4)) return { lvl: "warn", t: "Choppy", s: `Gusts to ${Math.round(gust)} kt${wave ? " · waves " + wave.toFixed(1) + " ft" : ""}. Stay in protected water.` };
+  const later = (w.gust6 || 0) > (w.gust || 0) + 4 ? " in the next few hours" : "";
+  if (gust >= (small ? 18 : 22) || wave >= (small ? 2.5 : 4)) return { lvl: "warn", t: later && (w.gust || 0) < (small ? 18 : 22) ? "Getting choppy" : "Choppy", s: `Gusts to ${Math.round(gust)} kt${later}${wave ? " · waves " + wave.toFixed(1) + " ft" : ""}. Stay in protected water.` };
   return { lvl: "good", t: "Good boating conditions", s: `Wind ${Math.round(w.wind || 0)} kt${wave ? " · waves " + wave.toFixed(1) + " ft" : ""}${gust > (w.wind || 0) + 4 ? " · gusts " + Math.round(gust) : ""}` };
 }
 async function tides(force) {
@@ -6464,7 +6601,7 @@ function modeMeter() {
   $("#liveT").textContent = MODES[m][0] + " " + MODES[m][1] + " mode"; $("#live").className = "live";
   if (m === "boat") { const w = MS.wx, v = boatVerdict();
     ring(w ? Math.round(w.wind || 0) : "–", 30, !v ? "var(--dim)" : v.lvl === "red" ? "var(--red)" : v.lvl === "warn" ? "var(--warn)" : "var(--good)");
-    $("#mT").textContent = v ? v.t : "Marine weather…"; $("#mS").textContent = w ? `Wind ${Math.round(w.wind || 0)} kt ${cmp(w.dir)}${w.wave != null ? " · waves " + w.wave.toFixed(1) + " ft" : ""}` : "loading"; }
+    $("#mT").textContent = v ? v.t : "Marine weather…"; $("#mS").textContent = w ? `Wind ${Math.round(w.wind || 0)} kt ${cmp(w.dir)}${(w.gust6 || 0) > (w.wind || 0) + 6 ? " · gusts " + Math.round(w.gust6) + " later" : w.wave != null ? " · waves " + w.wave.toFixed(1) + " ft" : ""}` : "loading"; }
   if (m === "fly") { const me = S.me || center(), a = MS.apts.filter(x => x.lat != null).map(x => ({ x, d: miles(me, [x.lat, x.lon]) })).sort((p, q) => p.d - q.d)[0]?.x;
     const col = { VFR: "var(--good)", MVFR: "#3b82f6", IFR: "var(--red)", LIFR: "#d946ef" }[a?.fltCat] || "var(--dim)";
     ring(a ? (a.wspd ?? "–") : "–", 30, col); $("#mT").textContent = a ? `${a.icaoId} · ${a.fltCat || "?"}` : MS.aptSetup === false ? "Set up aviation" : "Airport weather…";
@@ -6504,6 +6641,7 @@ function boatTrip() {
       <div class="mchips" style="margin:8px 0 0" data-lvl>${[[1, "Full"], [.75, "¾"], [.5, "½"], [.25, "¼"]].map(([v, l]) => `<button class="${Math.abs((b.level ?? 1) - v) < .01 ? "on" : ""}" data-v="${v}">⛽ ${l}</button>`).join("")}</div>
       ${b.tank && boatGph(b) ? `<p class="mnote">About ${hm(b.tank * (b.level ?? 1) / boatGph(b))} of fuel at cruise · ${fmtNm(b.tank * (b.level ?? 1) / boatGph(b) * boatKts(b))} of range. Keep a third for the way back and a third spare.</p>` : ""}</div>`
     : `<div class="mcard"><h4>Your boat</h4><p class="mnote" style="margin-top:0">Add your boat to get trip time, fuel and cost.</p><button class="mbtn pri full" data-mx="vset">+ Add a boat</button></div>`}
+    <div class="mcard"><h4>📍 Waypoints <span class="r">${WPT.length || ""}</span></h4>${wptListHTML()}</div>
     <div class="mcard"><h4>Plan a trip</h4><p class="mnote" style="margin-top:0">Search for a marina, inlet or place, or long-press the map, to see distance, time, fuel and cost.</p>
       <div class="mbtns"><button class="mbtn pri" data-mx="search">🔍 Where to?</button><button class="mbtn" data-float>📋 Float plan</button></div></div>
     <div class="mcard"><h4>Fuel price</h4><div class="mchips" style="margin:0" data-price="marinePrice">${[4.5, 5, 5.5, 6, 6.5, 7].map(v => `<button class="${(C.marinePrice || 5.5) === v ? "on" : ""}" data-v="${v}">$${v.toFixed(2)}</button>`).join("")}</div><p class="mnote">Marina gas, per gallon.</p></div>`;
@@ -6532,6 +6670,7 @@ function flyFlight() {
       <div class="mgrid g2" style="margin-top:6px"><div><b>${ft(r.to.w)} lb</b><span>takeoff · CG ${r.to.cg.toFixed(1)} in</span></div><div><b>${ft(r.ld.w)} lb</b><span>landing · CG ${r.ld.cg.toFixed(1)} in</span></div></div>
       ${r.ok ? `<div class="mgood" style="margin:10px 0 0"><b>✓ Within limits</b> · ${ft(p.mtow - r.to.w)} lb under max takeoff weight</div>` : r.issues.map(x => `<div class="mwarn red" style="margin:10px 0 0"><b>⚠️</b> ${esc(x)}</div>`).join("")}
       <p class="mnote">Landing uses ${MS.leg ? "the planned flight's" : "one hour of"} fuel burn. Planning aid: use your POH to confirm.</p></div>
+    <div class="mcard"><h4>📍 Waypoints <span class="r">${WPT.length || ""}</span></h4>${wptListHTML()}</div>
     <div class="mcard"><h4>Plan a flight</h4><p class="mnote" style="margin-top:0">Tap an airport on the map (or search, e.g. KFRG) for direct course, wind correction, time and fuel.</p>
       <div class="mchips" style="margin:8px 0 0" data-res>${[[30, "30 min reserve (day)"], [45, "45 min (night)"], [60, "60 min"]].map(([v, l]) => `<button class="${(C.mRes || 30) === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div>
       <div class="mchips" style="margin:8px 0 0" data-price="avgasPrice">${[5.5, 6, 6.5, 7, 7.5, 8].map(v => `<button class="${(C.avgasPrice || 7) === v ? "on" : ""}" data-v="${v}">100LL $${v.toFixed(2)}</button>`).join("")}</div>
@@ -6555,6 +6694,7 @@ function fishLog() {
   const caught = mine.reduce((a, r) => a + (r.n || 0), 0), best = Object.entries(mine.reduce((o, r) => (r.n > 0 && (o[r.species] = (o[r.species] || 0) + r.n), o), {})).sort((a, b) => b[1] - a[1])[0];
   return `<button class="mbtn pri full" data-fishrep style="margin-bottom:12px">🎣 Report a catch here</button>
     <div class="mcard"><h4>Your season</h4><div class="mgrid"><div><b>${mine.length}</b><span>trips logged</span></div><div><b>${caught}</b><span>fish caught</span></div><div><b>${best ? esc(best[0].split(" ")[0]) : "–"}</b><span>top species</span></div></div></div>
+    <div class="mcard"><h4>📍 Saved spots <span class="r">${WPT.length || ""}</span></h4>${wptListHTML()}</div>
     <div class="mcard"><h4>Your reports</h4>${mine.length ? mine.slice(0, 40).map(r => `<div class="mrow" style="cursor:default"><i class="mi" style="background:${r.n > 0 ? "#047857" : "#374151"}">${r.n > 0 ? r.n : "0"}</i><span><b>${esc(r.species)}${r.local ? " · not uploaded yet" : ""}</b><small>${new Date(r.t).toLocaleDateString([], { month: "short", day: "numeric" })} ${fmtClock(r.t)} · ${esc([r.method, r.spot].filter(Boolean).join(", "))}${r.notes ? " · " + esc(r.notes) : ""}</small></span>${r.id && !r.local ? `<button class="mbtn" style="height:30px;padding:0 9px;font-size:12px" data-fdel="${r.id}">Delete</button>` : ""}</div>`).join("")
       : `<p class="mnote">Nothing yet. Tap the button above at your spot, or use 🎣 on the map.</p>`}</div>`;
 }
@@ -6659,7 +6799,7 @@ function boxClose() { $("#mBox")?.classList.remove("on"); MS.sel = null; }
 /* long-press on the map: boat/fly = trip to here, fish = report here */
 (() => { let tm = null, at = null;
   const start = e => { if (md() === "drive") return; const p = e.point || (e.points && e.points[0]); if (!p) return; at = p; clearTimeout(tm);
-    tm = setTimeout(() => { const ll = map.unproject(at); if (md() === "fish") fishReport([ll.lat, ll.lng]); else legTo({ name: "Dropped pin", lat: ll.lat, lon: ll.lng }); }, 650); };
+    tm = setTimeout(() => { const ll = map.unproject(at); pressCard(ll.lat, ll.lng); }, 650); };
   const stop = () => clearTimeout(tm);
   map.on("touchstart", e => { if (e.points?.length === 1) start(e); else stop(); }); map.on("touchend", stop); map.on("touchmove", e => { if (at && e.point && Math.hypot(e.point.x - at.x, e.point.y - at.y) > 12) stop(); });
   map.on("mousedown", start); map.on("mouseup", stop); map.on("dragstart", stop); map.on("zoomstart", stop); })();
