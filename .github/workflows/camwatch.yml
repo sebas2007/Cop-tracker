@@ -18,7 +18,10 @@ on:
         description: "gemini = YOLO screens, Gemini decides (normal) · yolo = YOLO only, no Gemini"
         default: "gemini"
       conf:
-        description: "YOLO confidence needed (blank = 0.35 normal, 0.6 YOLO-only)"
+        description: "YOLO confidence needed (blank = 0.20 normal, 0.6 YOLO-only)"
+        default: ""
+      scan:
+        description: "(set by the app) progress-bar id in Supabase yolo_scans"
         default: ""
 
 permissions:
@@ -52,4 +55,5 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           CAMWATCH_MODE: ${{ github.event.inputs.mode || 'gemini' }}
           CAMWATCH_CONF: ${{ github.event.inputs.conf || '' }}
+          CAMWATCH_SCAN: ${{ github.event.inputs.scan || '' }}
         run: python yolo/camwatch.py
