@@ -12,6 +12,9 @@ YOLO never puts anything on the map by itself: it only decides which pictures ar
 
 Secrets: GEMINI_API_KEY, SUPABASE_URL, SUPABASE_SERVICE_KEY (the secret / service_role key).
 Optional:  GEMINI_MODEL, CAMWATCH_TILES ("20_-36,20_-37,20_-38,19_-44"), CAMWATCH_MAX_GEMINI (default 40).
+YOLO-only mode (CAMWATCH_MODE=yolo, started from the app's Settings → "YOLO camera scan" through the yoloscan function):
+  no Gemini at all; every picture where YOLO is at least CAMWATCH_CONF sure (default 0.6 in this mode) is saved with verdict 'yolo',
+  which the app shows only to whoever started the scan, labeled as unchecked. It never becomes a 'police' marker or a push alert.
 Without the Supabase secrets it still runs and just prints what it found (handy for a first test).
 """
 import base64
@@ -34,7 +37,8 @@ HERE = Path(__file__).resolve().parent
 MODEL = HERE / "police.onnx"
 REPO = os.environ.get("GITHUB_REPOSITORY", "sebas2007/Cop-tracker")
 TILES = os.environ.get("CAMWATCH_TILES", "20_-36,20_-37,20_-38,19_-44").split(",")   # NYC + Long Island, Indianapolis
-CONF = float(os.environ.get("CAMWATCH_CONF", "0.35"))   # YOLO threshold for "worth asking Gemini"
+MODE = (os.environ.get("CAMWATCH_MODE") or "gemini").strip().lower()                 # "gemini" (normal) or "yolo" (YOLO only)
+CONF = float(os.environ.get("CAMWATCH_CONF") or ("0.6" if MODE == "yolo" else "0.35"))   # YOLO threshold
 MAX_BOX = 0.15                                          # a real cop on a traffic camera is never most of the picture
 MAX_GEMINI = int(os.environ.get("CAMWATCH_MAX_GEMINI", "40"))
 UA = {"User-Agent": "LI-Heat-camwatch/1.0 (+https://github.com/sebas2007/Cop-tracker)"}
@@ -182,7 +186,16 @@ def main():
         if dets:
             flagged.append((max(d[0] for d in dets), cam, b))
     flagged.sort(key=lambda x: -x[0])
-    print(f"YOLO flagged {len(flagged)} pictures ({time.time() - t0:.0f}s)")
+    print(f"YOLO flagged {len(flagged)} pictures at >= {CONF:.2f} ({time.time() - t0:.0f}s)")
+
+    if MODE == "yolo":                     # YOLO only: no Gemini; saved as 'yolo' (unchecked), never as 'police'
+        now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        rows = [{"url": cam[3] + "#yolo", "lat": cam[0], "lon": cam[1], "name": str(cam[2])[:80], "verdict": "yolo", "conf": int(round(s * 100)),
+                 "note": f"YOLO only, not double-checked: possible police car ({int(round(s * 100))}% sure)", "at": now} for s, cam, _ in flagged[:200]]
+        for r in rows:
+            print(f"  {r['conf']}%  {r['name']}")
+        print(f"YOLO-only scan: {len(rows)} matches. {save(rows)}. Took {time.time() - t0:.0f}s.")
+        return
 
     if not key:
         for s, cam, _ in flagged:
