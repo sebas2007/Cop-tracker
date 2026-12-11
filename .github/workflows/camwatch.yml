@@ -12,7 +12,14 @@ name: Camera watch (YOLO + Gemini)
 on:
   schedule:
     - cron: "4,19,34,49 * * * *"   # every 15 min, off the busy :00
-  workflow_dispatch:               # "Run workflow" button for a test run
+  workflow_dispatch:               # "Run workflow" button for a test run, or the app's "YOLO camera scan" (via the yoloscan function)
+    inputs:
+      mode:
+        description: "gemini = YOLO screens, Gemini decides (normal) · yolo = YOLO only, no Gemini"
+        default: "gemini"
+      conf:
+        description: "YOLO confidence needed (blank = 0.35 normal, 0.6 YOLO-only)"
+        default: ""
 
 permissions:
   contents: read
@@ -43,4 +50,6 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          CAMWATCH_MODE: ${{ github.event.inputs.mode || 'gemini' }}
+          CAMWATCH_CONF: ${{ github.event.inputs.conf || '' }}
         run: python yolo/camwatch.py
