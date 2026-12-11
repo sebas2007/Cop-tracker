@@ -953,6 +953,11 @@ details.dset>summary::-webkit-details-marker{display:none}details.dset>summary::
 .fishm{display:flex;align-items:center;gap:3px;padding:3px 8px 3px 5px;border-radius:12px;background:#0c2a33;border:1.5px solid #22d3ee;color:#fff;font-size:12px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer;white-space:nowrap}
 .cvsnap{margin:10px 0 0;border-radius:12px;overflow:hidden;background:#000;border:1px solid var(--line)}.cvsnap img{display:block;width:100%;height:auto;cursor:zoom-in}
 .cvsnap figcaption{padding:7px 10px;font-size:12px;color:var(--dim);background:#111318}.cvsnap.big{position:fixed;inset:0;z-index:2000;margin:0;border-radius:0;display:flex;flex-direction:column;justify-content:center}.cvsnap.big img{object-fit:contain;max-height:90vh;cursor:zoom-out}
+#yoloProg{position:fixed;z-index:650;left:50%;top:calc(64px + var(--st,0px));width:min(360px,calc(100vw - 24px));transform:translate(-50%,-14px);opacity:0;pointer-events:none;transition:transform .3s var(--ease),opacity .3s;padding:10px 12px 9px;border-radius:16px;background:rgba(20,14,34,.94);border:1px solid #7c3aed;box-shadow:0 8px 26px rgba(0,0,0,.5)}
+#yoloProg.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}#yoloProg .yph{display:flex;align-items:center;gap:8px}#yoloProg .yph b{flex:1;font-size:14px}
+#yoloProg .ypp{font-weight:800;font-variant-numeric:tabular-nums;color:#c4b5fd}#yoloProg .x{background:none;border:0;color:var(--dim);font-size:15px;padding:2px 4px;cursor:pointer}
+#yoloProg .ypbar{height:8px;border-radius:5px;background:rgba(255,255,255,.1);overflow:hidden;margin:7px 0 5px}#yoloProg .ypbar i{display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,#7c3aed,#c084fc);transition:width .9s linear}
+#yoloProg small{display:block;font-size:12px;color:var(--dim)}#yoloProg.ok{border-color:#22c55e}#yoloProg.ok .ypbar i{background:#22c55e}#yoloProg.bad{border-color:#ef4444}#yoloProg.bad .ypbar i{background:#ef4444}
 .yolom{display:flex;align-items:center;gap:3px;padding:3px 8px 3px 6px;border-radius:12px;background:#2e1065;border:1.5px solid #a855f7;color:#fff;font-size:12px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer;white-space:nowrap}
 body:not(.m-drive) .yolom{display:none!important}
 .fishm.hi{background:#0e3b2a;border-color:#34d399}
@@ -1141,7 +1146,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v103";
+const APP_VERSION = "v104";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -5893,6 +5898,7 @@ async function openFromNotif(q) {
   const fid = q.get("follow"), cop = q.get("cop");
   if (cop && md() !== "drive") applyMode("drive", true);              // a police alert: show it on the drive map
   if (q.get("done")) return showDone(q.get("t") || "", q.get("b") || "");
+  if (q.get("yolo")) { if (md() !== "drive") applyMode("drive", true); setPane("live"); setOpen(false); return yoloResult(+q.get("yolo")); }
   if (q.get("report")) { const t0 = +q.get("report"); await openDrives(); const d = allDrives().find(x => Math.abs(x.t0 - t0) < 9e4); if (d) openDrive(d.k); return; }
   if (cop) { const [la, lo] = cop.split(",").map(Number); if (isFinite(la)) { setPane("live"); setOpen(false); map.flyTo({ center: [lo, la], zoom: 15, duration: 1200 }); FR.lastRep = 0; loadFriendReports();
     // an AI camera alert: open that camera (live feed + the boxed picture)
@@ -5909,7 +5915,7 @@ async function openFromNotif(q) {
     toast("info", "They're not driving anymore", "", 3000);
   }
 }
-{ const q = new URLSearchParams(location.search); if (q.get("follow") || q.get("cop") || q.get("done") || q.get("report")) { history.replaceState(null, "", location.pathname); setTimeout(() => openFromNotif(q), 800); } }
+{ const q = new URLSearchParams(location.search); if (q.get("follow") || q.get("cop") || q.get("done") || q.get("report") || q.get("yolo")) { history.replaceState(null, "", location.pathname); setTimeout(() => openFromNotif(q), 800); } }
 navigator.serviceWorker?.addEventListener?.("message", e => { if (e.data?.type === "open" && e.data.url) openFromNotif(new URL(e.data.url, location.href).searchParams); });
 /* ?drive=1 → open straight into Drive mode (for the CarPlay / Bluetooth shortcut) */
 if (new URLSearchParams(location.search).get("drive") === "1") {
@@ -6009,8 +6015,18 @@ function noaaProto() {
 /* boat / fly / fish: the base map drops small streets, paths, rail, buildings and house numbers (less to draw, the chart reads better) */
 const DETAIL = /^(tunnel|road|bridge)_(service|minor|path)|^road_path|^(tunnel_)?rail|^housenumber$|^roadname_(minor|sec)$|^building(-top)?$/;
 const DETAIL_AIR = /^(tunnel|road|bridge)_sec|^roadname_/;                 // flying: secondary roads + all road names go too
+var BASEVIS = null;
 function baseDetail() {
   const m = md(); let L; try { L = map.getStyle().layers; } catch { return; }
+  // fly with a chart on: the FAA chart is the whole map. Street map off, and you can't zoom out past where the chart exists
+  // (FAA only makes sectional/TAC pictures for zoom 8–12; IFR from 5), so it never flips back to the street map.
+  const fc = (C.mChart || {}).fly || "sec", chartOnly = m === "fly" && fc !== "none";
+  const lo = !chartOnly ? 4 : fc === "ifr" ? 5 : 7.5;
+  try { if (map.getMinZoom() !== lo) { map.setMinZoom(lo); if (map.getZoom() < lo) map.jumpTo({ zoom: lo }); } } catch {}
+  const bs = L.find(x => x.source)?.source;          // the street map's own source (changes with Dark / Satellite)
+  if (!BASEVIS || BASEVIS[""] !== bs) { BASEVIS = { "": bs }; for (const l of L) if (l.source === bs && !/^m-|^bld3d$/.test(l.id)) BASEVIS[l.id] = l.layout?.visibility || "visible"; }
+  for (const id in BASEVIS) { if (!id) continue; if (DETAIL.test(id) || DETAIL_AIR.test(id)) continue;
+    const v = chartOnly ? "none" : BASEVIS[id]; try { if (map.getLayer(id) && map.getLayoutProperty(id, "visibility") !== v) map.setLayoutProperty(id, "visibility", v); } catch {} }
   for (const l of L) { if (!l.id || l.source === undefined || /^m-|^bld3d$/.test(l.id)) continue;
     const lite = m !== "drive" && (DETAIL.test(l.id) || (m !== "fish" && DETAIL_AIR.test(l.id)));
     let v = lite ? "none" : "visible";
@@ -6033,9 +6049,10 @@ function modeLayers() {
     const font = (map.getStyle().layers.find(l => l.layout?.["text-font"]) || {}).layout?.["text-font"];   // the base map's own font (always has glyphs)
     const TF = font ? { "text-font": font } : {};
     lay({ id: "m-noaa", type: "raster", source: "m-noaa", minzoom: 5, paint: { "raster-opacity": .95, "raster-fade-duration": 150 } });
-    lay({ id: "m-sec", type: "raster", source: "m-sec", minzoom: 8, paint: { "raster-opacity": .92 } });
-    lay({ id: "m-tac", type: "raster", source: "m-tac", minzoom: 10, paint: { "raster-opacity": .95 } });
-    lay({ id: "m-ifr", type: "raster", source: "m-ifr", minzoom: 5, paint: { "raster-opacity": .9 } });
+    // fly: the chart IS the map (opacity 1, no fade-in, the street map underneath is switched off in baseDetail)
+    lay({ id: "m-sec", type: "raster", source: "m-sec", paint: { "raster-opacity": 1, "raster-fade-duration": 0 } });
+    lay({ id: "m-tac", type: "raster", source: "m-tac", paint: { "raster-opacity": 1, "raster-fade-duration": 0 } });
+    lay({ id: "m-ifr", type: "raster", source: "m-ifr", paint: { "raster-opacity": 1, "raster-fade-duration": 0 } });
     lay({ id: "m-tfr-fill", type: "fill", source: "m-tfr", paint: { "fill-color": "#ef4444", "fill-opacity": .16 } });
     lay({ id: "m-tfr-line", type: "line", source: "m-tfr", paint: { "line-color": "#ef4444", "line-width": 2.2, "line-dasharray": [2, 1.4] } });
     lay({ id: "m-fhot", type: "heatmap", source: "m-fhot", maxzoom: 16, paint: { "heatmap-weight": ["get", "w"], "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 8, 10, 12, 26, 15, 50],
@@ -6078,7 +6095,7 @@ function modeVis() {
   const m = md(), vis = (id, on) => { try { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none"); } catch {} };
   const chart = C.mChart || {};
   vis("m-noaa", (m === "boat" && chart.boat !== false) || (m === "fish" && chart.fish === true));
-  const fc = chart.fly || "sec"; vis("m-sec", m === "fly" && fc === "sec"); vis("m-tac", m === "fly" && fc === "tac"); vis("m-ifr", m === "fly" && fc === "ifr");
+  const fc = chart.fly || "sec"; vis("m-sec", m === "fly" && (fc === "sec" || fc === "tac"));   // TAC only covers big airports: sectional fills the rest vis("m-tac", m === "fly" && fc === "tac"); vis("m-ifr", m === "fly" && fc === "ifr");
   vis("m-tfr-fill", m === "fly"); vis("m-tfr-line", m === "fly"); vis("m-apt", m === "fly"); vis("m-apt-t", m === "fly");
   vis("m-ais", m === "boat" && C.mAis !== false); vis("m-ais-t", m === "boat" && C.mAis !== false);
   vis("m-fsp", m === "fish"); vis("m-fsp-t", m === "fish"); vis("m-fhot", m === "fish");
@@ -6331,11 +6348,12 @@ document.addEventListener("click", e => {
 /* ---------- YOLO-only camera scan (Settings → "Scan cameras now") ----------
    Starts the GitHub "Camera watch" job in YOLO-only mode through the yoloscan function: no Gemini, only matches YOLO is ≥ 60% sure of.
    Results are saved as 'yolo' (never 'police'), so they only show on this phone, marked as unchecked, for 30 minutes. */
-var YS = { since: 0, until: 0, poll: null, m: {}, shown: 0 };
+var YS = { since: 0, until: 0, poll: null, m: {}, shown: 0, id: null, t0: 0, st: null, gh: null, ghAt: 0, hide: false };
 function yoloAsk() {
+  if (YS.until > Date.now()) { YS.hide = false; setOpen(false); return yoloBar(); }      // already scanning: show the progress bar again
   boxOpen(`<div class="mbh"><div class="t"><b>🔍 YOLO camera scan</b><span>Every public traffic camera on Long Island, NYC and in Indianapolis</span></div><button class="x" data-mbx>✕</button></div>
     <div class="mwarn"><b>Heads up: this might not be accurate.</b> This scan uses ONLY our YOLO police model. Gemini doesn't double-check it, so white SUVs, taxis or utility trucks can show up as police, and real cops can be missed.</div>
-    <p class="mnote" style="margin-top:0">Only matches YOLO is at least 60% sure of are shown, as purple 🔍 markers on your map for 30 minutes (only on your phone). It takes about 3–5 minutes. The normal AI camera watch keeps working as usual.</p>
+    <p class="mnote" style="margin-top:0">Only matches YOLO is at least 60% sure of are shown, as purple 🔍 markers on your map for 30 minutes (only on your phone). It takes about 3–5 minutes: a progress bar shows how far it is, and you get a notification when it's done (if alerts are on). The normal AI camera watch keeps working as usual.</p>
     <div class="mbtns"><button class="mbtn" data-mbx>Cancel</button><button class="mbtn pri" data-yolostart>Start scan</button></div>`);
 }
 async function yoloStart() {
@@ -6343,22 +6361,61 @@ async function yoloStart() {
   try { const tok = await sbAuth(); const r = await fetch(`${SB_URL}/functions/v1/yoloscan`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: "{}" });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { toast("warn", "YOLO scan didn't start", esc(j.error || (r.status === 404 ? "Deploy the yoloscan function in Supabase first" : "HTTP " + r.status)), 6000); return; }
-    YS.since = Date.now() - 60000; YS.until = Date.now() + 15 * 6e4; store.set("yoloScan", { since: YS.since, until: YS.until });
-    toast("info", "🔍 YOLO scan started", "Checking every camera. Results show up in about 3–5 minutes.", 4500); setTimeout(yoloPoll, 60000);
+    YS.since = Date.now() - 60000; YS.until = Date.now() + 20 * 6e4; YS.t0 = Date.now(); YS.id = j.scan || null; YS.st = YS.gh = null; YS.ghAt = 0; YS.hide = false;
+    store.set("yoloScan", { since: YS.since, until: YS.until, t0: YS.t0, id: YS.id });
+    if (innerWidth < 860) setOpen(false); yoloBar(); setTimeout(yoloPoll, 3000);
   } catch { toast("warn", "Couldn't start the scan", "Check your signal", 3000); }
   finally { if (b) { b.disabled = false; b.textContent = "Scan cameras now"; } }
 }
 async function yoloPoll() {
-  clearTimeout(YS.poll); if (!YS.since || Date.now() > YS.until) return;
-  try { const rows = (await rpc("ai_yolo_since", { p_since: new Date(YS.since).toISOString() })) || []; yoloDraw(rows);
-    const st = await fnApi("yoloscan", "x=1", 12000).catch(() => null);
-    if (st?.status === "completed" && Date.parse(st.updated) > YS.since + 60000) { YS.until = 0; store.set("yoloScan", null);
-      if (st.conclusion !== "success") toast("warn", "YOLO scan failed", "Check the Camera watch run on GitHub (Actions tab)", 6000);
-      else toast(rows.length ? "cop" : "info", rows.length ? `🔍 YOLO: ${rows.length} possible police car${rows.length > 1 ? "s" : ""}` : "🔍 YOLO scan done", rows.length ? "Purple markers on the map. Not double-checked: look at the picture." : "No high-confidence matches on any camera right now.", 6000);
-      return; }
-  } catch (e) { if (/function|schema|exist/i.test(e.message || "")) { toast("warn", "Run setup22.sql in Supabase", "The app can't read YOLO results yet", 6000); YS.until = 0; return; } }
-  YS.poll = setTimeout(yoloPoll, 30000);
+  clearTimeout(YS.poll); if (!YS.since || Date.now() > YS.until) { yoloBar(); return; }
+  let fin = false, failed = false;
+  try {
+    if (YS.id) { const r = (await rpc("yolo_scan_status", { p_id: YS.id }))?.[0]; if (r) { YS.st = r; if (r.finished_at) { fin = true; failed = r.failed; } } }
+    if (!fin && Date.now() - YS.ghAt > 25000) { YS.ghAt = Date.now();          // GitHub's own status (also catches a crashed job) + matches found so far
+      YS.gh = await fnApi("yoloscan", "x=1", 12000).catch(() => null);
+      yoloDraw((await rpc("ai_yolo_since", { p_since: new Date(YS.since).toISOString() })) || []);
+      if (YS.gh?.status === "completed" && Date.parse(YS.gh.updated) > YS.since + 60000 && (!YS.id || Date.now() - Date.parse(YS.gh.updated) > 20000)) { fin = true; failed = YS.gh.conclusion !== "success"; } }
+  } catch (e) { if (/function|schema|exist/i.test(e.message || "") && !YS.id) { toast("warn", "Run setup22.sql in Supabase", "The app can't read YOLO results yet", 6000); YS.until = 0; yoloBar(); return; } }
+  if (fin) return yoloFinish(failed);
+  yoloBar(); YS.poll = setTimeout(yoloPoll, YS.id ? 3000 : 10000);
 }
+async function yoloFinish(failed) {
+  const rows = (await rpc("ai_yolo_since", { p_since: new Date(YS.since).toISOString() }).catch(() => null)) || []; yoloDraw(rows);
+  if (YS.id) rpc("yolo_seen", { p_id: YS.id }).catch(() => {});             // seen in the app: no push needed
+  YS.until = 0; store.set("yoloScan", null); YS.st = null; yoloBar();            // the result toast takes the bar's place
+  if (failed) toast("warn", "YOLO scan failed", "Check the Camera watch run on GitHub (Actions tab)", 6000);
+  else toast(rows.length ? "cop" : "info", rows.length ? `🔍 YOLO: ${rows.length} possible police car${rows.length > 1 ? "s" : ""}` : "🔍 YOLO scan done", rows.length ? "Purple 🔍 tags on the map. Not double-checked: tap one to see the picture." : "No high-confidence matches on any camera right now.", 6000);
+}
+/* opened from the "scan done" push */
+async function yoloResult(id) { YS.id = id; YS.since = Date.now() - 45 * 6e4; YS.t0 = Date.now(); YS.until = Date.now() + 6e4;
+  const r = (await rpc("yolo_scan_status", { p_id: id }).catch(() => null))?.[0]; return yoloFinish(!!r?.failed); }
+/* the progress bar: real numbers from camwatch.py (setup24.sql), otherwise an estimate from the time */
+function yoloPct() {
+  const st = YS.st, el = (Date.now() - YS.t0) / 1000, f = st?.total ? Math.min(1, st.done / st.total) : 0, n = x => x.toLocaleString();
+  if (st?.stage === "done") return [100, st.found ? `Done · ${st.found} possible police car${st.found > 1 ? "s" : ""}` : "Done · no matches"];
+  if (st?.stage === "failed") return [100, "Something went wrong on GitHub"];
+  if (st?.stage === "download") return [12 + 28 * f, `Getting camera pictures · ${n(st.done)} of ${n(st.total)}`];
+  if (st?.stage === "yolo") return [40 + 52 * f, `YOLO checking pictures · ${n(st.done)} of ${n(st.total)}${st.found ? ` · ${st.found} flagged` : ""}`];
+  if (st?.stage === "save") return [92 + 7 * f, `Saving pictures of the matches · ${st.done} of ${st.total}`];
+  if (YS.gh?.status === "queued" || el < 15) return [Math.min(4, el / 4), "Waiting for GitHub to start…"];
+  if (YS.id) return [Math.min(12, 4 + (el - 15) / 6), "Starting up (loading the YOLO model)…"];
+  return [Math.min(95, el / 270 * 100), "Scanning every camera (time is an estimate)…"];
+}
+function yoloBar() {
+  let el = $("#yoloProg"); const on = !YS.hide && (YS.until > Date.now() || YS.st?.stage === "done" || YS.st?.stage === "failed");
+  if (!on) { el?.classList.remove("on"); return; }
+  if (!el) { el = document.createElement("div"); el.id = "yoloProg";
+    el.innerHTML = `<div class="yph"><b>🔍 YOLO scan</b><span class="ypp"></span><button class="x" aria-label="Hide">✕</button></div><div class="ypbar"><i></i></div><small></small>`;
+    el.querySelector(".x").onclick = () => { YS.hide = true; yoloBar(); if (YS.until > Date.now()) toast("info", "Still scanning", "Settings → Scan cameras now shows the progress again", 3000); };
+    document.body.appendChild(el); }
+  const [p, txt] = yoloPct(), st = YS.st?.stage;
+  el.classList.toggle("bad", st === "failed"); el.classList.toggle("ok", st === "done");
+  el.querySelector(".ypp").textContent = Math.floor(p) + "%"; el.querySelector(".ypbar i").style.width = p.toFixed(1) + "%"; el.querySelector("small").textContent = txt;
+  requestAnimationFrame(() => el.classList.add("on"));
+}
+setInterval(() => { if (YS.until > Date.now() && !document.hidden) yoloBar(); }, 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && YS.until > Date.now()) yoloPoll(); });
 function yoloDraw(rows) {
   const keep = new Set();
   for (const r of rows) { const k = r.url; keep.add(k); if (YS.m[k]) continue;
@@ -6370,7 +6427,7 @@ function yoloDraw(rows) {
   for (const k in YS.m) if (!keep.has(k) && Date.now() - YS.m[k].t > 30 * 6e4) { YS.m[k].mk.remove(); delete YS.m[k]; }
 }
 setInterval(() => { for (const k in YS.m) if (Date.now() - YS.m[k].t > 30 * 6e4) { YS.m[k].mk.remove(); delete YS.m[k]; } }, 60000);
-(() => { const s0 = store.get("yoloScan", null); if (s0 && Date.now() < s0.until) { YS.since = s0.since; YS.until = s0.until; setTimeout(yoloPoll, 5000); } })();   // reopened mid-scan
+(() => { const s0 = store.get("yoloScan", null); if (s0 && Date.now() < s0.until) { Object.assign(YS, { since: s0.since, until: s0.until, t0: s0.t0 || s0.since, id: s0.id || null }); setTimeout(yoloPoll, 3000); } })();   // reopened mid-scan
 document.addEventListener("click", e => { if (e.target.closest("#yoloBtn")) yoloAsk(); else if (e.target.closest("[data-yolostart]")) yoloStart();
   else { const f = e.target.closest(".cvsnap"); if (f) { e.stopPropagation(); f.classList.toggle("big"); } } }, true);
 
