@@ -1235,7 +1235,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v128";
+const APP_VERSION = "v129";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1499,6 +1499,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  129: ["🗺️ Following a friend who's navigating: the app downloads the map for the next ~10 miles of their route ahead of time, so it's already drawn when you get there"],
   128: ["🛣️ Following a friend's navigation: the blue line and their car sit exactly on the roads (the app redraws their route on the real road shape)"],
   127: ["🛣️ Following a friend's navigation: their route line now follows the roads (it used to cut corners)"],
   126: ["🎨 Car picker is now cards you swipe through, with a picture of each one (no more cut-off Bunny)", "⚙️ Settings are tidy sections you tap to open: Your car, Alerts, Map, Navigation and more",
@@ -6079,7 +6080,7 @@ function estFix(f) {
 /* ===== follow a friend: same 3D car + smooth camera as Drive mode, with a simple speed / distance / arrival bar ===== */
 const FOL = { id: null, f: null, from: null, to: null, cur: null, t0: 0, dur: 4500, lastAt: 0, upd: "", camB: null, carH: null, camZ: 16, lastT: 0, raf: null, userAt: 0, missing: 0, tr: null, polling: false, timer: null };
 let folM = null;
-function startFollow(id) {
+function startFollow(id) { try { if (FOL.id !== id) FOL.pfClear = caches.delete("lih-follow"); } catch {}
   if (S.drive) return toast("info", "You're in Drive mode", "Exit Drive mode to follow a friend", 3000);
   const f = FR.live.find(x => x.id === id); if (!f) return toast("info", "Not driving anymore", "", 2500);
   stopFollow(true);
@@ -6151,7 +6152,7 @@ function feedFollow(f, force) {
   }
   folVeh(f);
   // route: solid blue line, no turn-by-turn
-  const r = folRoute(f);
+  const r = folRoute(f); folPrefetch(r);
   setSrc("folroute", FC(r?.length > 1 ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: r.map(q => [q[1], q[0]]) } }] : []));
   // 🏁 where they're headed (their destination, or the end of their route)
   const to = Array.isArray(f.nav?.to) ? f.nav.to : f.nav?.route?.length > 1 ? f.nav.route.at(-1) : null;
@@ -6281,6 +6282,21 @@ async function folRefine(R, end) {
     for (let i = 0; i < R.length; i += step) { let d = 1e9; for (let j = 0; j < g.length - 1; j++) { d = Math.min(d, segDist(R[i], g[j], g[j + 1])[0]); if (d < 40) break; } if (d >= 40) return; }
     FOL.road = { id, end, g }; FOL.lineT = 0;
   } catch {} finally { FOL.roadBusy = 0; }
+}
+/* the next ~10 miles of their route: download the map along it ahead of time, so the map is already drawn when the camera
+   gets there (no gray squares on weak signal). Runs again every ~5 miles or when their route changes. */
+async function folPrefetch(R) {
+  if (!FOL.id || !(R?.length > 1) || FOL.pfBusy || !navigator.onLine || !("caches" in window)) return;
+  const cum = cumDist(R), [a] = routeAlong(R, cum, [FOL.cur?.lat ?? R[0][0], FOL.cur?.lon ?? R[0][1]]), key = R.at(-1).join(",");
+  if (FOL.pf && FOL.pf.key === key && FOL.pf.id === FOL.id && meters(FOL.pf.at, [FOL.cur?.lat ?? R[0][0], FOL.cur?.lon ?? R[0][1]]) < 8000) return;
+  FOL.pfBusy = 1; FOL.pf = { id: FOL.id, key, at: [FOL.cur?.lat ?? R[0][0], FOL.cur?.lon ?? R[0][1]] };
+  try {
+    const seg = R.filter((_, i) => cum[i] >= a - 200 && cum[i] <= a + 16100); if (seg.length < 2) return;
+    await FOL.pfClear; const urls = routeTileURLs(seg).filter(u => !/\/(8|9|10|11)\/\d+\/\d+/.test(u)).slice(0, 700), cache = await caches.open("lih-follow"); let i = 0;
+    const work = async () => { while (i < urls.length && FOL.id) { const u = urls[i++];
+      try { if (await caches.match(u)) continue; const r = await fetch(u, { mode: "cors" }); if (r.ok) await cache.put(u, r); } catch {} } };
+    await Promise.all([work(), work(), work(), work()]);
+  } catch {} finally { FOL.pfBusy = 0; }
 }
 async function roadBetween(a, b) {                   // the road path between two of their spots (straight line if the router disagrees)
   const st = meters(a, b); if (st < 30) return [a, b];
