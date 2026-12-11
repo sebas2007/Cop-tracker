@@ -7954,7 +7954,7 @@ function trDayTrips(p, D) {                                  // trips running on
   out.sort((a, c) => a.times[0] - c.times[0]); return p.day[D] = out;
 }
 /* RAPTOR: round k = trips taken. src: [{s, t, acc}], tgt: Map(stop → walk minutes at the end). Returns journeys (fewest rides first) */
-function trRaptor(N, D, src, tgt, K = 5) {
+function trRaptor(N, D, src, tgt, K = 5, buf = [0, 0]) {
   const INF = 1e9, n = N.n, tau = [], lab = [], best = new Float64Array(n).fill(INF); let bestT = INF; const out = [];
   for (let k = 0; k <= K; k++) { tau.push(new Float64Array(n).fill(INF)); lab.push(new Array(n)); }
   let marked = new Set();
@@ -7971,7 +7971,8 @@ function trRaptor(N, D, src, tgt, K = 5) {
       for (let pos = pos0; pos < P.s.length; pos++) { const s = P.s[pos];
         if (cur) { const t = cur.times[pos]; if (t < best[s] && t < bestT) { tau[k][s] = best[s] = t; lab[k][s] = { k: "ride", p: pi, tr: cur, b: bpos, a: pos }; marked.add(s); } }
         const prev = tau[k - 1][s]; if (prev >= INF) continue;
-        const ready = prev + (lab[k - 1][s]?.k === "ride" ? 2 : 0);              // 2 min to change trains at the same station
+        // 2 min to change trains at the same station; before the first train, your cushion at the platform (LIRR / subway)
+        const ready = prev + (lab[k - 1][s]?.k === "ride" ? 2 : k === 1 ? buf[P.k === "l" ? 0 : 1] : 0);
         if (cur && cur.times[pos] <= ready) continue;
         let lo = 0, hi = trips.length;                                            // earliest train you can still make here
         while (lo < hi) { const mid = (lo + hi) >> 1; if (trips[mid].times[pos] >= ready) hi = mid; else lo = mid + 1; }
@@ -8095,7 +8096,7 @@ function trPlanPane() {
 }
 const fmtHHMM = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
 function trLegHTML(l) {
-  if (l.k === "walk") return `<div class="tleg"><i class="tli">🚶</i><span>Walk ${l.m} min to ${esc(trName(l.to))}</span></div>`;
+  if (l.k === "walk") return `<div class="tleg"><i class="tli">🚶</i><span>Walk ${l.m} min to ${esc(trName(l.to))}<small>${l.buf ? `then ${l.buf} min to get to the platform${l.to.startsWith("L:") ? " and buy your ticket" : ""}` : ""}</small></span></div>`;
   if (l.k === "acc") return `<div class="tleg"><i class="tli">${l.drive ? "🚗" : "🚶"}</i><span>${l.drive ? "Drive" : "Walk"} ${l.m} min to ${esc(trName(l.to))}${l.drive ? " · park" : ""}<small>${l.buf ? `then ${l.buf} min to get to the platform${l.to.startsWith("L:") ? " and buy your ticket" : ""}` : ""}</small></span></div>`;
   if (l.k === "egr") return `<div class="tleg"><i class="tli">${l.ride ? "🚕" : "🚶"}</i><span>${l.ride ? "About " + l.m + " min by car" : "Walk " + l.m + " min"} to ${esc(l.to)}</span></div>`;
   const live = l.live != null ? (l.live >= 2 ? ` <em class="late">${l.live} min late</em>` : ` <em class="ok">on time</em>`) : "";
@@ -8147,13 +8148,13 @@ async function trPlan() {
         mins = j.durations?.[0]; } catch {}
       accD = cand.map((x, k) => ({ s: x.i, m: Math.ceil((mins?.[k + 1] != null ? mins[k + 1] / 60 : x.d * 1.35 / 1609 / 30 * 60) + 4), drive: true })); }
     const acc = [...accW, ...accD]; if (!acc.length) throw new Error("No station within walking distance. Pick \"Drive & park\".");
-    for (const a of acc) a.buf = trBuf(N.ids[a.s]);
+    const BUF = TBUF[C.tBuf || "comfy"] || TBUF.comfy;
     // getting off: walk up to ~1 mi; if no station is that close, the last bit by car
     let egr = near(B, 1600).slice(0, 12).map(x => ({ s: x.i, m: Math.ceil(x.d * 1.3 / 80), ride: false }));
     if (!egr.length) egr = near(B, 16000).slice(0, 6).map(x => ({ s: x.i, m: Math.ceil(x.d * 1.35 / 1609 / 25 * 60) + 3, ride: true }));
     if (!egr.length) throw new Error("No train station near there.");
     const tgt = new Map(); for (const e of egr) if (!tgt.has(e.s) || e.m < tgt.get(e.s)) tgt.set(e.s, e.m);
-    const run = T => { const src = acc.map(a => ({ s: a.s, t: T + a.m + a.buf, acc: a })); return trRaptor(N, D, src, tgt); };
+    const run = T => { const src = acc.map(a => ({ s: a.s, t: T + a.m, acc: a })); return trRaptor(N, D, src, tgt, 5, BUF); };
     const pick = js => js.length ? js.reduce((b, j) => (j.arr < b.arr - 4 || (j.arr <= b.arr + 4 && j.rides < b.rides)) ? j : b) : null;
     const opts = [];
     if (TR.when === "arr") {                                    // latest departure that still gets you there in time
@@ -8165,7 +8166,9 @@ async function trPlan() {
     for (let i = opts.length - 1; i >= 0; i--) if (opts.some((o, k) => k !== i && o.dep >= opts[i].dep && o.arr <= opts[i].arr && !(o.dep === opts[i].dep && o.arr === opts[i].arr && k > i))) opts.splice(i, 1);
     opts.sort((a, b) => TR.when === "arr" ? b.dep - a.dep : a.arr - b.arr);       // arrive by: the latest you can leave comes first
     for (const j of opts) { const eg = egr.find(e => e.s === N.idx.get(j.legs.filter(l => l.k !== "walk").at(-1)?.to ?? "")) || egr[0];
-      if (j.acc) { j.buf = j.acc.buf; j.dep -= j.acc.buf; j.legs.unshift({ k: "acc", drive: j.acc.drive, m: j.acc.m, buf: j.acc.buf, to: N.ids[j.acc.s] }); j.acc.to = N.ids[j.acc.s]; }
+      const fr = j.legs.find(l => l.k === "ride"); j.buf = fr ? BUF[fr.mode === "l" ? 0 : 1] : 0;
+      if (j.acc) { j.dep -= j.buf; j.legs.unshift({ k: "acc", drive: j.acc.drive, m: j.acc.m, to: N.ids[j.acc.s] }); j.acc.to = N.ids[j.acc.s]; }
+      const wb = j.legs.filter(l => l.k !== "ride"); const lastPre = j.legs.indexOf(fr) - 1; if (lastPre >= 0) j.legs[lastPre].buf = j.buf;
       if (j.egress) j.legs.push({ k: "egr", ride: eg?.ride, m: j.egress, to: B.name.split(",")[0] }); }
     // drive the whole way, for comparison
     let drive = null; try { const rs = await Promise.race([osrmOnly([A.lat, A.lon], [[B.lat, B.lon]]), new Promise((_, no) => setTimeout(no, 8000))]), r = rs?.[0];
@@ -8173,8 +8176,8 @@ async function trPlan() {
     TR.plan = { opts, drive, when: TR.when, tm, D, A, B }; trPlanDraw(); trPlanLive();
     if (TR.when !== "arr" && opts.length) setTimeout(async () => {     // 🌙 the last train you can still take tonight
       let lo = opts[0].dep + 1, hi = 1440 + 240, last = null;
-      for (let i = 0; i < 9 && lo <= hi; i++) { const mid = Math.round((lo + hi) / 2), j = pick(run(mid)); if (j) { last = j; lo = Math.max(mid, j.dep - (j.acc?.buf || 0)) + 1; } else hi = mid - 1; }
-      if (last && TR.plan?.D === D) { last.dep -= last.acc?.buf || 0; TR.plan.last = last; modeUi(); } }, 50);
+      for (let i = 0; i < 9 && lo <= hi; i++) { const mid = Math.round((lo + hi) / 2), j = pick(run(mid)); if (j) { last = j; lo = Math.max(mid, j.dep - 10) + 1; } else hi = mid - 1; }
+      if (last && TR.plan?.D === D) { const fr = last.legs.find(l => l.k === "ride"); last.dep -= fr ? BUF[fr.mode === "l" ? 0 : 1] : 0; TR.plan.last = last; modeUi(); } }, 50);
   } catch (e) { TR.plan = { err: e.message || String(e), opts: [] }; }
   finally { TR.planBusy = false; modeUi(); }
 }
