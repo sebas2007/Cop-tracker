@@ -29,6 +29,8 @@ Deno.serve(async (req) => {
   }
   // GitHub's own 15-minute timer for the camera watch is unreliable (it often skips for hours), so start it from here
   try { await camwatchTick(); } catch (e) { console.warn("camwatch tick", String(e).slice(0, 120)); }
+  // same for "Update data" (hotspots every 6 h): GitHub skipped most of its scheduled runs, so the app said "updated 11 h ago"
+  try { await dataTick(); } catch (e) { console.warn("data tick", String(e).slice(0, 120)); }
   // YOLO camera scans that finished while the app was closed (setup24.sql): "🔍 YOLO scan done"
   try {
     const { data: ys } = await admin.rpc("yolo_done_targets");
@@ -57,4 +59,17 @@ async function camwatchTick() {
   const runs = ((await r.json()).workflow_runs || []).filter((x: { display_title?: string }) => x.display_title !== "YOLO scan");
   if (runs.some((x: { created_at: string; status: string }) => Date.now() - Date.parse(x.created_at) < 12 * 6e4 || x.status === "queued")) return;
   await fetch(`${base}/dispatches`, { method: "POST", headers: hd, body: JSON.stringify({ ref, inputs: { mode: "gemini" } }) });
+}
+
+// Starts the GitHub "Update data" job when it hasn't run for 6 hours (checked once an hour at :17).
+async function dataTick() {
+  const tok = Deno.env.get("GH_TOKEN"); if (!tok) return;
+  if (new Date().getUTCMinutes() !== 17) return;
+  const repo = Deno.env.get("GH_REPO") || "sebas2007/Cop-tracker", ref = Deno.env.get("GH_REF") || "main";
+  const hd = { Authorization: `Bearer ${tok}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "LI-Heat", "Content-Type": "application/json" };
+  const base = `https://api.github.com/repos/${repo}/actions/workflows/data.yml`;
+  const r = await fetch(`${base}/runs?per_page=5`, { headers: hd }); if (!r.ok) return;
+  const runs = (await r.json()).workflow_runs || [];
+  if (runs.some((x: { created_at: string; status: string }) => x.status !== "completed" || Date.now() - Date.parse(x.created_at) < 5.75 * 36e5)) return;
+  await fetch(`${base}/dispatches`, { method: "POST", headers: hd, body: JSON.stringify({ ref }) });
 }
