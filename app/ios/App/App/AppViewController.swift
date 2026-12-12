@@ -11,6 +11,7 @@ class AppViewController: CAPBridgeViewController {
 
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
+        bridge?.registerPluginInstance(LiHeatNativePlugin())   // Capacitor.Plugins.LiHeatNative (step 2); must come before the bridge script
         injectBridgeScript()
     }
 

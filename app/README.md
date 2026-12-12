@@ -39,6 +39,14 @@ and `npx cap sync ios`, then press ▶ in Xcode again. Changes to the website it
   `liheat-bridge.js` in the page before the site's own code.
 - `ios/App/App/liheat-bridge.js`: the app-only extras, bundled in the app. The web version never loads it, so the site
   keeps working on its own in Safari and from the Home Screen.
+- `ios/App/App/LocationTracker.swift`: background location (step 2). While the app is open the page does everything as
+  before and gets its GPS from here. When the screen goes off, this keeps sending your drive to friends with the same
+  `push_presence` call, and `driving: false` after 5 minutes stopped. With "Always" location it also notices new drives
+  with the app closed, like OwnTracks. It only sends when the page has been quiet for 10 seconds, so the two never overlap.
+- `ios/App/App/SessionStore.swift`: the Supabase login, shared with the page and kept in the iPhone's Keychain. The app is
+  the only one that renews it (a refresh token works once). The project address and public key are read from the page's
+  own requests, so nothing is built into the app.
+- `ios/App/App/LiHeatNativePlugin.swift`: how `liheat-bridge.js` talks to the two files above (`Capacitor.Plugins.LiHeatNative`).
 - Links to other sites (Apple Maps, TrainTime, the App Store, phone numbers) open outside the app, in Safari or in their
   own app. Capacitor does this for any site that isn't in `allowNavigation`.
 
@@ -47,13 +55,15 @@ and `npx cap sync ios`, then press ▶ in Xcode again. Changes to the website it
 - **No push notifications.** Web push doesn't exist inside an app, and native push needs the paid account. Keep the
   Home Screen web version installed for alerts until then. The app tells you this if you try to turn alerts on.
 - No TestFlight, so friends can't install it.
+- Background location works on the free account. If iOS closes the app completely (or you swipe it away), it can't
+  share a drive until you open it again, or until you move far enough for iOS to wake it (needs "Always" location).
 - At most 3 apps at a time, and each expires after 7 days.
 
 ## Roadmap (what to add, in order)
 
 1. ✅ **Shell polish:** splash screen, status bar, safe areas, links to other sites open in Safari, an offline screen.
-2. **Native location** (`@capacitor/geolocation` or a background-location plugin): real background tracking, so it
-   can replace OwnTracks. Send updates to the same `push_presence` RPC the web app already uses.
+2. ✅ **Native location:** real background tracking, so it can replace OwnTracks. Sends updates to the same
+   `push_presence` RPC the web app already uses. Keep OwnTracks installed until a few drives look right with the app.
 3. **Local notifications** (`@capacitor/local-notifications`): trip reminders scheduled on the phone itself
    (they work on the free account).
 4. **Haptics and keep-awake** while driving.
