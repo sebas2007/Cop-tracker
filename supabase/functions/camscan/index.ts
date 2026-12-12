@@ -1,4 +1,4 @@
-// LI Heat "camscan" edge function: the AI camera watch. The app sends the few public traffic cameras nearest a driver;
+// Scout "camscan" edge function: the AI camera watch. The app sends the few public traffic cameras nearest a driver;
 // each picture goes to Google Gemini: "possible police / emergency scene / nothing / can't tell".
 // A camera checked in the last 5 minutes (by anyone) is reused, so drivers near each other share one check.
 // Deploy: Supabase → Edge Functions → Deploy a new function → Via editor → name it  camscan  → paste → Deploy.
@@ -10,6 +10,15 @@ import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+
+let CFG = { at: 0, v: {} as Record<string, any> };          // Admin settings (setup29.sql app_config), re-read every minute
+async function cfg() {
+  if (Date.now() - CFG.at < 60000) return CFG.v;
+  const SBU = Deno.env.get("SUPABASE_URL")!, SK = Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  try { const r = await fetch(`${SBU}/rest/v1/app_config?select=k,v`, { headers: { apikey: SK, Authorization: `Bearer ${SK}` } });
+    if (r.ok) CFG.v = Object.fromEntries((await r.json()).map((x: { k: string; v: unknown }) => [x.k, x.v])); } catch { /* */ }
+  CFG.at = Date.now(); return CFG.v;
+}
 
 const PROMPT = `This is one still frame from a public highway / street traffic camera.
 Is a POLICE vehicle visible? Count it if you see: a marked police car or SUV, police light bars (on or off), flashing red/blue lights,
@@ -72,6 +81,10 @@ Deno.serve(async (req) => {
     const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     const { data: u, error: ue } = await admin.auth.getUser(token);
     if (ue || !u?.user) return json({ error: "not signed in" }, 401);
+    const C = await cfg(), lim = Number(C.limits?.camscan) || 0;
+    if (C.switches?.camscan === false) return json({ error: "AI camera check switched off by admin (limit)" }, 429);   // the app falls back to YOLO
+    if (lim) { const { data: cu } = await admin.from("camscan_use").select("n").eq("user_id", u.user.id).eq("day", new Date().toISOString().slice(0, 10)).maybeSingle();
+      if ((cu?.n || 0) >= lim) return json({ error: "daily AI limit reached" }, 429); }
 
     const body = await req.json().catch(() => ({}));
     const list = (Array.isArray(body.cams) ? body.cams : body.url ? [body] : []).slice(0, 6)

@@ -1,5 +1,5 @@
 name: Camera watch (YOLO + Gemini)
-run-name: ${{ github.event.inputs.mode == 'yolo' && 'YOLO scan' || 'Camera watch' }}
+run-name: ${{ github.event.inputs.mode == 'yolo' && 'YOLO scan' || github.event.inputs.mode == 'yolofb' && 'YOLO fallback' || 'Camera watch' }}
 
 # Every 15 minutes on GitHub's servers (free for this public repo):
 # YOLO (yolo/police.onnx) screens every public traffic camera around Long Island / NYC and Indianapolis,
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:               # "Run workflow" button for a test run, or the app's "YOLO camera scan" (via the yoloscan function)
     inputs:
       mode:
-        description: "gemini = YOLO screens, Gemini decides (normal) · yolo = YOLO only, no Gemini"
+        description: "gemini = YOLO screens, Gemini decides (normal) · yolo = YOLO only, no Gemini · yolofb = Gemini is out: strong YOLO matches become unconfirmed alerts"
         default: "gemini"
       conf:
         description: "YOLO confidence needed (blank = 0.20 normal, 0.4 YOLO-only)"

@@ -121,6 +121,17 @@ body.booting .drivebtn{pointer-events:none}
 .swatches button.on{border-color:#fff}
 .grp{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .grp:first-of-type{border-top:0}
+.admtabs{display:flex;gap:6px;overflow-x:auto;margin:10px -2px 4px;padding:2px;scrollbar-width:none}.admtabs::-webkit-scrollbar{display:none}.admtabs .chip{flex:none}
+.admhint{font-size:12px;color:var(--dim);margin:8px 0 4px}.admhint a{color:#7fa6ff}
+.admrow{display:flex;gap:6px;margin:2px 0 6px}.admrow .btn{padding:6px 10px;font-size:12px}
+.admm.blk b{opacity:.6}label.admm{cursor:pointer}label.admm input{width:18px;height:18px;flex:none}
+.admlim{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}.admlim .lb{flex:1;min-width:0}.admlim b{font-size:14px}.admlim span{display:block;font-size:12px;color:var(--dim)}
+.admlim input[type=number]{width:74px;height:36px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;font:inherit;text-align:center}.admlim small{font-size:10px;color:var(--dim);width:58px}
+.admchk{display:flex;gap:8px;align-items:center;font-size:14px;margin:8px 0}.admsel{width:100%;height:40px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;font:inherit;padding:0 8px}
+.annbar{position:fixed;z-index:950;left:12px;right:12px;top:calc(var(--st,0px) + 74px);display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(30,58,138,.95);color:#fff;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.annbar span{flex:1}.annbar button{border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:50%;width:28px;height:28px;font-size:13px}
+.drive .annbar{display:none}
+
 .admg{margin-top:10px;padding:10px;border-radius:14px;background:rgba(255,255,255,.04)}
 .admgh{display:flex;gap:8px;align-items:center;margin-bottom:4px}.admgh b{flex:1;font-size:15px}.admgh span{font-size:12px;color:var(--dim)}
 .admm{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
@@ -1314,7 +1325,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v139";
+const APP_VERSION = "v140";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1395,9 +1406,11 @@ const ttProxy = () => !C.ttKey && TTS.on;
 async function ttShared() {                                  // is the shared key set up? (+ keep a sign-in token for the map tiles)
   try { const j = await (await fetch(`${SB_URL}/functions/v1/status`, { headers: { apikey: SB_KEY }, signal: AbortSignal.timeout(8000) })).json();
     const was = TTS.on; TTS.on = !!j.tomtom; if (TTS.on) { try { TTS.tok = await sbAuth(); } catch {} }
+    try { appCfg(j.cfg); } catch {}
     if (was !== TTS.on && !C.ttKey) { ttLayer(); S.tt.t = 0; try { ttIncidents?.(true); } catch {} } } catch {}
 }
-setTimeout(ttShared, 2000); setInterval(ttShared, 30 * 6e4);
+setTimeout(ttShared, 2000); setInterval(ttShared, 5 * 6e4);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(ttShared, 1000); });
 // TomTom request: straight to TomTom with your key, or through the server with the shared one
 function ttURL(path, q) { return C.ttKey ? `https://api.tomtom.com/${path}?key=${encodeURIComponent(C.ttKey)}&${q}` : `${SB_URL}/functions/v1/tomtom?op=api&path=${encodeURIComponent(path)}&q=${encodeURIComponent(q)}`; }
 async function ttFetch(path, q, ms = 15000) {
@@ -1597,6 +1610,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  140: ["🔐 Admin got 9 new tools: cop report cleanup, who's online, usage limits you can change, server health, announcements (banner + push), rename/delete groups and new invite codes, account cleanup, blocking, feature switches and force update", "🤖 When Gemini runs out of free checks, YOLO keeps checking cameras on your drive (marked unconfirmed, may be wrong)"],
   139: ["🔐 Settings → Admin (password): see every group, remove people, pick each group's admin, and move OwnTracks to a new account"],
   138: ["⚡ New loading screen: a 3D Scout arrow, gone in under a second. Anything still downloading shows as a thin bar at the very top", "💾 Settings → Backup: copy a code before deleting the app, paste it after reinstalling to get settings and groups back"],
   137: ["🧭 LI Heat is now Scout, with a new 3D icon. To get the new icon on your Home Screen: delete the old one, then Safari → Share → Add to Home Screen again"],
@@ -2152,7 +2166,7 @@ function aiChip() {
   const counts = `${d.n} checked today · ${d.cops ? `<span class="pol">${d.cops} cop${d.cops > 1 ? "s" : ""}</span>` : "0 cops"}`;
   // compact: top line = state, bottom line = today's count; tap the chip for the full story
   let cls = "", top, sub = `${d.n} · ${d.cops ? `<span class="pol">${d.cops} cop${d.cops > 1 ? "s" : ""}</span>` : "0 cops"}`, full;
-  if (Date.now() < AIW.pause) { cls = "warn"; top = "Paused"; full = `Gemini's free limit was hit. Checking again in ${Math.max(1, Math.round((AIW.pause - Date.now()) / 6e4))} min.`; }
+  if (Date.now() < AIW.pause) { cls = "warn"; top = "YOLO"; full = `Gemini's free limit is used up, so YOLO alone keeps checking the cameras ${N.nav ? "along your route" : "around you"} every 5 min. ⚠️ Less accurate: white SUVs, taxis or trucks can show up as police. Gemini comes back in ${Math.max(1, Math.round((AIW.pause - Date.now()) / 6e4))} min.`; }
   else if (AIW.state === "err") { cls = "bad"; top = "Offline"; full = "Couldn't reach the AI: " + (AIW.err || "unknown error"); }
   else if (AIW.state === "nocams" && (!AIW.ok || mins > 15)) { top = "No cams"; full = "No traffic cameras near you to check. It starts by itself when cameras are close (about 3 mi)."; }
   else if (AIW.ok && mins <= 15) { cls = "ok"; top = mins < 1 ? "Now" : mins + "m ago"; }
@@ -2168,7 +2182,7 @@ document.addEventListener("click", e => { const c = e.target.closest("#hAi,#hWx"
 async function aiWatch(force) {
   if (C.aiWatch && C.tcam && !TC.index && S.me) AIW.state = "nocams";
   if (!C.aiWatch || !C.tcam || !frOn() || !S.me || document.hidden || AIW.busy || !TC.index) return;
-  if (Date.now() < AIW.pause) return;
+  if (Date.now() < AIW.pause) { aiYoloFb(); return; }
   const moving = S.drive && (S.speed || 0) > 3;
   const every = (moving ? 2 : S.drive ? 6 : 15) * 6e4; if (!force && Date.now() - AIW.t < every) return;
   for (const [u, t] of AIW.seen) if (Date.now() - t > 8 * 6e4) AIW.seen.delete(u);
@@ -2205,6 +2219,16 @@ async function aiWatch(force) {
   } catch (e) { console.info("AI watch skipped", e?.message || e); AIW.state = "err"; AIW.err = String(e?.message || e).slice(0, 40); }
   AIW.busy = false; aiChip();
 }
+/* Gemini out of free checks: YOLO alone keeps watching (GitHub camera job, "yolofb" mode). Strong matches arrive as unconfirmed AI police. */
+async function aiYoloFb() {
+  if (!S.drive || !S.me || Date.now() - (AIW.fbAt || 0) < 5 * 6e4) return;
+  AIW.fbAt = Date.now();
+  const rc = N.nav && typeof routeCorridor === "function" ? routeCorridor() : null;
+  const body = rc?.pts?.length >= 2 ? { route: rc.pts, mi: .35, mode: "yolofb" } : { lat: S.me[0], lon: S.me[1], mi: 5, mode: "yolofb" };
+  try { const tok = await sbAuth(); const r = await fetch(`${SB_URL}/functions/v1/yoloscan`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (r.ok && !AIW.fbTold) { AIW.fbTold = true; toast("warn", "🤖 Gemini is out of free checks", "YOLO keeps checking cameras on its own. ⚠️ It's less accurate: some alerts may be wrong.", 6000); }
+    setTimeout(loadAiCops, 4 * 6e4); } catch {}
+}
 async function loadAiCops() {
   if (!C.aiWatch || !frOn() || !S.me || document.hidden) return;
   const rows = await rpc("ai_police_near", { p_lat: S.me[0], p_lon: S.me[1], p_km: N.nav && C.yoloRoute ? 65 : 25 }).catch(() => null); if (!rows) return;
@@ -2212,7 +2236,8 @@ async function loadAiCops() {
   AIREP = rows.map(r => ({ id: "ai" + r.url.replace(/\W/g, "").slice(-24), ai: true, url: r.url, lat: r.lat, lon: r.lon, street: r.name, city: "", sub: "",
     pub: tsParse(r.at), thumbs: 0, reports: 1, aiConf: r.conf, note: r.note, snap: r.snap || null }));
   const nw = AIREP.find(p => !had.has(p.id) && miles(S.me, [p.lat, p.lon]) < 10);
-  if (nw && had.size + AIREP.length > 0) toast("cop", "🤖 Possible police on a traffic camera", `${esc(nw.street || "Nearby")} · ${fmtMiTxt(miles(S.me, [nw.lat, nw.lon]))} away · ${nw.aiConf}% sure · <b>Tap to see the camera</b>`, 9000,
+  const unconf = nw && /YOLO only/.test(nw.note || "");
+  if (nw && had.size + AIREP.length > 0) toast("cop", unconf ? "🤖 Possible police (unconfirmed)" : "🤖 Possible police on a traffic camera", `${esc(nw.street || "Nearby")} · ${fmtMiTxt(miles(S.me, [nw.lat, nw.lon]))} away · ${nw.aiConf}% sure${unconf ? " · ⚠️ YOLO only, may be wrong" : ""} · <b>Tap to see the camera</b>`, 9000,
     () => aiOpen(nw));
   try { drawMap(); render(); checkAlerts(); } catch {}
 }
@@ -3739,52 +3764,149 @@ $("#settingsBody").addEventListener("click", async e => {
     toast("warn", "TomTom key didn't work", (C.ttKey ? "Kept your previous key. " : "") + "Check you copied the whole key (it's case-sensitive), or try again in a minute.", 5000); }
 });
 /* Admin (password protected): the password is checked by the "admin"/"rundata" Supabase functions, kept only in memory while the app is open */
-var ADM = { pass: "", groups: null, mv: null, busy: false };
+var ADM = { pass: "", tab: "groups", groups: null, mv: null, busy: false, d: {} };
+const ADM_TABS = [["groups", "👥", "Groups"], ["reports", "🚓", "Reports"], ["online", "🟢", "Online"], ["usage", "📊", "Usage"], ["health", "🩺", "Health"],
+  ["announce", "📣", "Announce"], ["switches", "🎚", "Switches"], ["clean", "🧹", "Clean up"], ["data", "🔄", "Data"]];
+const LIMIT_INFO = { tomtom_api: ["🚦 TomTom routes + incidents", "per person / day"], tomtom_tiles: ["🗺 TomTom traffic tiles", "per person / day"],
+  camscan: ["🤖 Gemini camera checks", "per person / day (40 max)"], yolo: ["🔍 Manual YOLO scans", "per person / day"], route: ["🛣 Route watch + YOLO fallback", "per person / day"] };
+const USE_KIND = { tomtom: "tomtom_api", camscan: "camscan", yolo: "yolo", route: "route" };
 function admBoxHTML() {
-  if (!ADM.pass) return `<div class="top2"><div class="ic" style="background:rgba(61,123,255,.18)">🔐</div><div class="lb"><b>Admin tools</b><span>Update data, manage groups and members. Password protected.</span></div></div>
+  if (!ADM.pass) return `<div class="top2"><div class="ic" style="background:rgba(61,123,255,.18)">🔐</div><div class="lb"><b>Admin tools</b><span>Groups, reports, usage limits, announcements, switches. Password protected.</span></div></div>
     <div style="display:flex;gap:8px;align-items:center"><div class="sbox" style="height:44px;flex:1"><input id="admPass" type="password" placeholder="Password" autocomplete="off"></div>
     <button class="ttbtn" id="admUnlock">Unlock</button></div>`;
   return `<div class="top2"><div class="ic" style="background:rgba(52,211,153,.16)">🔓</div><div class="lb"><b>Admin tools</b><span>Unlocked until you close the app.</span></div><button class="btn sec" id="admLock">Lock</button></div>
-    <div class="set" style="padding:10px 0"><div class="lb"><b>🔄 Update data now</b><span>Runs the GitHub "Update data" job (cameras, hotspots)</span></div><button class="ttbtn" id="runData">Run</button></div>
-    <div class="lb" style="margin-top:6px"><b>👥 Groups and members</b><span>${ADM.mv ? "Now tap <b>📡 Here</b> on the account that should get the OwnTracks connection. <a href='#' id='admMvX'>Cancel</a>" : "Remove people, pick each group's admin, move OwnTracks to a new account."}</span></div>
-    <div id="admGroups">${admGroupsHTML()}</div>`;
+    <div class="admtabs">${ADM_TABS.map(([k, i, l]) => `<button class="chip${ADM.tab === k ? " on" : ""}" data-admtab="${k}">${i} ${l}</button>`).join("")}</div>
+    <div id="admPane">${admPaneHTML()}</div>`;
 }
-function admGroupsHTML() {
-  if (!ADM.groups) return `<div class="rload sm"><i></i>Loading groups…</div>`;
-  const me = FR.sess?.uid;
-  return ADM.groups.map(g => `<div class="admg"><div class="admgh"><b>${esc(g.name)}</b><span class="code">${g.code}</span><span>${g.members.length}</span></div>
-    ${g.members.map(m => `<div class="admm"><i style="background:${esc(m.color)}"></i><div class="lb"><b>${esc(m.name)}${m.user === me ? " <em>(this phone)</em>" : ""}</b>
-      <span>${m.admin ? "★ admin · " : ""}${m.ot ? "📡 OwnTracks · " : ""}${m.seen ? "seen " + ago(m.seen) + " ago" : "never seen"} · #${m.user.slice(0, 4)}</span></div>
-      ${ADM.mv ? (ADM.mv !== m.user ? `<button class="btn sec" data-admto="${m.user}">📡 Here</button>` : "")
-        : `${m.ot ? `<button class="btn sec" data-admmv="${m.user}" title="Move OwnTracks to another account">📡→</button>` : ""}${m.admin ? "" : `<button class="btn sec" data-admadm="${g.code}|${m.user}" title="Make admin">★</button>`}<button class="btn bad" data-admrm="${g.code}|${m.user}|${esc(m.name)}">Remove</button>`}</div>`).join("")}</div>`).join("") || `<p style="color:var(--dim)">No groups yet.</p>`;
+const admLoading = `<div class="rload sm"><i></i>Loading…</div>`;
+const admWhen = t => t ? ago(typeof t === "number" ? t : Date.parse(t)) + " ago" : "never";
+function admPaneHTML() {
+  const d = ADM.d, me = FR.sess?.uid;
+  switch (ADM.tab) {
+    case "groups": {
+      if (!ADM.groups) return admLoading;
+      const hint = ADM.mv ? `<p class="admhint">Now tap <b>📡 Here</b> on the account that should get the OwnTracks connection. <a href="#" id="admMvX">Cancel</a></p>` : `<p class="admhint">★ admin · 📡 OwnTracks · ⛔ blocked from reporting</p>`;
+      return hint + (ADM.groups.map(g => `<div class="admg"><div class="admgh"><b>${esc(g.name)}</b><span class="code">${g.code}</span><span>${g.members.length}</span></div>
+        <div class="admrow"><button class="btn sec" data-admgren="${g.code}">Rename</button><button class="btn sec" data-admgcode="${g.code}">New code</button><button class="btn bad" data-admgdel="${g.code}|${esc(g.name)}">Delete</button></div>
+        ${g.members.map(m => `<div class="admm${m.blocked ? " blk" : ""}"><i style="background:${esc(m.color)}"></i><div class="lb"><b>${esc(m.name)}${m.user === me ? " <em>(this phone)</em>" : ""}</b>
+          <span>${m.admin ? "★ admin · " : ""}${m.ot ? "📡 OwnTracks · " : ""}${m.blocked ? "⛔ blocked · " : ""}${m.seen ? "seen " + admWhen(m.seen) : "never seen"} · #${m.user.slice(0, 4)}</span></div>
+          ${ADM.mv ? (ADM.mv !== m.user ? `<button class="btn sec" data-admto="${m.user}">📡 Here</button>` : "")
+            : `${m.ot ? `<button class="btn sec" data-admmv="${m.user}" title="Move OwnTracks to another account">📡→</button>` : ""}${m.admin ? "" : `<button class="btn sec" data-admadm="${g.code}|${m.user}" title="Make admin">★</button>`}<button class="btn sec" data-admblk="${m.user}|${m.blocked ? 0 : 1}" title="${m.blocked ? "Unblock" : "Block from reporting"}">${m.blocked ? "✅" : "⛔"}</button><button class="btn bad" data-admrm="${g.code}|${m.user}|${esc(m.name)}">✕</button>`}</div>`).join("")}</div>`).join("") || `<p class="admhint">No groups yet.</p>`);
+    }
+    case "reports": {
+      if (!d.reports) return admLoading;
+      return `<p class="admhint">Cop reports from the last 48 hours. Delete fake or wrong ones; ⛔ stops that person from reporting.</p>` + (d.reports.map(r => `<div class="admm"><i style="background:#ef4444"></i><div class="lb"><b>${esc(r.street || "Unnamed road")}</b>
+        <span>${esc(r.name)}${r.blocked ? " ⛔" : ""} · ${admWhen(r.created_at)} · 👍 ${r.confirms || 0} · 👎 ${r.gones || 0}</span></div>
+        <button class="btn sec" data-admgo="${r.lat},${r.lon}" title="Show on map">📍</button><button class="btn sec" data-admblk="${r.user_id}|${r.blocked ? 0 : 1}">${r.blocked ? "✅" : "⛔"}</button><button class="btn bad" data-admdelr="${r.id}">Delete</button></div>`).join("") || `<p class="admhint">No reports in the last 48 hours.</p>`);
+    }
+    case "online": {
+      if (!d.online) return admLoading;
+      const P = d.online.people, now5 = Date.now() - 5 * 6e4;
+      return `<p class="admhint">${P.filter(p => p.last > now5).length} active in the last 5 min · ${P.filter(p => p.drive).length} driving · ${P.length} this week${d.online.appSeen ? "" : " · versions show once people update to v140+"}</p>` +
+        P.map(p => `<div class="admm"><i style="background:${esc(p.color)}"></i><div class="lb"><b>${esc(p.name)}${p.user === me ? " <em>(this phone)</em>" : ""}</b>
+          <span>${p.drive ? "🚗 driving · " : p.last > now5 ? "🟢 open · " : ""}${p.ver ? p.ver + (p.ver !== APP_VERSION ? " (old)" : "") + " · " : ""}${p.ot && p.ot >= p.last - 6e4 ? "📡 " : ""}${admWhen(p.last)} · #${p.user.slice(0, 4)}</span></div></div>`).join("");
+    }
+    case "usage": {
+      const u = d.usage; if (!u) return admLoading;
+      const used = k => Object.entries(USE_KIND).filter(([, lk]) => lk === k).reduce((s, [uk]) => s + (u.usage[uk]?.total || 0), 0);
+      return `<p class="admhint">Today (${u.day}, UTC). Limits are per person per day; 0 = no limit beyond the built-in one.</p>` +
+        Object.entries(LIMIT_INFO).map(([k, [lab, unit]]) => { const top = Object.entries(USE_KIND).find(([, lk]) => lk === k)?.[0], t = top && u.usage[top]?.top || [];
+          return `<div class="admlim"><div class="lb"><b>${lab}</b><span>${k === "tomtom_tiles" ? "counted on the server only" : used(k) + " used today"}${t.length ? " · top: " + t.slice(0, 3).map(x => esc(x.name) + " " + x.n).join(", ") : ""}</span></div>
+            <input type="number" min="0" max="100000" step="1" inputmode="numeric" data-admlim="${k}" value="${u.limits[k]}"><small>${unit}</small></div>`; }).join("") +
+        `<button class="btn pri" id="admSaveLim" style="width:100%;margin-top:10px">Save limits</button>`;
+    }
+    case "health": {
+      const h = d.health; if (!h) return admLoading;
+      const ok = s => s === "succeeded" || s === "success";
+      return (h.cron ? `<p class="admhint"><b>Every-minute server jobs</b></p>` + h.cron.map(c => `<div class="admm"><i style="background:${ok(c.last_status) && !c.fails_24h ? "#22c55e" : c.fails_24h ? "#f59e0b" : "#ef4444"}"></i><div class="lb"><b>${esc(c.job)}</b>
+        <span>${esc(c.schedule)} · last ${admWhen(c.last_start)} · ${esc(c.last_status || "?")}${c.fails_24h ? ` · ${c.fails_24h} failed in 24 h` : ""}</span></div></div>`).join("") : `<p class="admhint">Run setup29.sql to see the server jobs here.</p>`) +
+        `<p class="admhint" style="margin-top:10px"><b>GitHub jobs</b></p>` + (h.runs || []).filter(Boolean).map(r => `<div class="admm"><i style="background:${r.error ? "#ef4444" : r.status !== "completed" ? "#3b82f6" : ok(r.result) ? "#22c55e" : "#ef4444"}"></i><div class="lb"><b>${esc(r.wf.replace(".yml", ""))}</b>
+        <span>${r.error ? esc(r.error) : `${r.status === "completed" ? esc(r.result || "") : esc(r.status)} · ${admWhen(r.at)}`}</span></div></div>`).join("");
+    }
+    case "announce": {
+      const c = d.config; if (!c) return admLoading;
+      return `<p class="admhint">${c.announce?.text ? `Showing now: “${esc(c.announce.text)}” <a href="#" id="admUnann">Take it down</a>` : "No banner showing right now."}</p>
+        <div class="sbox" style="height:auto;padding:8px 12px"><textarea id="admAnnTxt" rows="3" maxlength="240" placeholder="e.g. Speed trap on Sunrise Hwy near exit 52" style="width:100%;background:none;border:0;color:inherit;font:inherit;resize:vertical"></textarea></div>
+        <label class="admchk"><input type="checkbox" id="admAnnBan" checked> Banner in the app</label>
+        <label class="admchk"><input type="checkbox" id="admAnnPush"> Push notification</label>
+        <select id="admAnnTo" class="admsel"><option value="">Everyone with notifications on</option>${(ADM.groups || []).map(g => `<option value="${g.code}">Only ${esc(g.name)}</option>`).join("")}</select>
+        <button class="btn pri" id="admAnnGo" style="width:100%;margin-top:10px">Send</button>`;
+    }
+    case "switches": {
+      const c = d.config; if (!c) return admLoading;
+      const row = (k, i, l, s) => `<div class="admlim"><div class="lb"><b>${i} ${l}</b><span>${s}</span></div><button class="tg${c.switches[k] !== false ? " on" : ""}" data-admsw="${k}"></button></div>`;
+      return `<p class="admhint">Turn shared features off for everyone (to stay inside free plans). Takes up to a minute.</p>` +
+        row("tomtom", "🚦", "Shared TomTom traffic", "Your key for everyone") + row("camscan", "🤖", "Gemini camera checks", "Off = YOLO keeps checking, less accurate") + row("yolo", "🔍", "YOLO scans + route watch", "GitHub camera jobs") +
+        `<div class="admlim" style="margin-top:10px"><div class="lb"><b>⬆️ Force update</b><span>${c.minVer ? `Everyone below v${c.minVer} must update.` : "Make everyone on an older version update now."}</span></div><button class="btn sec" id="admForce">To ${APP_VERSION}</button></div>`;
+    }
+    case "clean": {
+      const c = d.clean; if (!c) return admLoading;
+      return `<p class="admhint">Accounts in no group and not seen for <select id="admCleanDays" class="admsel" style="width:auto;display:inline-block">${[1, 7, 14, 30, 90].map(n => `<option${n === c.days ? " selected" : ""}>${n}</option>`).join("")}</select> days: ${c.stale.length} of ${c.total}. Deleting removes everything about them.</p>` +
+        c.stale.slice(0, 60).map(s => `<label class="admm"><input type="checkbox" data-admcl="${s.user}" checked><div class="lb"><b>${esc(s.name)}</b><span>last seen ${admWhen(s.last)} · #${s.user.slice(0, 4)}</span></div></label>`).join("") +
+        (c.stale.length ? `<button class="btn bad" id="admCleanGo" style="width:100%;margin-top:10px">Delete checked accounts</button>` : "");
+    }
+    case "data": return `<div class="admlim"><div class="lb"><b>🔄 Update data now</b><span>Runs the GitHub "Update data" job (cameras, hotspots)</span></div><button class="ttbtn" id="runData">Run</button></div>`;
+  }
+  return "";
 }
 async function admCall(op, extra = {}) {
   const r = await fetch(`${SB_URL}/functions/v1/admin`, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ pass: ADM.pass, op, ...extra }) });
   const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) { const e = new Error(j.error || (r.status === 404 ? "Deploy the admin function first" : "Server error " + r.status)); e.status = r.status; throw e; } return j;
 }
-const admDraw = () => { const b = $("#admBox"); if (b) b.innerHTML = admBoxHTML(); };
-async function admLoad() { try { ADM.groups = (await admCall("list")).groups; } catch (e) { toast("warn", "Couldn't load groups", esc(e.message), 4000); ADM.groups = []; } admDraw(); }
-$("#settingsBody").addEventListener("click", async e => {
+const admDraw = () => { const b = $("#admBox"); if (!b) return; b.innerHTML = admBoxHTML(); const on = b.querySelector(".admtabs .on"); if (on) on.parentNode.scrollLeft = on.offsetLeft - 40; };
+const admPane = () => { const p = $("#admPane"); if (p) p.innerHTML = admPaneHTML(); else admDraw(); };
+async function admLoad(tab = ADM.tab, force) {
+  const d = ADM.d, get = async (k, op, x) => { if (!force && d[k]) return; try { d[k] = await admCall(op, x); } catch (e) { toast("warn", "Admin", esc(e.message), 4000); d[k] = null; ADM.err = true; } };
+  try {
+    if (tab === "groups") { try { ADM.groups = (await admCall("list")).groups; } catch (e) { toast("warn", "Couldn't load groups", esc(e.message), 4000); ADM.groups = []; } }
+    if (tab === "reports") { force = true; await get("reports", "reports"); if (d.reports) d.reports = d.reports.reports; }
+    if (tab === "online") { force = true; await get("online", "online"); }
+    if (tab === "usage") { force = true; await get("usage", "usage"); }
+    if (tab === "health") { force = true; await get("health", "health"); }
+    if (tab === "announce" || tab === "switches") { await get("config", "config"); if (tab === "announce" && !ADM.groups) { try { ADM.groups = (await admCall("list")).groups; } catch {} } }
+    if (tab === "clean") { force = true; await get("clean", "cleanlist", { days: d.cleanDays || 14 }); }
+  } finally { if (ADM.tab === tab) admPane(); }
+}
+const admDo = async (fn, okMsg, reload = ADM.tab) => { if (ADM.busy) return; ADM.busy = true;
+  try { const j = await fn(); if (okMsg) toast("info", typeof okMsg === "function" ? okMsg(j) : okMsg, "", 2500); await admLoad(reload, true); if (reload === "groups") { try { await loadGroups(); renderFriends(); } catch {} } }
+  catch (er) { toast("warn", "Didn't work", esc(er.message), 4000); } ADM.busy = false; };
+$("#settingsBody").addEventListener("change", e => {
   const t = e.target;
+  if (t.id === "admCleanDays") { ADM.d.cleanDays = +t.value; ADM.d.clean = null; admPane(); admLoad("clean", true); }
+});
+$("#settingsBody").addEventListener("click", async e => {
+  const t = e.target, q = s => t.closest(s);
   if (t.id === "admUnlock") { const pw = ($("#admPass").value || "").trim(); if (!pw) { t.className = "ttbtn bad"; t.textContent = "Password?"; return; }
     t.textContent = "Checking…"; ADM.pass = pw;
-    try { await admCall("check"); ADM.groups = null; admDraw(); admLoad(); }
+    try { await admCall("check"); ADM.groups = null; ADM.d = {}; admDraw(); admLoad(ADM.tab); }
     catch (er) { ADM.pass = ""; t.className = "ttbtn bad"; t.textContent = er.status === 401 ? "✕ Wrong" : er.status === 429 ? "✕ Wait 15 min" : "✕ Failed"; if (er.status !== 401) toast("warn", "Admin", esc(er.message), 4000); }
     return; }
-  if (t.id === "admLock") { ADM.pass = ""; ADM.groups = null; ADM.mv = null; admDraw(); return; }
-  if (t.id === "admMvX") { e.preventDefault(); ADM.mv = null; admDraw(); return; }
-  const rm = t.closest("[data-admrm]"), ad = t.closest("[data-admadm]"), mv = t.closest("[data-admmv]"), to = t.closest("[data-admto]");
-  if (mv) { ADM.mv = mv.dataset.admmv; admDraw(); return; }
-  if ((rm || ad || to) && !ADM.busy) {
-    try {
-      if (rm) { const [code, user, name] = rm.dataset.admrm.split("|"); if (!confirm(`Remove ${name} (#${user.slice(0, 4)}) from ${code}?`)) return;
-        ADM.busy = true; await admCall("remove", { code, user }); toast("info", "Removed", `${name} is out of the group`, 2500); }
-      if (ad) { const [code, user] = ad.dataset.admadm.split("|"); ADM.busy = true; await admCall("makeadmin", { code, user }); toast("info", "New group admin", "", 2000); }
-      if (to) { const from = ADM.mv, dest = to.dataset.admto; if (!confirm(`Move the OwnTracks connection (and drive history) from #${from.slice(0, 4)} to #${dest.slice(0, 4)}? OwnTracks keeps working, no setup needed.`)) return;
-        ADM.busy = true; await admCall("moveot", { from, to: dest }); ADM.mv = null; toast("info", "📡 OwnTracks moved", "It now shares as the new account", 3500); }
-      await admLoad(); try { await loadGroups(); renderFriends(); } catch {}
-    } catch (er) { toast("warn", "Didn't work", esc(er.message), 4000); }
-    ADM.busy = false; return; }
+  if (t.id === "admLock") { ADM.pass = ""; ADM.groups = null; ADM.mv = null; ADM.d = {}; admDraw(); return; }
+  const tab = q("[data-admtab]"); if (tab) { ADM.tab = tab.dataset.admtab; ADM.mv = null; admDraw(); admLoad(ADM.tab); return; }
+  if (t.id === "admMvX") { e.preventDefault(); ADM.mv = null; admPane(); return; }
+  const mv = q("[data-admmv]"); if (mv) { ADM.mv = mv.dataset.admmv; admPane(); return; }
+  const rm = q("[data-admrm]"); if (rm) { const [code, user, name] = rm.dataset.admrm.split("|"); if (confirm(`Remove ${name} (#${user.slice(0, 4)}) from ${code}?`)) admDo(() => admCall("remove", { code, user }), `${name} removed`); return; }
+  const ad = q("[data-admadm]"); if (ad) { const [code, user] = ad.dataset.admadm.split("|"); admDo(() => admCall("makeadmin", { code, user }), "New group admin"); return; }
+  const to = q("[data-admto]"); if (to) { const from = ADM.mv, dest = to.dataset.admto;
+    if (confirm(`Move the OwnTracks connection (and drive history) from #${from.slice(0, 4)} to #${dest.slice(0, 4)}? OwnTracks keeps working, no setup needed.`)) { ADM.mv = null; admDo(() => admCall("moveot", { from, to: dest }), "📡 OwnTracks moved"); } return; }
+  const bl = q("[data-admblk]"); if (bl) { const [user, on] = bl.dataset.admblk.split("|"); if (+on && !confirm("Stop this person from posting cop and fishing reports? They stay in their groups.")) return;
+    admDo(() => admCall("block", { user, on: !!+on }), +on ? "⛔ Blocked from reporting" : "✅ Can report again"); return; }
+  const gren = q("[data-admgren]"); if (gren) { const n = prompt("New group name", ADM.groups?.find(g => g.code === gren.dataset.admgren)?.name || ""); if (n && n.trim()) admDo(() => admCall("grename", { code: gren.dataset.admgren, name: n.trim() }), "Renamed"); return; }
+  const gcode = q("[data-admgcode]"); if (gcode) { if (confirm(`Make a new invite code for ${gcode.dataset.admgcode}? The old code stops working; members stay in the group.`)) admDo(() => admCall("gnewcode", { code: gcode.dataset.admgcode }), j => "New code: " + j.code); return; }
+  const gdel = q("[data-admgdel]"); if (gdel) { const [code, name] = gdel.dataset.admgdel.split("|"); if (confirm(`Delete the group "${name}" (${code}) for everyone? This can't be undone.`)) admDo(() => admCall("gdelete", { code }), "Group deleted"); return; }
+  const dr = q("[data-admdelr]"); if (dr) { if (confirm("Delete this report for everyone?")) admDo(() => admCall("delreport", { id: +dr.dataset.admdelr }), "Report deleted"); return; }
+  const go = q("[data-admgo]"); if (go) { const [la, lo] = go.dataset.admgo.split(",").map(Number); try { setOpen(false); map.flyTo({ center: [lo, la], zoom: 15 }); } catch {} return; }
+  const sw = q("[data-admsw]"); if (sw) { const k = sw.dataset.admsw, on = !sw.classList.contains("on"); sw.classList.toggle("on", on);
+    admDo(() => admCall("switches", { switches: { [k]: on } }), on ? "Switched on" : "Switched off", "switches").then(() => { ADM.d.config = null; admLoad("switches"); }); return; }
+  if (t.id === "admSaveLim") { const limits = {}; $$("[data-admlim]").forEach(i => limits[i.dataset.admlim] = +i.value || 0); admDo(() => admCall("setlimits", { limits }), "Limits saved", "usage"); return; }
+  if (t.id === "admUnann") { e.preventDefault(); admDo(() => admCall("unannounce"), "Banner taken down", "announce").then(() => { ADM.d.config = null; admLoad("announce"); }); return; }
+  if (t.id === "admAnnGo") { const text = ($("#admAnnTxt").value || "").trim(); if (!text) return toast("warn", "Write the message first", "", 2000);
+    const banner = $("#admAnnBan").checked, push = $("#admAnnPush").checked, code = $("#admAnnTo").value; if (!banner && !push) return toast("warn", "Pick banner, push or both", "", 2500);
+    if (!confirm(`Send to ${code ? "group " + code : "everyone"}?\n\n${text}`)) return;
+    admDo(() => admCall("announce", { text, banner, push, code }), j => push ? `Sent · ${j.pushed} phone${j.pushed === 1 ? "" : "s"} get a push within a minute` : "Banner is up", "announce").then(() => { ADM.d.config = null; admLoad("announce"); }); return; }
+  if (t.id === "admForce") { if (confirm(`Make everyone update to ${APP_VERSION}? Older versions reload when they open (not while driving).`)) admDo(() => admCall("forceupdate", { ver: +APP_VERSION.slice(1) }), "Everyone will update", "switches").then(() => { ADM.d.config = null; admLoad("switches"); }); return; }
+  if (t.id === "admCleanGo") { const users = [...$$("[data-admcl]")].filter(i => i.checked).map(i => i.dataset.admcl); if (!users.length) return;
+    if (confirm(`Delete ${users.length} unused account${users.length > 1 ? "s" : ""} for good?`)) admDo(() => admCall("cleando", { users, days: ADM.d.clean?.days || 14 }), j => `${j.deleted} account${j.deleted === 1 ? "" : "s"} deleted`, "clean"); return; }
   const b = t.closest("#runData"); if (!b) return;
   b.className = "ttbtn"; b.textContent = "Starting…"; b.disabled = true;
   try {
@@ -3797,6 +3919,23 @@ $("#settingsBody").addEventListener("click", async e => {
   } catch { b.className = "ttbtn bad"; b.textContent = "✕ Offline"; }
   b.disabled = false;
 });
+/* what the Admin set for everyone (from the status function): announcement banner + forced update */
+function appCfg(c) {
+  if (!c) return;
+  const a = c.announce;
+  if (a?.text && store.get("ann.seen", "") !== a.id && !$("#annBar")) {
+    const d = document.createElement("div"); d.id = "annBar"; d.className = "annbar"; d.innerHTML = `<span>📣 ${esc(a.text)}</span><button aria-label="Close">✕</button>`;
+    d.querySelector("button").onclick = () => { store.set("ann.seen", a.id); d.remove(); }; document.body.appendChild(d);
+  } else if (!a?.text) $("#annBar")?.remove();
+  if (c.minVer && c.minVer > +APP_VERSION.slice(1) && location.hostname.endsWith("github.io")) {
+    const go = () => location.replace(location.pathname + "?v=" + c.minVer + location.hash);
+    if (!S.drive && !N.nav) { toast("info", "Updating Scout…", "A required update is ready", 1500); setTimeout(go, 1500); }
+    else if (!document.querySelector(".updbar")) { const b = document.createElement("button"); b.className = "updbar"; b.innerHTML = `⬆️ Update required · <b>Tap to update</b>`; b.onclick = go; document.body.appendChild(b); }
+  }
+}
+/* tell the server this phone has the app open, and which version (Admin → Online) */
+async function seenApp() { if (document.hidden || !frOn() || !FR.sess) return; try { await rpc("seen_app", { p_ver: APP_VERSION }, false); } catch {} }
+setTimeout(seenApp, 10000); setInterval(seenApp, 10 * 6e4);
 $("#settingsBody").addEventListener("input", e => { if (e.target.id === "ttKey") { const b = $("#ttConnect"); if (b) { b.className = "ttbtn"; b.textContent = "Connect"; } } });
 // typing a key saves nothing: only "Connect" saves it, after TomTom says it works. Emptying the box (and leaving it) removes the key.
 $("#settingsBody").addEventListener("change", e => { if (e.target.id === "ttKey" && !e.target.value.trim() && C.ttKey) { C.ttOK = false; C.ttKey = ""; saveC(); ttLayer(); toast("info", "TomTom key removed", "Using free traffic data only.", 3000); } });

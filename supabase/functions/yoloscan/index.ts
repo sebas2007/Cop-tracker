@@ -1,10 +1,18 @@
-// LI Heat "yoloscan" Edge Function: Settings → "YOLO camera scan" → starts the GitHub "Camera watch" job in YOLO-only mode
+// Scout "yoloscan" Edge Function: Settings → "YOLO camera scan" → starts the GitHub "Camera watch" job in YOLO-only mode
 // (no Gemini double-check, only high-confidence matches). GET tells the app whether that run has finished.
 // Uses the same GH_TOKEN secret as "rundata" (fine-grained token: only Cop-tracker, "Actions: Read and write").
 // Deploy: Supabase → Edge Functions → yoloscan → paste → Deploy. It checks who you are with Supabase Auth itself (Verify JWT can stay off).
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const J = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 let lastRun = 0, lastGem = 0;
+let CFG = { at: 0, v: {} as Record<string, any> };          // Admin settings (setup29.sql app_config), re-read every minute
+async function cfg() {
+  if (Date.now() - CFG.at < 60000) return CFG.v;
+  const SBU = Deno.env.get("SUPABASE_URL")!, SK = Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  try { const r = await fetch(`${SBU}/rest/v1/app_config?select=k,v`, { headers: { apikey: SK, Authorization: `Bearer ${SK}` } });
+    if (r.ok) CFG.v = Object.fromEntries((await r.json()).map((x: { k: string; v: unknown }) => [x.k, x.v])); } catch { /* */ }
+  CFG.at = Date.now(); return CFG.v;
+}
 const MIN_CONF = 0.4;                                     // manual scan: lower bar so real cops at 40–60% still show (more false alarms; you can dismiss them)
 
 Deno.serve(async (req) => {
@@ -30,30 +38,33 @@ Deno.serve(async (req) => {
   const rmi = Math.min(1, Math.max(.1, Number(q.mi) || .35));
   const near = route.length >= 2 ? "R:" + route.map(p => `${(+p[0]).toFixed(4)},${(+p[1]).toFixed(4)}`).join(";") + "|" + rmi
     : isFinite(la) && isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180 && (la || lo) ? `${la.toFixed(3)},${lo.toFixed(3)},${mi}` : "";
-  const gem = q.mode === "gemini" && near.startsWith("R:");   // route watch: YOLO screens, Gemini confirms → normal AI police alerts
+  const gem = (q.mode === "gemini" && near.startsWith("R:")) || (q.mode === "yolofb" && !!near);   // route watch (YOLO screens, Gemini confirms) or the Gemini-out YOLO fallback: results arrive as AI police alerts
   // limits are kept in the database (setup26.sql) so they hold across server restarts and phones; memory is only the fallback
   const SBU = Deno.env.get("SUPABASE_URL")!, SKY = Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   // who is asking: checked with Supabase Auth (not just read out of the token), so nobody can pose as someone else
   let who = ""; try { const u = await fetch(`${SBU}/auth/v1/user`, { headers: { apikey: SKY, Authorization: req.headers.get("authorization") || "" } });
     if (u.ok) who = (await u.json()).id || ""; } catch { /* */ }
   if (!who) return J({ error: "Sign in to the app first." }, 401);
+  const C = await cfg(), L = C.limits || {};
+  if (C.switches?.yolo === false) return J({ error: "YOLO camera scans are switched off right now." }, 503);
   const take = async (kind: string, gapS: number, perDay: number): Promise<string | null> => {
     try { const r = await fetch(`${SBU}/rest/v1/rpc/fn_take`, { method: "POST", headers: { apikey: SKY, Authorization: `Bearer ${SKY}`, "Content-Type": "application/json" },
         body: JSON.stringify({ p_kind: kind, p_uid: who || null, p_gap_s: gapS, p_user_day: perDay }) });
       if (!r.ok) return null; return await r.json(); } catch { return null; } };
   if (gem) {                                              // no progress bar / push for these: results arrive as normal AI police alerts
-    const t = await take("route", 4 * 60, 60);
+    const t = await take("route", 4 * 60, Number(L.route) || 60);
     if (t && t !== "ok") return J({ error: t === "daily limit" ? "Route watch daily limit reached." : "Route watch ran less than 4 minutes ago." }, 429);
     if (t === null && now - lastGem < 4 * 6e4) return J({ error: "Route watch ran less than 4 minutes ago." }, 429);
-    const r = await gh("dispatches", { method: "POST", body: JSON.stringify({ ref, inputs: { mode: "gemini", near } }) });
-    if (r.status === 204) { lastGem = now; return J({ ok: true, route: true, gemini: true }); }
+    const fb = q.mode === "yolofb";
+    const r = await gh("dispatches", { method: "POST", body: JSON.stringify({ ref, inputs: { mode: fb ? "yolofb" : "gemini", near } }) });
+    if (r.status === 204) { lastGem = now; return J({ ok: true, route: near.startsWith("R:"), gemini: !fb, fallback: fb }); }
     return J({ error: "GitHub error " + r.status }, 502);
   }
   const run = await latest();
   if (run && (run.status === "queued" || run.status === "in_progress") && now - Date.parse(run.created_at) < 20 * 6e4)
     return J({ error: "A scan is already running. Results show up in a few minutes." }, 429);
-  { const t = await take("yolo", 10 * 60, 12);              // 10 min between scans (anyone), 12 a day per person
-    if (t && t !== "ok") return J({ error: t === "daily limit" ? "You've used today's 12 YOLO scans. Try again tomorrow." : `A YOLO scan was started recently: ${t}. Its results will show up on your map.` }, 429);
+  { const yd = Number(L.yolo) || 12, t = await take("yolo", 10 * 60, yd);              // 10 min between scans (anyone), 12 a day per person
+    if (t && t !== "ok") return J({ error: t === "daily limit" ? `You've used today's ${yd} YOLO scans. Try again tomorrow.` : `A YOLO scan was started recently: ${t}. Its results will show up on your map.` }, 429);
     if (t === null && now - lastRun < 10 * 6e4) return J({ error: "A YOLO scan was started less than 10 minutes ago. Its results will show up on your map." }, 429); }
   // a row in yolo_scans (setup24.sql) for the progress bar + the "scan done" push; camwatch.py fills it in as it goes
   const SB = Deno.env.get("SUPABASE_URL")!, SK = Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";

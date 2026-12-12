@@ -327,6 +327,18 @@ def save(rows):
         return f"Supabase HTTP {e.code}: {msg!r}"
 
 
+def yolo_fallback(flagged, limit=15):
+    """Strong YOLO matches as unconfirmed police alerts (used when Gemini is out of free checks)."""
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    out = []
+    for s, cam, b, dets in [f for f in flagged if f[0] >= FALLBACK_CONF][:limit]:
+        pct = int(round(s * 100))
+        out.append({"url": cam[3], "lat": cam[0], "lon": cam[1], "name": str(cam[2])[:80], "verdict": "police", "conf": max(55, min(75, pct)),
+                    "note": f"Unconfirmed, YOLO only (Gemini is out of checks): possible police car, {pct}% sure. May be wrong.", "at": now,
+                    **pics(b, dets, cam[3])})
+    return out
+
+
 def main():
     t0 = time.time()
     key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -401,12 +413,19 @@ def main():
         print(f"YOLO-only scan: {len(rows)} matches. {res}. Took {time.time() - t0:.0f}s.")
         return
 
+    if MODE == "yolofb":                   # the app while Gemini is out of checks: YOLO alone, strong matches become unconfirmed alerts
+        rows = yolo_fallback(flagged)
+        for r in rows:
+            print(f"  {r['conf']}%  {r['name']}")
+        print(f"YOLO fallback: {len(rows)} unconfirmed matches. {save(rows)}. Took {time.time() - t0:.0f}s.")
+        return
+
     if not key:
         for s, cam, _, _ in flagged:
             print(f"  {s:.2f}  {cam[2]}")
         sys.exit("GEMINI_API_KEY isn't set: nothing was checked or saved.")
 
-    rows, cops, answered = [], 0, 0
+    rows, cops, answered, gem_out = [], 0, 0, False
     for s, cam, b, dets in flagged[:MAX_GEMINI]:
         ans, err = gemini(b, key)
         if err and "busy" in err:          # free tier: a few requests a minute. Wait for the minute to roll over, try once more
@@ -416,6 +435,7 @@ def main():
         if err:
             print(f"  {s:.2f}  {cam[2]}: {err}")
             if "busy" in err:
+                gem_out = True
                 break                      # still busy: today's quota is probably used up, try again next run
             continue
         cops += ans["verdict"] == "police"
@@ -426,13 +446,11 @@ def main():
                      "conf": ans["confidence"], "note": ans["note"], "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                      **pics(b, dets, cam[3], hit)})
         time.sleep(7)                      # stay under the free tier's per-minute limit
-    if not answered and flagged:            # Gemini gave no answers at all (out of free checks): don't go blind.
-        now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())  # Strong YOLO matches still alert, clearly marked as unconfirmed.
-        for s, cam, b, dets in [f for f in flagged if f[0] >= FALLBACK_CONF][:15]:
-            rows.append({"url": cam[3], "lat": cam[0], "lon": cam[1], "name": str(cam[2])[:80], "verdict": "police", "conf": 55,
-                         "note": f"YOLO only (Gemini is out of checks right now): possible police car, {int(round(s * 100))}% sure", "at": now,
-                         **pics(b, dets, cam[3])})
-        print(f"Gemini unavailable: {len(rows)} strong YOLO matches saved as unconfirmed police.")
+    if gem_out or (not answered and flagged):   # Gemini ran out of free checks: don't go blind. The strong YOLO matches it didn't get to
+        done_urls = {r["url"] for r in rows}     # still alert, clearly marked as unconfirmed (the app shows an "may be wrong" warning)
+        fb = yolo_fallback([f for f in flagged if f[1][3] not in done_urls])
+        rows += fb
+        print(f"Gemini out of checks: {len(fb)} strong YOLO matches saved as unconfirmed police.")
     keep_labeled()
     cleanup_snaps()
     print(f"Gemini confirmed {cops} police of {answered} checked. {save(rows)}. Took {time.time() - t0:.0f}s.")
