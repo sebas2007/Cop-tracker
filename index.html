@@ -1337,7 +1337,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v148";
+const APP_VERSION = "v149";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1622,6 +1622,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  149: ["🛠️ Fixed: closing the app in Boat, Fly, Fish or Transit mode no longer freezes it on the next open"],
   148: ["📱 iPhone app: Scout now hands your trip to the app's own navigation, so turns and police alerts keep coming with the phone locked, plus CarPlay and a Lock Screen / Dynamic Island Live Activity (needs the new app build from Xcode)"],
   147: ["🧹 Fixes: switching modes can't leave another mode's page showing under the wrong tabs, and the Clear card's text wraps instead of being cut off"],
   146: ["🚆 Transit overhaul: every walk in a trip (to the first stop, between stops when you change, and to where you're going) has step-by-step walking directions, drawn dotted on the map",
@@ -4034,7 +4035,8 @@ $("#settingsBody").addEventListener("input", e => {
 /* ---------- interactions ---------- */
 const PANES = ["live", "predict", "traffic", "m1", "m2", "friends", "settings"];
 function setPane(p) {
-  { const dr = typeof md !== "function" || md() === "drive";       // a tab this mode doesn't have (Marine tabs in Drive…): its first tab
+  { const dr = typeof MS === "undefined" || md() === "drive";       // a tab this mode doesn't have (Marine tabs in Drive…): its first tab
+    // (MS is set further down: until then the app is still starting and only Drive tabs can draw; applyMode() at the end opens the mode's own tab)
     if (dr ? (p === "m1" || p === "m2") : ["live", "predict", "traffic"].includes(p)) p = dr ? "live" : "m1"; }
   const btns = [...$$("#seg button")]; S.pane = p; const b = btns.find(x => x.dataset.p === p) || btns[0], pill = $("#segPill");
   pill.style.width = b.offsetWidth + "px"; pill.style.transform = `translateX(${b.offsetLeft - 3}px)`;
@@ -8438,7 +8440,10 @@ $("#meter").addEventListener("click", () => { if (md() !== "drive") setPane("m1"
 
 /* ---------------- the two mode tabs ---------------- */
 function renderModePane(p) {
-  const m = md(), el = $("#" + p + "Body"); if (!el || m === "drive") return;
+  const m = md(), el = $("#" + p + "Body"); if (!el || m === "drive" || typeof MS === "undefined") return;
+  try { renderModePaneIn(p, m, el); } catch (e) { console.warn("mode pane", e); el.innerHTML = `<div class="mpane"><p class="mnote">Couldn't draw this tab. Pull to reload or switch modes.</p></div>`; }
+}
+function renderModePaneIn(p, m, el) {
   if (m === "transit") {                                   // the Plan tab keeps what you typed: only its results redraw
     if (p === "m2" && el.dataset.tm === "plan" && $("#tRes") && document.activeElement?.matches?.("#tFrom,#tTo,#tTime")) { $("#tRes").innerHTML = trResHTML(); return; }
     el.dataset.tm = p === "m2" ? "plan" : "dep"; el.innerHTML = `<div class="mpane">${trPane(p)}</div>`; return; }
@@ -9323,7 +9328,7 @@ $("#q").addEventListener("keydown", async e => {
 /* the fish button */
 (() => { const b = document.createElement("button"); b.className = "fishfab"; b.innerHTML = "🎣 Log a catch"; b.onclick = () => fishReport(); document.body.appendChild(b); })();
 
-applyMode(md(), true);
+try { applyMode(md(), true); } catch (e) { console.warn("start mode", e); try { applyMode("drive", true); } catch {} }   // a broken mode never locks up the app
 
 </script>
 </body>
