@@ -46,14 +46,18 @@ and `npx cap sync ios`, then press ▶ in Xcode again. Changes to the website it
 - `ios/App/App/SessionStore.swift`: the Supabase login, shared with the page and kept in the iPhone's Keychain. The app is
   the only one that renews it (a refresh token works once). The project address and public key are read from the page's
   own requests, so nothing is built into the app.
+- Transit trip reminders (step 3): when you start a trip, `liheat-bridge.js` also schedules its reminders ("10 minutes
+  left", "Time to go", ticket, "Your stop is next") as notifications on the phone with `@capacitor/local-notifications`,
+  so they come with the phone locked, even with no signal. Tapping one opens the trip.
 - `ios/App/App/LiHeatNativePlugin.swift`: how `liheat-bridge.js` talks to the two files above (`Capacitor.Plugins.LiHeatNative`).
 - Links to other sites (Apple Maps, TrainTime, the App Store, phone numbers) open outside the app, in Safari or in their
   own app. Capacitor does this for any site that isn't in `allowNavigation`.
 
 ## Limits of the free 7-day version
 
-- **No push notifications.** Web push doesn't exist inside an app, and native push needs the paid account. Keep the
-  Home Screen web version installed for alerts until then. The app tells you this if you try to turn alerts on.
+- **No push notifications** (cop alerts from friends). Web push doesn't exist inside an app, and native push needs the
+  paid account. Keep the Home Screen web version installed for those alerts until then. The app tells you this if you
+  try to turn alerts on. Trip reminders are different: the phone schedules them itself, so they work in the app.
 - No TestFlight, so friends can't install it.
 - Background location works on the free account. If iOS closes the app completely (or you swipe it away), it can't
   share a drive until you open it again, or until you move far enough for iOS to wake it (needs "Always" location).
@@ -64,7 +68,7 @@ and `npx cap sync ios`, then press ▶ in Xcode again. Changes to the website it
 1. ✅ **Shell polish:** splash screen, status bar, safe areas, links to other sites open in Safari, an offline screen.
 2. ✅ **Native location:** real background tracking, so it can replace OwnTracks. Sends updates to the same
    `push_presence` RPC the web app already uses. Keep OwnTracks installed until a few drives look right with the app.
-3. **Local notifications** (`@capacitor/local-notifications`): trip reminders scheduled on the phone itself
+3. ✅ **Local notifications** (`@capacitor/local-notifications`): trip reminders scheduled on the phone itself
    (they work on the free account).
 4. **Haptics and keep-awake** while driving.
 5. *Paid account only:* native push (APNs) through a new Supabase function, TestFlight for friends, home screen
