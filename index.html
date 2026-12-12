@@ -1337,7 +1337,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v147";
+const APP_VERSION = "v148";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1348,7 +1348,7 @@ const CARTO_KEY = "cb1_5mu5_1_ac224bca8f30ed6ccdca75e3";
 
 /* ---------- settings (saved on this device) ---------- */
 const DEF = { theme: "dark", cops: true, traffic: true, cams: true, alpr: true, alertAlpr: false, share: true, heatLive: false, maxAge: 120,
-  alertCops: true, copPush: true, air: true, radar: false, wxAlerts: true, radius: 2, alertCams: true, camDist: .3, sound: true, voice: false, navVoice: true, follow: true, wake: true, b3d: true, terrain: false,
+  alertCops: true, copPush: true, air: true, radar: false, wxAlerts: true, radius: 2, alertCams: true, camDist: .3, sound: true, voice: false, navVoice: true, liveAct: true, follow: true, wake: true, b3d: true, terrain: false,
   routePref: "bal", betterRoute: "ask", mpg: 30, kwhPrice: 0.2, speedAlert: true, overBy: 10, glare: true, school: true, events: true, noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, pred: true, tcam: true, aiWatch: true, yoloRoute: true, predWarn: true, hotLvl: "hot", carStyle: "sedan", carColor: "#3f74ff", carGlow: "", carRims: "silver", ttKey: "", ttCap: 200 };
 const store = { get(k, d) { try { const v = localStorage.getItem("liheat." + k); return v ? JSON.parse(v) : d; } catch { return d; } },
                 set(k, v) { try { localStorage.setItem("liheat." + k, JSON.stringify(v)); } catch {} } };
@@ -1622,6 +1622,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  148: ["📱 iPhone app: Scout now hands your trip to the app's own navigation, so turns and police alerts keep coming with the phone locked, plus CarPlay and a Lock Screen / Dynamic Island Live Activity (needs the new app build from Xcode)"],
   147: ["🧹 Fixes: switching modes can't leave another mode's page showing under the wrong tabs, and the Clear card's text wraps instead of being cut off"],
   146: ["🚆 Transit overhaul: every walk in a trip (to the first stop, between stops when you change, and to where you're going) has step-by-step walking directions, drawn dotted on the map",
     "🚶 \"Just walk\" shows up when walking is quicker or the place is close, and trips show one bar of walking and rides so you can compare at a glance",
@@ -3688,6 +3689,7 @@ function renderSettings() { setTimeout(svcLoad, 50);
     ${TOG("alertHaz", "⚠️", "rgba(251,191,36,.18)", "Hazard warnings", "Accidents, objects and closures ahead")}
     ${TOG("speedLimit", "🪧", "rgba(255,255,255,.1)", "Speed limit sign", "Shows the limit while driving, warns if you're well over")}
     ${TOG("sound", "🔊", "rgba(52,211,153,.16)", "Sounds", "Chime with each alert")}
+    ${IS_APP ? TOG("liveAct", "📱", "rgba(48,209,88,.18)", "Live Activity", "Next turn, arrival and police ahead on the Lock Screen and in the Dynamic Island") : ""}
     ${TOG("navVoice", "🧭", "rgba(10,132,255,.2)", "Spoken directions", "Says each turn while you navigate (\"In half a mile, turn left…\")")}
     ${TOG("voice", "🗣️", "rgba(139,92,246,.2)", "Voice callouts", "Reads alerts out loud while driving")}
   </div>
@@ -5521,7 +5523,7 @@ $("#goBtn").onclick = () => { const r = N.routes[N.sel]; if (!r) return;
 /* ---- turn-by-turn ---- */
 function startNav(r, quiet) {
   prefetchRoute(r.geom); setTimeout(() => routeSave(r.geom, !quiet), quiet ? 500 : 3000);   // reroutes add to the saved route
-  N.nav = { r, trav: 0 }; N.vo = {}; N.navT0 = Date.now(); YS.autoAt = 0; N.step = -1; N.off = 0; N.jump = 0; N.pauseAt = null; N.lastCheck = Date.now(); N.lastReroute = Date.now();
+  N.nav = { r, trav: 0 }; N.vo = {}; N.navT0 = Date.now(); setTimeout(() => nativeSync(true), 0); YS.autoAt = 0; N.step = -1; N.off = 0; N.jump = 0; N.pauseAt = null; N.lastCheck = Date.now(); N.lastReroute = Date.now();
   if (N.offer) closeOffer(false);
   // the car keeps gliding from where it is drawn now: positions along the OLD route mean nothing on the new one
   POSE.curA = POSE.fromA = POSE.toA = null; POSE.navT = null;
@@ -5554,7 +5556,7 @@ function showTrip(tr, name) {
 }
 $("#tripDone").onclick = () => document.body.classList.remove("trip");
 $("#tripEnd").onclick = () => { document.body.classList.remove("trip"); setDrive(false); };
-function endNav() { if (!N.nav) return; N.nav = null; setTimeout(() => { if (!document.body.classList.contains("planning")) clearFlags(); }, 0); N.paused = false; $("#stopAsk")?.classList.remove("on"); document.body.classList.remove("navpaused"); setTimeout(poiVis, 0); if (S.preview) { S.preview = false; stopSim(); } N.info = null; N.stops = []; setTimeout(renderHud, 0); document.body.classList.remove("navon"); dmRoute(); $("#bscroll").innerHTML = ""; }
+function endNav() { if (!N.nav) return; N.nav = null; setTimeout(() => nativeSync(), 0); setTimeout(() => { if (!document.body.classList.contains("planning")) clearFlags(); }, 0); N.paused = false; $("#stopAsk")?.classList.remove("on"); document.body.classList.remove("navpaused"); setTimeout(poiVis, 0); if (S.preview) { S.preview = false; stopSim(); } N.info = null; N.stops = []; setTimeout(renderHud, 0); document.body.classList.remove("navon"); dmRoute(); $("#bscroll").innerHTML = ""; }
 function routePt(r, along) {                      // the point a given distance along the route
   const c = r.idx?.c || cumDist(r.geom), g = r.geom; let i = 0; while (i < c.length - 2 && c[i + 1] < along) i++;
   const t = Math.max(0, Math.min(1, (along - c[i]) / ((c[i + 1] - c[i]) || 1))); return [g[i][0] + (g[i + 1][0] - g[i][0]) * t, g[i][1] + (g[i + 1][1] - g[i][1]) * t]; }
@@ -6210,6 +6212,52 @@ const VAPID_PUB = "BDyje9T1UDPj0UfYeFcKAxuo1XqSZhzRHEkQfBE7LniEMo-gaDMZMLVVXxyZM
 const pushOK = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 // running inside the iPhone app shell (app/ folder, Capacitor): web push doesn't exist there until the app gets native push
 const IS_APP = (() => { try { if (new URLSearchParams(location.search).get("app")) store.set("isApp", 1); } catch {} return !!(window.Capacitor || store.get("isApp", 0)); })();
+
+/* ===== Scout iPhone app: hand the trip to the app's own navigation (ScoutCore in the Xcode project) =====
+   The app keeps guiding with the phone locked, runs CarPlay and the Lock Screen Live Activity. Every few seconds (and
+   when a route starts or ends) the page sends it the route, police reports, cameras, saved places and settings.
+   CarPlay sends back what you did there ("go", "end", "stop", "reported"). Only in the app; the website never runs this. */
+const NS = { key: "" };
+function nativeP() { try { return window.LIHEAT_NATIVE?.scout ? window.Capacitor?.Plugins?.LiHeatNative : null; } catch { return null; } }
+function nativeSync(force) {
+  const P = nativeP(); if (!P?.scoutSync) return;
+  try {
+    const me = S.me, nav = N.nav, near = (lat, lon, km) => !me || meters(me, [lat, lon]) < km * 1000;
+    const r6 = x => Math.round(x * 1e6) / 1e6, PL0 = PL();
+    const o = { visible: !document.hidden, limit: (C.speedLimit && S.limit) || null,
+      settings: { navVoice: C.navVoice !== false, voice: !!C.voice, alertCops: C.alertCops !== false, alertCams: C.alertCams !== false && C.cams !== false,
+        radius: +C.radius || 2, camDist: +C.camDist || .3, liveActivity: C.liveAct !== false },
+      cops: livePolice().filter(p => p.lat != null && near(p.lat, p.lon, 80)).slice(0, 200)
+        .map(p => ({ id: String(p.id), lat: p.lat, lon: p.lon, street: p.street || "", pub: p.pub || 0, friend: !!p.friend, rid: p.rid || null })),
+      cams: (S.cams || []).filter(c => near(c.lat, c.lon, 40)).slice(0, 400).map(c => ({ lat: c.lat, lon: c.lon, max: c.max || "" })),
+      places: { home: PL0.home, work: PL0.work, favs: PL0.favs.slice(0, 12), recent: store.get("recent", []).slice(0, 6).map(slim) } };
+    if (nav) { const r = nav.r, key = [Math.round(r.dist), Math.round(r.eta), r.geom.length, N.dest?.lat, N.stops.length].join("|");
+      o.nav = { trav: nav.trav };
+      if (force || key !== NS.key) { NS.key = key;
+        o.nav.dest = N.dest ? slim(N.dest) : null; o.nav.stops = N.stops.map(slim);
+        o.nav.route = { geom: r.geom.map(g => [r6(g[0]), r6(g[1])]), legEnds: r.legEnds, dist: r.dist, eta: r.eta,
+          steps: r.steps.map(x => ({ type: x.type, mod: x.mod || "", name: x.name || "", ref: x.ref || "", dest: x.dest || "", exits: x.exits || "", exit: x.exit ?? null,
+            start: x.start, dist: x.dist, leg: x.leg || 0, lanes: (x.lanes || []).map(l => ({ v: !!l.valid, i: l.indications?.[0] || "straight" })) })) }; } }
+    else { o.nav = null; NS.key = ""; }
+    P.scoutSync({ json: JSON.stringify(o) }).catch(() => {});
+  } catch (e) { console.warn("native sync", e); }
+}
+if (IS_APP) { setInterval(() => nativeSync(), 4000); document.addEventListener("visibilitychange", () => nativeSync(true)); setTimeout(() => nativeSync(true), 2500); }
+/* CarPlay → page */
+window.scoutNativeCommand = async d => {
+  try {
+    if (!d) return;
+    if (d.type === "go" && d.dest) {
+      if (md() !== "drive") applyMode("drive", true);
+      if (N.nav) { stopSim(); endNav(); }
+      N.stops = []; N.from = null; await planTo(d.dest);
+      if (N.routes?.[N.sel || 0] && !N.nav) $("#goBtn").click();
+    } else if (d.type === "end") { if (N.nav) { stopSim(); endNav(); } }
+    else if (d.type === "stop" && d.place) { if (N.nav) { N.stops.unshift(d.place); reroute(true); } }
+    else if (d.type === "reported") { toast("info", "🚨 Police reported from CarPlay", "Thanks: your friends will see it", 3000); try { loadFriendReports(); } catch {} }
+  } catch (e) { console.warn("scout native command", e); }
+};
+setTimeout(() => { (window.LIHEAT_NATIVE?.scoutQ || []).splice(0).forEach(d => window.scoutNativeCommand(d)); }, 3000);
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
 let swReg = null;
 navigator.serviceWorker?.addEventListener?.("message", e => { if (e.data?.type === "cop") { FR.lastRep = 0; loadFriendReports(); } });
