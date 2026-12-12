@@ -29,20 +29,25 @@ FEEDS = {
 BUS = ["bx", "b", "m", "q", "si", "busco", "nice", "sct"]
 NY = dt.timezone(dt.timedelta(hours=-5))          # only used to pick "today" (an hour off at DST doesn't matter: 8 days are built)
 
-def get(url, tries=3):
+def get(url, tries=3, timeout=180):
     for i in range(tries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Scout transit build; github.com/sebas2007/Cop-tracker)"})
-            with urllib.request.urlopen(req, timeout=180) as r:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read()
         except Exception as e:
             print("  retry", url, e); time.sleep(5 * (i + 1))
     return None
 
+def _reader(f):
+    r = csv.DictReader(io.TextIOWrapper(f, "utf-8-sig"))
+    if r.fieldnames: r.fieldnames = [x.strip() for x in r.fieldnames]       # some feeds have " trip_id" style headers
+    return r
+
 def table(z, name):
     try:
         with z.open(name) as f:
-            return list(csv.DictReader(io.TextIOWrapper(f, "utf-8-sig")))
+            return list(_reader(f))
     except KeyError:
         return []
 
@@ -51,7 +56,7 @@ def stream(z, name):
         f = z.open(name)
     except KeyError:
         return iter(())
-    return csv.DictReader(io.TextIOWrapper(f, "utf-8-sig"))
+    return _reader(f)
 
 def rdp(pts, tol_m):
     """Douglas-Peucker on [lon, lat] points, tolerance in meters."""
@@ -224,7 +229,7 @@ RAIL, METRO, BUSY = {2} | set(range(100, 118)), {0, 1, 5, 7, 11, 12} | set(range
 CITIES = [
     # id, name, lat, lon, radius (mi), time zone, labels, feeds: (key, [urls], {"kinds": which kinds to take from this feed, "bus_tt": time buses too})
     {"id": "indy", "name": "Indianapolis", "lat": 39.768, "lon": -86.158, "r": 25, "tz": "America/Indiana/Indianapolis", "l": "", "s": "IndyGo", "si": "🚌",
-     "feeds": [("indygo", ["page:https://www.indygo.net/about-indygo/indygo-developer-content-area/", "https://files.mobilitydatabase.org/mdb-1237/latest.zip"], {"bus_tt": True})]},
+     "feeds": [("indygo", ["https://realtime.indygo.net/InfoPoint/gtfs-zip.ashx", "page:https://www.indygo.net/about-indygo/indygo-developer-content-area/"], {"bus_tt": True})]},
     {"id": "chicago", "name": "Chicago", "lat": 41.882, "lon": -87.630, "r": 40, "tz": "America/Chicago", "l": "Metra", "s": "CTA L", "si": "🚇",
      "feeds": [("cta", ["https://www.transitchicago.com/downloads/sch_data/google_transit.zip"], {}),
                ("metra", ["https://schedules.metrarail.com/gtfs/schedule.zip"], {})]},
@@ -232,10 +237,9 @@ CITIES = [
      "feeds": [("mbta", ["https://cdn.mbta.com/MBTA_GTFS.zip"], {})]},
     {"id": "philly", "name": "Philadelphia", "lat": 39.952, "lon": -75.164, "r": 35, "tz": "America/New_York", "l": "SEPTA Regional Rail", "s": "SEPTA", "si": "🚇",
      "feeds": [("septa", ["https://github.com/septadev/GTFS/releases/latest/download/gtfs_public.zip"], {})]},
-    {"id": "sf", "name": "San Francisco Bay Area", "lat": 37.775, "lon": -122.418, "r": 45, "tz": "America/Los_Angeles", "l": "Caltrain", "s": "BART / Muni", "si": "🚇",
+    {"id": "sf", "name": "San Francisco Bay Area", "lat": 37.775, "lon": -122.418, "r": 45, "tz": "America/Los_Angeles", "l": "Caltrain", "s": "BART", "si": "🚇",
      "feeds": [("bart", ["https://www.bart.gov/dev/schedules/google_transit.zip"], {}),
-               ("caltrain", ["https://data.trilliumtransit.com/gtfs/caltrain-ca-us/caltrain-ca-us.zip"], {}),
-               ("muni", ["https://gtfs.sfmta.com/transitdata/google_transit.zip"], {"no_bus_map": False})]},
+               ("caltrain", ["https://data.trilliumtransit.com/gtfs/caltrain-ca-us/caltrain-ca-us.zip"], {})]},   # Muni needs a 511.org key
     {"id": "la", "name": "Los Angeles", "lat": 34.052, "lon": -118.244, "r": 45, "tz": "America/Los_Angeles", "l": "Metrolink", "s": "Metro Rail", "si": "🚇",
      "feeds": [("lametro", ["https://gitlab.com/LACMTA/gtfs_rail/raw/master/gtfs_rail.zip"], {}),
                ("metrolink", ["https://metrolinktrains.com/globalassets/about/gtfs/gtfs.zip"], {})]},
@@ -253,13 +257,13 @@ def fetch_zip(urls):
     """First URL that gives a real GTFS zip. 'page:URL' = find the GTFS .zip link on that web page."""
     for u in urls:
         if u.startswith("page:"):
-            html = get(u[5:], tries=2)
+            html = get(u[5:], tries=1, timeout=40)
             if not html: continue
             links = re.findall(r'href=["\']([^"\']+?\.zip[^"\']*)["\']', html.decode("utf-8", "replace"), re.I)
             links = sorted(links, key=lambda x: (not re.search(r"gtfs|transit", x, re.I), len(x)))
             if not links: print("  no .zip link on", u[5:]); continue
             u = urllib.request.urljoin(u[5:], links[0]); print("  found", u)
-        b = get(u, tries=2)
+        b = get(u, tries=2, timeout=90)
         if not b: continue
         try: z = zipfile.ZipFile(io.BytesIO(b))
         except zipfile.BadZipFile: print("  not a zip:", u); continue
@@ -378,7 +382,8 @@ def build_cities():
     except Exception: pass
     for c in CITIES:
         try: r = build_city(c)
-        except Exception as e: print("  failed:", e); r = None
+        except Exception as e:
+            import traceback; print("  failed:", repr(e)); traceback.print_exc(limit=3); r = None
         if r: idx.append(r)
         elif c["id"] in old and os.path.exists(os.path.join(OUT, "transit", c["id"], "tt-sub.json")): idx.append(old[c["id"]])   # yesterday's files
     with open(os.path.join(OUT, "transit", "cities.json"), "w") as f: json.dump(idx, f, separators=(",", ":"), ensure_ascii=False)
