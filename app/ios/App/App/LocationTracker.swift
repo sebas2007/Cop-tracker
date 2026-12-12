@@ -73,7 +73,7 @@ final class LocationTracker: NSObject, CLLocationManagerDelegate {
         apply()
     }
 
-    // MARK: start (AppDelegate, also when iOS relaunches the app in the background for a location change)
+    // MARK: start (AppDelegate at launch, also when iOS relaunches the app in the background for a location change)
 
     func start() {
         guard !started else { return }
@@ -380,7 +380,7 @@ final class LocationTracker: NSObject, CLLocationManagerDelegate {
     private func offerAlways() {
         guard isActive, lm.authorizationStatus == .authorizedWhenInUse, canAutoDetect, !driving,
               !defaults.bool(forKey: "liheat.askedAlways"),
-              let root = (UIApplication.shared.delegate as? AppDelegate)?.window?.rootViewController,
+              let root = Self.rootViewController(),
               root.presentedViewController == nil else { return }
         defaults.set(true, forKey: "liheat.askedAlways")
         let a = UIAlertController(
@@ -390,6 +390,13 @@ final class LocationTracker: NSObject, CLLocationManagerDelegate {
         a.addAction(UIAlertAction(title: "Not now", style: .cancel))
         a.addAction(UIAlertAction(title: "Continue", style: .default) { [weak self] _ in self?.lm.requestAlwaysAuthorization() })
         root.present(a, animated: true)
+    }
+
+    /// The screen showing the site, found through the app's window scene (the app uses the scene life cycle).
+    private static func rootViewController() -> UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let windows = scenes.flatMap { $0.windows }
+        return (windows.first { $0.isKeyWindow } ?? windows.first)?.rootViewController
     }
 }
 

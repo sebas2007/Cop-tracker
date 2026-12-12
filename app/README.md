@@ -35,6 +35,8 @@ and `npx cap sync ios`, then press ▶ in Xcode again. Changes to the website it
 - `capacitor.config.json`: which site the app opens, which sites may load inside it, the splash screen and the
   offline page. `npx cap sync ios` copies it into the Xcode project.
 - `www/offline.html`: shown when the live site can't load (no signal). It reopens the site by itself once you're online.
+- `ios/App/App/SceneDelegate.swift`: makes the app's window (iOS scene life cycle, which the newest iOS SDK requires)
+  and passes links that open the app on to Capacitor.
 - `ios/App/App/AppViewController.swift`: the screen that shows the site (Capacitor's web view). It runs
   `liheat-bridge.js` in the page before the site's own code.
 - `ios/App/App/liheat-bridge.js`: the app-only extras, bundled in the app. The web version never loads it, so the site
