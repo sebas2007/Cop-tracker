@@ -42,7 +42,8 @@ MODE = (os.environ.get("CAMWATCH_MODE") or "gemini").strip().lower()            
 # YOLO threshold. Normal mode screens LOW (0.20) so it misses as few police cars as possible: more ordinary cars get flagged,
 # but Gemini throws those out. The YOLO-only button (no Gemini) keeps a high bar instead.
 CONF = float(os.environ.get("CAMWATCH_CONF") or ("0.4" if MODE == "yolo" else "0.20"))
-FALLBACK_CONF = 0.45                                    # Gemini out of checks: YOLO matches this sure still become (unconfirmed) alerts
+FALLBACK_CONF = 0.6                                     # Gemini out of checks, before there's enough history to calibrate (see calibrate())
+LABELS_PER_DAY = {"police": 40, "not": 50}              # Gemini-checked pictures kept to retrain YOLO (storage stays small)
 MAX_BOX = 0.15                                          # a real cop on a traffic camera is never most of the picture
 MAX_GEMINI = int(os.environ.get("CAMWATCH_MAX_GEMINI", "40"))
 UA = {"User-Agent": "LI-Heat-camwatch/1.0 (+https://github.com/sebas2007/Cop-tracker)"}
@@ -327,14 +328,114 @@ def save(rows):
         return f"Supabase HTTP {e.code}: {msg!r}"
 
 
-def yolo_fallback(flagged, limit=15):
-    """Strong YOLO matches as unconfirmed police alerts (used when Gemini is out of free checks)."""
+# ---------------------------------------------------------------- Supabase helpers + teaching YOLO from Gemini's answers
+def sb(method, path, body=None, prefer="return=minimal"):
+    base, key = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_SERVICE_KEY", "")
+    if not (base and key):
+        return None
+    req = urllib.request.Request(f"{base}/rest/v1/{path}", method=method, data=json.dumps(body).encode() if body is not None else None,
+                                 headers={"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json", "Prefer": prefer})
+    try:
+        t = urllib.request.urlopen(req, timeout=30).read()
+        return json.loads(t) if t else True
+    except Exception as e:
+        print(f"  supabase {path.split('?')[0]}: {str(e)[:120]}")
+        return None
+
+
+def load_cal():
+    """How sure YOLO has to be when Gemini can't check: learned from every past YOLO-score-vs-Gemini answer (setup30.sql)."""
+    r = sb("GET", "app_config?k=eq.yolo_cal&select=v")
+    return (r[0]["v"] if r and isinstance(r, list) and r and isinstance(r[0].get("v"), dict) else {}) or {}
+
+
+def prec_for(cal, s):
+    """Share of past YOLO matches at about this score that Gemini said really were police."""
+    best = None
+    for t, p, n in cal.get("bins", []):
+        if s >= t and n >= 5:
+            best = p
+    return best
+
+
+def calibrate(pairs):
+    """pairs = [(yolo score, police?)]. Picks the lowest YOLO score at which at least 80% of past matches were real police
+    (with enough examples), so YOLO alone stays accurate when Gemini is out."""
+    bins, total = [], len(pairs)
+    for i in range(20, 95, 5):
+        t = i / 100
+        sel = [pol for sc, pol in pairs if sc >= t]
+        if sel:
+            bins.append([t, round(sum(sel) / len(sel), 3), len(sel)])
+    pick = next((b for b in bins if b[2] >= 12 and b[1] >= 0.8), None)
+    if pick:
+        thr, p, n = pick
+    elif total < 30:
+        thr, p, n = FALLBACK_CONF, None, 0                  # not enough history yet: a safe middle
+    else:
+        good = [b for b in bins if b[2] >= 5]
+        top = max(good, key=lambda b: (b[1], -b[0])) if good else None
+        thr, p, n = (max(0.85, top[0]) if top else 0.85), (top[1] if top else None), (top[2] if top else 0)   # YOLO never gets to 80%: be strict
+    return {"t": thr, "p": p, "n": n, "total": total, "bins": bins, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+
+
+def save_training(b, dets, police, budget):
+    """A Gemini-checked picture + YOLO's boxes → yolo_labels (police / not), stored for good under camsnaps/labels/."""
+    lab = "police" if police else "not"
+    if budget.get(lab, 0) <= 0:
+        return
+    base, key = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_SERVICE_KEY", "")
+    img = cv2.imdecode(np.frombuffer(b, np.uint8), cv2.IMREAD_COLOR)
+    if img is None or not (base and key):
+        return
+    ok, out = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 88])
+    name = "labels/g" + time.strftime("%Y%m%d", time.gmtime()) + "_" + hashlib.md5(b).hexdigest()[:16] + ".jpg"
+    req = urllib.request.Request(f"{base}/storage/v1/object/camsnaps/{name}", data=out.tobytes(), method="POST",
+                                 headers={"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "image/jpeg", "x-upsert": "true"})
+    try:
+        urllib.request.urlopen(req, timeout=30).read()
+    except Exception:
+        return
+    raw = f"{base}/storage/v1/object/public/camsnaps/{name}"
+    if sb("POST", "yolo_labels", [{"label": lab, "raw": raw, "boxes": [[round(float(v), 4) for v in d] for d in dets],
+                                   "conf": int(round(dets[0][0] * 100)), "kept": True}]):
+        budget[lab] -= 1
+
+
+def labels_left():
+    day = time.strftime("%Y-%m-%d", time.gmtime())
+    r = sb("GET", f"yolo_labels?uid=is.null&created_at=gte.{day}T00:00:00Z&select=label&limit=500")
+    used = {"police": 0, "not": 0}
+    for x in r or []:
+        used[x["label"]] = used.get(x["label"], 0) + 1
+    return {k: max(0, v - used.get(k, 0)) for k, v in LABELS_PER_DAY.items()}
+
+
+def update_cal(new_pairs):
+    if new_pairs:
+        sb("POST", "yolo_pairs", [{"score": round(float(sc), 3), "police": bool(pol), "src": "camwatch"} for sc, pol in new_pairs])
+    since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 30 * 86400))
+    rows = sb("GET", f"yolo_pairs?at=gte.{since}&select=score,police&limit=20000")
+    if not isinstance(rows, list):
+        return None
+    cal = calibrate([(r["score"], r["police"]) for r in rows])
+    sb("POST", "app_config", [{"k": "yolo_cal", "v": cal}], prefer="resolution=merge-duplicates,return=minimal")
+    print(f"YOLO calibration: {cal['total']} Gemini answers, alone it needs >= {cal['t']:.2f} ({cal['p']} were police at that score)")
+    return cal
+
+
+def yolo_fallback(flagged, limit=15, cal=None):
+    """Strong YOLO matches as unconfirmed police alerts (used when Gemini is out of free checks). How strong is learned from
+    Gemini's past answers (calibrate()), so YOLO alone stays about as accurate as it has proven to be."""
+    cal = cal if cal is not None else load_cal()
+    thr = float(cal.get("t") or FALLBACK_CONF)
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     out = []
-    for s, cam, b, dets in [f for f in flagged if f[0] >= FALLBACK_CONF][:limit]:
-        pct = int(round(s * 100))
-        out.append({"url": cam[3], "lat": cam[0], "lon": cam[1], "name": str(cam[2])[:80], "verdict": "police", "conf": max(55, min(75, pct)),
-                    "note": f"Unconfirmed, YOLO only (Gemini is out of checks): possible police car, {pct}% sure. May be wrong.", "at": now,
+    for s, cam, b, dets in [f for f in flagged if f[0] >= thr][:limit]:
+        pct, p = int(round(s * 100)), prec_for(cal, s)
+        why = f"about {int(round(p * 100))}% of matches like this were real police in {cal.get('total', 0)} past Gemini checks" if p is not None else f"YOLO {pct}% sure"
+        out.append({"url": cam[3], "lat": cam[0], "lon": cam[1], "name": str(cam[2])[:80], "verdict": "police", "conf": int(round((p if p is not None else min(.75, s)) * 100)),
+                    "note": f"Unconfirmed, YOLO only (Gemini is out of checks): {why}. May be wrong.", "at": now,
                     **pics(b, dets, cam[3])})
     return out
 
@@ -425,7 +526,7 @@ def main():
             print(f"  {s:.2f}  {cam[2]}")
         sys.exit("GEMINI_API_KEY isn't set: nothing was checked or saved.")
 
-    rows, cops, answered, gem_out = [], 0, 0, False
+    rows, cops, answered, gem_out, pairs, budget = [], 0, 0, False, [], labels_left()
     for s, cam, b, dets in flagged[:MAX_GEMINI]:
         ans, err = gemini(b, key)
         if err and "busy" in err:          # free tier: a few requests a minute. Wait for the minute to roll over, try once more
@@ -440,6 +541,9 @@ def main():
             continue
         cops += ans["verdict"] == "police"
         answered += 1
+        if ans["verdict"] in ("police", "none") and ans["confidence"] >= 60:     # a clear answer: teach + calibrate YOLO with it
+            pairs.append((s, ans["verdict"] == "police"))
+            save_training(b, dets, ans["verdict"] == "police", budget)
         print(f"  {s:.2f}  {cam[2]}: {ans['verdict']} {ans['confidence']}%  {ans['note']}")
         hit = ans["verdict"] in ("police", "emergency")
         rows.append({"url": cam[3], "lat": cam[0], "lon": cam[1], "name": str(cam[2])[:80], "verdict": ans["verdict"],
@@ -448,9 +552,12 @@ def main():
         time.sleep(7)                      # stay under the free tier's per-minute limit
     if gem_out or (not answered and flagged):   # Gemini ran out of free checks: don't go blind. The strong YOLO matches it didn't get to
         done_urls = {r["url"] for r in rows}     # still alert, clearly marked as unconfirmed (the app shows an "may be wrong" warning)
-        fb = yolo_fallback([f for f in flagged if f[1][3] not in done_urls])
+        fb = yolo_fallback([f for f in flagged if f[1][3] not in done_urls], cal=update_cal(pairs) or load_cal())
+        pairs = []
         rows += fb
         print(f"Gemini out of checks: {len(fb)} strong YOLO matches saved as unconfirmed police.")
+    if pairs:
+        update_cal(pairs)
     keep_labeled()
     cleanup_snaps()
     print(f"Gemini confirmed {cops} police of {answered} checked. {save(rows)}. Took {time.time() - t0:.0f}s.")

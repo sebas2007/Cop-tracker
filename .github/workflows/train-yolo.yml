@@ -1,11 +1,13 @@
 name: Train police detector
 
-# Trains LI Heat's YOLO police-car detector on GitHub's servers (free, no computer needed).
+# Trains Scout's YOLO police-car detector on GitHub's servers (free, no computer needed).
 # Needs one secret: ROBOFLOW_KEY (free: roboflow.com → sign up → Settings → API Keys → Private API Key).
 # Start it from the Actions tab → "Train police detector" → Run workflow. Takes up to ~5 hours.
 # The finished model is published to the `model` branch (police.onnx, police.pt, report.json)
 # and attached to the run as a download.
 on:
+  schedule:
+    - cron: "17 7 * * 0"          # every Sunday ~2 AM New York: learns from the week's Gemini answers (yolo_labels)
   workflow_dispatch:
     inputs:
       epochs:
@@ -42,8 +44,8 @@ jobs:
           ROBOFLOW_KEY: ${{ secrets.ROBOFLOW_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}                  # your "cop / not a cop" answers (setup25.sql)
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-          EPOCHS: ${{ github.event.inputs.epochs }}
-          IMGSZ: ${{ github.event.inputs.imgsz }}
+          EPOCHS: ${{ github.event.inputs.epochs || '40' }}
+          IMGSZ: ${{ github.event.inputs.imgsz || '640' }}
           HOURS: "4.6"
         run: python yolo/train_yolo.py
 
@@ -64,7 +66,7 @@ jobs:
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" model
 
       - name: Use it in the camera watch (only if it's better)
-        if: ${{ github.event.inputs.install == 'yes' }}
+        if: ${{ github.event_name == 'schedule' || github.event.inputs.install == 'yes' }}
         run: |
           better=$(python -c "import json;print(json.load(open('yolo/out/report.json')).get('better'))")
           echo "better than the current model on your answers: $better"

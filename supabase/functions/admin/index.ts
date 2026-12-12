@@ -199,6 +199,10 @@ Deno.serve(async (req) => {
         T("TomTom calls today", "Free plan use today", async () => { const n = await count(`fn_uses?kind=eq.tomtom&at=gte.${day}T00:00:00Z`);
           return { state: n < 2000 ? "ok" : n < 2500 ? "warn" : "bad", value: `${n} / 2500`, detail: "routes + incidents (TomTom's free daily amount); map tiles are separate" }; }),
         T("Route watch today", "Free plan use today", async () => { const n = await count(`fn_uses?kind=eq.route&at=gte.${day}T00:00:00Z`); return { state: "ok", value: String(n), detail: `GitHub camera runs from drivers (each person max ${L.route})` }; }),
+        T("YOLO alone (when Gemini is out)", "AI cameras", async () => { const cal = c.yolo_cal || {}; if (!cal.t) return { state: "warn", detail: "still learning: needs Gemini answers first (setup30.sql)" };
+          return { state: "ok", value: `≥ ${Math.round(cal.t * 100)}%`, detail: cal.p != null ? `YOLO must be this sure · then ${Math.round(cal.p * 100)}% were real police · from ${cal.total} Gemini answers` : `safe default until there are 30 Gemini answers (${cal.total} so far)` }; }),
+        T("Training pictures for YOLO", "AI cameras", async () => { const [all, pol, wk] = await Promise.all([count("yolo_labels"), count("yolo_labels?label=eq.police"), count(`yolo_labels?created_at=gte.${new Date(now - 7 * 864e5).toISOString()}`)]);
+          return { state: "ok", value: String(all), detail: `${pol} police · ${all - pol} look-alikes · ${wk} new this week · retrains every Sunday` }; }),
         T("YOLO scans today", "Free plan use today", async () => { const n = await count(`fn_uses?kind=eq.yolo&at=gte.${day}T00:00:00Z`); return { state: "ok", value: String(n), detail: `manual scans (each person max ${L.yolo})` }; }),
       ]);
       const cron = await fetch(`${SBU}/rest/v1/rpc/admin_health`, { method: "POST", headers: H, body: "{}" }).then(async r => r.ok ? r.json() : null).catch(() => null);

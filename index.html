@@ -132,6 +132,7 @@ body.booting .drivebtn{pointer-events:none}
 .hval{font-style:normal;font-weight:700;font-size:15px;white-space:nowrap}
 .admchk{display:flex;gap:8px;align-items:center;font-size:14px;margin:8px 0}.admsel{width:100%;height:40px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;font:inherit;padding:0 8px}
 .annbar{position:fixed;z-index:950;left:12px;right:12px;top:calc(var(--st,0px) + 74px);display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(30,58,138,.95);color:#fff;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.tsta .tstb{box-shadow:0 0 0 2px rgba(255,255,255,.85) inset}.tstag{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.06em;background:#1d4ed8;color:#fff;border-radius:5px;padding:1px 5px;margin-right:3px}
 .tcities{display:grid;gap:8px;margin-top:8px}.tcities .ttbtn{display:flex;flex-direction:column;align-items:flex-start;text-align:left;height:auto;padding:10px 14px}.tcities small{font-size:12px;opacity:.7;font-weight:400}
 .annbar span{flex:1}.annbar button{border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:50%;width:28px;height:28px;font-size:13px}
 .drive .annbar{display:none}
@@ -1329,7 +1330,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v143";
+const APP_VERSION = "v144";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1614,6 +1615,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  144: ["🔍 Every camera check is YOLO first now, even the ones near you: YOLO runs on your phone and only sends what it flags to Gemini, so Gemini lasts much longer", "🎓 Gemini's answers teach YOLO: they set how sure YOLO must be when Gemini is out, and pictures are saved for a weekly retrain", "🚆 Plan a trip: same search as the main map (stores, addresses, \"coffee\", \"Target\") plus stations, marked STATION. Tap the box to see the stations nearest you"],
   143: ["🩺 Admin → Health checks 27 things now: every outside service (TomTom, Gemini, GitHub, MTA, IndyGo, weather, routing), how fresh the data is, database counts and today's use against the free plans", "👤 Accounts without a name show as \"Unnamed #1234\", and Online says whether it's the Home Screen app, the iPhone app or a browser"],
   142: ["🚆 Metro-North (live times), NJ Transit trains + light rail, PATH and Amtrak are in Transit now, in the planner too", "🚌 IndyGo shows live bus times when they're available"],
   141: ["🚆 Transit in more cities: Indianapolis (IndyGo), Chicago, Boston, Philadelphia, SF Bay Area, LA, Denver, Atlanta, Portland and Minneapolis. It picks the city you're in (or tap 📍 to choose). Scheduled times; live times stay NYC/LI only for now"],
@@ -2173,23 +2175,61 @@ function aiChip() {
   const counts = `${d.n} checked today · ${d.cops ? `<span class="pol">${d.cops} cop${d.cops > 1 ? "s" : ""}</span>` : "0 cops"}`;
   // compact: top line = state, bottom line = today's count; tap the chip for the full story
   let cls = "", top, sub = `${d.n} · ${d.cops ? `<span class="pol">${d.cops} cop${d.cops > 1 ? "s" : ""}</span>` : "0 cops"}`, full;
-  if (Date.now() < AIW.pause) { cls = "warn"; top = "YOLO"; full = `Gemini's free limit is used up, so YOLO alone keeps checking the cameras ${N.nav ? "along your route" : "around you"} every 5 min. ⚠️ Less accurate: white SUVs, taxis or trucks can show up as police. Gemini comes back in ${Math.max(1, Math.round((AIW.pause - Date.now()) / 6e4))} min.`; }
+  if (Date.now() < AIW.pause) { cls = "warn"; top = "YOLO"; full = `Gemini's free checks are used up, so YOLO alone decides on the cameras ${N.nav ? "along your route" : "around you"}, using a bar learned from Gemini's past answers. Its alerts say "unconfirmed". Gemini comes back in ${Math.max(1, Math.round((AIW.pause - Date.now()) / 6e4))} min.`; }
   else if (AIW.state === "err") { cls = "bad"; top = "Offline"; full = "Couldn't reach the AI: " + (AIW.err || "unknown error"); }
   else if (AIW.state === "nocams" && (!AIW.ok || mins > 15)) { top = "No cams"; full = "No traffic cameras near you to check. It starts by itself when cameras are close (about 3 mi)."; }
   else if (AIW.ok && mins <= 15) { cls = "ok"; top = mins < 1 ? "Now" : mins + "m ago"; }
   else if (AIW.ok) { cls = "warn"; top = (mins < 60 ? mins + "m" : Math.round(mins / 60) + "h") + " ago"; }
   else { top = "Starting"; full = "First check within 30 seconds."; }
-  el._full = (full ? full + " " : `Last check ${top === "Now" ? "just now" : top}. `) + `Today: ${d.n} camera picture${d.n === 1 ? "" : "s"} checked, ${d.cops} with police.`;
+  el._full = (full ? full + " " : `Last check ${top === "Now" ? "just now" : top}. `) + `Today: ${d.n} camera picture${d.n === 1 ? "" : "s"} checked${AIW.yolo ? " (YOLO on your phone first, Gemini double-checks what it flags)" : ""}, ${d.cops} with police.`;
   el.className = "ftag ai " + cls; el.querySelector("b").textContent = top; el.querySelector("small").innerHTML = sub;
 }
 setInterval(aiChip, 15000);
 document.addEventListener("click", e => { const c = e.target.closest("#hAi,#hWx"); if (!c) return;
   if (c.id === "hAi") toast("info", "AI camera watch", esc(c._full || ""), 5000); else if (WX.name) toast("info", `${WX.name}, ${WX.t}°F`, WX.bad ? esc(WX.bad) + ". Give yourself extra room." : "Roads look normal.", 3500); });
-// saves Gemini's free quota: stopped in traffic = slower checks, never re-check a camera within 8 min, and back off when Gemini is busy
+/* 🔍 YOLO on the phone: every nearby camera picture is screened here first (unlimited, free); only what YOLO flags goes to
+   Gemini. Model = the same police detector the camera watch uses (yolo/police.onnx on GitHub), downloaded once and kept. */
+const YL = { ses: null, loading: null, cv: null, size: 640, failAt: 0 };
+const YOLO_REPO = location.hostname.endsWith("github.io") ? `${location.hostname.split(".")[0]}/${location.pathname.split("/")[1]}` : "sebas2007/Cop-tracker";
+const YOLO_URL = `https://raw.githubusercontent.com/${YOLO_REPO}/main/yolo/police.onnx`, ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+async function yoloLoad() {
+  if (YL.ses) return YL.ses; if (YL.loading) return YL.loading;
+  if (Date.now() - YL.failAt < 30 * 6e4) throw new Error("model unavailable");
+  YL.loading = (async () => {
+    if (!window.ort) await new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = ORT + "ort.min.js"; sc.onload = res; sc.onerror = () => rej(new Error("model engine didn't load")); document.head.appendChild(sc); });
+    ort.env.wasm.wasmPaths = ORT; ort.env.wasm.numThreads = 1; ort.env.wasm.proxy = true;      // runs in its own thread: the map stays smooth
+    const cache = await caches.open("lih-yolo"); let r = await cache.match(YOLO_URL);
+    if (r && Date.now() - store.get("yolo.chk", 0) > 864e5) {      // once a day: is there a newer (retrained) model?
+      try { const j = await (await fetch(`https://api.github.com/repos/${YOLO_REPO}/contents/yolo/police.onnx?ref=main`, { signal: AbortSignal.timeout(8000) })).json();
+        store.set("yolo.chk", Date.now()); if (j.sha && j.sha !== store.get("yolo.sha", "")) { if (store.get("yolo.sha", "")) r = null; store.set("yolo.sha", j.sha); } } catch {} }
+    if (!r) { const f = await ldTrack(fetch(YOLO_URL)); if (!f.ok) throw new Error("model download " + f.status); await cache.put(YOLO_URL, f.clone()); r = f; }
+    const ses = await ort.InferenceSession.create(await r.arrayBuffer(), { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+    YL.size = store.get("yolo.size", 640); return YL.ses = ses;
+  })().catch(e => { YL.loading = null; YL.failAt = Date.now(); throw e; });
+  return YL.loading;
+}
+// one picture → [[score, cx, cy, w, h]] (0–1 of the picture), best first, after overlap removal
+async function yoloRun(blob) {
+  const ses = await yoloLoad(), S = YL.size, bmp = await createImageBitmap(blob);
+  const w0 = bmp.width, h0 = bmp.height, r = Math.min(S / w0, S / h0), nw = Math.round(w0 * r), nh = Math.round(h0 * r), left = (S - nw) >> 1, top = (S - nh) >> 1;
+  const cv = YL.cv || (YL.cv = document.createElement("canvas")); cv.width = cv.height = S;
+  const x = cv.getContext("2d", { willReadFrequently: true }); x.fillStyle = "rgb(114,114,114)"; x.fillRect(0, 0, S, S); x.drawImage(bmp, left, top, nw, nh); bmp.close?.();
+  const d = x.getImageData(0, 0, S, S).data, n = S * S, f = new Float32Array(3 * n);
+  for (let i = 0, j = 0; i < n; i++, j += 4) { f[i] = d[j] / 255; f[n + i] = d[j + 1] / 255; f[2 * n + i] = d[j + 2] / 255; }
+  let out;
+  try { out = (await ses.run({ [ses.inputNames[0]]: new ort.Tensor("float32", f, [1, 3, S, S]) }))[ses.outputNames[0]].data; }
+  catch (e) { if (S === 640 && /dim|shape|size/i.test(String(e))) { store.set("yolo.size", YL.size = 512); return yoloRun(blob); } throw e; }   // a retrained model at 512
+  const N = out.length / 5, c = [];
+  for (let i = 0; i < N; i++) { const sc = out[4 * N + i]; if (sc >= 0.2) c.push([sc, out[i], out[N + i], out[2 * N + i], out[3 * N + i]]); }
+  c.sort((a, b) => b[0] - a[0]);
+  const iou = (a, b) => { const ix = Math.max(0, Math.min(a[1] + a[3] / 2, b[1] + b[3] / 2) - Math.max(a[1] - a[3] / 2, b[1] - b[3] / 2)), iy = Math.max(0, Math.min(a[2] + a[4] / 2, b[2] + b[4] / 2) - Math.max(a[2] - a[4] / 2, b[2] - b[4] / 2)), I = ix * iy; return I / (a[3] * a[4] + b[3] * b[4] - I); };
+  const keep = []; for (const b of c) { if (keep.every(k => iou(k, b) < 0.5)) keep.push(b); if (keep.length >= 10) break; }
+  return keep.map(([sc, cx, cy, bw, bh]) => [sc, (cx - left) / r / w0, (cy - top) / r / h0, bw / r / w0, bh / r / h0]).filter(b => b[3] * b[4] <= 0.15);   // a real cop is never most of the picture
+}
+// stopped in traffic = slower checks, never re-check a camera within 8 min; YOLO screens every picture, Gemini only sees YOLO's matches
 async function aiWatch(force) {
   if (C.aiWatch && C.tcam && !TC.index && S.me) AIW.state = "nocams";
   if (!C.aiWatch || !C.tcam || !frOn() || !S.me || document.hidden || AIW.busy || !TC.index) return;
-  if (Date.now() < AIW.pause) { aiYoloFb(); return; }
   const moving = S.drive && (S.speed || 0) > 3;
   const every = (moving ? 2 : S.drive ? 6 : 15) * 6e4; if (!force && Date.now() - AIW.t < every) return;
   for (const [u, t] of AIW.seen) if (Date.now() - t > 8 * 6e4) AIW.seen.delete(u);
@@ -2211,30 +2251,35 @@ async function aiWatch(force) {
   near.forEach(({ c }) => AIW.seen.set(c[3], Date.now()));
   AIW.busy = true;
   try {
-    const tok = await sbAuth();
+    const tok = await sbAuth(), gemOut = Date.now() < AIW.pause;
+    let send = [], yoloOk = true, looked = 0;
+    for (const { c } of near) {           // 1) YOLO on the phone
+      try {
+        const res = await fetch(`${SB_URL}/functions/v1/camscan?img=${encodeURIComponent(c[3])}`, { headers: { apikey: SB_KEY, Authorization: "Bearer " + tok }, signal: AbortSignal.timeout(10000) });
+        if (!res.ok) continue; const blob = await res.blob(); if (!/^image\//.test(blob.type)) continue;
+        const det = await yoloRun(blob); looked++;
+        if (det.length) send.push({ url: c[3], lat: c[0], lon: c[1], name: c[2], yolo: { s: +det[0][0].toFixed(3), boxes: det.map(b => b.map(v => +v.toFixed(4))) } });
+      } catch (e) { if (/model|engine|wasm|ort|memory/i.test(String(e?.message || e))) { yoloOk = false; break; } }
+    }
+    if (!yoloOk) { send = near.map(({ c }) => ({ url: c[3], lat: c[0], lon: c[1], name: c[2] })); looked = 0; }   // this phone can't run YOLO: Gemini checks them all, like before
+    if (looked) { AIW.ok = Date.now(); AIW.state = "ok"; AIW.err = ""; AIW.yolo = true; aiCount(Array(looked).fill({ verdict: "none" })); }
+    if (!send.length) { AIW.busy = false; aiChip(); return; }     // YOLO saw nothing police-like: no Gemini check spent
+    // 2) Gemini double-checks YOLO's matches; when it's out, the server lets YOLO decide with its learned bar
     const r = await fetch(`${SB_URL}/functions/v1/camscan`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" },
-      body: JSON.stringify({ cams: near.map(({ c }) => ({ url: c[3], lat: c[0], lon: c[1], name: c[2] })) }) });
+      body: JSON.stringify({ cams: send, noGemini: gemOut && yoloOk }) });
     const j = await r.json().catch(() => ({}));
-    const busy = r.status === 429 || /busy|limit/i.test(j.error || "") || (j.results || []).some(x => /busy|limit/i.test(x.error || ""));
+    const busy = r.status === 429 || j.geminiOut || /busy|limit/i.test(j.error || "") || (j.results || []).some(x => /busy|limit/i.test(x.error || ""));
     if (!r.ok && !busy) throw new Error(j.error || "AI error " + r.status);
-    if ((j.results || []).some(x => x.verdict)) { AIW.ok = Date.now(); AIW.state = "ok"; AIW.err = ""; aiCount(j.results); }
-    if (busy) { AIW.back = Math.min(AIW.back ? AIW.back * 2 : 5, 40); AIW.pause = Date.now() + AIW.back * 6e4;   // 5, 10, 20, 40 min
-      if (!(j.results || []).some(x => x.verdict)) near.forEach(({ c }) => AIW.seen.delete(c[3])); }
-    else AIW.back = 0;
+    if ((j.results || []).some(x => x.verdict)) { AIW.ok = Date.now(); AIW.state = "ok"; AIW.err = ""; if (!looked) aiCount(j.results);
+      else { const k = j.results.filter(x => x.verdict === "police" && (x.conf ?? 0) >= 55).length; if (k) { AIW.day.cops += k; store.set("aiw.day", AIW.day); } } }
+    if (busy && !gemOut) { AIW.back = Math.min(AIW.back ? AIW.back * 2 : 5, 40); AIW.pause = Date.now() + AIW.back * 6e4;   // Gemini rests 5, 10, 20, 40 min; YOLO keeps going
+      if (yoloOk && !AIW.fbTold) { AIW.fbTold = true; toast("warn", "🤖 Gemini is out of free checks", "YOLO keeps checking cameras on its own, with a bar learned from Gemini's past answers. Its alerts say \"unconfirmed\".", 6000); }
+      if (!yoloOk && !(j.results || []).some(x => x.verdict)) near.forEach(({ c }) => AIW.seen.delete(c[3])); }
+    else if (!busy) AIW.back = 0;
     for (const x of j.results || []) if (x.url && x.verdict) AIW.last.set(x.url, x);
     if (j.results?.some(x => x.verdict === "police" && x.conf >= 55)) loadAiCops();
   } catch (e) { console.info("AI watch skipped", e?.message || e); AIW.state = "err"; AIW.err = String(e?.message || e).slice(0, 40); }
   AIW.busy = false; aiChip();
-}
-/* Gemini out of free checks: YOLO alone keeps watching (GitHub camera job, "yolofb" mode). Strong matches arrive as unconfirmed AI police. */
-async function aiYoloFb() {
-  if (!S.drive || !S.me || Date.now() - (AIW.fbAt || 0) < 5 * 6e4) return;
-  AIW.fbAt = Date.now();
-  const rc = N.nav && typeof routeCorridor === "function" ? routeCorridor() : null;
-  const body = rc?.pts?.length >= 2 ? { route: rc.pts, mi: .35, mode: "yolofb" } : { lat: S.me[0], lon: S.me[1], mi: 5, mode: "yolofb" };
-  try { const tok = await sbAuth(); const r = await fetch(`${SB_URL}/functions/v1/yoloscan`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    if (r.ok && !AIW.fbTold) { AIW.fbTold = true; toast("warn", "🤖 Gemini is out of free checks", "YOLO keeps checking cameras on its own. ⚠️ It's less accurate: some alerts may be wrong.", 6000); }
-    setTimeout(loadAiCops, 4 * 6e4); } catch {}
 }
 async function loadAiCops() {
   if (!C.aiWatch || !frOn() || !S.me || document.hidden) return;
@@ -8592,11 +8637,39 @@ function trResHTML() {
       ${best ? `<div class="${diff < -5 ? "mgood" : diff > 10 ? "mwarn" : "mgood"}" style="margin:8px 0 0">${diff < -5 ? `<b>Train wins</b> by about ${durM(-diff)}` : diff > 10 ? `<b>Driving is faster</b> by about ${durM(diff)} (before traffic)` : `<b>About the same time</b>: the train skips traffic and parking`}</div>` : ""}</div>`; }
   return h;
 }
+/* Plan search: the same engines as the main search (Photon, map data by name/brand near you, category words like "coffee",
+   Nominatim as backup), plus the stations themselves, marked as stations. "target" = the nearest Targets; "station" = nearest stations. */
 async function trGeo(q) {
-  const me = S.me || center(), ql = q.toLowerCase(), st = (TR.stops || []).filter(s => s[1].toLowerCase().includes(ql)).slice(0, 4).map(s => ({ name: s[1] + ` (${trLabS(s)})`, lat: s[2], lon: s[3], st: s[0] }));
-  let pl = []; try { const j = await (await fetch(`${PHOTON}?q=${encodeURIComponent(q)}&lat=${me[0]}&lon=${me[1]}&limit=5&lang=en`)).json();
-    pl = (j.features || []).map(f => ({ name: [f.properties.name, f.properties.city || f.properties.county].filter(Boolean).join(", "), lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] })); } catch {}
-  return [...st, ...pl].slice(0, 7);
+  TR.gAbort?.abort(); const ac = TR.gAbort = new AbortController(), sig = ac.signal;
+  const me = S.me || center(), ql = q.toLowerCase().trim(), dist = p => miles(me, [p.lat, p.lon]);
+  const stWord = /\b(stations?|stops?|train|trains|subway|metro|lirr|rail|bus stops?|transit|nearest station)\b/.test(ql);
+  const stQ = ql.replace(/\b(nearest|closest|near me|nearby|station|stations|stop|stops|train|subway)\b/g, " ").replace(/\s+/g, " ").trim();
+  const stAll = (TR.stops || []).map(s => ({ s, d: miles(me, [s[2], s[3]]) }));
+  let stHit = stQ.length >= 2 ? stAll.filter(x => x.s[1].toLowerCase().includes(stQ)) : [];
+  if (!stHit.length && stWord) stHit = stAll.filter(x => x.s[4] === "l" || x.d < 1.5);            // "station" alone: the nearest ones
+  const stations = stHit.sort((a, b) => a.d - b.d).slice(0, stWord && !stQ ? 5 : 4)
+    .map(({ s, d }) => ({ name: s[1], addr: `${trLabS(s)} station${s[5]?.length ? " · " + s[5].slice(0, 4).join(", ") : ""}`, lat: s[2], lon: s[3], st: s[0], k: s[4], d }));
+  if (stWord && !stQ) return stations;
+  const cat = catOf(q), qq = encodeURIComponent(q), ll = `lat=${me[0].toFixed(4)}&lon=${me[1].toFixed(4)}`, at = `${me[0].toFixed(5)},${me[1].toFixed(5)}`;
+  const isName = q.length >= 3 && !/^\d/.test(q), rx = q.replace(/[.*+?^${}()|[\]\\"]/g, "\\$&").replace(/['’]/g, ".?").replace(/\s+/g, ".?");
+  const jobs = [];
+  if (cat) {                                                              // "coffee", "gas", "food": the nearest ones
+    const [k, v] = cat.tag.split("="), vs = v.split("|"), sel = vs.length > 1 ? `["${k}"~"^(${vs.join("|")})$"]` : `["${k}"="${v}"]`;
+    jobs.push(overpassRace(`[out:json][timeout:12];nwr${sel}(around:8000,${at});out center 60;`, sig, 9000).then(j => fromOP(j, cat.label)));
+    jobs.push(getJ(`${PHOTON}?q=${encodeURIComponent(TAGW[cat.tag] || cat.label)}&${vs.map(x => `osm_tag=${k}:${x}`).join("&")}&limit=30&${ll}&bbox=${box(me, .2, .26)}`, sig, 6000).then(j => fromPhoton(j, cat.label, 1)));
+  } else {
+    jobs.push(getJ(`${PHOTON}?q=${qq}&limit=10&${ll}&lang=en&bbox=${box(me, .35, .45)}`, sig, 4500).then(async j => { let l = fromPhoton(j);
+      if (l.length < 3) l = l.concat(fromPhoton(await getJ(`${PHOTON}?q=${qq}&limit=8&${ll}&lang=en`, sig, 4500).catch(() => ({})))); return l; }));
+    if (isName) jobs.push(overpassRace(`[out:json][timeout:10];nwr[~"^(name|brand)$"~"${rx}",i](around:30000,${at});out center 30;`, sig, 8000).then(j => fromOP(j, q)));   // every Target around, closest first
+    jobs.push(new Promise(r => setTimeout(r, 2500)).then(() => sig.aborted ? [] : getJ(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&q=${qq}&viewbox=${box(me, .35, .45).join(",")}`, sig, 6000).then(j => fromNomi(j))));
+  }
+  const got = (await Promise.allSettled(jobs)).flatMap(r => r.status === "fulfilled" ? r.value || [] : []);
+  if (sig.aborted) return [];
+  const seen = [], places = [];
+  for (const p of got) { if (!isFinite(p.lat) || !p.name) continue; p.d = dist(p); if (p.d > 120) continue;
+    if (seen.some(x => meters([x.lat, x.lon], [p.lat, p.lon]) < 120 && x.name.toLowerCase() === p.name.toLowerCase())) continue; seen.push(p); places.push(p); }
+  places.sort((a, b) => (cat || isName) ? a.d - b.d : 0);
+  return [...stations, ...places.slice(0, 8)];
 }
 async function trPlan() {
   if (TR.planBusy) return; TR.planBusy = true; TR.sel = 0; modeUi();
@@ -8811,15 +8884,27 @@ document.addEventListener("click", async e => {
   const g = t.closest("[data-tgo]"); if (g) { const [k, id] = g.dataset.tgo.split(/:(.*)/), s = TR.sById[id]; if (!s) return; TR[k] = { name: s[1], lat: s[2], lon: s[3] }; boxClose(); setPane("m2"); return; }
   const sg = t.closest("[data-tsug]"); if (sg) { const [k, i] = sg.dataset.tsug.split(":"), x = TR.sug?.[+i]; if (x) { TR[k] = x.me ? (k === "from" ? null : { name: "My location", lat: x.lat, lon: x.lon }) : x; $("#tSug").innerHTML = ""; document.activeElement?.blur?.(); modeUi(); if (TR.to) trPlan(); } return; }
 });
-const trMeSug = k => { const me = S.me || center(); TR.sug = [{ name: "📍 My location", lat: me[0], lon: me[1], me: true }];
-  return `<button class="mrow" data-tsug="${k}:0"><i class="mi" style="background:#2563eb">📍</i><span><b>My location</b><small>${S.me ? "where you are now" : "middle of the map (location is off)"}</small></span></button>`; };
+/* a suggestion row: stations get a station badge so they never look like a regular place */
+const trSugRow = (k, x, i) => { const dm = x.d != null ? (x.d < .2 ? Math.round(x.d * 5280 / 10) * 10 + " ft" : x.d.toFixed(x.d < 10 ? 1 : 0) + " mi") : "";
+  if (x.me) return `<button class="mrow" data-tsug="${k}:${i}"><i class="mi" style="background:#2563eb">📍</i><span><b>My location</b><small>where you are now</small></span></button>`;
+  if (x.st) return `<button class="mrow tsta" data-tsug="${k}:${i}"><i class="mi tstb" style="background:${x.k === "l" ? "#0039A6" : "#334155"}">${trIco(x.k)}</i><span><b>${esc(x.name)}</b><small><em class="tstag">STATION</em> ${esc(x.addr || "")}${dm ? " · " + dm : ""}</small></span></button>`;
+  return `<button class="mrow" data-tsug="${k}:${i}"><i class="mi" style="background:#374151">📍</i><span><b>${esc(x.name)}</b><small>${esc([x.addr, dm].filter(Boolean).join(" · "))}</small></span></button>`; };
+const trSugHTML = (k, L) => L.map((x, i) => trSugRow(k, x, i)).join("");
+const trMeSug = k => { const me = S.me || center();
+  const near = (TR.stops || []).map(s => ({ s, d: miles(me, [s[2], s[3]]) })).filter(x => x.d < (x.s[4] === "l" ? 25 : 1.2)).sort((a, b) => a.d - b.d);
+  const pick = [...near.filter(x => x.s[4] !== "l").slice(0, 2), ...near.filter(x => x.s[4] === "l").slice(0, 2)].sort((a, b) => a.d - b.d)
+    .map(({ s, d }) => ({ name: s[1], addr: `${trLabS(s)} station${s[5]?.length ? " · " + s[5].slice(0, 4).join(", ") : ""}`, lat: s[2], lon: s[3], st: s[0], k: s[4], d }));
+  TR.sug = [{ name: "My location", lat: me[0], lon: me[1], me: true }, ...pick];
+  return trSugHTML(k, TR.sug) + (pick.length ? `<p class="mnote" style="margin:6px 2px 0">Nearest stations to you. Or type a place, an address, a kind of place ("coffee") or a store ("Target").</p>` : ""); };
 document.addEventListener("focusin", e => { if (md() !== "transit" || !e.target.matches("#tFrom,#tTo")) return;
   if (e.target.classList.contains("isme")) { e.target.value = ""; e.target.classList.remove("isme"); }
   if (!e.target.value.trim()) $("#tSug").innerHTML = trMeSug(e.target.id === "tFrom" ? "from" : "to"); });
 document.addEventListener("input", e => {
   if (md() !== "transit" || !e.target.matches("#tFrom,#tTo")) return; const k = e.target.id === "tFrom" ? "from" : "to", q = e.target.value.trim();
   clearTimeout(TR.qT); if (!q) { $("#tSug").innerHTML = trMeSug(k); return; }
-  TR.qT = setTimeout(async () => { const L = await trGeo(q); const me = S.me || center(); L.unshift({ name: "📍 My location", lat: me[0], lon: me[1], me: true }); TR.sug = L; const el = $("#tSug"); if (el) el.innerHTML = L.map((x, i) => `<button class="mrow" data-tsug="${k}:${i}"><i class="mi" style="background:${x.st ? (x.st[0] === "L" ? "#0039A6" : "#4b5563") : "#374151"}">${x.st ? (x.st[0] === "L" ? "🚆" : "🚇") : "📍"}</i><span><b>${esc(x.name)}</b></span></button>`).join(""); }, 300);
+  const el0 = $("#tSug"); if (el0 && !el0.querySelector(".rload")) el0.innerHTML = `<div class="rload sm"><i></i>Searching places and stations…</div>`;
+  TR.qT = setTimeout(async () => { const L = await trGeo(q); const me = S.me || center(); if ($("#" + (k === "from" ? "tFrom" : "tTo"))?.value.trim() !== q) return;
+    L.unshift({ name: "My location", lat: me[0], lon: me[1], me: true }); TR.sug = L; const el = $("#tSug"); if (el) el.innerHTML = trSugHTML(k, L) || `<p class="mnote">No places or stations found. Try adding the city.</p>`; }, 350);
 });
 map.on("moveend", () => { if (md() === "transit" && !TR.manual) { clearTimeout(TR.mvT); TR.mvT = setTimeout(trAutoCity, 800); } });
 map.on("click", "t-st", e => { const id = e.features[0].properties.id; e.originalEvent?.stopPropagation?.(); trStationBox(id); });

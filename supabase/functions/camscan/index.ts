@@ -1,5 +1,9 @@
-// Scout "camscan" edge function: the AI camera watch. The app sends the few public traffic cameras nearest a driver;
-// each picture goes to Google Gemini: "possible police / emergency scene / nothing / can't tell".
+// Scout "camscan" edge function: the AI camera watch for the cameras near a driver. YOLO first, on the phone itself:
+//   GET  ?img=<camera url>   the camera picture, passed through (so the phone's YOLO can read it)
+//   POST {cams:[{url,lat,lon,name,yolo:{s,boxes}}], noGemini}   only the pictures YOLO flagged come here; Gemini double-checks them.
+//        When Gemini is out of free checks (or switched off), YOLO decides alone with a bar learned from Gemini's past answers
+//        (app_config yolo_cal, kept up to date by the camera watch job), and the alert says it's unconfirmed.
+// Each Gemini answer on a YOLO match is saved (yolo_pairs, setup30.sql) to keep teaching that bar.
 // A camera checked in the last 5 minutes (by anyone) is reused, so drivers near each other share one check.
 // Deploy: Supabase → Edge Functions → Deploy a new function → Via editor → name it  camscan  → paste → Deploy.
 // Then turn OFF "Verify JWT" for it (this code checks the sign-in itself).
@@ -72,9 +76,27 @@ async function scan(url: URL, key: string): Promise<{ verdict?: string; confiden
   } catch (e) { return { error: String(e).slice(0, 80) }; }
 }
 
+const who = new Map<string, { at: number; id: string }>();
+function precFor(cal: any, s: number): number | null { let best = null; for (const [t, p, n] of cal?.bins || []) if (s >= t && n >= 5) best = p; return best; }
+
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: { ...CORS, "Access-Control-Allow-Methods": "GET, POST, OPTIONS" } });
   try {
+    const imgUrl = new URL(req.url).searchParams.get("img");
+    if (req.method === "GET" && imgUrl) {                     // the picture for the phone's YOLO (signed-in people only)
+      const a = req.headers.get("authorization") || "", c = who.get(a);
+      if (!c || Date.now() - c.at > 6e5) {
+        const ad = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+        const { data, error } = await ad.auth.getUser(a.replace(/^Bearer\s+/i, "")); if (error || !data?.user) return json({ error: "not signed in" }, 401);
+        if (who.size > 3000) who.clear(); who.set(a, { at: Date.now(), id: data.user.id });
+      }
+      const u = okUrl(imgUrl); if (!u) return json({ error: "not a camera picture" }, 400);
+      const r = await fetch(u, { signal: AbortSignal.timeout(9000), headers: { "User-Agent": "Scout-camscan/1.0", Accept: "image/*" } }).catch(() => null);
+      const type = (r?.headers.get("content-type") || "").split(";")[0].trim();
+      if (!r || !r.ok || !type.startsWith("image/")) return json({ error: "camera offline" }, 502);
+      const buf = new Uint8Array(await r.arrayBuffer()); if (buf.length > 4_000_000) return json({ error: "too big" }, 413);
+      return new Response(buf, { headers: { ...CORS, "Content-Type": type, "Cache-Control": "public, max-age=30" } });
+    }
     const key = Deno.env.get("GEMINI_API_KEY");
     if (!key) return json({ error: "GEMINI_API_KEY isn't set in Supabase → Edge Functions → Secrets" }, 500);
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -82,13 +104,13 @@ Deno.serve(async (req) => {
     const { data: u, error: ue } = await admin.auth.getUser(token);
     if (ue || !u?.user) return json({ error: "not signed in" }, 401);
     const C = await cfg(), lim = Number(C.limits?.camscan) || 0;
-    if (C.switches?.camscan === false) return json({ error: "AI camera check switched off by admin (limit)" }, 429);   // the app falls back to YOLO
-    if (lim) { const { data: cu } = await admin.from("camscan_use").select("n").eq("user_id", u.user.id).eq("day", new Date().toISOString().slice(0, 10)).maybeSingle();
-      if ((cu?.n || 0) >= lim) return json({ error: "daily AI limit reached" }, 429); }
-
     const body = await req.json().catch(() => ({}));
+    let gemOff = body.noGemini === true || C.switches?.camscan === false;
+    if (!gemOff && lim) { const { data: cu } = await admin.from("camscan_use").select("n").eq("user_id", u.user.id).eq("day", new Date().toISOString().slice(0, 10)).maybeSingle();
+      if ((cu?.n || 0) >= lim) gemOff = true; }
     const list = (Array.isArray(body.cams) ? body.cams : body.url ? [body] : []).slice(0, 6)
-      .map((c: { url?: string; lat?: number; lon?: number; name?: string }) => ({ u: okUrl(String(c.url || "")), lat: Number(c.lat), lon: Number(c.lon), name: String(c.name || "").slice(0, 80) }))
+      .map((c: { url?: string; lat?: number; lon?: number; name?: string; yolo?: { s?: number; boxes?: number[][] } }) => ({ u: okUrl(String(c.url || "")), lat: Number(c.lat), lon: Number(c.lon), name: String(c.name || "").slice(0, 80),
+        ys: c.yolo && isFinite(Number(c.yolo.s)) ? Math.max(0, Math.min(1, Number(c.yolo.s))) : null, boxes: Array.isArray(c.yolo?.boxes) ? c.yolo!.boxes!.slice(0, 10) : null }))
       .filter((c: { u: URL | null; lat: number; lon: number }) => c.u && isFinite(c.lat) && isFinite(c.lon));
     if (!list.length) return json({ error: "no usable cameras" }, 400);
 
@@ -99,15 +121,17 @@ Deno.serve(async (req) => {
     const results: unknown[] = [], todo = list.filter((c: { u: URL }) => !done.has(c.u.href));
     for (const c of list) if (done.has(c.u.href)) results.push({ ...(done.get(c.u.href) as object), cached: true });
 
-    let left: number | null = null, stopped = "";
-    await Promise.all(todo.map(async (c: { u: URL; lat: number; lon: number; name: string }) => {
-      if (stopped) return;
+    let left: number | null = null, stopped = gemOff ? "daily AI limit reached" : "";
+    const pairs: { score: number; police: boolean; src: string }[] = [], yoloOnly: typeof todo = [];
+    await Promise.all(todo.map(async (c: { u: URL; lat: number; lon: number; name: string; ys: number | null; boxes: number[][] | null }) => {
+      if (stopped) { if (c.ys != null) yoloOnly.push(c); return; }
       const { data: l, error: le } = await admin.rpc("camscan_take", { p_uid: u.user.id });
       if (le) { stopped = "run setup7.sql + setup8.sql first (" + le.message + ")"; return; }
-      if (l < 0) { stopped = "daily AI limit reached"; return; }
+      if (l < 0) { stopped = "daily AI limit reached"; if (c.ys != null) yoloOnly.push(c); return; }
       left = l;
       const r = await scan(c.u, key);
-      if (r.error) { results.push({ url: c.u.href, error: r.error }); return; }
+      if (r.error) { results.push({ url: c.u.href, error: r.error }); if (/busy|no Gemini/.test(r.error) && c.ys != null) yoloOnly.push(c); return; }
+      if (c.ys != null && (r.verdict === "police" || r.verdict === "none") && (r.confidence ?? 0) >= 60) pairs.push({ score: Math.round(c.ys * 1000) / 1000, police: r.verdict === "police", src: "phone" });
       // police / emergency: keep the picture the AI looked at (setup23.sql bucket), so the alert can show it under the live feed
       let snap: string | null = null;
       if ((r.verdict === "police" || r.verdict === "emergency") && r.buf) {
@@ -117,11 +141,26 @@ Deno.serve(async (req) => {
       }
       const row = { url: c.u.href, lat: c.lat, lon: c.lon, name: c.name, verdict: r.verdict, conf: r.confidence, note: r.note, at: new Date().toISOString(), ...(snap ? { snap } : {}) };
       await admin.from("cam_ai").upsert(row);
-      results.push({ ...row });
+      results.push({ ...row, ...(c.ys != null ? { yolo: c.ys } : {}) });
     }));
+    if (pairs.length) admin.from("yolo_pairs").insert(pairs).then(() => {}, () => {});        // setup30.sql; teaches the YOLO-alone bar
+    // Gemini out of checks: YOLO decides alone, with the bar learned from Gemini's past answers
+    let fallback = false;
+    if (yoloOnly.length) {
+      fallback = true;
+      const cal = (C.yolo_cal && typeof C.yolo_cal === "object") ? C.yolo_cal : {}, thr = Number(cal.t) || 0.6;
+      for (const c of yoloOnly) {
+        if ((c.ys ?? 0) < thr) { results.push({ url: c.u.href, verdict: "none", conf: Math.round((1 - (c.ys ?? 0)) * 100), yolo: c.ys, yoloOnly: true }); continue; }
+        const p = precFor(cal, c.ys!), why = p != null ? `about ${Math.round(p * 100)}% of matches like this were real police in ${cal.total || 0} past Gemini checks` : `YOLO ${Math.round(c.ys! * 100)}% sure`;
+        const row = { url: c.u.href, lat: c.lat, lon: c.lon, name: c.name, verdict: "police", conf: Math.round((p ?? Math.min(0.75, c.ys!)) * 100),
+          note: `Unconfirmed, YOLO only (Gemini is out of checks): ${why}. May be wrong.`, at: new Date().toISOString() };
+        await admin.from("cam_ai").upsert(row);
+        results.push({ ...row, yolo: c.ys, yoloOnly: true });
+      }
+    }
     admin.from("cam_ai").delete().lt("at", new Date(Date.now() - 864e5).toISOString()).then(() => {}, () => {});   // keep the table small
     if (!results.length && stopped) return json({ error: stopped }, stopped.includes("limit") ? 429 : 500);
-    return json({ results, left, note: stopped || undefined });
+    return json({ results, left, note: stopped || undefined, fallback, geminiOut: !!stopped && stopped.includes("limit") });
   } catch (e) {
     return json({ error: String(e).slice(0, 200) }, 500);
   }
