@@ -395,12 +395,14 @@ final class LocationTracker: NSObject, CLLocationManagerDelegate {
 
 /// Lets a network request finish if the app goes into the background halfway through.
 enum BackgroundTask {
+    private final class Box: @unchecked Sendable { var id: UIBackgroundTaskIdentifier = .invalid }
+
     static func begin(_ name: String) -> UIBackgroundTaskIdentifier {
-        var id: UIBackgroundTaskIdentifier = .invalid
-        id = UIApplication.shared.beginBackgroundTask(withName: name) {
-            if id != .invalid { UIApplication.shared.endBackgroundTask(id); id = .invalid }
+        let box = Box()   // a class, because iOS's time-up handler can't change a local variable
+        box.id = UIApplication.shared.beginBackgroundTask(withName: name) {
+            if box.id != .invalid { UIApplication.shared.endBackgroundTask(box.id); box.id = .invalid }
         }
-        return id
+        return box.id
     }
 
     static func end(_ id: UIBackgroundTaskIdentifier) {
