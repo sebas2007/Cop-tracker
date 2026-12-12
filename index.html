@@ -412,6 +412,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .carbtns{display:flex;gap:6px;flex:none}.carbtns .ttbtn{height:34px;padding:0 10px;font-size:12.5px}
 .carform{display:flex;flex-direction:column;gap:8px;margin-top:8px}.carform select,.cartank input{height:44px;border-radius:12px;background:#1b1e26;color:var(--text);border:1px solid var(--line);padding:0 12px;font:inherit;font-size:15px}
 .carform select:disabled{opacity:.45}.cartank{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--dim)}.tankq{color:#8fb2ff}.cartank input{width:80px;margin:0 6px;height:38px}.carmsg{font-size:12.5px;color:var(--dim);margin:6px 0 0}
+#askCard{position:fixed;inset:0;z-index:960;display:flex;align-items:flex-start;justify-content:center;padding-top:calc(100px + var(--st,0px));background:rgba(0,0,0,0);pointer-events:none;transition:background .25s}#askCard.on{background:rgba(0,0,0,.35);pointer-events:auto}#askCard .facard{width:min(440px,94vw);background:#13151c;border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.6);transform:translateY(-30px);opacity:0;transition:.25s cubic-bezier(.2,.8,.2,1)}#askCard.on .facard{transform:none;opacity:1}#askCard .ttbtn{border-radius:12px!important;font-weight:700}#askCard .ttbtn.ok{background:#3b9eff!important;color:#fff!important;border:0!important}#askCard .ttbtn:not(.ok){background:#262a35!important;color:#e8eaf0!important;border:0!important}
 #stopAsk{position:fixed;left:0;right:0;top:calc(100px + var(--st,0px));z-index:907;display:flex;justify-content:center;pointer-events:none;transform:translateY(-160%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
 #stopAsk.on{transform:none}#stopAsk .facard{pointer-events:auto;width:min(440px,94vw);background:#13151c;border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.6)}
 #stopAsk .fah .lic{color:#34d399}#stopAsk .ttbtn{border-radius:12px!important;font-weight:700}#stopAsk .ttbtn.ok{background:#3b9eff!important;color:#fff!important;border:0!important}
@@ -507,6 +508,7 @@ body.placepeek .search{opacity:0;pointer-events:none}body.placepeek #sheet,body.
 .sr .t{flex:1;min-width:0}
 .sr .t b{display:block;font-size:16px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sr .t span{display:block;font-size:13px;color:var(--dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stag{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.05em;border-radius:5px;padding:1px 5px;margin-right:5px;vertical-align:1px}.stag.sv{background:rgba(255,69,58,.18);color:#ff8a80}.stag.pin{background:rgba(10,132,255,.2);color:#7cb8ff}.stag.rt{background:rgba(48,209,88,.18);color:#5be38a}.stag.op{background:rgba(48,209,88,.14);color:#5be38a}.stag.cl{background:rgba(255,255,255,.08);color:var(--dim)}
 .sr .km{font-size:13px;color:var(--faint);font-weight:600;white-space:nowrap}
 .saved{display:flex;gap:6px;overflow-x:auto;padding:6px 2px 8px;scrollbar-width:none;flex:none}.saved::-webkit-scrollbar{display:none}
 .sv{flex:none;width:70px;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;color:inherit;position:relative;padding:2px 0;cursor:pointer;font:inherit}
@@ -763,7 +765,7 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 .hchips .ftag{font-size:12.5px;padding:5px 9px;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;border-radius:10px;font-weight:700}
 .hchips .ftag .lic{width:14px;height:14px}.hchips .ftag.ai{cursor:pointer}.hchips .ftag.wx{cursor:pointer}
 .hchips{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.hchips::-webkit-scrollbar{display:none}.hchips>*{flex:none}
-#hudVoice{position:sticky;right:0;z-index:1;display:grid;place-items:center}#hudVoice .lic{width:18px;height:18px}
+#hudVoice{position:sticky;right:0;z-index:1;display:grid;place-items:center}#hudVoice .vdot{position:absolute;right:5px;bottom:5px;width:6px;height:6px;border-radius:50%;background:var(--accent)}#hudVoice .lic{width:18px;height:18px}
 .hchips .ftag.hot{background:var(--red);color:#fff;animation:sirenbg 1s infinite}
 .hchips .ftag.cam.hot{background:var(--cam);color:#000;animation:none}
 .hchips .ftag.ai{display:flex;align-items:center;gap:7px;padding:4px 9px;background:rgba(148,163,184,.13);line-height:1.15}
@@ -1330,7 +1332,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v144";
+const APP_VERSION = "v145";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1341,7 +1343,7 @@ const CARTO_KEY = "cb1_5mu5_1_ac224bca8f30ed6ccdca75e3";
 
 /* ---------- settings (saved on this device) ---------- */
 const DEF = { theme: "dark", cops: true, traffic: true, cams: true, alpr: true, alertAlpr: false, share: true, heatLive: false, maxAge: 120,
-  alertCops: true, copPush: true, air: true, radar: false, wxAlerts: true, radius: 2, alertCams: true, camDist: .3, sound: true, voice: false, follow: true, wake: true, b3d: true, terrain: false,
+  alertCops: true, copPush: true, air: true, radar: false, wxAlerts: true, radius: 2, alertCams: true, camDist: .3, sound: true, voice: false, navVoice: true, follow: true, wake: true, b3d: true, terrain: false,
   routePref: "bal", betterRoute: "ask", mpg: 30, kwhPrice: 0.2, speedAlert: true, overBy: 10, glare: true, school: true, events: true, noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, pred: true, tcam: true, aiWatch: true, yoloRoute: true, predWarn: true, hotLvl: "hot", carStyle: "sedan", carColor: "#3f74ff", carGlow: "", carRims: "silver", ttKey: "", ttCap: 200 };
 const store = { get(k, d) { try { const v = localStorage.getItem("liheat." + k); return v ? JSON.parse(v) : d; } catch { return d; } },
                 set(k, v) { try { localStorage.setItem("liheat." + k, JSON.stringify(v)); } catch {} } };
@@ -1615,6 +1617,9 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  145: ["🧭 Spoken directions: \"In half a mile, take exit 52. Use the right lane\", then the turn itself, plus which side your destination is on. The 🔊 button cycles All voice → Directions only → Off",
+    "🔍 Search finds your Home, Work and saved places instantly, takes coordinates and pasted map links, ranks the best name match first, and shows Open / Closed",
+    "🛣️ While navigating, searches like \"gas\" or \"food\" are sorted along your route with how far ahead and how many minutes the detour adds; picking one asks Add stop or Go here instead"],
   144: ["🔍 Every camera check is YOLO first now, even the ones near you: YOLO runs on your phone and only sends what it flags to Gemini, so Gemini lasts much longer", "🎓 Gemini's answers teach YOLO: they set how sure YOLO must be when Gemini is out, and pictures are saved for a weekly retrain", "🚆 Plan a trip: same search as the main map (stores, addresses, \"coffee\", \"Target\") plus stations, marked STATION. Tap the box to see the stations nearest you"],
   143: ["🩺 Admin → Health checks 27 things now: every outside service (TomTom, Gemini, GitHub, MTA, IndyGo, weather, routing), how fresh the data is, database counts and today's use against the free plans", "👤 Accounts without a name show as \"Unnamed #1234\", and Online says whether it's the Home Screen app, the iPhone app or a browser"],
   142: ["🚆 Metro-North (live times), NJ Transit trains + light rail, PATH and Amtrak are in Transit now, in the planner too", "🚌 IndyGo shows live bus times when they're available"],
@@ -2616,7 +2621,8 @@ document.addEventListener("click", async e => {
 
 /* ---------- alerts: toast + sound + voice ---------- */
 let actx = null;
-function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch {} }
+function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch {}
+  try { if (!unlockAudio.sp && window.speechSynthesis) { unlockAudio.sp = 1; const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } } catch {} }
 document.addEventListener("pointerdown", unlockAudio, { once: true });
 function beep(kind) {
   if (!C.sound || !actx) return;
@@ -2625,6 +2631,8 @@ function beep(kind) {
     o.type = "sine"; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.18, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + .15);
     o.connect(g).connect(actx.destination); o.start(t); o.stop(t + .16); });
 }
+/* spoken turn-by-turn (its own switch: directions can talk while alerts stay quiet). iOS needs one tap first: unlockAudio warms it up */
+function sayNav(t) { if (!C.navVoice || !window.speechSynthesis || !t) return; const u = new SpeechSynthesisUtterance(t); u.rate = 1.02; speechSynthesis.cancel(); speechSynthesis.speak(u); }
 function say(t) { if (!C.voice || !window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(t); u.rate = 1.05; speechSynthesis.cancel(); speechSynthesis.speak(u); }
 function toast(kind, title, sub, ms = 5000, onTap) {
   const ico = ic({ cop: "cop", cam: "cam", info: "check", warn: "bang", haz: "hazard" }[kind] || "info");
@@ -2791,7 +2799,7 @@ function setDrive(on) {
     safe(() => { map.dragRotate.disable(); map.touchZoomRotate.disableRotation(); map.touchPitch.enable(); });
     safe(setMe); safe(apply3D); safe(syncLayers);
     safe(() => map.easeTo({ pitch: 0, bearing: 0, zoom: Math.min(map.getZoom(), 14), padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 900 })); }
-  $("#hudVoice").innerHTML = ic(C.voice ? "spk" : "mute");
+  $("#hudVoice").innerHTML = voiceIco();
 }
 
 /* ---------- 3D drive map (MapLibre, loaded the first time you drive) ---------- */
@@ -3509,8 +3517,13 @@ $("#meter").onclick = () => {
 };
 $("#driveBtn").onclick = () => setDrive(true);
 $("#hudExit").onclick = () => { if (N.nav) { stopSim(); endNav(); } setDrive(false); };   // ✕ ends the route too (it used to stay on the map)
-$("#hudVoice").onclick = () => { C.voice = !C.voice; saveC(); $("#hudVoice").innerHTML = ic(C.voice ? "spk" : "mute");
-  toast("info", C.voice ? "Voice on" : "Voice off", C.voice ? "Alerts will be read out loud." : "Alerts are silent.", 1800); if (C.voice) say("Voice alerts on"); renderSettings(); };
+/* one button, three choices (like Apple Maps): everything spoken → directions only → silent */
+const voiceIco = () => ic(C.navVoice || C.voice ? "spk" : "mute") + (C.navVoice && !C.voice ? '<i class="vdot"></i>' : "");
+$("#hudVoice").onclick = () => { unlockAudio();
+  const st = C.navVoice && C.voice ? 0 : C.navVoice ? 1 : 2, nx = (st + 1) % 3;
+  C.navVoice = nx < 2; C.voice = nx === 0; saveC(); $("#hudVoice").innerHTML = voiceIco();
+  const T = [["All voice on", "Directions and alerts are spoken."], ["Directions only", "Turns are spoken, alerts are silent."], ["Voice off", "Nothing is spoken. Alerts still beep."]][nx];
+  toast("info", T[0], T[1], 1800); if (nx === 0) say("Voice on"); else if (nx === 1) sayNav("Directions only"); renderSettings(); };
 
 /* demo drive: fakes driving. Follows your planned route, or Sunrise Hwy past a demo report */
 const SIM = [[40.7768, -72.9640], [40.7760, -72.9780], [40.7748, -72.9935], [40.7728, -73.0150], [40.7694, -73.0400], [40.7645, -73.0650], [40.7592, -73.0890], [40.7548, -73.1150]];
@@ -3665,6 +3678,7 @@ function renderSettings() { setTimeout(svcLoad, 50);
     ${TOG("alertHaz", "⚠️", "rgba(251,191,36,.18)", "Hazard warnings", "Accidents, objects and closures ahead")}
     ${TOG("speedLimit", "🪧", "rgba(255,255,255,.1)", "Speed limit sign", "Shows the limit while driving, warns if you're well over")}
     ${TOG("sound", "🔊", "rgba(52,211,153,.16)", "Sounds", "Chime with each alert")}
+    ${TOG("navVoice", "🧭", "rgba(10,132,255,.2)", "Spoken directions", "Says each turn while you navigate (\"In half a mile, turn left…\")")}
     ${TOG("voice", "🗣️", "rgba(139,92,246,.2)", "Voice callouts", "Reads alerts out loud while driving")}
   </div>
   <div class="h3"><span>My cars</span></div>
@@ -3763,7 +3777,7 @@ function modeSettings() {                                  // boat / fly / fish:
 $("#settingsBody").addEventListener("click", async e => {
   const t = e.target.closest("[data-t]"), ch = e.target.closest("[data-c]");
   if (t) { const k = t.dataset.t; C[k] = !C[k]; saveC(); t.classList.toggle("on", C[k]); if (k === "radar") addRadar(); if (k === "events") drawEvents();
-    if (k === "voice" && C.voice) say("Voice alerts on");
+    if (k === "voice" && C.voice) say("Voice alerts on"); if (k === "navVoice") { unlockAudio(); if (C.navVoice) sayNav("Spoken directions on"); }
     if (k === "wake" && S.drive) setWake(C.wake);
     if (k === "b3d" || k === "terrain") apply3D();
     if (k === "hazards") { drawHaz(); syncLayers(); }
@@ -4139,7 +4153,8 @@ function stepText(s) {
   const onto = nm ? ` onto ${nm}` : "", toward = s.dest ? ` toward ${s.dest.split(",")[0]}` : onto;
   switch (s.type) {
     case "depart": return nm ? `Head out on ${nm}` : "Start driving";
-    case "arrive": return s.leg < N.stops.length ? `Arrive at ${N.stops[s.leg]?.name || "your stop"}` : `Arrive at ${N.dest?.name || "your destination"}`;
+    case "arrive": { if (s.leg < N.stops.length) return `Arrive at ${N.stops[s.leg]?.name || "your stop"}`;
+      const sd = N.nav ? (N.nav.r._side ??= destSide(N.nav.r, N.dest)) : ""; return `Arrive at ${N.dest?.name || "your destination"}${sd ? `, on the ${sd}` : ""}`; }
     case "turn": case "end of road": return s.mod === "uturn" ? `Make a U-turn${onto}` : s.mod === "straight" ? `Continue straight${onto}` : `Turn ${dir || side}${onto}`;
     case "merge": return `Merge ${side}${onto}`.replace("  ", " ");
     case "on ramp": return `Take the ramp${toward}`;
@@ -4151,6 +4166,40 @@ function stepText(s) {
       if (/left|right/.test(s.mod) && s.type !== "new name") return `Keep ${side}${onto}`;
       return nm ? `Continue onto ${nm}` : "Continue";
   }
+}
+
+/* ---- spoken directions ----
+   Like Apple Maps: an early heads-up ("In half a mile, take exit 52 toward Patchogue"), then the turn itself, with "then ..." when
+   two turns come close together, which lanes to use, and which side the destination is on. Each prompt is said once per step. */
+function sayDist(m) { const ft = m * 3.281, mi = m / 1609.34;
+  if (ft < 900) return `${Math.max(100, Math.round(ft / 100) * 100)} feet`;
+  if (mi < .35) return "a quarter mile"; if (mi < .7) return "half a mile"; if (mi < .9) return "three quarters of a mile";
+  if (mi < 1.6) return "1 mile"; if (mi < 2.3) return "2 miles"; return `${Math.round(mi)} miles`; }
+function laneTip(s) { const L = s.lanes; if (!L || L.length < 2) return ""; const v = L.map(l => !!l.valid), n = v.filter(Boolean).length; if (!n || n === L.length) return "";
+  const first = v.indexOf(true), last = v.lastIndexOf(true);
+  if (last === L.length - 1 && first > 0) return n === 1 ? "Use the right lane" : `Use the right ${n} lanes`;
+  if (first === 0 && last < L.length - 1) return n === 1 ? "Use the left lane" : `Use the left ${n} lanes`;
+  return n === 1 ? "Use the middle lane" : ""; }
+/* which side of the road the destination is on: the last stretch of the route vs where the place is */
+function destSide(r, p) { if (!r || !p) return ""; const g = r.geom, n = g.length; if (n < 2) return "";
+  const end = g[n - 1]; let k = n - 2; while (k > 0 && meters(g[k], end) < 25) k--;
+  if (meters([p.lat, p.lon], end) < 6) return "";
+  const ax = end[1] - g[k][1], ay = end[0] - g[k][0], bx = p.lon - g[k][1], by = p.lat - g[k][0], cr = ax * by - ay * bx;
+  return Math.abs(cr) < 1e-11 ? "" : cr > 0 ? "left" : "right"; }
+function navSpeak(nv, cur) {
+  if (!C.navVoice || N.paused) return; const st = nv.r.steps, nx = st[cur + 1]; if (!nx) return;
+  const d = nx.start - nv.trav, v = Math.max(S.speed || 0, 8), V = N.vo || (N.vo = {}), k = cur + 1;
+  const segLen = nx.start - st[cur].start, txt = stepText(nx), lane = laneTip(nx);
+  const arr = nx.type === "arrive" && nx.leg >= N.stops.length, side = arr ? destSide(nv.r, N.dest) : "";
+  const then = st[cur + 2] && st[cur + 2].start - nx.start < 250 && st[cur + 2].type !== "arrive" ? `, then ${stepText(st[cur + 2]).replace(/^\w/, c => c.toLowerCase())}` : "";
+  const far = v > 22 ? 2400 : v > 14 ? 1200 : 600;              // highway: about 1.5 mi ahead; town: about a third of a mile
+  const now = Math.max(45, v * 6.5);                             // the turn itself: ~6 seconds before it
+  if (d <= now && V[k] !== 2) { V[k] = 2;
+    sayNav(arr ? `${side ? `Your destination is on the ${side}` : `You're arriving at ${N.dest?.name || "your destination"}`}` : `${txt}${then}`); return; }
+  if (d > now * 1.6 && d <= far && segLen > far * .6 && !V[k]) { V[k] = 1;
+    sayNav(arr ? `In ${sayDist(d)}, ${N.dest?.name || "your destination"} will be on the ${side || "route"}`.replace(" on the route", " ahead")
+      : `In ${sayDist(d)}, ${txt.replace(/^\w/, c => c.toLowerCase())}${lane ? ". " + lane : ""}`); return; }
+  if (!V[k] && d > now * 1.6 && d <= far * 1.5 && segLen <= far * .6 && d > 150) { V[k] = 1; sayNav(`In ${sayDist(d)}, ${txt.replace(/^\w/, c => c.toLowerCase())}`); }
 }
 
 /* ---- search (Photon, free) ---- */
@@ -4290,8 +4339,11 @@ $("#saved").onclick = e => {
 function resRow(f, i, rec) {
   const me = ref(), d = miles(me, [f.lat, f.lon]), fav = isFav(f);
   const k = KIND[f.kind], cz = (f.cuisine || "").split(";")[0].replace(/_/g, " "), kl = k ? k[1] + (cz && cz.length < 16 ? " · " + cz[0].toUpperCase() + cz.slice(1) : "") : "";
-  const sub = [kl, f.addr].filter(Boolean).join(" · ");
-  return `<div class="sr" data-i="${i}"><div class="pin${rec ? " rec" : ""}${k && !rec ? " k" : ""}">${rec ? ic("clock") : ic(k ? k[0] : "pin")}${!rec && i < 15 && document.body.classList.contains("sres-on") ? `<i>${i + 1}</i>` : ""}</div><div class="t"><b>${esc(f.name)}</b><span>${esc(sub)}</span></div><div class="km">${d < 100 ? d.toFixed(1) : Math.round(d)} mi</div><button class="hrt${fav ? " on" : ""}" data-h="${i}" aria-label="Favorite">${fav ? "♥" : "♡"}</button></div>`;
+  const sub = [kl, f.addr].filter(Boolean).join(" · "), oh = f.oh ? ohNow(f.oh) : null;
+  const tags = (f.saved ? `<em class="stag sv">${f.saved === "home" ? "HOME" : f.saved === "work" ? "WORK" : f.saved === "fav" ? "SAVED" : "RECENT"}</em>` : "")
+    + (f.pin ? `<em class="stag pin">PIN</em>` : "") + (f.rt ? `<em class="stag rt">${f.rt.mi < .15 ? "RIGHT AHEAD" : f.rt.mi.toFixed(f.rt.mi < 10 ? 1 : 0) + " MI AHEAD"} · +${f.rt.min} MIN</em>` : "")
+    + (oh ? `<em class="stag ${oh.open ? "op" : "cl"}">${oh.open ? (oh.soon ? "CLOSES SOON" : "OPEN") : "CLOSED"}</em>` : "");
+  return `<div class="sr" data-i="${i}"><div class="pin${rec ? " rec" : ""}${k && !rec ? " k" : ""}">${rec ? ic("clock") : ic(k ? k[0] : "pin")}${!rec && i < 15 && document.body.classList.contains("sres-on") ? `<i>${i + 1}</i>` : ""}</div><div class="t"><b>${esc(f.name)}</b><span>${tags}${esc(sub)}</span></div><div class="km">${d < 100 ? d.toFixed(1) : Math.round(d)} mi</div><button class="hrt${fav ? " on" : ""}" data-h="${i}" aria-label="Favorite">${fav ? "♥" : "♡"}</button></div>`;
 }
 let sList = [];
 function showRecent() { document.body.classList.remove("sres-on"); clearPins(); sList = store.get("recent", []);
@@ -4321,7 +4373,16 @@ async function getJ(url, sig, ms, opt = {}) {          // fetch JSON, but give u
 }
 /* Ask several servers, staggered: the main one first, backups kick in after a few seconds if it hasn't answered.
    Results show up as soon as ANY server answers; later answers get merged in. */
-function multiSearch(sig, me, srcs, { empty, slowMsg, max = 30, merge = false, maxMi = 0 }) {
+/* how well a result's name matches what was typed (lower is better): exact name, then starts-with, then all words */
+function relOf(f, q) { const n = (f.name || "").toLowerCase(), a = (f.addr || "").toLowerCase(), w = q.toLowerCase().split(/\s+/).filter(Boolean), qq = w.join(" ");
+  const nn = n.replace(/['’.]/g, ""), q2 = qq.replace(/['’.]/g, "");
+  if (nn === q2) return .3; if (nn.startsWith(q2)) return .55; if (w.every(x => nn.includes(x.replace(/['’.]/g, "")))) return 1;
+  if (w.every(x => (n + " " + a).includes(x))) return 1.7; return 3.2; }
+/* places along the route you're driving (or the route you picked): how far ahead, and roughly how long the detour takes */
+function routeCtx() { const r = N.nav?.r || (N.routes?.length && document.body.classList.contains("planning") ? N.routes[N.sel || 0] : null); return r ? { r, trav: N.nav ? N.nav.trav : 0 } : null; }
+function alongOf(ctx, f) { const o = routeOff(ctx.r, [f.lat, f.lon]); if (!o || o.d > 2400 || o.along < ctx.trav - 150) return null;
+  return { mi: Math.max(0, (o.along - ctx.trav) / 1609), min: Math.max(1, Math.round((o.d * 2.2) / 11 / 60 + .6)), d: o.d }; }
+function multiSearch(sig, me, srcs, { empty, slowMsg, max = 30, merge = false, maxMi = 0, pre = [], rank = "", along = null, openOnly = false }) {
   let all = [], left = srcs.length, shown = false;
   const timers = [], stats = srcs.map(() => "skip");
   const norm = t => (t || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -4332,16 +4393,24 @@ function multiSearch(sig, me, srcs, { empty, slowMsg, max = 30, merge = false, m
     const generic = norm(srcs.label), keep = [];
     for (const f of all.filter(f => f.lat != null && (!maxMi || miles(me, [f.lat, f.lon]) <= maxMi)).sort((a, b) => (b.rich || 0) - (a.rich || 0)))      // richer entries (address, plugs) win
       if (!keep.some(k => same(k, f, generic))) keep.push(f);
-    sList = sortNear(me, keep).slice(0, max);
+    let list = keep.filter(f => !pre.some(p => samePlace(p, f)));
+    if (openOnly) list = list.filter(f => !f.oh || ohNow(f.oh)?.open !== false);
+    list.forEach(f => f.rt = along ? alongOf(along, f) : null);
+    if (along) {
+      list.sort((a, b) => (a.rt ? a.rt.min * 1.4 + a.rt.mi * .35 : 1e3 + miles(me, [a.lat, a.lon])) - (b.rt ? b.rt.min * 1.4 + b.rt.mi * .35 : 1e3 + miles(me, [b.lat, b.lon]))); }
+    else if (rank) list.sort((a, b) => (miles(me, [a.lat, a.lon]) + .4) * relOf(a, rank) - (miles(me, [b.lat, b.lon]) + .4) * relOf(b, rank));
+    else sortNear(me, list);
+    sList = [...pre, ...list].slice(0, max);
     const stat = srcs.some(x => x[3]) && left <= 0 ? `<div class="rsrc"${stats.includes("fail") ? ` data-retry="1"` : ""}>${srcs.map((x, i) => x[3] && stats[i] !== "skip" ? `${x[3]} ${stats[i] === "ok" ? "✓" : stats[i] === "none" ? "· none" : "✗"}` : "").filter(Boolean).join(" &nbsp;·&nbsp; ")}${stats.includes("fail") ? `<br><u>Tap to try again</u>` : ""}</div>` : "";
     $("#sres").innerHTML = searchPins() + fuelHint() + sList.map((f, i) => resRow(f, i)).join("") + (left > 0 && merge ? `<div class="rmore"><i></i>Checking more sources…</div>` : "") + stat;
     shown = sList.length > 0; };
   if (slowMsg) timers.push(setTimeout(() => { if (!shown && !sig.aborted) { const l = $("#sres .rload"); if (l) l.lastChild.textContent = slowMsg; } }, 6000));
+  if (pre.length) draw();
   return new Promise(done => {
     const started = srcs.map(() => false), running = new Set(), stTimers = [];
     const fin = () => { if (--left > 0 || sig.aborted) { if (!sig.aborted && shown && left > 0) draw(); return; }
       timers.forEach(clearTimeout); stTimers.forEach(clearTimeout);
-      if (shown) draw(); else $("#sres").innerHTML = `<div class="shint">${empty()}</div>`; done(); };
+      if (shown || pre.length) draw(); else $("#sres").innerHTML = `<div class="shint">${empty()}</div>`; done(); };
     const start = async i => {
       if (started[i] || sig.aborted) return; started[i] = true; clearTimeout(stTimers[i]);
       const [, fn, skipIfShown] = srcs[i];
@@ -4368,7 +4437,29 @@ const fromOP = (j, label) => (j.elements || []).map(e => { const t = e.tags || {
   const extra = t.amenity === "charging_station" ? [t.network || t.operator, t.capacity ? t.capacity + " plugs" : ""].filter(Boolean).join(" · ") : "";
   const name = t.name || t.brand || (t.amenity === "charging_station" && (t.network || t.operator)) || label;
   return { name, addr: [extra.startsWith(name) ? extra.slice(name.length).replace(/^ · /, "") : extra, addr].filter(Boolean).join(" · ") || (t.brand && t.name !== t.brand ? t.brand : ""),
-    lat: e.lat ?? e.center?.lat, lon: e.lon ?? e.center?.lon, rich: addr ? 1 : 0, kind: t.amenity || t.shop || t.tourism || "", cuisine: t.cuisine || "" }; });
+    lat: e.lat ?? e.center?.lat, lon: e.lon ?? e.center?.lon, rich: addr ? 1 : 0, kind: t.amenity || t.shop || t.tourism || "", cuisine: t.cuisine || "", oh: t.opening_hours || "" }; });
+/* OpenStreetMap opening hours ("Mo-Fr 08:00-21:00; Sa 09:00-18:00; Su off", "24/7") → open right now? Anything unusual → unknown (no tag shown). */
+function ohNow(spec, at = new Date()) { try {
+  spec = String(spec).trim(); if (/^24\/7$/.test(spec)) return { open: true };
+  const D = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"], today = at.getDay(), mins = at.getHours() * 60 + at.getMinutes();
+  const dayIn = (sel, d) => !sel || sel.split(",").some(p => { const [a, b] = p.split("-").map(x => D.indexOf(x.trim())); if (a < 0) throw 0; if (b == null || isNaN(b)) return a === d;
+    return b < 0 ? (() => { throw 0; })() : a <= b ? d >= a && d <= b : d >= a || d <= b; });
+  let res = null, any = false;
+  for (const rule of spec.split(";").map(x => x.trim()).filter(Boolean)) {
+    const m = rule.match(/^((?:Mo|Tu|We|Th|Fr|Sa|Su)(?:\s*[-,]\s*(?:Mo|Tu|We|Th|Fr|Sa|Su))*)?\s*(.*)$/); if (!m) return null;
+    const sel = m[1] ? m[1].replace(/\s+/g, "") : "", rest = m[2].trim();
+    if (/^(PH|SH)/.test(rest) || /\b(PH|SH|week|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/.test(rule)) continue;
+    const hits = [[today, 0], [(today + 6) % 7, 1440]];        // today, and yesterday's hours that run past midnight
+    if (/^(off|closed)$/i.test(rest)) { if (dayIn(sel, today)) res = { open: false }; continue; }
+    if (!/^\d/.test(rest)) return null;
+    let todayRule = false, open = null;
+    for (const [d, sh] of hits) { if (!dayIn(sel, d)) continue; if (sh === 0) todayRule = true;
+      for (const r of rest.split(",")) { const t = r.trim().match(/^(\d\d?):(\d\d)\s*-\s*(\d\d?):(\d\d)\+?$/); if (!t) return null;
+        let a = +t[1] * 60 + +t[2], b = +t[3] * 60 + +t[4]; if (b <= a) b += 1440; const x = mins + sh;
+        if (x >= a && x < b) open = { open: true, soon: b - x <= 45 }; } }
+    any = true; if (todayRule) res = open || { open: false }; else if (open) res = open;
+  }
+  return res || (any ? { open: false } : null); } catch { return null; } }
 /* typed words that mean a KIND of place ("food", "gas") search that category nearby, like a maps app, instead of places named "food" */
 const CATQ = [
   [/^(food|eat|eats|something to eat|places to eat|restaurants?|dinner|lunch|breakfast|brunch|hungry|takeout|take out|dining)$/, "amenity=restaurant|fast_food", "Food"],
@@ -4386,11 +4477,32 @@ const CATQ = [
   [/^(bathrooms?|restrooms?|toilets?)$/, "amenity=toilets", "Restrooms"], [/^(ice ?cream|dessert)$/, "amenity=ice_cream", "Ice cream"],
   [/^(convenience|convenience stores?|corner store|deli|bodega)$/, "shop=convenience", "Convenience"],
 ];
-function catOf(q) { const w = q.toLowerCase().replace(/\b(near ?(me|by)?|nearby|around( here| me)?|close( by)?|closest|nearest|open now|in the area|good|best|cheap|some)\b/g, " ").replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim();
+const ROUTEW = /\b(on|along) (my |the )?(route|way)\b|\bon the way\b|\bahead\b|\bnext exit\b/;
+function catOf(q) { const w = q.toLowerCase().replace(ROUTEW, " ").replace(/\b(near ?(me|by)?|nearby|around( here| me)?|close( by)?|closest|nearest|open now|open|in the area|good|best|cheap|some)\b/g, " ").replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim();
   for (const [rx, tag, label] of CATQ) if (rx.test(w)) return { tag, label }; return null; }
+/* typed coordinates or a pasted map link → that exact spot */
+function parseCoord(q) { q = q.trim();
+  let m = q.match(/[@=\/,:]\s*(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/) || q.match(/^\s*(-?\d{1,2}(?:\.\d+)?)[\s,]+(-?\d{1,3}(?:\.\d+)?)\s*$/);
+  if (/^geo:/.test(q)) m = q.match(/geo:(-?[\d.]+),(-?[\d.]+)/);
+  if (!m) { const dms = [...q.matchAll(/(\d{1,3})[°\s]+(\d{1,2})['′\s]+(\d{1,2}(?:\.\d+)?)["″]?\s*([NSEW])/gi)];
+    if (dms.length === 2) { const v = d => (+d[1] + d[2] / 60 + d[3] / 3600) * (/[SW]/i.test(d[4]) ? -1 : 1); const a = /[NS]/i.test(dms[0][4]) ? dms : [dms[1], dms[0]]; m = [0, v(a[0]), v(a[1])]; } }
+  if (!m) return null; const lat = +m[1], lon = +m[2]; if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180 || (lat === 0 && lon === 0)) return null;
+  return { name: "Dropped pin", addr: `${lat.toFixed(5)}, ${lon.toFixed(5)}`, lat, lon, pin: 1 }; }
+/* your own places that match what you typed: Home, Work, favorites, recent. Shown first, instantly */
+function localHits(q) { const w = q.toLowerCase().trim(); if (w.length < 2) return []; const P = PL(), out = [], add = (f, tag) => { if (f && !out.some(x => samePlace(x, f))) out.push({ ...f, saved: tag }); };
+  const hit = f => f && ((f.name || "") + " " + (f.addr || "")).toLowerCase().includes(w);
+  if ("home".startsWith(w) || hit(P.home)) add(P.home, "home"); if ("work".startsWith(w) || hit(P.work)) add(P.work, "work");
+  P.favs.filter(hit).forEach(f => add(f, "fav")); store.get("recent", []).filter(hit).slice(0, 3).forEach(f => add(f, "recent")); return out.slice(0, 4); }
 async function doSearch(q) {
-  const cat = catOf(q); if (cat) { $$("#schips button").forEach(x => x.classList.toggle("on", x.dataset.t === cat.tag)); return nearby(cat.tag, cat.label); }
+  const lq = q.toLowerCase(), openOnly = /\bopen( now)?\b/.test(lq), wantRoute = ROUTEW.test(lq);
+  const cat = catOf(q); if (cat) { $$("#schips button").forEach(x => x.classList.toggle("on", x.dataset.t === cat.tag)); return nearby(cat.tag, cat.label, { openOnly, wantRoute }); }
   sAbort?.abort(); sAbort = new AbortController(); const sig = sAbort.signal;
+  const pin = parseCoord(q);
+  if (pin) { sList = [pin]; $("#sres").innerHTML = resRow(pin, 0); searchPins();          // the exact spot, then its address
+    getJ(`${PHOTON.replace(/\/api\/?$/, "")}/reverse?lat=${pin.lat}&lon=${pin.lon}&lang=en`, sig, 4000).then(j => { const p = j.features?.[0]?.properties; if (!p || sig.aborted || sList[0] !== pin) return;
+      pin.addr = placeLine(p) + " · " + pin.addr; $("#sres").innerHTML = resRow(pin, 0); }).catch(() => {}); return; }
+  q = q.replace(/\bopen now\b/i, "").trim() || q;
+  const pre = localHits(q);
   sList = []; searchPins(); $("#sres").innerHTML = `<div class="rload"><i></i>Searching…</div>`;
   const me = await searchAt(); if (sig.aborted) return;
   const ll = `lat=${me[0].toFixed(4)}&lon=${me[1].toFixed(4)}`, qq = encodeURIComponent(q), vb = box(me, .35, .45);
@@ -4405,7 +4517,9 @@ async function doSearch(q) {
     [2500, async () => fromNomi(await getJ(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=15&q=${qq}&viewbox=${vb[0]},${vb[3]},${vb[2]},${vb[1]}`, sig, 6000)), 4],
   ];
   srcs.label = q; searchBusy = Date.now() + 15000;
-  await multiSearch(sig, me, srcs, { max: 40, merge: true, empty: () => "No results. Try adding the city.", slowMsg: "Still searching…" });
+  const ctx = routeCtx();
+  await multiSearch(sig, me, srcs, { max: 40, merge: true, pre, rank: q, openOnly, along: ctx && (wantRoute || N.nav) && isName ? ctx : null,
+    empty: () => "No results. Try adding the city, or check the spelling.", slowMsg: "Still searching…" });
   searchBusy = 0;
 }
 /* words the backup search engines understand for each category (they match names/types, not OSM tags) */
@@ -4414,12 +4528,13 @@ const TAGW = { "amenity=restaurant|fast_food": "restaurant", "tourism=hotel|mote
   "amenity=fuel": "gas station", "amenity=fast_food": "fast food", "amenity=restaurant": "restaurant", "amenity=cafe": "cafe",
   "amenity=parking": "parking", "shop=supermarket": "supermarket", "amenity=pharmacy": "pharmacy", "amenity=charging_station": "charging station" };
 const NEARC = new Map();                       // results kept 10 min: repeat searches are instant
-async function nearby(tag, label) {           // real places around you, closest first
+async function nearby(tag, label, { openOnly = false, wantRoute = false } = {}) {           // real places around you, closest first (or along your route)
   sAbort?.abort(); sAbort = new AbortController(); const sig = sAbort.signal;
+  const ctx = routeCtx(), along = ctx && (N.nav || wantRoute) ? ctx : null;
   sList = []; searchPins(); $("#sres").innerHTML = `<div class="rload"><i></i>Finding ${esc(label.toLowerCase())} ${searchModeNow() === "map" ? "in this area" : "near you"}…</div>`;
   const me = await searchAt(), [k, v] = tag.split("="); if (sig.aborted) return;
   const ck = tag + "@" + me[0].toFixed(2) + "," + me[1].toFixed(2), hit = NEARC.get(ck);
-  if (hit && Date.now() - hit.t < 6e5) { sList = sortNear(me, [...hit.list]).slice(0, 50); $("#sres").innerHTML = searchPins() + fuelHint() + sList.map((f, i) => resRow(f, i)).join(""); return; }
+  if (hit && Date.now() - hit.t < 6e5 && !along) { sList = sortNear(me, [...hit.list]).filter(f => !openOnly || !f.oh || ohNow(f.oh)?.open !== false).slice(0, 50); $("#sres").innerHTML = searchPins() + fuelHint() + sList.map((f, i) => resRow(f, i)).join(""); return; }
   searchBusy = Date.now() + 20000;
   const at = `${me[0].toFixed(5)},${me[1].toFixed(5)}`, words = TAGW[tag] || label, ll = `lat=${me[0].toFixed(4)}&lon=${me[1].toFixed(4)}`;
   const vs = v.split("|"), sel = vs.length > 1 ? `["${k}"~"^(${vs.join("|")})$"]` : `["${k}"="${v}"]`;
@@ -4441,7 +4556,7 @@ async function nearby(tag, label) {           // real places around you, closest
       if (l.length < 12) l = l.concat(fromNomi(await nq(box(me, .2, .26)).catch(() => []), label)); return l; }, false, "Nominatim"],
   ];
   srcs.label = label;
-  await multiSearch(sig, me, srcs, { max: 50, merge: true, maxMi: 35, empty: () => `No ${esc(label.toLowerCase())} found within about 25 miles. The map servers may be busy: try again in a minute.`, slowMsg: "Still searching…" });
+  await multiSearch(sig, me, srcs, { max: 50, merge: true, maxMi: along ? 0 : 35, along, openOnly, empty: () => `No ${esc(label.toLowerCase())} found within about 25 miles. The map servers may be busy: try again in a minute.`, slowMsg: "Still searching…" });
   searchBusy = 0;
   // remember only complete answers (main map data came back), so a weak backup-only result isn't repeated for 10 min
   if (!sig.aborted && opOK && sList.length >= 3) NEARC.set(ck, { t: Date.now(), list: [...sList] });
@@ -4477,7 +4592,20 @@ $("#sres").onclick = e => {
     rpc("create_meetup", { p_group: code, p_name: f.name, p_lat: f.lat, p_lon: f.lon }).then(() => { toast("info", "Meetup set", esc(f.name) + " · tap Go to navigate", 3500); loadMeetups().then(() => setPane("friends")); })
       .catch(e => toast("warn", "Couldn't set meetup", esc(e.message), 4000)); return; }
   if (N.pick === "stop") { N.pick = null; N.stops.push(f); if (N.nav) reroute(true); else if (N.dest) planTo(N.dest); return; }
+  if (N.nav) return navChoice(f);
   N.stops = []; N.from = null; planTo(f); };
+/* picked a place while already navigating: add it as a stop on the way (usual), or make it the new destination */
+function askCard(title, sub, btns) { return new Promise(done => {
+  let el = $("#askCard"); if (!el) { el = document.createElement("div"); el.id = "askCard"; el.className = "askc"; document.body.appendChild(el); }
+  el.innerHTML = `<div class="facard"><div class="fah">${ic("pin")}<div><b>${esc(title)}</b><span>${esc(sub)}</span></div></div><div class="fabtns">${btns.map(([k, t, ok]) => `<button class="ttbtn${ok ? " ok" : ""}" data-ak="${k}">${esc(t)}</button>`).join("")}</div></div>`;
+  el.onclick = e => { const b = e.target.closest("[data-ak]"); if (!b && e.target !== el) return; el.classList.remove("on"); done(b ? b.dataset.ak : null); };
+  requestAnimationFrame(() => el.classList.add("on")); }); }
+async function navChoice(f) { const rt = routeCtx() && alongOf(routeCtx(), f);
+  const k = await askCard(f.name, rt ? `${rt.mi < .15 ? "Right ahead" : rt.mi.toFixed(1) + " mi ahead"} on your route · about +${rt.min} min` : "You're navigating to " + (N.dest?.name || "a place"),
+    [["new", "Go here instead"], ["stop", "Add stop", 1]]);
+  if (k === "stop") { closeSearch(); placeClose?.(); const ord = rt ? N.stops.filter(x => { const o = routeOff(N.nav.r, [x.lat, x.lon]); return o && o.along < (routeOff(N.nav.r, [f.lat, f.lon])?.along ?? 0); }).length : N.stops.length;
+    N.stops.splice(ord, 0, slim(f)); reroute(true); toast("info", "Stop added", esc(f.name), 2500); }
+  else if (k === "new") { closeSearch(); placeClose?.(); stopSim(); endNav(); N.stops = []; N.from = null; planTo(slim(f)); } }
 $("#searchBtn").onclick = () => { unlockAudio(); openSearch(); };
 /* search results as pins on the map; slide the panel down (or tap "Show on map") to see them, tap a pin to pick it */
 function searchPins() {
@@ -4512,14 +4640,14 @@ function showPlace(f) {
       if (el.classList.contains("peek") && !e.target.closest(".pbtns")) return placePeek(false);
       if (e.target.closest(".pgrab")) return placePeek(true);   // tap the small card: open it again
       if (e.target === el || e.target.closest("[data-pback]")) return placeClose();
-      if (e.target.closest("[data-pgo]")) { const g = el._f; placeClose(); closeSearch(); N.stops = []; N.from = null; planTo(g); return; }
+      if (e.target.closest("[data-pgo]")) { const g = el._f; if (N.nav) return navChoice(g); placeClose(); closeSearch(); N.stops = []; N.from = null; planTo(g); return; }
       const rv = e.target.closest(".prv p"); if (rv) rv.classList.toggle("all");
       if (e.target.closest("[data-phours]")) el.querySelector(".phrs")?.classList.toggle("on"); }); }
   el._f = f; el.classList.remove("peek"); document.body.classList.add("placeon"); placeMark(f); const k = KIND[f.kind], me = ref(), d = miles(me, [f.lat, f.lon]), cz = (f.cuisine || "").split(";")[0].replace(/_/g, " ");
   el.innerHTML = `<div class="pcard"><div class="pgrab"></div>
     <div class="phead"><div class="pic">${ic(k[0])}</div><div><h3>${esc(f.name)}</h3><span>${esc([k[1] + (cz ? " · " + cz[0].toUpperCase() + cz.slice(1) : ""), (d < 100 ? d.toFixed(1) : Math.round(d)) + " mi away"].join(" · "))}</span></div></div>
     <div id="pBody"><div class="pphotos"><i class="sk"></i><i class="sk"></i><i class="sk"></i></div><div class="prate"><i class="sk" style="width:60%;height:16px"></i></div></div>
-    </div><div class="pbtns"><button class="ttbtn" data-pback>Back</button><button class="ttbtn ok" data-pgo>${ic("nav")} Directions</button></div>`;
+    </div><div class="pbtns"><button class="ttbtn" data-pback>Back</button><button class="ttbtn ok" data-pgo>${ic("nav")} ${N.nav ? "Add to route" : "Directions"}</button></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
   placeLoad(f);
 }
@@ -5381,7 +5509,7 @@ $("#goBtn").onclick = () => { const r = N.routes[N.sel]; if (!r) return;
 /* ---- turn-by-turn ---- */
 function startNav(r, quiet) {
   prefetchRoute(r.geom); setTimeout(() => routeSave(r.geom, !quiet), quiet ? 500 : 3000);   // reroutes add to the saved route
-  N.nav = { r, trav: 0 }; N.navT0 = Date.now(); YS.autoAt = 0; N.step = -1; N.off = 0; N.jump = 0; N.pauseAt = null; N.lastCheck = Date.now(); N.lastReroute = Date.now();
+  N.nav = { r, trav: 0 }; N.vo = {}; N.navT0 = Date.now(); YS.autoAt = 0; N.step = -1; N.off = 0; N.jump = 0; N.pauseAt = null; N.lastCheck = Date.now(); N.lastReroute = Date.now();
   if (N.offer) closeOffer(false);
   // the car keeps gliding from where it is drawn now: positions along the OLD route mean nothing on the new one
   POSE.curA = POSE.fromA = POSE.toA = null; POSE.navT = null;
@@ -5395,6 +5523,7 @@ function startNav(r, quiet) {
   if (S.simReset) S.simReset();
   if (S.me) { navUpdate(); }
   if (!S.drive) setDrive(true); else { dmRoute(true); if (!quiet) newFix(); }
+  if (!quiet && C.navVoice) sayNav(`Starting route to ${N.dest.name}. ${fmtDur(r.eta).replace("hr", "hour").replace("min", "minutes")}.`);
   if (!quiet) toast("info", `Route to ${esc(N.dest.name)}`, `${fmtDur(r.eta)} · ${(r.dist / 1609.34).toFixed(1)} mi · ${r.cops.length} cops, ${r.cams.length} cameras on route`, 4000);
 }
 function showTrip(tr, name) {
@@ -5418,7 +5547,7 @@ function routePt(r, along) {                      // the point a given distance 
   const c = r.idx?.c || cumDist(r.geom), g = r.geom; let i = 0; while (i < c.length - 2 && c[i + 1] < along) i++;
   const t = Math.max(0, Math.min(1, (along - c[i]) / ((c[i + 1] - c[i]) || 1))); return [g[i][0] + (g[i + 1][0] - g[i][0]) * t, g[i][1] + (g[i + 1][1] - g[i][1]) * t]; }
 function stopArrived(st) {                         // "You've reached X" → Continue to the destination, or Pause here
-  say(`You have reached ${st.name}`); beep("info");
+  sayNav(`You have reached ${st.name}`); beep("info");
   if (S.sim) S.simPaused = true;                    // demo drive: just hold still (stopping it would switch to your real GPS)
   N.paused = true; document.body.classList.add("navpaused");
   let el = $("#stopAsk"); if (!el) { el = document.createElement("div"); el.id = "stopAsk"; document.body.appendChild(el);
@@ -5491,9 +5620,10 @@ function navUpdate() {
     for (const c of S.cams) if (passed([c.lat, c.lon], 120)) tr.cams.add(c.lat.toFixed(4) + c.lon.toFixed(4));
     for (const h of liveHaz()) if (passed([h.lat, h.lon], 240)) tr.haz.add(h.id);
     tr.prev = S.me; }
-  if (rem < 30 && n && n.d < 60) { say("You have arrived"); beep("info"); if (N.dest?.meetup && !S.sim) rpc("meetup_status_set", { p_id: N.dest.meetup, p_state: "arrived", p_eta: 0 }).catch(() => {}); stopSim(); const name = N.dest.name; endNav(); showTrip(tr, name); return; }
+  if (rem < 30 && n && n.d < 60) { sayNav("You have arrived"); beep("info"); if (N.dest?.meetup && !S.sim) rpc("meetup_status_set", { p_id: N.dest.meetup, p_state: "arrived", p_eta: 0 }).catch(() => {}); stopSim(); const name = N.dest.name; endNav(); showTrip(tr, name); return; }
   const cur = curStep(nv);
   if (cur !== N.step) { N.step = cur; renderBanner(cur); }
+  try { navSpeak(nv, cur); } catch (e) { console.warn("voice", e); }
   $$("#bscroll [data-s]").forEach(el => el.innerHTML = fmtNav(nv.r.steps[+el.dataset.s].start - nv.trav));
   { const b = $("#bscroll .bprog"), k = curStep(nv), nx = nv.r.steps[k + 1];       // fills up as you get to the next turn (last ~600 m)
     if (b && nx) { const left = nx.start - nv.trav, span = Math.min(600, Math.max(80, nx.start - nv.r.steps[k].start)); b.style.transform = `scaleX(${Math.max(0, Math.min(1, 1 - left / span)).toFixed(3)})`; } }
@@ -5515,7 +5645,7 @@ function navUpdate() {
 async function reroute(changed) {
   N.lastReroute = Date.now(); N.off = 0; if (!S.me) return;
   try { const rs = rankRoutes(await osrm(S.me, tripPts(), S.heading));
-    startNav(rs[0], true); toast("info", changed ? "Route updated" : "Rerouted", `${fmtDur(rs[0].eta)} to ${esc(N.dest.name)}${N.stops.length ? ` · ${N.stops.length} stop${N.stops.length > 1 ? "s" : ""}` : ""}`, 3000); if (!changed) say("Rerouting"); } catch {}
+    startNav(rs[0], true); toast("info", changed ? "Route updated" : "Rerouted", `${fmtDur(rs[0].eta)} to ${esc(N.dest.name)}${N.stops.length ? ` · ${N.stops.length} stop${N.stops.length > 1 ? "s" : ""}` : ""}`, 3000); if (!changed) sayNav("Rerouting"); } catch {}
 }
 async function checkBetter() {                       // free OSRM check; TomTom only if a rival looks close
   N.lastCheck = Date.now(); const nv = N.nav; if (!nv || !S.me) return;
