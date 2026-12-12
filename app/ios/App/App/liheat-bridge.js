@@ -8,6 +8,14 @@
   var cap = window.Capacitor, P = (cap && cap.Plugins) || {};
   window.LIHEAT_NATIVE = { v: 1 };                        // the page can check this to know the native extras are here
 
+  /* ---- step 1: no signal ----
+     Tell the app whether the phone is online as this page starts. With no signal the app shows its own
+     "No connection" screen instead of an old saved copy of the site (which would have no data). */
+  try {
+    if (location.protocol === "https:" && window.webkit && webkit.messageHandlers && webkit.messageHandlers.liheatPage)
+      webkit.messageHandlers.liheatPage.postMessage({ online: navigator.onLine !== false });
+  } catch (e) {}
+
   /* ---- step 1: splash screen ----
      The splash (dark background + icon) stays up until the page has been read, so you never see a blank white
      screen while the site loads. capacitor.config.json also hides it on its own after a few seconds, just in case. */
