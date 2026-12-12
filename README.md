@@ -25,12 +25,12 @@ The old Waze logger (`logger/run.py` on a phone at home) is no longer used.
 
 ## Rebuilding Supabase from this repo
 
-1. New Supabase project → SQL Editor → run `supabase/setup.sql`, then `setup2.sql` … `setup26.sql` in order.
-2. Edge Functions: deploy every folder in `supabase/functions/` with the same name.
+1. New Supabase project → SQL Editor → run `supabase/setup.sql`, then `setup2.sql` … `setup30.sql` in order.
+2. Edge Functions: deploy every folder in `supabase/functions/` with the same name, including the updated `ais` function after setup30.sql.
    Verify JWT **off** only for `owntracks` and `drivewatch` (they check their own secrets); **on** for the rest.
 3. Edge Function secrets (Supabase → Edge Functions → Secrets), never in the app or the repo:
    `VAPID_PUBLIC`, `VAPID_PRIVATE`, `VAPID_SUBJECT` (mailto: your real email), `GH_TOKEN`, `GEMINI_API_KEY`,
-   `GOOGLE_PLACES_KEY`, `NY511_USER`, `NY511_PASS`, `RUN_PASS`, `CRON_SECRET`, optional `SG_CLIENT_ID`, `AIS_KEY`, state 511 keys.
+   `GOOGLE_PLACES_KEY`, `NY511_USER`, `NY511_PASS`, `RUN_PASS`, `CRON_SECRET`, optional `SG_CLIENT_ID`, state 511 keys. Open Waters AIS is free for personal use and needs no key; `ais` stores shared vessel positions in Supabase.
 4. Supabase Cron: `drivewatch` every minute (with header `x-cron-secret: <CRON_SECRET>`), `ny511` every 5 min with body `{"record":1}`.
 5. GitHub repo secrets: `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `GEMINI_API_KEY`, `ROBOFLOW_KEY`, plus the data job's keys.
 
