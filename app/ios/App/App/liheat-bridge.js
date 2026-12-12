@@ -14,4 +14,141 @@
   function hideSplash() { try { P.SplashScreen && P.SplashScreen.hide({ fadeOutDuration: 250 }); } catch (e) {} }
   if (document.readyState !== "loading") setTimeout(hideSplash, 150);
   else document.addEventListener("DOMContentLoaded", function () { setTimeout(hideSplash, 150); });
+
+  /* ---- step 2: native location (LocationTracker.swift, LiHeatNativePlugin.swift) ----
+     The page keeps doing everything it does today. This part only:
+     1. gives navigator.geolocation its fixes from the app (one iOS location permission, for the app, instead of
+        a "this website wants your location" box every time it opens);
+     2. tells the app the page's login, sharing setting and groups, and each push_presence the page sends, so the
+        app can carry on the same drive when the screen goes off and the page stops running;
+     3. lets the app renew the Supabase login for the page (a refresh token works once; two renewers = logged out). */
+  function NP() { var c = window.Capacitor; return c && c.Plugins && c.Plugins.LiHeatNative; }
+  function call(m, a) {
+    try { var p = NP(); if (p && p[m]) return p[m](a || {}); } catch (e) {}
+    return Promise.reject(new Error("LI Heat app feature not available"));
+  }
+  function quiet(m, a) { call(m, a).catch(function () {}); }
+  if (!NP()) return;                                      // offline page, or an older app build: nothing more to do
+  window.LIHEAT_NATIVE.location = true;
+
+  var LS = null;
+  try { LS = window.localStorage; } catch (e) {}
+  function readJSON(k) { try { var v = LS && LS.getItem("liheat." + k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function sendSession(s) { if (s && s.tok && s.ref) quiet("setSession", { tok: s.tok, ref: s.ref, exp: +s.exp || 0, uid: s.uid || "" }); }
+  function sendPrefs() {
+    var c = readJSON("settings") || {}, codes = readJSON("fr.codes") || [];
+    quiet("setPrefs", { share: c.share !== false, groups: Array.isArray(codes) ? codes.length : 0, mode: c.mode || "drive" });
+  }
+
+  // what's saved already, and every later save of the login / settings / groups
+  sendSession(readJSON("sb.sess"));
+  sendPrefs();
+  try {
+    var oSet = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      var r = oSet.apply(this, arguments);
+      try {
+        if (this === LS) {
+          if (k === "liheat.sb.sess") sendSession(JSON.parse(v));
+          else if (k === "liheat.settings" || k === "liheat.fr.codes") sendPrefs();
+        }
+      } catch (e) {}
+      return r;
+    };
+  } catch (e) {}
+
+  // the page's requests to Supabase
+  var oFetch = window.fetch, sbSeen = "";
+  function header(h, name) {
+    try { if (!h) return ""; if (typeof h.get === "function") return h.get(name) || ""; return h[name] || ""; } catch (e) { return ""; }
+  }
+  function json(status, body) { return new Response(body || "{}", { status: status, headers: { "Content-Type": "application/json" } }); }
+  window.fetch = function (input, init) {
+    try {
+      var url = typeof input === "string" ? input : (input && input.url) || "";
+      var m = /^(https:\/\/[a-z0-9-]+\.supabase\.co)\//.exec(url);
+      if (m && init) {
+        var base = m[1], key = header(init.headers, "apikey");
+        if (key && sbSeen !== base + key) { sbSeen = base + key; quiet("configure", { url: base, key: key }); }
+        if (url.indexOf("/auth/v1/token?grant_type=refresh_token") > 0) {
+          var ref = "";
+          try { ref = JSON.parse(init.body).refresh_token || ""; } catch (e) {}
+          return call("refresh", { ref: ref, url: base, key: key }).then(function (r) {
+            var st = +(r && r.status) || 503;
+            return json(st >= 200 && st <= 599 ? st : 503, r && r.body);
+          }, function () { return json(503, '{"error":"app"}'); });   // never let the page renew on its own here
+        }
+        if (url.indexOf("/rest/v1/rpc/push_presence") > 0) {
+          var b = {};
+          try { b = JSON.parse(init.body) || {}; } catch (e) {}
+          quiet("pageSent", { driving: !!b.p_driving, demo: !!(b.p_nav && b.p_nav.demo), navJson: b.p_nav ? JSON.stringify(b.p_nav) : "" });
+        }
+      }
+    } catch (e) {}
+    return oFetch.apply(this, arguments);
+  };
+
+  // navigator.geolocation from the app
+  var geo = navigator.geolocation, watches = {}, nextId = 1, lastPos = null, listening = false;
+  function errObj(code, msg) { return { code: code, message: msg || "", PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 }; }
+  function toPos(d) {
+    var n = function (x) { return typeof x === "number" ? x : null; };
+    return { timestamp: d.t || Date.now(), coords: { latitude: d.lat, longitude: d.lon, accuracy: d.acc,
+      altitude: n(d.alt), altitudeAccuracy: n(d.altAcc), heading: n(d.course), speed: n(d.speed) } };
+  }
+  function listen() {
+    if (listening) return; listening = true;
+    var p = NP();
+    p.addListener("location", function (d) {
+      lastPos = toPos(d);
+      Object.keys(watches).forEach(function (k) { var w = watches[k]; if (w) try { w.ok(lastPos); } catch (e) {} });
+    });
+    p.addListener("locationError", function (d) {
+      var e = errObj(d.code || 2, d.message);
+      Object.keys(watches).forEach(function (k) { var w = watches[k]; if (w && w.err) try { w.err(e); } catch (x) {} });
+    });
+  }
+  function syncWatch() {
+    var on = false, high = false;
+    Object.keys(watches).forEach(function (k) { on = true; if (watches[k].hi) high = true; });
+    quiet("watch", { on: on, high: high });
+  }
+  function watchPosition(ok, err, opt) {
+    listen();
+    var id = nextId++;
+    watches[id] = { ok: ok, err: err, hi: !!(opt && opt.enableHighAccuracy) };
+    syncWatch();
+    var maxAge = (opt && opt.maximumAge) || 0;
+    if (lastPos && Date.now() - lastPos.timestamp <= maxAge) setTimeout(function () { if (watches[id]) try { ok(lastPos); } catch (e) {} }, 0);
+    return id;
+  }
+  function clearWatch(id) { if (watches[id]) { delete watches[id]; syncWatch(); } }
+  function getCurrentPosition(ok, err, opt) {
+    opt = opt || {};
+    if (lastPos && Date.now() - lastPos.timestamp <= (opt.maximumAge || 0)) { setTimeout(function () { ok(lastPos); }, 0); return; }
+    var done = false, timer = null, id;
+    var end = function () { done = true; if (timer) clearTimeout(timer); clearWatch(id); };
+    id = watchPosition(function (p) { if (!done) { end(); ok(p); } }, function (e) { if (!done) { end(); if (err) err(e); } }, opt);
+    if (typeof opt.timeout === "number" && isFinite(opt.timeout)) timer = setTimeout(function () { if (!done) { end(); if (err) err(errObj(3, "Timeout")); } }, opt.timeout);
+  }
+  if (geo) {
+    try { geo.watchPosition = watchPosition; geo.clearWatch = clearWatch; geo.getCurrentPosition = getCurrentPosition; }
+    catch (e) {
+      try { ["watchPosition", "clearWatch", "getCurrentPosition"].forEach(function (k, i) {
+        Object.defineProperty(geo, k, { value: [watchPosition, clearWatch, getCurrentPosition][i], configurable: true }); }); } catch (x) {}
+    }
+  }
+
+  // navigator.permissions.query({ name: "geolocation" }) answers with the app's location permission
+  try {
+    var perms = navigator.permissions, oQuery = perms && perms.query ? perms.query.bind(perms) : null;
+    var query = function (d) {
+      if (d && d.name === "geolocation") return call("status").then(function (r) {
+        return { name: "geolocation", state: (r && r.state) || "prompt", onchange: null, addEventListener: function () {}, removeEventListener: function () {} };
+      });
+      return oQuery ? oQuery(d) : Promise.reject(new TypeError("Not supported"));
+    };
+    if (perms) { try { perms.query = query; } catch (e) { Object.defineProperty(perms, "query", { value: query, configurable: true }); } }
+    else Object.defineProperty(navigator, "permissions", { value: { query: query }, configurable: true });
+  } catch (e) {}
 })();

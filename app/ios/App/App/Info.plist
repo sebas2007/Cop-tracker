@@ -30,6 +30,10 @@
 	<string>LI Heat uses your location for navigation, police and camera alerts near you, and sharing your drive with friends you choose.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Only used if you report hands-free by voice.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
