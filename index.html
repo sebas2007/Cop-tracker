@@ -1270,7 +1270,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v132";
+const APP_VERSION = "v133";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1534,6 +1534,8 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  133: ["🧭 Navigation fix: routes from the second map engine were shown as up to ~20% faster than they really are, so the app sometimes picked odd back roads and then switched roads when it rerouted. All routes are now timed the same way",
+    "🧭 Fewer surprise reroutes in curves and on ramps, and cleaner road names (no more \"CR 48; Truck NY 25\")"],
   132: ["🧭 Transit planner finds different ways, best first: e.g. Penn or Grand Central, and getting off at New Hyde Park or Stewart Manor, with ⏭ Later trains",
     "🔔 Trip reminders are real notifications now (even with your phone locked): 10 minutes left, time to go, your ticket, your stop is next",
     "⛽ Low on gas or charge: a popup recommends the best station near you (or on your route), with a small icon to bring it back"],
@@ -4621,7 +4623,7 @@ function parseOSRM(rt) {
   const tolls = new Set();
   rt.legs.forEach((leg, li) => { for (const s of leg.steps) {
     if (s.intersections?.some(x => x.classes?.includes("toll"))) tolls.add(s.ref || s.name || "Toll road");
-    steps.push({ type: s.maneuver.type, mod: s.maneuver.modifier || "", exit: s.maneuver.exit, name: s.name || "", ref: s.ref || "",
+    steps.push({ type: s.maneuver.type, mod: s.maneuver.modifier || "", exit: s.maneuver.exit, name: (s.name || "").split(";")[0].trim(), ref: (s.ref || "").split(";")[0].trim(),
       dest: s.destinations || "", exits: s.exits || "", lanes: s.intersections?.[0]?.lanes || null, start: acc, dist: s.distance, leg: li });
     acc += s.distance; } legEnds.push(acc); });
   return { geom, steps, legEnds, dist: rt.distance, dur: rt.duration, tolls: [...tolls] };
@@ -4678,7 +4680,7 @@ async function valhalla(from, pts, hd, o = {}) {
       if (typeof rt.geometry === "string") rt.geometry = { coordinates: dec6(rt.geometry).map(([la, lo]) => [lo, la]) };
       const x = parseOSRM(rt); x.src = "val"; x.short = !!o.shortest; return x; });
     if (!j.trip) throw new Error(j.error || j.message || "No route");
-    return [j.trip, ...(j.alternates || []).map(a => a.trip)].map(t => { const x = parseVal(t); x.short = !!o.shortest; return x; });
+    return [j.trip, ...(j.alternates || []).map(a => a.trip)].map(t => { const x = parseVal(t); x.src = "val"; x.short = !!o.shortest; return x; });
   } finally { clearTimeout(tm); }
 }
 function sameRoute(a, b) {                             // two options that are basically the same road
@@ -4696,10 +4698,20 @@ async function osrm(from, pts, hd, full) {
   if (turnOK) jobs.push((avoid ? valhalla(from, pts, null) : osrmOnly(from, pts, null)).then(rs => rs.map(r => {
     const g = r.geom, back = g.length > 1 && Math.abs(((bearing(g[0], g[Math.min(g.length - 1, 3)]) - hd + 540) % 360) - 180) > 100;
     if (back) { r.dur += 45; r.uturn = true; } return r; })));      // ~45 s to turn around safely
-  if (wantShort) jobs.push(valhalla(from, pts, hd, { shortest: true }));
+  if (C.routePref === "fuel") jobs.push(valhalla(from, pts, hd, { shortest: true }));   // shortest distance: only when saving fuel is the setting
   if (full && !avoid) jobs.push(valhalla(from, pts, hd));            // a second opinion often finds a different road
   const got = await Promise.allSettled(jobs);
   let rs = got.flatMap(g => g.status === "fulfilled" ? g.value : []);
+  /* Valhalla's drive times run ~20–25% short of OSRM's for the very same roads (checked on a real 39-mile drive: 50 vs 63 min),
+     so its routes "won" without being faster, then rerouting (OSRM) switched roads and the time jumped. Re-time each Valhalla
+     route with OSRM along the same roads, so every option is compared on one clock. */
+  if (!avoid) await Promise.all(rs.filter(r => r.src === "val").map(async r => {
+    try { if (pts.length > 1) throw 0;                                   // with stops: no re-timing, just the usual correction const g = r.geom, cum = cumDist(g), L = cum.at(-1), via = []; for (let i = 1; i < 10; i++) via.push(routeAt(g, cum, L * i / 10));
+      const x = (await Promise.race([osrmOnly(from, [...via, ...pts.slice(-1)], null), new Promise((_, no) => setTimeout(no, 6000))]))[0];
+      if (x && Math.abs(x.dist - r.dist) / r.dist < .06) { r.dur = x.dur; r.retimed = true; } else r.dur *= 1.22; }
+    catch { r.dur *= 1.22; }
+    r.dur += 30;                                                        // a small nudge to the route the rerouting engine also uses
+  }));
   if (!rs.length && avoid) {                                            // Valhalla down: still give a route, but say so
     rs = await osrmOnly(from, pts, hd); rs.forEach(r => r.avoidFail = true);
     toast("warn", "Couldn't avoid " + (C.noHwy ? "highways" : "tolls") + " right now", "The avoid-roads server didn't answer, so this is the normal route.", 4500);
@@ -5065,10 +5077,12 @@ function navUpdate() {
   const trusty = S.sim || ((S.speed ?? 0) > 2.5 && (S.acc == null || S.acc <= 35));
   // driving the route's road the wrong way (it uses that road in the other direction): Waze treats that as off route too
   let wrong = false;
-  if (n && n.d <= 45 && !S.sim && (S.speed ?? 0) > 3 && S.heading != null) { const g = nv.r.geom, i = Math.min(n.i, g.length - 2);
-    wrong = Math.abs(((bearing(g[i], g[i + 1]) - S.heading + 540) % 360) - 180) > 120; }   // navMatch already prefers your direction, so this means no right-way road nearby
+  // only at real speed with a sharp fix, and not right at a turn or ramp (the phone's heading lags behind in a curve)
+  if (n && n.d <= 45 && !S.sim && (S.speed ?? 0) > 6 && (S.acc == null || S.acc <= 25) && S.heading != null) { const g = nv.r.geom, i = Math.min(n.i, g.length - 2);
+    const nearTurn = nv.r.steps.some(st => Math.abs(st.start - n.along) < 70 && TURNY.has(st.type));
+    if (!nearTurn && meters(g[i], g[i + 1]) > 8) wrong = Math.abs(((bearing(g[i], g[i + 1]) - S.heading + 540) % 360) - 180) > 130; }   // navMatch already prefers your direction, so this means no right-way road nearby
   N.wrong = wrong ? (N.wrong || 0) + 1 : 0;
-  if (N.wrong >= 3 && trusty && Date.now() - N.lastReroute > 8000) { N.wrong = 0; reroute(); }
+  if (N.wrong >= 4 && trusty && Date.now() - N.lastReroute > 12000) { N.wrong = 0; reroute(); }
   if (!n || n.d > 45) { if (trusty && ++N.off >= 3 && Date.now() - N.lastReroute > 15000) reroute(); }
   else { N.off = 0; if (n.along > nv.trav) nv.trav = n.along;          // progress only moves forward
     if ((S.speed || 0) < 3 || S.heading == null) { const g = nv.r.geom, i = Math.min(n.i, g.length - 2); S.heading = bearing(g[i], g[i + 1]); } }
