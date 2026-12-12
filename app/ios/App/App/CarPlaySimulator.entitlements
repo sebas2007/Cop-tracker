@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Simulator builds only (CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]). iPhone builds don't use this file:
+	     a free Apple ID can't sign the CarPlay entitlement, and a real car needs Apple's approval for it anyway. -->
+	<key>com.apple.developer.carplay-driving-task</key>
+	<true/>
+</dict>
+</plist>
