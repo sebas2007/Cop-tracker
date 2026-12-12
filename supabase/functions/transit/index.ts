@@ -1,4 +1,4 @@
-// LI Heat "transit" Edge Function: live LIRR + subway times and service alerts from the MTA's free real-time feeds
+// Scout "transit" Edge Function: live LIRR, Metro-North, subway and IndyGo times and service alerts from the MTA's free real-time feeds
 // (no key needed). The feeds are protobuf; this turns them into small JSON for Transit mode. Cached ~20 s.
 //   ?op=dep&stops=L:237,S:127&feeds=lirr,ace   next departures at those stations (live predictions)
 //   ?op=alerts                                 LIRR + subway alerts (delays, suspensions, changes)
@@ -10,14 +10,18 @@ const BASE = "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/";
 const FEED: Record<string, string> = {
   lirr: "lirr%2Fgtfs-lirr", "123": "nyct%2Fgtfs", ace: "nyct%2Fgtfs-ace", bdfm: "nyct%2Fgtfs-bdfm", g: "nyct%2Fgtfs-g", jz: "nyct%2Fgtfs-jz",
   nqrw: "nyct%2Fgtfs-nqrw", l: "nyct%2Fgtfs-l", si: "nyct%2Fgtfs-si",
+  mnr: "mnr%2Fgtfs-mnr",
   alirr: "camsys%2Flirr-alerts", asub: "camsys%2Fsubway-alerts",
 };
+const FULL: Record<string, string> = { indygo: "https://realtime.indygo.net/infopoint/GTFS-Realtime.ashx?&Type=TripUpdate" };   // other agencies' feeds
+// station id prefix in the app for each feed (LIRR "L:123", Metro-North "L:mnr:123", subway "S:127", IndyGo "S:indygo:123")
+const PRE: Record<string, string> = { lirr: "L:", mnr: "L:mnr:", indygo: "S:indygo:" };
 // deno-lint-ignore no-explicit-any
 const cache = new Map<string, { t: number; v: any }>();
 // deno-lint-ignore no-explicit-any
 async function feed(k: string): Promise<any> {
   const c = cache.get(k); if (c && Date.now() - c.t < 20000) return c.v;
-  const r = await fetch(BASE + FEED[k], { signal: AbortSignal.timeout(9000) });
+  const r = await fetch(FULL[k] || BASE + FEED[k], { signal: AbortSignal.timeout(9000) });
   if (!r.ok) throw new Error(k + " HTTP " + r.status);
   const v = GtfsRealtimeBindings.transit_realtime.FeedMessage.decode(new Uint8Array(await r.arrayBuffer()));
   cache.set(k, { t: Date.now(), v }); return v;
@@ -46,8 +50,8 @@ Deno.serve(async (req) => {
     }
     // departures: predictions for the stations asked for
     const stops = (u.searchParams.get("stops") || "").split(",").filter(Boolean).slice(0, 12);
-    const want = new Set<string>(); for (const s of stops) { const id = s.replace(/^[LS]:/, ""); want.add(id); if (s.startsWith("S:")) { want.add(id + "N"); want.add(id + "S"); } }
-    const feeds = [...new Set((u.searchParams.get("feeds") || "lirr").split(",").filter(k => FEED[k] && !k.startsWith("a")))].slice(0, 6);
+    const want = new Set<string>(); for (const s of stops) { const id = s.replace(/^[LS]:([a-z]+:)?/, ""); want.add(id); if (/^S:\d/.test(s) || /^S:[A-Z]/.test(s)) { want.add(id + "N"); want.add(id + "S"); } }
+    const feeds = [...new Set((u.searchParams.get("feeds") || "lirr").split(",").filter(k => (FEED[k] || FULL[k]) && !k.startsWith("a")))].slice(0, 6);
     const now = Date.now() / 1000, dep: unknown[] = [], errs: string[] = [];
     await Promise.all(feeds.map(async k => {
       try {
@@ -56,7 +60,8 @@ Deno.serve(async (req) => {
           const last = sts.at(-1)?.stopId || "";
           for (const s of sts) { if (!want.has(s.stopId)) continue;
             const t = num(s.departure?.time) || num(s.arrival?.time); if (!t || t < now - 60 || t > now + 3 * 3600) continue;
-            dep.push({ f: k, st: (k === "lirr" ? "L:" : "S:") + String(s.stopId).replace(/[NS]$/, ""), dir: k === "lirr" ? (tu.trip?.directionId ?? null) : String(s.stopId).slice(-1),
+            const rail = k in PRE;
+            dep.push({ f: k, st: (PRE[k] || "S:") + (rail ? String(s.stopId) : String(s.stopId).replace(/[NS]$/, "")), dir: rail ? (tu.trip?.directionId ?? null) : String(s.stopId).slice(-1),
               r: tu.trip?.routeId || "", trip: tu.trip?.tripId || "", t, delay: num(s.departure?.delay ?? s.arrival?.delay), to: String(last).replace(/[NS]$/, "") }); } }
       } catch (e) { errs.push(String(e).slice(0, 80)); }
     }));

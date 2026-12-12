@@ -1326,7 +1326,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v141";
+const APP_VERSION = "v142";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1611,6 +1611,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  142: ["🚆 Metro-North (live times), NJ Transit trains + light rail, PATH and Amtrak are in Transit now, in the planner too", "🚌 IndyGo shows live bus times when they're available"],
   141: ["🚆 Transit in more cities: Indianapolis (IndyGo), Chicago, Boston, Philadelphia, SF Bay Area, LA, Denver, Atlanta, Portland and Minneapolis. It picks the city you're in (or tap 📍 to choose). Scheduled times; live times stay NYC/LI only for now"],
   140: ["🔐 Admin got 9 new tools: cop report cleanup, who's online, usage limits you can change, server health, announcements (banner + push), rename/delete groups and new invite codes, account cleanup, blocking, feature switches and force update", "🤖 When Gemini runs out of free checks, YOLO keeps checking cameras on your drive (marked unconfirmed, may be wrong)"],
   139: ["🔐 Settings → Admin (password): see every group, remove people, pick each group's admin, and move OwnTracks to a new account"],
@@ -8295,6 +8296,10 @@ var TR = { lines: null, stops: null, sById: {}, lcol: {}, tt: {}, ttP: {}, net: 
 const trLab = k => (k === "l" ? TR.ci.l : TR.ci.s) || (k === "l" ? "Rail" : "Transit");
 const trIco = k => k === "l" ? "🚆" : (TR.ci.si || "🚇");
 const trNYC = () => TR.city === "nyc";
+// which railroad a station belongs to, from its id (L:123 LIRR, L:mnr:… Metro-North, L:njt:… NJ Transit, L:amtk:… Amtrak, S:path:… PATH)
+const TR_AG = { mnr: "Metro-North", njt: "NJ Transit", amtk: "Amtrak", path: "PATH", indygo: "IndyGo" };
+const trAg = id => (String(id).match(/^[LS]:([a-z]+\d?):/) || [])[1]?.replace(/\d$/, "");
+const trLabS = s => TR_AG[trAg(s[0])] || (trNYC() ? (s[4] === "l" ? "LIRR" : "Subway") : trLab(s[4]));
 // minutes early at the platform: LIRR (find the track, buy the ticket) / subway
 const TBUF = { tight: [3, 1], comfy: [6, 2], relaxed: [10, 4] };
 const trBuf = id => (TBUF[C.tBuf || "comfy"] || TBUF.comfy)[id.startsWith("L:") ? 0 : 1];
@@ -8418,9 +8423,10 @@ function trJourney(N, lab, k, s, egress, arr) {
 }
 /* ---------------- live times ---------------- */
 async function trLive(stops) {
-  if (!TR.ci.live) return { dep: [] };
+  if (!TR.ci.live && !TR.ci.rt) return { dep: [] };
   const key = stops.join(","); const c = TR.live[key]; if (c && Date.now() - c.at < 25000) return c.v;
-  const feeds = new Set(); for (const id of stops) { const s = TR.sById[id]; if (!s) continue; if (s[4] === "l") feeds.add("lirr"); else for (const l of s[5]) if (SUBFEED[l]) feeds.add(SUBFEED[l]); }
+  const feeds = new Set(); for (const id of stops) { const s = TR.sById[id]; if (!s) continue; const ag = trAg(id);
+    if (ag) { if (ag === "mnr" || ag === "indygo") feeds.add(ag); } else if (s[4] === "l") feeds.add("lirr"); else for (const l of s[5]) if (SUBFEED[l]) feeds.add(SUBFEED[l]); }
   if (!feeds.size) return { dep: [] };
   const r = await fetch(`${SB_URL}/functions/v1/transit?op=dep&stops=${encodeURIComponent(key)}&feeds=${[...feeds].join(",")}`, { signal: AbortSignal.timeout(12000) });
   const v = await r.json(); TR.live[key] = { at: Date.now(), v }; return v;
@@ -8447,7 +8453,7 @@ async function trLirrBoard(id, n = 6) {
   return L;
 }
 async function trSubBoard(id) {                              // subway: live predictions, grouped by line + direction
-  if (!TR.ci.live) return trSchedBoard(id);
+  if (!TR.ci.live || trAg(id)) return trSchedBoard(id);
   const lv = await trLive([id]), now = Date.now() / 1000, g = new Map();
   for (const d of lv.dep || []) { if (d.st !== id) continue; const k = d.r + "|" + d.dir; if (!g.has(k)) g.set(k, { r: d.r, dir: d.dir, to: d.to, t: [] }); g.get(k).t.push(Math.max(0, Math.round((d.t - now) / 60))); }
   return [...g.values()].sort((a, b) => a.t[0] - b.t[0]);
@@ -8459,8 +8465,14 @@ async function trSchedBoard(id) {
     for (const p of T.pats) { const pos = p.s.indexOf(si); if (pos < 0 || pos === p.s.length - 1) continue; const r = T.routes[p.r];
       for (const t of p.trips) { if (!((t[0] >> b) & 1)) continue; let a = t[1]; for (let i = 2; i <= pos + 1; i++) a += t[i]; const m = a - (dd ? 1440 : 0) - now.m;
         if (m < -1 || m > 120) continue;
-        const k = r[0] + "|" + (p.h || p.s[p.s.length - 1]); if (!g.has(k)) g.set(k, { r: r[1] || r[2] || r[0], c: r[3], hs: p.h || trName(T.stops[p.s[p.s.length - 1]]), t: [] }); g.get(k).t.push(Math.max(0, Math.round(m))); } } }
-  return [...g.values()].map(x => (x.t.sort((a, b) => a - b), x)).sort((a, b) => a.t[0] - b.t[0]);
+        const k = r[0] + "|" + (p.h || p.s[p.s.length - 1]); if (!g.has(k)) g.set(k, { rid: r[0].replace(/^[a-z]+\d?:/, ""), r: r[1] || r[2] || r[0], c: r[3], hs: p.h || trName(T.stops[p.s[p.s.length - 1]]), t: [] }); g.get(k).t.push(Math.max(0, Math.round(m))); } } }
+  const out = [...g.values()].map(x => (x.t.sort((a, b) => a - b), x));
+  if (trAg(id) === "indygo") try {                             // IndyGo live predictions replace the schedule for that line
+    const lv = await trLive([id]), nowS = Date.now() / 1000, by = {};
+    for (const d of lv.dep || []) if (d.st === id) (by[d.r] = by[d.r] || []).push(Math.max(0, Math.round((d.t - nowS) / 60)));
+    for (const x of out) if (by[x.rid]?.length) { x.t = by[x.rid].sort((a, b) => a - b); x.live = true; }
+  } catch {}
+  return out.sort((a, b) => a.t[0] - b.t[0]);
 }
 /* ---------------- nearby stations + Departures tab ---------------- */
 function trNear() {
@@ -8484,7 +8496,7 @@ function trBoardHTML(s, B, more) {
   if (s[4] === "l") return v.length ? v.slice(0, more ? 8 : 4).map(x => { const late = x.live && x.delay >= 2, mm = x.live ? x.lm : x.m, inm = Math.round(mm - nyParts().m);
       return `<div class="tdep">${trPill(x.br, x.c)}<span><b>${fmtM(mm)}</b> to ${esc(trName(x.to) || "")}<small>${x.live ? (late ? `<em class="late">${x.delay} min late</em>` : `<em class="ok">on time</em>`) + " · live" : "scheduled"}</small></span><em class="tin">${inm <= 0 ? "now" : inm < 60 ? inm + " min" : ""}</em></div>`; }).join("")
     : `<small style="color:var(--dim)">No more trains in the next few hours.</small>`;
-  if (!TR.ci.live) return v.length ? v.slice(0, more ? 10 : 4).map(g => `<div class="tdep">${trBullet(g.r, g.c || TR.lcol["s:" + g.r])}<span><b>${esc(g.hs || "")}</b><small>scheduled</small></span><em class="tin">${g.t.slice(0, 3).map(t => t <= 0 ? "now" : t).join(", ")}${g.t[0] > 0 ? " min" : ""}</em></div>`).join("")
+  if (!TR.ci.live || trAg(s[0])) return v.length ? v.slice(0, more ? 10 : 4).map(g => `<div class="tdep">${trBullet(g.r, g.c || TR.lcol["s:" + g.r])}<span><b>${esc(g.hs || "")}</b><small>${g.live ? '<em class="ok">live</em>' : "scheduled"}</small></span><em class="tin">${g.t.slice(0, 3).map(t => t <= 0 ? "now" : t).join(", ")}${g.t[0] > 0 ? " min" : ""}</em></div>`).join("")
     : `<small style="color:var(--dim)">Nothing scheduled in the next 2 hours.</small>`;
   return v.length ? v.slice(0, more ? 10 : 4).map(g => `<div class="tdep">${trBullet(g.r, TR.lcol["s:" + g.r])}<span><b>${esc(trName("S:" + g.to) || (g.dir === "N" ? "Uptown" : "Downtown"))}</b><small>${g.dir === "N" ? "uptown / to the Bronx" : "downtown / to Brooklyn"}</small></span><em class="tin">${g.t.slice(0, 3).map(t => t <= 0 ? "now" : t).join(", ")}${g.t[0] > 0 ? " min" : ""}</em></div>`).join("")
     : `<small style="color:var(--dim)">No live trains right now.</small>`;
@@ -8512,7 +8524,7 @@ function trDepPane() {
 }
 async function trStationBox(id) {
   const s = TR.sById[id]; if (!s) return;
-  const head = `<div class="mbh"><div class="t"><b>${trIco(s[4])} ${esc(s[1])}</b><span>${esc(trLab(s[4]))} · ${esc(s[5].join(s[4] === "l" ? ", " : " "))}</span></div><button class="x" onclick="boxClose()">✕</button></div>`;
+  const head = `<div class="mbh"><div class="t"><b>${trIco(s[4])} ${esc(s[1])}</b><span>${esc(trLabS(s))} · ${esc(s[5].join(s[4] === "l" ? ", " : " "))}</span></div><button class="x" onclick="boxClose()">✕</button></div>`;
   const btns = `<div class="fabtns"><button class="ttbtn" data-tgo="from:${id}">Trip from here</button><button class="ttbtn" data-tgo="to:${id}">Trip to here</button></div>`;
   boxOpen(head + `<div id="tsBoard"><small style="color:var(--dim)">Loading times…</small></div>` + btns);
   try { const v = s[4] === "l" ? await trLirrBoard(id, 8) : await trSubBoard(id); const el = $("#tsBoard"); if (el) el.innerHTML = trBoardHTML(s, { v }, true); }
@@ -8568,7 +8580,7 @@ function trResHTML() {
   return h;
 }
 async function trGeo(q) {
-  const me = S.me || center(), ql = q.toLowerCase(), st = (TR.stops || []).filter(s => s[1].toLowerCase().includes(ql)).slice(0, 4).map(s => ({ name: s[1] + ` (${trLab(s[4])})`, lat: s[2], lon: s[3], st: s[0] }));
+  const me = S.me || center(), ql = q.toLowerCase(), st = (TR.stops || []).filter(s => s[1].toLowerCase().includes(ql)).slice(0, 4).map(s => ({ name: s[1] + ` (${trLabS(s)})`, lat: s[2], lon: s[3], st: s[0] }));
   let pl = []; try { const j = await (await fetch(`${PHOTON}?q=${encodeURIComponent(q)}&lat=${me[0]}&lon=${me[1]}&limit=5&lang=en`)).json();
     pl = (j.features || []).map(f => ({ name: [f.properties.name, f.properties.city || f.properties.county].filter(Boolean).join(", "), lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] })); } catch {}
   return [...st, ...pl].slice(0, 7);
@@ -8672,7 +8684,7 @@ const trEpoch = (D, m) => { const n = nyParts(), dd = Math.round((Date.UTC(+D.sl
 function trStart(j) {
   const P = TR.plan, D = P.D, fb = j.legs.find(l => l.k === "ride"), lb = [...j.legs].reverse().find(l => l.k === "ride");
   TR.go = { D, leave: trEpoch(D, j.dep), board: trEpoch(D, fb.dep), arr: trEpoch(D, lb.arr), at: trEpoch(D, fb.dep) - (j.buf || 0) * 60000,
-    st: fb.from, stName: trName(fb.from), lirr: trNYC() && j.legs.some(l => l.k === "ride" && l.mode === "l"), tid: fb.tid, schedM: fb.dep, mode: fb.mode, line: fb.r.n, c: fb.r.c,
+    st: fb.from, stName: trName(fb.from), lirr: trNYC() && j.legs.some(l => l.k === "ride" && l.mode === "l" && (!trAg(l.from) || trAg(l.from) === "mnr")), tid: fb.tid, schedM: fb.dep, mode: fb.mode, line: fb.r.n, c: fb.r.c,
     acc: j.acc ? { drive: j.acc.drive, m: j.acc.m } : null, last: trName(lb.to), from: P.A ? [P.A.lat, P.A.lon] : null, done: {}, delay: 0 };
   store.set("trGo", TR.go); trGoTick(); trPushSync();
   if (C.push) toast("info", "▶ Trip started", `You'll get a notification when it's time to leave${TR.go.lirr ? ", for your ticket" : ""} and before your stop, even with your phone locked.`, 5000);
@@ -8687,7 +8699,7 @@ function trPushSync() {
     const add = (k, t, title, body) => { if (t > now + 30000) list.push({ k, at: Math.round(t), t: title, b: body, u: "?trip=1" }); };
     add("w10", G.leave + d - 10 * 60000, "⏳ 10 minutes left", `Leave by ${at(G.leave + d)} to make the ${at(G.board + d)} at ${G.stName} comfortably.`);
     add("go", G.leave + d, "🏃 Time to go", `${how} ${G.acc?.m || 0} min to ${G.stName}. Your train leaves at ${at(G.board + d)}.`);
-    if (G.lirr) add("tix", G.board + d - 6 * 60000, "🎫 Get your ticket ready", "Buy and activate your LIRR ticket in TrainTime before you board (the conductor charges the onboard fare).");
+    if (G.lirr) add("tix", G.board + d - 6 * 60000, "🎫 Get your ticket ready", "Buy and activate your ticket in TrainTime before you board (the conductor charges the onboard fare).");
     add("stop", G.arr + d - 3 * 60000, "🔔 Your stop is next", `Get ready to get off at ${G.last}.`); }
   rpc("trip_alerts_set", { p_alerts: list }).then(n => { if (G) G.pushN = n; }).catch(() => { if (G) G.pushN = -1; });
 }
@@ -8722,7 +8734,7 @@ async function trGoTick() {
     el.innerHTML = `<b>🏃 Go now · train in ${m} min</b><span>${G.acc?.drive ? "drive" : "walk"} to ${esc(G.stName)} · ${lineTag} ${fmtM(nyParts(board).m)}${G.delay ? ` (${G.delay} min late)` : ""}</span>`;
     if (!G.done.go) { G.done.go = 1; trDone("go"); trPop(G.acc?.drive ? "🚗" : "🚶", "Time to go", `${G.acc?.drive ? "Drive" : "Walk"} to <b>${esc(G.stName)}</b> (${G.acc?.m || 0} min). Your train leaves at <b>${fmtM(nyParts(board).m)}</b>.`,
       G.acc && !G.acc.drive && G.from ? [["🚶 Walking directions", () => trWalkBox(S.me || G.from, G.st)]] : G.acc?.drive ? [["🚗 Navigate", () => trDriveTo(G.st)]] : []); }
-    if (G.lirr && m <= 6 && !G.done.tix) { G.done.tix = 1; trDone("tix"); trPop("🎫", "Get your ticket ready", "Buy and activate your LIRR ticket in the TrainTime app before you board. Without one, the conductor charges the onboard fare.", [["Open TrainTime", () => window.open(TT_APP, "_blank")], ["Bought it ✓", () => { G.done.tixok = 1; store.set("trGo", G); }]]); } }
+    if (G.lirr && m <= 6 && !G.done.tix) { G.done.tix = 1; trDone("tix"); trPop("🎫", "Get your ticket ready", "Buy and activate your ticket in the TrainTime app before you board. Without one, the conductor charges the onboard fare.", [["Open TrainTime", () => window.open(TT_APP, "_blank")], ["Bought it ✓", () => { G.done.tixok = 1; store.set("trGo", G); }]]); } }
   else { const m = mins(arr); el.className = "ride" + low;
     el.innerHTML = `<b>🚆 On your way · arrive ${fmtM(nyParts(arr).m)}</b><span>${lineTag} get off at ${esc(G.last)}${m > 0 ? " · " + m + " min" : ""}</span>`;
     if (G.lirr && !G.done.tixok && !G.done.tix2 && now > board + 60000) { G.done.tix2 = 1; trPop("🎫", "Ticket?", "If you haven't yet, buy your ticket in TrainTime now, before the conductor comes by.", [["Open TrainTime", () => window.open(TT_APP, "_blank")]]); }
@@ -8731,7 +8743,7 @@ async function trGoTick() {
 }
 function trGoBox() {
   const G = TR.go; if (!G) return; const d = G.delay * 60000;
-  boxOpen(`<div class="mbh"><div class="t"><b>Your trip</b><span>${G.lirr ? "LIRR" : esc(trLab(G.mode || "s"))} · to ${esc(G.last)}</span></div><button class="x" onclick="boxClose()">✕</button></div>
+  boxOpen(`<div class="mbh"><div class="t"><b>Your trip</b><span>${esc(TR_AG[trAg(G.st)] || (G.lirr ? "LIRR" : trLab(G.mode || "s")))} · to ${esc(G.last)}</span></div><button class="x" onclick="boxClose()">✕</button></div>
     <div class="tlegs" style="border:0;margin:0;padding:0">
       <div class="tleg"><i class="tli">${G.acc?.drive ? "🚗" : "🚶"}</i><span><b>Leave by ${fmtM(nyParts(G.leave + d).m)}</b><small>${G.acc?.drive ? "Drive" : "Walk"} ${G.acc?.m || 0} min to ${esc(G.stName)}</small></span></div>
       <div class="tleg"><i class="tli">🚉</i><span><b>At the platform by ${fmtM(nyParts(G.at + d).m)}</b><small>${G.lirr ? "Find your track and activate your ticket" : "A couple of minutes to spare"}</small></span></div>
