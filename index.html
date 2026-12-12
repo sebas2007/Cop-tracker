@@ -1274,7 +1274,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v135";
+const APP_VERSION = "v136";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1320,7 +1320,8 @@ const map = (() => { try { if (!window.maplibregl?.Map) throw new Error("the map
   return new maplibregl.Map({ container: "map", pixelRatio: Math.min(devicePixelRatio || 1, LOWPOW ? 2 : 3), style: C.theme === "sat" ? satStyle() : darkStyle(), attributionControl: false, fadeDuration: 0,
   bounds: [[AREA[0][1], AREA[0][0]], [AREA[1][1], AREA[1][0]]], fitBoundsOptions: { padding: { top: 90, bottom: 230, left: 10, right: 10 } },
   maxPitch: 72, minZoom: 4, maxZoom: 19.5, dragRotate: false, pitchWithRotate: false, touchPitch: true,     // two fingers up/down tilts into 3D anywhere
-  transformRequest: url => ({ url: url.includes("cartocdn.com") && !url.includes("key=") ? url + (url.includes("?") ? "&" : "?") + "key=" + CARTO_KEY : url }) });
+  transformRequest: url => url.includes("/functions/v1/tomtom") ? { url, headers: { apikey: SB_KEY, Authorization: "Bearer " + (typeof TTS !== "undefined" ? TTS.tok : "") } }
+    : ({ url: url.includes("cartocdn.com") && !url.includes("key=") ? url + (url.includes("?") ? "&" : "?") + "key=" + CARTO_KEY : url }) });
   } catch (e) { MAPFAIL = e; console.error("map", e); window.maplibregl = mapStub(); return mapStub(); } })();
 function mapFailUi(msg) {
   let el = document.getElementById("mapFail"); if (!el) { el = document.createElement("div"); el.id = "mapFail"; document.body.appendChild(el); }
@@ -1347,14 +1348,32 @@ function safePad(p) {               // never ask for more padding than the scree
   return { top: Math.floor(p.top * kv), bottom: Math.floor(p.bottom * kv), left: Math.floor(p.left * kh), right: Math.floor(p.right * kh) };
 }
 function setSrc(id, data) { D[id] = data; try { map.getSource(id)?.setData(data); } catch {} }
+/* TomTom: your own key if you added one, otherwise the app's shared key, which lives only on the server ("tomtom" function, TOMTOM_KEY secret) */
+var TTS = { on: false, tok: "" };
+const ttOn = () => !!C.ttKey || TTS.on;
+const ttProxy = () => !C.ttKey && TTS.on;
+async function ttShared() {                                  // is the shared key set up? (+ keep a sign-in token for the map tiles)
+  try { const j = await (await fetch(`${SB_URL}/functions/v1/status`, { headers: { apikey: SB_KEY }, signal: AbortSignal.timeout(8000) })).json();
+    const was = TTS.on; TTS.on = !!j.tomtom; if (TTS.on) { try { TTS.tok = await sbAuth(); } catch {} }
+    if (was !== TTS.on && !C.ttKey) { ttLayer(); S.tt.t = 0; try { ttIncidents?.(true); } catch {} } } catch {}
+}
+setTimeout(ttShared, 2000); setInterval(ttShared, 30 * 6e4);
+// TomTom request: straight to TomTom with your key, or through the server with the shared one
+function ttURL(path, q) { return C.ttKey ? `https://api.tomtom.com/${path}?key=${encodeURIComponent(C.ttKey)}&${q}` : `${SB_URL}/functions/v1/tomtom?op=api&path=${encodeURIComponent(path)}&q=${encodeURIComponent(q)}`; }
+async function ttFetch(path, q, ms = 15000) {
+  if (C.ttKey) return fetch(ttURL(path, q), { signal: AbortSignal.timeout(ms) });
+  const tok = await sbAuth(); TTS.tok = tok;
+  return fetch(ttURL(path, q), { headers: { apikey: SB_KEY, Authorization: "Bearer " + tok }, signal: AbortSignal.timeout(ms) });
+}
 /* live traffic colors from TomTom (free key). Tiles stop at zoom 14 and get stretched above that, to stay well inside the free daily limit. */
 function ttLayer(before) {
   try {
     if (map.getLayer("ttflow")) map.removeLayer("ttflow"); if (map.getSource("ttflow")) map.removeSource("ttflow");
-    if (!C.ttKey) return;
+    if (!ttOn()) return;
     before ||= map.getLayer("jams") ? "jams" : map.getStyle().layers.find(l => l.type === "symbol")?.id;
     map.addSource("ttflow", { type: "raster", tileSize: 256, minzoom: 6, maxzoom: 14, attribution: "Traffic © TomTom",
-      tiles: [`https://api.tomtom.com/traffic/map/4/tile/flow/relative0-dark/{z}/{x}/{y}.png?key=${encodeURIComponent(C.ttKey)}&thickness=6`] });
+      tiles: [C.ttKey ? `https://api.tomtom.com/traffic/map/4/tile/flow/relative0-dark/{z}/{x}/{y}.png?key=${encodeURIComponent(C.ttKey)}&thickness=6`
+        : `${SB_URL}/functions/v1/tomtom?op=tile&z={z}&x={x}&y={y}`] });
     map.addLayer({ id: "ttflow", type: "raster", source: "ttflow", minzoom: 8, paint: { "raster-opacity": .85, "raster-fade-duration": 200 } }, before);
     syncLayers();
   } catch (e) { console.warn("traffic layer", e); }
@@ -1527,7 +1546,7 @@ function welcome() {
   const draw = () => { w.innerHTML = `<div class="wbox"><h3>Welcome to LI Heat 👋</h3><p>Police, speed cameras and traffic from your friends and public traffic cameras. Three quick steps:</p>
     ${card(1, "📍", "Allow location", "So it can warn you about what's ahead.", "Allow", "loc", S.watch !== null)}
     ${card(2, "🔔", "Turn on alerts", "Get a notification when a friend reports police near you.", "Turn on", "alerts", typeof Notification !== "undefined" && Notification.permission === "granted")}
-    ${card(3, "🚦", "Live traffic (optional)", "Free TomTom key for traffic colors and traffic-aware times.", "Add key", "tt", !!C.ttKey)}
+    ${card(3, "🚦", "Live traffic (optional)", "Free TomTom key for traffic colors and traffic-aware times.", "Add key", "tt", ttOn())}
     <button class="ttbtn ok" data-w="done" style="width:100%;margin-top:6px">Start</button></div>`; };
   draw(); document.body.appendChild(w);
   w.addEventListener("click", async e => { const a = e.target.closest("[data-w]")?.dataset.w; if (!a) return;
@@ -1538,6 +1557,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  136: ["🚦 Live traffic is on for everyone now (LI Heat's shared TomTom key, kept on the server): traffic colors, traffic-aware times and Best time to leave, no key needed"],
   135: ["📱 Getting ready for the iPhone app: LI Heat knows when it's running inside the app (and explains that alerts still come from the Home Screen version for now)"],
   134: ["✨ Smart card on the Live tab: shows what's useful right now: low gas with a recommended station, a friend who's driving, the next train when you're at a station, or a severe weather warning",
     "📲 Home screen shortcuts (Settings → Home screen shortcuts): start a drive, navigate home, next train home, report a cop and more in one tap"],
@@ -1803,7 +1823,7 @@ const allJams = () => [...(S.demo || liveAge() <= 30 ? S.live?.jams || [] : []),
 const TTCAT = { 1: ["ACCIDENT", "ACCIDENT_MINOR"], 2: ["HAZARD", "HAZARD_WEATHER_FOG"], 3: ["HAZARD", ""], 5: ["HAZARD", "HAZARD_ON_ROAD_ICE"], 7: ["HAZARD", "HAZARD_ON_ROAD_LANE_CLOSED"],
   8: ["ROAD_CLOSED", ""], 9: ["HAZARD", "HAZARD_ON_ROAD_CONSTRUCTION"], 11: ["HAZARD", "HAZARD_WEATHER_FLOOD"], 14: ["HAZARD", "HAZARD_ON_ROAD_CAR_STOPPED"] };
 async function ttIncidents(force) {
-  if (!C.ttKey || S.tt.busy || document.hidden) return;
+  if (!ttOn() || S.tt.busy || document.hidden) return;
   const c = S.me || (() => { const m = map.getCenter(); return [m.lat, m.lng]; })();
   const every = (S.drive || S.pane === "traffic" ? 3 : 10) * 6e4, moved = !S.tt.at || miles(S.tt.at, c) > 12;
   if (!force && !moved && Date.now() - S.tt.t < every) return;
@@ -1814,7 +1834,7 @@ async function ttIncidents(force) {
   try {
     const bb = [c[1] - .45, c[0] - .35, c[1] + .45, c[0] + .35].map(v => v.toFixed(4)).join(",");   // about 50 x 50 miles
     const fields = "{incidents{type,geometry{type,coordinates},properties{id,iconCategory,magnitudeOfDelay,events{description},startTime,from,to,length,delay,roadNumbers}}}";
-    const j = await getJ(`https://api.tomtom.com/traffic/services/5/incidentDetails?key=${encodeURIComponent(C.ttKey)}&bbox=${bb}&fields=${encodeURIComponent(fields)}&language=en-US&timeValidityFilter=present`, null, 12000);
+    const j = await (await ttFetch("traffic/services/5/incidentDetails", `bbox=${bb}&fields=${encodeURIComponent(fields)}&language=en-US&timeValidityFilter=present`, 12000)).json();
     const jams = [], hz = [];
     for (const f of j?.incidents || []) {
       const pr = f.properties || {}, g = f.geometry || {}, cat = pr.iconCategory;
@@ -2338,7 +2358,7 @@ function render() {
     const lc = ["#fde047", "#fde047", "#fbbf24", "#fb923c", "#f43f5e", "#be123c"];
     $("#jamList").innerHTML = jams.slice(0, 60).map(j => `<div class="row" data-ll="${j.line[Math.floor(j.line.length / 2)].join(",")}"><div class="lvl num" style="background:${lc[Math.min(5, j.level || 0)]}">${j.mph != null ? j.mph : j.delay < 0 ? "⛔" : Math.max(1, Math.round(j.delay / 60))}</div>
       <div class="mid"><div class="a">${where(j)}</div><div class="b">${j.desc ? esc(j.desc) + " · " : town(j) ? town(j) + " · " : ""}${(j.length / 1609).toFixed(1)} mi${me ? " · " + miles(me, j.line[0]).toFixed(1) + " mi away" : ""}</div></div>
-      <div class="end num">${j.delay < 0 ? "Closed" : "+" + Math.round(j.delay / 60) + "m"}</div></div>`).join("") || (C.ttKey ? `<div class="empty"><b>${S.tt.t ? "Roads are moving" : "Checking traffic…"}</b>${S.tt.t ? "No slowdowns within about 25 miles. Traffic colors are on the map." : "Loading slowdowns from TomTom."}</div>`
+      <div class="end num">${j.delay < 0 ? "Closed" : "+" + Math.round(j.delay / 60) + "m"}</div></div>`).join("") || (ttOn() ? `<div class="empty"><b>${S.tt.t ? "Roads are moving" : "Checking traffic…"}</b>${S.tt.t ? "No slowdowns within about 25 miles. Traffic colors are on the map." : "Loading slowdowns from TomTom."}</div>`
         : `<div class="empty"><b>No live traffic yet</b>Add a free TomTom key in Settings → TomTom live traffic to see traffic colors on the map.</div>`);
   }
 }
@@ -2996,7 +3016,7 @@ const isoLocal = d => { const o = -d.getTimezoneOffset(), p = n => String(Math.f
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:00${o >= 0 ? "+" : "-"}${p(o / 60)}:${p(o % 60)}`; };
 async function leaveCheck() {
   if (LV.busy) return;
-  if (!C.ttKey) { toast("warn", "Best time to leave needs TomTom", "Add your free TomTom key: Settings → TomTom live traffic", 5000, () => setGo("#ttKey")); return; }
+  if (!ttOn()) { toast("warn", "Best time to leave needs TomTom", "Add your free TomTom key: Settings → TomTom live traffic", 5000, () => setGo("#ttKey")); return; }
   if (!N.dest) { toast("info", "Pick a destination first", "", 2500); return; } const OFF = [0, 15, 30, 45, 60, 90]; LV.err = "";
   ttOK(); if (N.tt.n + OFF.length > (C.ttCap || 200)) { toast("warn", "TomTom limit reached", "Today's route checks are used up. Try tomorrow.", 3500); return; }
   const key = LV.key = lvKey(); LV.res = null; LV.busy = true; if (N.routes?.length && !N.nav) renderRoutes();
@@ -3004,7 +3024,7 @@ async function leaveCheck() {
   N.tt.n += OFF.length; store.set("ttUse", N.tt);
   const res = await Promise.all(OFF.map(async off => { try {
     const when = off ? "&departAt=" + encodeURIComponent(isoLocal(new Date(Date.now() + off * 6e4 + 6e4))) : "";
-    const r = await fetch(`https://api.tomtom.com/routing/1/calculateRoute/${pts}/json?key=${encodeURIComponent(C.ttKey)}&traffic=true&routeRepresentation=summaryOnly&computeTravelTimeFor=all${when}`, { signal: AbortSignal.timeout(15000) });
+    const r = await ttFetch(`routing/1/calculateRoute/${pts}/json`, `traffic=true&routeRepresentation=summaryOnly&computeTravelTimeFor=all${when}`, 15000);
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { LV.err ||= r.status === 403 ? "TomTom refused the key (check it in Settings)" : r.status === 429 ? "TomTom's daily limit is used up" : (j.detailedError?.message || j.error?.description || "TomTom error " + r.status).slice(0, 90); return { off, sec: null }; }
     return { off, sec: j.routes?.[0]?.summary?.travelTimeInSeconds || null }; } catch (e) { LV.err ||= /timeout|abort/i.test(String(e)) ? "TomTom didn't answer" : "no connection"; return { off, sec: null }; } }));
@@ -3479,7 +3499,7 @@ async function svcLoad() {
   const el = $("#svcList"); if (!el) return;
   try { const j = await (await fetch(`${SB_URL}/functions/v1/status`, { headers: { apikey: SB_KEY }, signal: AbortSignal.timeout(8000) })).json();
     el.innerHTML = SVC.map(([k, n, how]) => `<div class="svc"><b class="${j[k] ? "ok" : "no"}">${j[k] ? "✓" : "✕"}</b><span>${n}${j[k] ? "" : `<small>Add secret: ${esc(how)}</small>`}</span></div>`).join("")
-      + `<div class="svc"><b class="${C.ttKey && C.ttOK ? "ok" : "no"}">${C.ttKey && C.ttOK ? "✓" : "✕"}</b><span>🚦 Live traffic (TomTom)${C.ttKey && C.ttOK ? "" : "<small>Paste your key above</small>"}</span></div>`
+      + `<div class="svc"><b class="${(C.ttKey && C.ttOK) || j.tomtom ? "ok" : "no"}">${(C.ttKey && C.ttOK) || j.tomtom ? "✓" : "✕"}</b><span>🚦 Live traffic (TomTom)${C.ttKey && C.ttOK ? " · your own key" : j.tomtom ? " · shared key for everyone" : "<small>Add secret: TOMTOM_KEY (or paste your own key above)</small>"}</span></div>`
       + (j.states?.length ? `<small style="color:var(--dim)">Other state 511 feeds: ${esc(j.states.join(", "))}</small>` : "");
   } catch { el.innerHTML = `<small style="color:var(--dim)">Couldn't check (deploy the "status" function, or no signal).</small>`; }
 }
@@ -3538,7 +3558,7 @@ function renderSettings() { setTimeout(svcLoad, 50);
     <div class="set col"><div class="top2"><div class="ic" style="background:rgba(52,211,153,.16)">⛽</div><div class="lb"><b>MPG if no car is added</b><span>Used for the fuel estimate on each route</span></div></div>${CHIPS("mpg", [[18, "18"], [24, "24"], [30, "30"], [38, "38"], [50, "50+"]])}</div>
     ${TOG("noHwy", "🛣️", "rgba(255,255,255,.08)", "Avoid highways", "")}
     ${TOG("noToll", "💵", "rgba(255,255,255,.08)", "Avoid tolls", "")}
-    <div class="set col"><div class="top2"><div class="ic" style="background:rgba(52,211,153,.16)">🚦</div><div class="lb"><b>TomTom live traffic</b><span>Free key from developer.tomtom.com: live traffic colors on the map, traffic-aware route times and "Best time to leave". Route checks used ${N.tt.d === new Date().toDateString() ? N.tt.n : 0}/${C.ttCap} times today (about 5–10 per trip).</span></div></div>
+    <div class="set col"><div class="top2"><div class="ic" style="background:rgba(52,211,153,.16)">🚦</div><div class="lb"><b>TomTom live traffic</b><span>${ttProxy() ? "✓ On for everyone with LI Heat's shared key: nothing to set up. Paste your own key below only if you want your own daily limit. " : "Free key from developer.tomtom.com: "}live traffic colors on the map, traffic-aware route times and "Best time to leave". Route checks used ${N.tt.d === new Date().toDateString() ? N.tt.n : 0}/${C.ttCap} times today (about 5–10 per trip).</span></div></div>
       <div style="display:flex;gap:8px;align-items:center"><div class="sbox" style="height:44px;flex:1"><input id="ttKey" type="password" placeholder="Paste TomTom API key" value="${esc(C.ttKey)}" autocomplete="off"></div>
       <button class="ttbtn${C.ttKey && C.ttOK ? " ok" : ""}" id="ttConnect">${C.ttKey && C.ttOK ? "✓ Connected" : "Connect"}</button></div></div>
   </div>
@@ -4847,14 +4867,14 @@ function scoreRoute(r) {
 }
 
 /* ---- TomTom live traffic (optional key, rationed) ---- */
-function ttOK() { const d = new Date().toDateString(); if (N.tt.d !== d) N.tt = { d, n: 0 }; return !!C.ttKey && N.tt.n < (C.ttCap || 200); }
+function ttOK() { const d = new Date().toDateString(); if (N.tt.d !== d) N.tt = { d, n: 0 }; return ttOn() && N.tt.n < (C.ttCap || 200); }
 async function ttTraffic(r) {                       // live traffic delay for THIS exact route (rebuilt from our points)
   if (!ttOK()) return;
   const g = r.geom, step = Math.max(1, Math.ceil(g.length / 120)), pts = g.filter((_, i) => i % step === 0 || i === g.length - 1);
   const a = g[0], z = g[g.length - 1];
   N.tt.n++; store.set("ttUse", N.tt);
   try {
-    const res = await fetch(`https://api.tomtom.com/routing/1/calculateRoute/${a[0]},${a[1]}:${z[0]},${z[1]}/json?key=${encodeURIComponent(C.ttKey)}&traffic=true&routeRepresentation=summaryOnly&computeTravelTimeFor=all`,
+    const res = await ttFetch(`routing/1/calculateRoute/${a[0]},${a[1]}:${z[0]},${z[1]}/json`, `traffic=true&routeRepresentation=summaryOnly&computeTravelTimeFor=all`,
       { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ supportingPoints: pts.map(p => ({ latitude: p[0], longitude: p[1] })) }) });
     if (!res.ok) return;
     const s = (await res.json()).routes?.[0]?.summary; if (!s) return;
@@ -4882,7 +4902,7 @@ async function planTo(f) {
     // load cameras along every option, then re-rank so camera counts are right
     Promise.all(rs.map(r => { const seen = new Set(), t = []; for (let i = 0; i < r.geom.length; i += 3) { const k = tKey(Math.floor(r.geom[i][0] / CT), Math.floor(r.geom[i][1] / CT)); if (!seen.has(k)) { seen.add(k); t.push(k.split(":").map(Number)); } } return t; }))
       .then(all => loadTiles([...new Map(all.flat().map(t => [tKey(...t), t])).values()].slice(0, 120))).then(n => { if (n > 0 && N.routes === rs && !N.nav) { rankRoutes(rs); renderRoutes(); } }).catch(() => {});
-    if (C.ttKey) { await Promise.all(rs.slice(0, C.routePref === "traffic" ? 4 : 3).map(ttTraffic)); if (N.routes === rs) { rankRoutes(rs); renderRoutes(); } }
+    if (ttOn()) { await Promise.all(rs.slice(0, C.routePref === "traffic" ? 4 : 3).map(ttTraffic)); if (N.routes === rs) { rankRoutes(rs); renderRoutes(); } }
   } catch (e) { $("#routeList").innerHTML = `<div class="rload">Couldn't find a route. ${esc(e.message || "")}</div>`; }
 }
 function renderRoutes() {
@@ -4909,8 +4929,8 @@ function renderRoutes() {
       <div class="rf">${tags}</div></div><i class="radio"></i></div>`;
   }).join("");
   $("#fuelRow").innerHTML = rs.length ? fuelRowHTML() : "";
-  $("#leaveRow").innerHTML = (rs.length && C.ttKey && !N.from ? leaveHTML() : "")
-    + (C.ttKey && N.tt.d === new Date().toDateString() && N.tt.n >= (C.ttCap || 200) * .8 ? `<p class="fsnote" style="margin:6px 2px">${N.tt.n >= (C.ttCap || 200) ? "⚠️ Today's TomTom traffic checks are used up: times below ignore live traffic until tomorrow." : `TomTom checks today: ${N.tt.n}/${C.ttCap || 200}. Traffic times stop when you hit the limit.`}</p>` : "");
+  $("#leaveRow").innerHTML = (rs.length && ttOn() && !N.from ? leaveHTML() : "")
+    + (ttOn() && N.tt.d === new Date().toDateString() && N.tt.n >= (C.ttCap || 200) * .8 ? `<p class="fsnote" style="margin:6px 2px">${N.tt.n >= (C.ttCap || 200) ? "⚠️ Today's TomTom traffic checks are used up: times below ignore live traffic until tomorrow." : `TomTom checks today: ${N.tt.n}/${C.ttCap || 200}. Traffic times stop when you hit the limit.`}</p>` : "");
   routeWx(rs[N.sel]); stopEtas(rs[N.sel]);
   $("#goBtn").disabled = !rs.length; $("#goT").textContent = rs.length ? "· " + fmtDur(rs[N.sel].eta) + (N.from ? " · preview" : "") : "";
   drawPlan(N.noFit);
@@ -5192,7 +5212,7 @@ async function checkBetter() {                       // free OSRM check; TomTom 
   try {
     const rs = rankRoutes(await osrm(S.me, tripPts(), S.heading));
     const frac = (nv.r.dist - nv.trav) / nv.r.dist, curScore = nv.r.score * frac, best = rs[0];
-    if (C.ttKey && best.score < curScore + 120) { await ttTraffic(best); scoreRoute(best); }
+    if (ttOn() && best.score < curScore + 120) { await ttTraffic(best); scoreRoute(best); }
     if (best.score < curScore - 120 && !sameRoute(best, { ...nv.r, dist: nv.r.dist - nv.trav })) { const save = Math.max(1, Math.round((curScore - best.score) / 60));
       if (C.betterRoute === "auto") { startNav(best, true); toast("info", "Better route found", `Switched automatically · saves about ${save} min`, 5000); beep("info"); say("Found a better route"); }
       else if (!N.declined || Date.now() - N.declined > 10 * 6e4 || save >= 5) offerRoute(best, save); }
