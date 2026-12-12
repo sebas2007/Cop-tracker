@@ -1,0 +1,14 @@
+{
+  "appId": "com.sebas2007.liheat",
+  "appName": "LI Heat",
+  "webDir": "www",
+  "server": {
+    "url": "https://sebas2007.github.io/Cop-tracker/?app=ios",
+    "allowNavigation": ["sebas2007.github.io", "*.supabase.co", "raw.githubusercontent.com"]
+  },
+  "ios": {
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": true,
+    "backgroundColor": "#0a0b0f"
+  }
+}

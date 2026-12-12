@@ -1,0 +1,9 @@
+{
+  "name": "li-heat-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LI Heat iPhone app: a native shell around the live site (GitHub Pages + Supabase stay exactly as they are)",
+  "scripts": { "sync": "npx cap sync ios", "open": "npx cap open ios" },
+  "dependencies": { "@capacitor/core": "^7.0.0", "@capacitor/ios": "^7.0.0" },
+  "devDependencies": { "@capacitor/cli": "^7.0.0" }
+}
