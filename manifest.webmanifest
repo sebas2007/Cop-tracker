@@ -6,6 +6,63 @@
   "display": "standalone",
   "background_color": "#0a0b0f",
   "theme_color": "#0a0b0f",
-  "icons": [{ "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-            { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" }]
+  "icons": [
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Start a drive",
+      "short_name": "Start a drive",
+      "url": "./?a=drive",
+      "icons": [
+        {
+          "src": "icon-180.png",
+          "sizes": "180x180"
+        }
+      ]
+    },
+    {
+      "name": "Navigate home",
+      "short_name": "Navigate home",
+      "url": "./?a=home",
+      "icons": [
+        {
+          "src": "icon-180.png",
+          "sizes": "180x180"
+        }
+      ]
+    },
+    {
+      "name": "Next train home",
+      "short_name": "Next train home",
+      "url": "./?a=trainhome",
+      "icons": [
+        {
+          "src": "icon-180.png",
+          "sizes": "180x180"
+        }
+      ]
+    },
+    {
+      "name": "Report a cop here",
+      "short_name": "Report a cop here",
+      "url": "./?a=report",
+      "icons": [
+        {
+          "src": "icon-180.png",
+          "sizes": "180x180"
+        }
+      ]
+    }
+  ]
 }

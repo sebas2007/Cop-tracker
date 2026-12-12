@@ -250,6 +250,10 @@ button:disabled,.ttbtn:disabled{opacity:.55;filter:saturate(.6)}
 .sg>.group{margin:0;border-radius:0;background:transparent;border-top:1px solid var(--line);animation:sgin .25s var(--ease)}
 @keyframes sgin{from{opacity:0;transform:translateY(-6px)}}
 /* quick places under the status card */
+.nowc{display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;margin:0 0 10px;border-radius:16px;background:var(--card2);border:1px solid var(--line);text-align:left;animation:sgin .3s var(--ease)}
+.nowc i{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:20px;font-style:normal;flex:none}.nowc span{flex:1;min-width:0;display:flex;flex-direction:column}
+.nowc b{font-size:14.5px}.nowc small{color:var(--dim);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nowc em{font-style:normal;color:var(--faint);font-size:22px}
+.shnote{font-size:13px;color:var(--dim);line-height:1.5;padding:12px 14px 4px;margin:0}.shrow .btn{height:36px;padding:0 12px;font-size:13px;flex:none}
 .qdest{display:flex;gap:8px;overflow-x:auto;margin:2px 0 12px;padding:1px}
 .qd{flex:none;height:38px;padding:0 14px;border-radius:19px;background:var(--card2);border:1px solid var(--line);font-weight:600;font-size:13.5px;white-space:nowrap;display:flex;align-items:center;gap:6px;max-width:190px}
 .qd b{font-weight:600;overflow:hidden;text-overflow:ellipsis}.qd.set{color:var(--dim);border-style:dashed}
@@ -1125,7 +1129,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
 
   <div class="pane on" id="p-live">
     <div class="hero" id="hero"><div style="flex:1;padding:4px 2px"><div class="w">Checking your area…</div></div></div>
-    <div class="scroll"><div class="qdest" id="qdest"></div><div class="h3"><span>Reports</span><span id="liveCount"></span></div><div id="liveList"></div>
+    <div class="scroll"><div id="nowCard"></div><div class="qdest" id="qdest"></div><div class="h3"><span>Reports</span><span id="liveCount"></span></div><div id="liveList"></div>
       <div id="hzWrap"><div class="h3" style="margin-top:14px"><span>Accidents &amp; hazards</span><span id="hzCount"></span></div><div id="hazList"></div></div></div>
   </div>
 
@@ -1270,7 +1274,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v133";
+const APP_VERSION = "v134";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1534,6 +1538,8 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  134: ["✨ Smart card on the Live tab: shows what's useful right now: low gas with a recommended station, a friend who's driving, the next train when you're at a station, or a severe weather warning",
+    "📲 Home screen shortcuts (Settings → Home screen shortcuts): start a drive, navigate home, next train home, report a cop and more in one tap"],
   133: ["🧭 Navigation fix: routes from the second map engine were shown as up to ~20% faster than they really are, so the app sometimes picked odd back roads and then switched roads when it rerouted. All routes are now timed the same way",
     "🧭 Fewer surprise reroutes in curves and on ramps, and cleaner road names (no more \"CR 48; Truck NY 25\")"],
   132: ["🧭 Transit planner finds different ways, best first: e.g. Penn or Grand Central, and getting off at New Hyde Park or Stewart Manor, with ⏭ Later trains",
@@ -3535,6 +3541,9 @@ function renderSettings() { setTimeout(svcLoad, 50);
       <div style="display:flex;gap:8px;align-items:center"><div class="sbox" style="height:44px;flex:1"><input id="ttKey" type="password" placeholder="Paste TomTom API key" value="${esc(C.ttKey)}" autocomplete="off"></div>
       <button class="ttbtn${C.ttKey && C.ttOK ? " ok" : ""}" id="ttConnect">${C.ttKey && C.ttOK ? "✓ Connected" : "Connect"}</button></div></div>
   </div>
+  <div class="h3"><span>Shortcuts</span></div>
+  <div class="group"><p class="shnote">${/iPhone|iPad/.test(navigator.userAgent) ? "On iPhone: copy a link, open the <b>Shortcuts</b> app → <b>+</b> → <b>Add Action</b> → <b>Open URLs</b> → paste → share button → <b>Add to Home Screen</b>. It gets its own icon that opens LI Heat straight to it." : "Long-press the LI Heat icon on your home screen to see these, or copy a link to make your own shortcut."}</p>
+    ${SHORTS.map(([k, i, l]) => `<div class="set shrow"><div class="ic" style="background:rgba(168,85,247,.14)">${i}</div><div class="lb"><b>${l}</b><span>?a=${k}</span></div><button class="btn sec" data-shcopy="${k}">Copy link</button></div>`).join("")}</div>
   <div class="h3"><span>Services</span></div>
   <div class="group"><div class="set col"><div class="top2"><div class="ic" style="background:rgba(255,255,255,.08)">🔌</div><div class="lb"><b>What's connected</b><span>Server keys live in Supabase → Edge Functions → Secrets (never in the app). ✓ = working.</span></div></div>
     <div id="svcList" class="svcl"><div class="rload sm"><i></i>Checking…</div></div></div></div>
@@ -3579,7 +3588,8 @@ const SG = { "Your car": ["🎨", "rgba(244,114,182,.18)", "Your car on the map"
   "My cars": ["⛽", "rgba(59,158,255,.16)", "My cars", "Fuel, range and gas prices"],
   "Drive mode": ["🏙️", "rgba(251,191,36,.16)", "Drive mode", "3D, auto camera, keep screen on"],
   "Services": ["🔌", "rgba(255,255,255,.08)", "Services", "What's connected on the server"],
-  "Admin": ["🛠", "rgba(255,255,255,.08)", "Admin", "Update the data now"] };
+  "Admin": ["🛠", "rgba(255,255,255,.08)", "Admin", "Update the data now"],
+  "Shortcuts": ["📲", "rgba(168,85,247,.18)", "Home screen shortcuts", "One tap: start a drive, next train home…"] };
 function setGroups() {
   const body = $("#settingsBody"), open = store.get("setOpen", []), first = body.firstElementChild, made = {};
   [...body.querySelectorAll(":scope > .h3")].forEach(h => { const name = h.textContent.trim(), g = h.nextElementSibling, m = SG[name];
@@ -3589,7 +3599,7 @@ function setGroups() {
     h.replaceWith(d); d.appendChild(g); made[name] = d;
     d.addEventListener("toggle", () => { const o = new Set(store.get("setOpen", [])); d.open ? o.add(name) : o.delete(name); store.set("setOpen", [...o]); if (d.open) chipFit(); }); });
   // most-used first
-  ["Your car", "Alerts", "Map", "Navigation", "My cars", "Drive mode", "Services", "Admin"].reverse().forEach(n => made[n] && body.prepend(made[n]));
+  ["Your car", "Alerts", "Map", "Navigation", "My cars", "Drive mode", "Shortcuts", "Services", "Admin"].reverse().forEach(n => made[n] && body.prepend(made[n]));
 }
 /* open Settings straight at one setting (opens its section first) */
 function setGo(sel) { setOpen(true); setPane("settings");
@@ -3859,6 +3869,62 @@ function renderSaved() {
     + (P.home || P.work || P.favs.length ? `<button class="sv ed" data-sv="edit"><i>${el.classList.contains("edit") ? "✓" : "✎"}</i><b>${el.classList.contains("edit") ? "Done" : "Edit"}</b><small>&nbsp;</small></button>` : "");
 }
 function goPlace(f) { closeSearch(); N.stops = []; N.from = null; planTo(slim(f)); }
+/* ✨ smart "now" card: one card that changes with what's useful right now (low gas, a friend driving, a train nearby, a weather warning) */
+const NOW = { st: null, board: null, boardAt: 0 };
+async function nowTick() {
+  const el = $("#nowCard"); if (!el) return;
+  let card = null; const me = S.me, c = car(), fresh = me && S.fixT && Date.now() - S.fixT < 3 * 6e4;
+  try {
+    // 1. low gas / charge
+    if (!card && c && fresh && md() === "drive" && carRange(c) < (c.ev ? 30 : 40)) { const s = LF.pick;
+      card = { ic: c.ev ? "🔋" : "⛽", bg: "rgba(239,68,68,.18)", t: `${c.ev ? "Charge" : "Gas"} is low · about ${carRange(c)} mi left`,
+        s: s ? `We recommend ${esc(s.name || "a station")}${!c.ev && s.pr ? ` · $${s.pr.toFixed(2)}` : ""}${s.toMi != null ? ` · ${s.toMi.toFixed(1)} mi` : ""}` : "Tap to find the best station", go: () => lowFuelCard(car()) }; }
+    // 2. a friend is driving right now
+    if (!card && frOn() && FR.live?.length && !FOL.id) { const f = FR.live.filter(x => x.lat != null && x.id !== "eta" && Date.now() - tsParse(x.updated_at) < 3 * 6e4)
+        .sort((a, b) => (me ? miles(me, [a.lat, a.lon]) - miles(me, [b.lat, b.lon]) : 0))[0];
+      if (f) { const m = f.nav?.mode, wa = m === "boat" || m === "fish";
+        card = { ic: m === "fly" ? "✈️" : wa ? "⛵" : "🚗", bg: "rgba(34,197,94,.16)", t: `${esc(f.name)} is ${m === "fly" ? "flying" : wa ? "on the water" : "driving"} now`,
+          s: `${me ? miles(me, [f.lat, f.lon]).toFixed(1) + " mi from you · " : ""}${f.nav?.dest ? "to " + esc(f.nav.dest) + " · " : ""}tap to follow`, go: () => startFollow(f.id) }; } }
+    // 3. standing near a train station: the next train
+    if (!card && fresh && (S.speed ?? 0) < 3 && md() === "drive") {
+      if (!TR.stops) { trGet("stops.json").then(x => { TR.stops = x; TR.sById = Object.fromEntries(x.map(q => [q[0], q])); }).catch(() => {}); }
+      else { const st = TR.stops.map(q => ({ q, d: miles(me, [q[2], q[3]]) })).filter(x => x.d < (x.q[4] === "l" ? .6 : .3)).sort((a, b) => a.d - b.d)[0]?.q;
+        if (st) { if (NOW.st !== st[0] || Date.now() - NOW.boardAt > 6e4) { NOW.st = st[0]; NOW.boardAt = Date.now();
+            (st[4] === "l" ? trLirrBoard(st[0], 2) : trSubBoard(st[0])).then(b => { NOW.board = b; nowTick(); }).catch(() => {}); }
+          const b = NOW.board?.[0];
+          if (b) card = { ic: st[4] === "l" ? "🚆" : "🚇", bg: "rgba(59,130,246,.18)", t: `Next train at ${esc(st[1])}`,
+            s: st[4] === "l" ? `${fmtM(b.live ? b.lm : b.m)} to ${esc(trName(b.to))}${b.live ? (b.delay >= 2 ? ` · ${b.delay} min late` : " · on time") : ""}` : `${esc(b.r)} to ${esc(trName("S:" + b.to) || "")}: ${b.t.slice(0, 3).join(", ")} min`,
+            go: () => { applyMode("transit", true); setTimeout(() => trStationBox(st[0]), 600); } }; } } }
+    // 4. a serious weather warning here
+    if (!card && XL.alerts?.length) { const a = XL.alerts.find(f => /Extreme|Severe/.test(f.properties.severity)); if (a) card = { ic: "⚠️", bg: "rgba(245,158,11,.18)",
+      t: esc(a.properties.event), s: a.properties.ends || a.properties.expires ? "Until " + new Date(a.properties.ends || a.properties.expires).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "Tap for details", go: () => $("#wxAlert")?.click() }; }
+  } catch (e) { console.warn("now card", e); }
+  if (!card) { if (el.innerHTML) { el.innerHTML = ""; el._h = ""; } NOW.go = null; return; }
+  NOW.go = card.go; const html = `<button class="nowc" id="nowBtn"><i style="background:${card.bg}">${card.ic}</i><span><b>${card.t}</b><small>${card.s}</small></span><em>›</em></button>`;
+  if (el._h !== html) { el._h = html; el.innerHTML = html; }
+}
+$("#nowCard").onclick = e => { if (e.target.closest("#nowBtn")) NOW.go?.(); };
+setInterval(nowTick, 20000); setTimeout(nowTick, 2500);
+
+/* home-screen shortcuts: open the app straight into one thing (Android long-press menu; iPhone via the Shortcuts app) */
+const SHORTS = [["drive", "🚗", "Start a drive"], ["home", "🏠", "Navigate home"], ["trainhome", "🚆", "Next train home"], ["train", "🚉", "Trains near me"],
+  ["friends", "👥", "Where are my friends"], ["report", "🚨", "Report a cop here"], ["gas", "⛽", "Cheapest gas near me"]];
+async function runShortcut(a) {
+  const P = PL();
+  if (a === "drive") { if (md() !== "drive") applyMode("drive", true); setTimeout(() => setDrive(true), 400); }
+  else if (a === "home") { if (md() !== "drive") applyMode("drive", true); if (P.home) setTimeout(() => planTo(slim(P.home)), 600); else { toast("info", "Set your home first", "Search → 🏠 Home", 4000); openSearch(); startPick("home"); } }
+  else if (a === "train") { applyMode("transit", true); setOpen(true); setPane("m1"); }
+  else if (a === "trainhome") { applyMode("transit", true); setOpen(true); setPane("m2");
+    if (!P.home) return toast("info", "Set your home first", "Search → 🏠 Home", 4000);
+    TR.from = null; TR.to = { name: "Home", lat: P.home.lat, lon: P.home.lon }; TR.when = "now"; setTimeout(trPlan, 800); }
+  else if (a === "friends") { setOpen(true); setPane("friends"); }
+  else if (a === "report") { if (md() !== "drive") applyMode("drive", true);
+    if (S.watch === null) startLocate(true); for (let i = 0; i < 20 && !(S.me && Date.now() - (S.fixT || 0) < 3e4); i++) await new Promise(r => setTimeout(r, 500));
+    reportCop(); }
+  else if (a === "gas") { if (md() !== "drive") applyMode("drive", true); setTimeout(() => openFuel("near", "gas"), 600); }
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-shcopy]"); if (!b) return; const u = location.origin + location.pathname + "?a=" + b.dataset.shcopy;
+  (navigator.clipboard?.writeText(u) || Promise.reject()).then(() => toast("info", "Link copied", "Paste it into an \"Open URLs\" action in the Shortcuts app", 3500)).catch(() => prompt("Copy this link", u)); });
 /* one-tap places on the Live tab: Home, Work, then your last few searches */
 function renderQuick() {
   const el = $("#qdest"); if (!el) return;
@@ -6591,6 +6657,7 @@ function showDone(title, body) {
 }
 /* opened from a notification: ?follow=<friend> → follow their drive, ?cop=lat,lon → show the cop */
 async function openFromNotif(q) {
+  if (q.get("a")) return runShortcut(q.get("a"));
   const fid = q.get("follow"), cop = q.get("cop");
   if (cop && md() !== "drive") applyMode("drive", true);              // a police alert: show it on the drive map
   if (q.get("done")) return showDone(q.get("t") || "", q.get("b") || "");
@@ -6616,7 +6683,7 @@ async function openFromNotif(q) {
     toast("info", "They're not driving anymore", "", 3000);
   }
 }
-{ const q = new URLSearchParams(location.search); if (q.get("follow") || q.get("cop") || q.get("done") || q.get("report") || q.get("yolo")) { history.replaceState(null, "", location.pathname); setTimeout(() => openFromNotif(q), 800); } }
+{ const q = new URLSearchParams(location.search); if (q.get("follow") || q.get("cop") || q.get("done") || q.get("report") || q.get("yolo") || q.get("a")) { history.replaceState(null, "", location.pathname); setTimeout(() => openFromNotif(q), 800); } }
 let notifLast = "";
 const notifGo = url => { if (!url || url === notifLast) return; notifLast = url; setTimeout(() => { if (notifLast === url) notifLast = ""; }, 15000); openFromNotif(new URL(url, location.href).searchParams); };
 navigator.serviceWorker?.addEventListener?.("message", e => { if (e.data?.type === "open" && e.data.url) notifGo(e.data.url); });
