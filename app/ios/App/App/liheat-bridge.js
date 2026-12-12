@@ -83,6 +83,12 @@
           try { b = JSON.parse(init.body) || {}; } catch (e) {}
           quiet("pageSent", { driving: !!b.p_driving, demo: !!(b.p_nav && b.p_nav.demo), navJson: b.p_nav ? JSON.stringify(b.p_nav) : "" });
         }
+        if (url.indexOf("/rest/v1/rpc/trip_alerts_set") > 0) {          // step 3: the trip reminders, also as notifications on the phone
+          try { tripSync((JSON.parse(init.body) || {}).p_alerts || []); } catch (e) {}
+        }
+        if (url.indexOf("/rest/v1/rpc/trip_alert_done") > 0) {          // already shown on screen: drop that notification
+          try { tripDone((JSON.parse(init.body) || {}).p_k); } catch (e) {}
+        }
       }
     } catch (e) {}
     return oFetch.apply(this, arguments);
@@ -151,4 +157,65 @@
     if (perms) { try { perms.query = query; } catch (e) { Object.defineProperty(perms, "query", { value: query, configurable: true }); } }
     else Object.defineProperty(navigator, "permissions", { value: { query: query }, configurable: true });
   } catch (e) {}
+
+  /* ---- step 3: Transit trip reminders as notifications on the phone (@capacitor/local-notifications) ----
+     When you start a trip, the page sends its reminders ("10 minutes left", "Time to go", ticket, "Your stop is next")
+     to the server with trip_alerts_set, for web push. The app can't get web push, so it schedules the same reminders on
+     the phone itself: they come at the right time even with the phone locked and no signal. A new list (train late,
+     trip stopped) replaces the old one. While LI Heat is on screen they stay silent, because the page shows its own card. */
+  var TRIP_IDS = { w10: 7101, go: 7102, tix: 7103, stop: 7104 }, notePerm = "prompt";
+  function LN() { var c = window.Capacitor; return c && c.Plugins && c.Plugins.LocalNotifications; }
+  function allTripIds() { return Object.keys(TRIP_IDS).map(function (k) { return { id: TRIP_IDS[k] }; }); }
+  function askNotes() {
+    var ln = LN(); if (!ln) return Promise.resolve("denied");
+    if (notePerm === "granted" || notePerm === "denied") return Promise.resolve(notePerm);
+    return ln.requestPermissions().then(function (r) { notePerm = (r && r.display) === "granted" ? "granted" : "denied"; return notePerm; },
+      function () { return notePerm; });
+  }
+  function tripSync(list) {
+    var ln = LN(); if (!ln) return;
+    var now = Date.now(), notes = [];
+    (Array.isArray(list) ? list : []).forEach(function (a) {
+      var id = a && TRIP_IDS[a.k];
+      if (id && +a.at > now + 5000) notes.push({ id: id, title: String(a.t || "LI Heat"), body: String(a.b || ""),
+        schedule: { at: new Date(+a.at) }, silent: true, extra: { k: a.k, trip: 1 } });
+    });
+    ln.cancel({ notifications: allTripIds() }).catch(function () {}).then(function () {
+      if (!notes.length) return;
+      return askNotes().then(function (p) { if (p === "granted") return ln.schedule({ notifications: notes }); });
+    }).catch(function () {});
+  }
+  function tripDone(k) { var ln = LN(), id = TRIP_IDS[k]; if (ln && id) ln.cancel({ notifications: [{ id: id }] }).catch(function () {}); }
+
+  if (LN()) {
+    window.LIHEAT_NATIVE.tripNotes = true;
+    try { LN().checkPermissions().then(function (r) { var d = r && r.display; notePerm = d === "granted" || d === "denied" ? d : "prompt"; }, function () {}); } catch (e) {}
+    // tapping a reminder opens the trip box
+    try {
+      LN().addListener("localNotificationActionPerformed", function (e) {
+        var x = e && e.notification && e.notification.extra;
+        if (!x || !x.trip) return;
+        var open = function () { try { if (typeof window.trGoBox === "function") window.trGoBox(); } catch (er) {} };
+        if (document.readyState === "complete") setTimeout(open, 300); else window.addEventListener("load", function () { setTimeout(open, 600); });
+      });
+    } catch (e) {}
+    // the page's "Trip started" message talks about web push, which the app doesn't have: say what the app does instead
+    var fixToast = function () {
+      var ot = window.toast;
+      if (typeof ot !== "function" || ot.liheatApp) return;
+      var wrapped = function (kind, title) {
+        try {
+          if (typeof title === "string" && title.indexOf("Trip started") >= 0 && title.indexOf("turn on notifications") >= 0) {
+            if (notePerm === "denied")
+              return ot.call(this, "warn", "▶ Trip started", "Notifications are off for LI Heat. To get the reminders with your phone locked, turn them on in Settings → Notifications → LI Heat.", 8000);
+            return ot.call(this, "info", "▶ Trip started", "You'll get a notification when it's time to leave and before your stop, even with your phone locked.", 5000);
+          }
+        } catch (e) {}
+        return ot.apply(this, arguments);
+      };
+      wrapped.liheatApp = true;
+      try { window.toast = wrapped; } catch (e) {}
+    };
+    if (document.readyState !== "loading") fixToast(); else document.addEventListener("DOMContentLoaded", fixToast);
+  }
 })();
