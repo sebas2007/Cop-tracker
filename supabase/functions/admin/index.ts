@@ -37,7 +37,9 @@ Deno.serve(async (req) => {
   const opt = (p: string) => db(p).catch(() => []);                                        // tables from setup29.sql may not exist yet
   const getCfg = async () => Object.fromEntries(((await opt("app_config?select=k,v")) || []).map((x: any) => [x.k, x.v]));
   const setCfg = (k: string, v: unknown) => db("app_config", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ k, v, at: new Date().toISOString() }) });
-  const names = async () => new Map(((await db("profiles?select=id,name,color")) || []).map((p: any) => [p.id, p]));
+  const names = async () => { const m = new Map(((await db("profiles?select=id,name,color")) || []).map((p: any) => [p.id, p]));
+    // accounts that never picked a name (another browser or app on someone's phone): "Unnamed #b586" so they can be told apart
+    return { get: (id: string) => m.get(id) || (id && id !== "?" ? { name: "Unnamed #" + id.slice(0, 4), color: "#6b7280", unnamed: true } : undefined) } as Map<string, any>; };
   const gh = async (wf: string) => {                                                      // latest run of a GitHub workflow (GH_TOKEN)
     const tok = Deno.env.get("GH_TOKEN"); if (!tok) return null;
     const repo = Deno.env.get("GH_REPO") || "sebas2007/Cop-tracker";
@@ -136,9 +138,79 @@ Deno.serve(async (req) => {
 
     // ---- server health ----
     if (op === "health") {
+      const T = async (name: string, group: string, fn: () => Promise<{ state: "ok" | "warn" | "bad"; detail: string; value?: string }>) => {
+        const t0 = Date.now();
+        try { const r = await Promise.race([fn(), new Promise<never>((_, rej) => setTimeout(() => rej(new Error("no answer in 8 s")), 8000))]); return { name, group, ...r, ms: Date.now() - t0 }; }
+        catch (e) { return { name, group, state: "bad", detail: String((e as Error).message || e).slice(0, 100), ms: Date.now() - t0 }; }
+      };
+      const head = async (url: string, init: RequestInit = {}) => { const r = await fetch(url, { ...init, signal: AbortSignal.timeout(7000) }); const b = await r.arrayBuffer(); return { r, n: b.byteLength }; };
+      const kb = (n: number) => n > 1e6 ? (n / 1e6).toFixed(1) + " MB" : Math.round(n / 1024) + " KB";
+      const ago = (t: number) => { const m = Math.round((now - t) / 6e4); return m < 60 ? m + " min ago" : m < 2880 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; };
+      const count = async (path: string) => { const r = await fetch(`${SBU}/rest/v1/${path}${path.includes("?") ? "&" : "?"}select=*&limit=1`, { headers: { ...H, Prefer: "count=exact" } });
+        if (!r.ok) throw new Error("HTTP " + r.status); await r.text(); return Number((r.headers.get("content-range") || "/0").split("/")[1]) || 0; };
+      const tok = Deno.env.get("GH_TOKEN"), repo = Deno.env.get("GH_REPO") || "sebas2007/Cop-tracker";
+      const ghApi = async (path: string) => { const r = await fetch(`https://api.github.com/${path}`, { headers: { ...(tok ? { Authorization: `Bearer ${tok}` } : {}), Accept: "application/vnd.github+json", "User-Agent": "Scout" }, signal: AbortSignal.timeout(7000) });
+        if (!r.ok) throw new Error("GitHub " + r.status); return r.json(); };
+      const lastData = async (path: string) => { const j = await ghApi(`repos/${repo}/commits?sha=data&per_page=1${path ? "&path=" + encodeURIComponent(path) : ""}`); const t = Date.parse(j?.[0]?.commit?.committer?.date || ""); if (!t) throw new Error("never"); return t; };
+      const fresh = (t: number, okH: number, warnH: number) => (now - t) / 36e5 <= okH ? "ok" : (now - t) / 36e5 <= warnH ? "warn" : "bad";
+      const day = new Date().toISOString().slice(0, 10), since24 = new Date(now - 864e5).toISOString(), since10 = new Date(now - 6e5).toISOString();
+      const ttKey = (Deno.env.get("TOMTOM_KEY") || "").trim().replace(/^["']|["']$/g, ""), gem = Deno.env.get("GEMINI_API_KEY") || "";
+      const c = await getCfg(), L = { ...LIMITS, ...(c.limits || {}) };
+      const MTA = "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/";
+      const checks = await Promise.all([
+        // outside services the app depends on
+        T("TomTom traffic", "Outside services", async () => { if (!ttKey) return { state: "warn", detail: "no TOMTOM_KEY secret" };
+          const { r, n } = await head(`https://api.tomtom.com/traffic/map/4/tile/flow/relative0-dark/10/301/384.png?key=${encodeURIComponent(ttKey)}`); return { state: r.ok ? "ok" : "bad", detail: r.ok ? `key works · test tile ${kb(n)}` : "TomTom says " + r.status }; }),
+        T("Gemini (AI camera check)", "Outside services", async () => { if (!gem) return { state: "warn", detail: "no GEMINI_API_KEY secret" };
+          const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=50`, { headers: { "x-goog-api-key": gem }, signal: AbortSignal.timeout(7000) });
+          const j = await r.json().catch(() => ({})); const ms = (j.models || []).map((m: any) => m.name).filter((x: string) => /flash/.test(x)).length;
+          return { state: r.ok ? "ok" : "bad", detail: r.ok ? `key works · ${ms} Flash models available` : "Google says " + r.status }; }),
+        T("GitHub (data + YOLO jobs)", "Outside services", async () => { if (!tok) return { state: "warn", detail: "no GH_TOKEN secret" }; const j = await ghApi("rate_limit"); const cr = j.resources?.core || {};
+          return { state: cr.remaining > 200 ? "ok" : "warn", detail: `token works · ${cr.remaining}/${cr.limit} API calls left this hour` }; }),
+        T("MTA LIRR live feed", "Outside services", async () => { const { r, n } = await head(MTA + "lirr%2Fgtfs-lirr"); return { state: r.ok && n > 2000 ? "ok" : "warn", detail: r.ok ? `${kb(n)} of live train data` : "HTTP " + r.status }; }),
+        T("MTA Metro-North live feed", "Outside services", async () => { const { r, n } = await head(MTA + "mnr%2Fgtfs-mnr"); return { state: r.ok && n > 2000 ? "ok" : "warn", detail: r.ok ? `${kb(n)} of live train data` : "HTTP " + r.status }; }),
+        T("MTA subway live feed", "Outside services", async () => { const { r, n } = await head(MTA + "nyct%2Fgtfs"); return { state: r.ok && n > 2000 ? "ok" : "warn", detail: r.ok ? `${kb(n)} (1-7 lines)` : "HTTP " + r.status }; }),
+        T("IndyGo live buses", "Outside services", async () => { const { r, n } = await head("https://realtime.indygo.net/infopoint/GTFS-Realtime.ashx?&Type=TripUpdate"); return { state: r.ok ? (n > 500 ? "ok" : "warn") : "bad", detail: r.ok ? (n > 500 ? `${kb(n)} of live bus data` : "answering, but no buses running right now") : "HTTP " + r.status }; }),
+        T("Weather (NWS)", "Outside services", async () => { const { r } = await head("https://api.weather.gov/alerts/active/count", { headers: { "User-Agent": "Scout (github.com/sebas2007/Cop-tracker)", Accept: "application/geo+json" } }); return { state: r.ok ? "ok" : "bad", detail: r.ok ? "weather alerts answering" : "HTTP " + r.status }; }),
+        T("Driving routes (OSRM)", "Outside services", async () => { const { r } = await head("https://router.project-osrm.org/route/v1/driving/-73.1,40.8;-73.0,40.8?overview=false"); return { state: r.ok ? "ok" : "bad", detail: r.ok ? "routing server answering" : "HTTP " + r.status }; }),
+        T("Walking + 2nd routes (Valhalla)", "Outside services", async () => { const { r } = await head("https://valhalla1.openstreetmap.de/status"); return { state: r.ok ? "ok" : "bad", detail: r.ok ? "routing server answering" : "HTTP " + r.status }; }),
+        T("Push notifications", "Outside services", async () => { const ok = !!(Deno.env.get("VAPID_PUBLIC") && Deno.env.get("VAPID_PRIVATE")); const n = await count("push_subs");
+          return { state: ok ? "ok" : "bad", detail: ok ? `${n} phone${n === 1 ? "" : "s"} signed up for alerts` : "VAPID keys missing" }; }),
+        // how fresh the data is
+        T("Laptop logger (live police)", "Data freshness", async () => { const r = await fetch(`https://raw.githubusercontent.com/${repo}/data/live.json?t=${now}`, { signal: AbortSignal.timeout(7000) }); const j = await r.json(); const t = Number(j.updated) || 0, ev = Number(j.every) || 5;
+          return { state: t && (now - t) / 6e4 <= ev * 2.5 ? "ok" : t && (now - t) / 36e5 < 24 ? "warn" : "bad", detail: t ? `last update ${ago(t)} (every ${ev >= 60 ? Math.round(ev / 60) + " h" : ev + " min"})` : "no updates yet" }; }),
+        T("Hotspots", "Data freshness", async () => { const t = await lastData("hotspots.json"); return { state: fresh(t, 13, 48), detail: "rebuilt " + ago(t) }; }),
+        T("Traffic cameras", "Data freshness", async () => { const t = await lastData("tc"); return { state: fresh(t, 30, 96), detail: "list updated " + ago(t) }; }),
+        T("Transit schedules", "Data freshness", async () => { const t = await lastData("transit/cities.json"); return { state: fresh(t, 26, 72), detail: "11 areas, rebuilt " + ago(t) }; }),
+        T("Police sightings", "Data freshness", async () => { const r = await db("sightings?select=seen&order=seen.desc&limit=1"); const t = Number(r?.[0]?.seen) || 0; const n = await count(`sightings?seen=gte.${now - 864e5}`);
+          return { state: t && now - t < 864e5 ? "ok" : "warn", detail: t ? `newest ${ago(t)} · ${n} in the last 24 h` : "none yet" }; }),
+        // the database
+        T("Accounts", "Database", async () => { const r = await fetch(`${SBU}/auth/v1/admin/users?page=1&per_page=1`, { headers: { apikey: SK, Authorization: `Bearer ${SK}` } }); const j = await r.json().catch(() => ({}));
+          const tot = Number(r.headers.get("x-total-count")) || j.total || 0; const named = await count("profiles"); return { state: "ok", value: String(tot), detail: `${named} with a name · ${Math.max(0, tot - named)} unnamed` }; }),
+        T("Groups", "Database", async () => { const [g, m] = await Promise.all([count("groups"), count("members")]); return { state: "ok", value: String(g), detail: `${m} memberships` }; }),
+        T("Driving right now", "Database", async () => { const n = await count(`presence?driving=eq.true&updated_at=gte.${since10}`); return { state: "ok", value: String(n), detail: "sharing their drive in the last 10 min" }; }),
+        T("Opened the app today", "Database", async () => { const n = await count(`app_seen?at=gte.${since24}`); return { state: "ok", value: String(n), detail: "people in the last 24 h" }; }),
+        T("Cop reports", "Database", async () => { const n = await count(`reports?created_at=gte.${since24}`); return { state: "ok", value: String(n), detail: "posted in the last 24 h" }; }),
+        T("AI camera checks", "Database", async () => { const [a, p] = await Promise.all([count(`cam_ai?at=gte.${since24}`), count(`cam_ai?at=gte.${since24}&verdict=eq.police`)]); return { state: "ok", value: String(a), detail: `last 24 h · ${p} said police` }; }),
+        T("Trip reminders waiting", "Database", async () => { const n = await count("trip_alerts?sent_at=is.null"); return { state: "ok", value: String(n), detail: "push reminders queued" }; }),
+        // today's use against the free plans
+        T("Gemini checks today", "Free plan use today", async () => { const rows = await db(`camscan_use?select=n&day=eq.${day}`); const n = rows.reduce((a: number, x: any) => a + x.n, 0);
+          return { state: n < 1200 ? "ok" : n < 1500 ? "warn" : "bad", value: `${n} / 1500`, detail: "everyone together (the app's own cap)" }; }),
+        T("TomTom calls today", "Free plan use today", async () => { const n = await count(`fn_uses?kind=eq.tomtom&at=gte.${day}T00:00:00Z`);
+          return { state: n < 2000 ? "ok" : n < 2500 ? "warn" : "bad", value: `${n} / 2500`, detail: "routes + incidents (TomTom's free daily amount); map tiles are separate" }; }),
+        T("Route watch today", "Free plan use today", async () => { const n = await count(`fn_uses?kind=eq.route&at=gte.${day}T00:00:00Z`); return { state: "ok", value: String(n), detail: `GitHub camera runs from drivers (each person max ${L.route})` }; }),
+        T("YOLO scans today", "Free plan use today", async () => { const n = await count(`fn_uses?kind=eq.yolo&at=gte.${day}T00:00:00Z`); return { state: "ok", value: String(n), detail: `manual scans (each person max ${L.yolo})` }; }),
+      ]);
       const cron = await fetch(`${SBU}/rest/v1/rpc/admin_health`, { method: "POST", headers: H, body: "{}" }).then(async r => r.ok ? r.json() : null).catch(() => null);
-      const runs = await Promise.all(["data.yml", "camwatch.yml", "transit.yml", "fetch.yml"].map(gh));
-      return J({ ok: true, cron, runs, setup29: cron !== null });
+      const runs = await Promise.all(["data.yml", "camwatch.yml", "transit.yml", "fetch.yml"].map(async wf => {
+        if (!tok) return null;
+        try { const j = await ghApi(`repos/${repo}/actions/workflows/${wf}/runs?per_page=10`); const rs = j.workflow_runs || [], x = rs[0];
+          if (!x) return { wf, status: "never" };
+          const done = rs.filter((r: any) => r.status === "completed"), okN = done.filter((r: any) => r.conclusion === "success").length;
+          const dur = x.status === "completed" ? Math.round((Date.parse(x.updated_at) - Date.parse(x.run_started_at || x.created_at)) / 1000) : null;
+          return { wf, status: x.status, result: x.conclusion, at: x.run_started_at || x.created_at, title: x.display_title, dur, okN, doneN: done.length }; }
+        catch { return { wf, error: "GitHub didn't answer" }; } }));
+      return J({ ok: true, checks, cron, runs, setup29: cron !== null, at: now });
     }
 
     // ---- announcement: banner in the app and/or a push notification ----

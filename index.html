@@ -127,6 +127,9 @@ body.booting .drivebtn{pointer-events:none}
 .admm.blk b{opacity:.6}label.admm{cursor:pointer}label.admm input{width:18px;height:18px;flex:none}
 .admlim{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}.admlim .lb{flex:1;min-width:0}.admlim b{font-size:14px}.admlim span{display:block;font-size:12px;color:var(--dim)}
 .admlim input[type=number]{width:74px;height:36px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;font:inherit;text-align:center}.admlim small{font-size:10px;color:var(--dim);width:58px}
+.hsum{display:flex;flex-direction:column;gap:2px;margin-top:10px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
+.hsum b{font-size:16px}.hsum span{font-size:12px;color:var(--dim)}.hsum a{color:#7fa6ff}
+.hval{font-style:normal;font-weight:700;font-size:15px;white-space:nowrap}
 .admchk{display:flex;gap:8px;align-items:center;font-size:14px;margin:8px 0}.admsel{width:100%;height:40px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;font:inherit;padding:0 8px}
 .annbar{position:fixed;z-index:950;left:12px;right:12px;top:calc(var(--st,0px) + 74px);display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(30,58,138,.95);color:#fff;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 .tcities{display:grid;gap:8px;margin-top:8px}.tcities .ttbtn{display:flex;flex-direction:column;align-items:flex-start;text-align:left;height:auto;padding:10px 14px}.tcities small{font-size:12px;opacity:.7;font-weight:400}
@@ -1326,7 +1329,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v142";
+const APP_VERSION = "v143";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1611,6 +1614,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  143: ["🩺 Admin → Health checks 27 things now: every outside service (TomTom, Gemini, GitHub, MTA, IndyGo, weather, routing), how fresh the data is, database counts and today's use against the free plans", "👤 Accounts without a name show as \"Unnamed #1234\", and Online says whether it's the Home Screen app, the iPhone app or a browser"],
   142: ["🚆 Metro-North (live times), NJ Transit trains + light rail, PATH and Amtrak are in Transit now, in the planner too", "🚌 IndyGo shows live bus times when they're available"],
   141: ["🚆 Transit in more cities: Indianapolis (IndyGo), Chicago, Boston, Philadelphia, SF Bay Area, LA, Denver, Atlanta, Portland and Minneapolis. It picks the city you're in (or tap 📍 to choose). Scheduled times; live times stay NYC/LI only for now"],
   140: ["🔐 Admin got 9 new tools: cop report cleanup, who's online, usage limits you can change, server health, announcements (banner + push), rename/delete groups and new invite codes, account cleanup, blocking, feature switches and force update", "🤖 When Gemini runs out of free checks, YOLO keeps checking cameras on your drive (marked unconfirmed, may be wrong)"],
@@ -3807,7 +3811,7 @@ function admPaneHTML() {
       const P = d.online.people, now5 = Date.now() - 5 * 6e4;
       return `<p class="admhint">${P.filter(p => p.last > now5).length} active in the last 5 min · ${P.filter(p => p.drive).length} driving · ${P.length} this week${d.online.appSeen ? "" : " · versions show once people update to v140+"}</p>` +
         P.map(p => `<div class="admm"><i style="background:${esc(p.color)}"></i><div class="lb"><b>${esc(p.name)}${p.user === me ? " <em>(this phone)</em>" : ""}</b>
-          <span>${p.drive ? "🚗 driving · " : p.last > now5 ? "🟢 open · " : ""}${p.ver ? p.ver + (p.ver !== APP_VERSION ? " (old)" : "") + " · " : ""}${p.ot && p.ot >= p.last - 6e4 ? "📡 " : ""}${admWhen(p.last)} · #${p.user.slice(0, 4)}</span></div></div>`).join("");
+          <span>${p.drive ? "🚗 driving · " : p.last > now5 ? "🟢 open · " : ""}${p.ver ? esc(p.ver.replace(/ (home|app|web)$/, m => ({ " home": " · Home Screen", " app": " · iPhone app", " web": " · in a browser" })[m])) + (p.ver.split(" ")[0] !== APP_VERSION ? " (old)" : "") + " · " : ""}${p.ot && p.ot >= p.last - 6e4 ? "📡 " : ""}${admWhen(p.last)} · #${p.user.slice(0, 4)}</span></div></div>`).join("");
     }
     case "usage": {
       const u = d.usage; if (!u) return admLoading;
@@ -3819,12 +3823,18 @@ function admPaneHTML() {
         `<button class="btn pri" id="admSaveLim" style="width:100%;margin-top:10px">Save limits</button>`;
     }
     case "health": {
-      const h = d.health; if (!h) return admLoading;
-      const ok = s => s === "succeeded" || s === "success";
-      return (h.cron ? `<p class="admhint"><b>Every-minute server jobs</b></p>` + h.cron.map(c => `<div class="admm"><i style="background:${ok(c.last_status) && !c.fails_24h ? "#22c55e" : c.fails_24h ? "#f59e0b" : "#ef4444"}"></i><div class="lb"><b>${esc(c.job)}</b>
-        <span>${esc(c.schedule)} · last ${admWhen(c.last_start)} · ${esc(c.last_status || "?")}${c.fails_24h ? ` · ${c.fails_24h} failed in 24 h` : ""}</span></div></div>`).join("") : `<p class="admhint">Run setup29.sql to see the server jobs here.</p>`) +
-        `<p class="admhint" style="margin-top:10px"><b>GitHub jobs</b></p>` + (h.runs || []).filter(Boolean).map(r => `<div class="admm"><i style="background:${r.error ? "#ef4444" : r.status !== "completed" ? "#3b82f6" : ok(r.result) ? "#22c55e" : "#ef4444"}"></i><div class="lb"><b>${esc(r.wf.replace(".yml", ""))}</b>
-        <span>${r.error ? esc(r.error) : `${r.status === "completed" ? esc(r.result || "") : esc(r.status)} · ${admWhen(r.at)}`}</span></div></div>`).join("");
+      const h = d.health; if (!h) return `<div class="rload sm"><i></i>Checking every service… (takes a few seconds)</div>`;
+      const ok = st => st === "succeeded" || st === "success", dot = st => ({ ok: "#22c55e", warn: "#f59e0b", bad: "#ef4444" })[st] || "#64748b";
+      const C = h.checks || [], bad = C.filter(c => c.state === "bad").length, warn = C.filter(c => c.state === "warn").length;
+      const groups = [...new Set(C.map(c => c.group))];
+      const sumTxt = bad ? `${bad} problem${bad > 1 ? "s" : ""}${warn ? ` · ${warn} to watch` : ""}` : warn ? `All working · ${warn} to watch` : "Everything is working";
+      return `<div class="hsum" style="--c:${bad ? "#ef4444" : warn ? "#f59e0b" : "#22c55e"}"><b>${sumTxt}</b><span>Checked ${admWhen(h.at)} · ${C.length} checks · <a href="#" id="admHRe">Check again</a></span></div>` +
+        groups.map(g => `<p class="admhint" style="margin-top:12px"><b>${esc(g)}</b></p>` + C.filter(c => c.group === g).map(c => `<div class="admm"><i style="background:${dot(c.state)}"></i><div class="lb"><b>${esc(c.name)}</b>
+          <span>${esc(c.detail || "")}${c.group === "Outside services" || c.group === "Data freshness" ? ` · ${c.ms} ms` : ""}</span></div>${c.value ? `<em class="hval">${esc(c.value)}</em>` : ""}</div>`).join("")).join("") +
+        (h.cron ? `<p class="admhint" style="margin-top:12px"><b>Every-minute server jobs</b></p>` + h.cron.map(c => `<div class="admm"><i style="background:${ok(c.last_status) && !c.fails_24h ? "#22c55e" : c.fails_24h ? "#f59e0b" : "#ef4444"}"></i><div class="lb"><b>${esc(c.job)}</b>
+          <span>${esc(c.schedule)} · last ${admWhen(c.last_start)} · ${esc(c.last_status || "?")}${c.fails_24h ? ` · ${c.fails_24h} failed in 24 h` : " · no failures in 24 h"}</span></div></div>`).join("") : "") +
+        `<p class="admhint" style="margin-top:12px"><b>GitHub jobs</b></p>` + (h.runs || []).filter(Boolean).map(r => `<div class="admm"><i style="background:${r.error ? "#ef4444" : r.status !== "completed" ? "#3b82f6" : ok(r.result) ? "#22c55e" : "#ef4444"}"></i><div class="lb"><b>${esc({ "data.yml": "Update data", "camwatch.yml": "Camera watch (YOLO)", "transit.yml": "Transit schedules", "fetch.yml": "Deploy" }[r.wf] || r.wf)}</b>
+          <span>${r.error ? esc(r.error) : `${r.status === "completed" ? esc(r.result || "") : r.status === "never" ? "never ran" : "running now"}${r.at ? " · " + admWhen(r.at) : ""}${r.dur != null ? ` · took ${r.dur < 90 ? r.dur + " s" : Math.round(r.dur / 60) + " min"}` : ""}${r.doneN ? ` · ${r.okN}/${r.doneN} of the last runs worked` : ""}`}</span></div></div>`).join("");
     }
     case "announce": {
       const c = d.config; if (!c) return admLoading;
@@ -3865,7 +3875,7 @@ async function admLoad(tab = ADM.tab, force) {
     if (tab === "reports") { force = true; await get("reports", "reports"); if (d.reports) d.reports = d.reports.reports; }
     if (tab === "online") { force = true; await get("online", "online"); }
     if (tab === "usage") { force = true; await get("usage", "usage"); }
-    if (tab === "health") { force = true; await get("health", "health"); }
+    if (tab === "health") { force = true; d.health = null; admPane(); await get("health", "health"); }
     if (tab === "announce" || tab === "switches") { await get("config", "config"); if (tab === "announce" && !ADM.groups) { try { ADM.groups = (await admCall("list")).groups; } catch {} } }
     if (tab === "clean") { force = true; await get("clean", "cleanlist", { days: d.cleanDays || 14 }); }
   } finally { if (ADM.tab === tab) admPane(); }
@@ -3901,6 +3911,7 @@ $("#settingsBody").addEventListener("click", async e => {
   const go = q("[data-admgo]"); if (go) { const [la, lo] = go.dataset.admgo.split(",").map(Number); try { setOpen(false); map.flyTo({ center: [lo, la], zoom: 15 }); } catch {} return; }
   const sw = q("[data-admsw]"); if (sw) { const k = sw.dataset.admsw, on = !sw.classList.contains("on"); sw.classList.toggle("on", on);
     admDo(() => admCall("switches", { switches: { [k]: on } }), on ? "Switched on" : "Switched off", "switches").then(() => { ADM.d.config = null; admLoad("switches"); }); return; }
+  if (t.id === "admHRe") { e.preventDefault(); admLoad("health", true); return; }
   if (t.id === "admSaveLim") { const limits = {}; $$("[data-admlim]").forEach(i => limits[i.dataset.admlim] = +i.value || 0); admDo(() => admCall("setlimits", { limits }), "Limits saved", "usage"); return; }
   if (t.id === "admUnann") { e.preventDefault(); admDo(() => admCall("unannounce"), "Banner taken down", "announce").then(() => { ADM.d.config = null; admLoad("announce"); }); return; }
   if (t.id === "admAnnGo") { const text = ($("#admAnnTxt").value || "").trim(); if (!text) return toast("warn", "Write the message first", "", 2000);
@@ -3937,7 +3948,9 @@ function appCfg(c) {
   }
 }
 /* tell the server this phone has the app open, and which version (Admin → Online) */
-async function seenApp() { if (document.hidden || !frOn() || !FR.sess) return; try { await rpc("seen_app", { p_ver: APP_VERSION }, false); } catch {} }
+async function seenApp() { if (document.hidden || !frOn() || !FR.sess) return;
+  const how = IS_APP ? "app" : (navigator.standalone || matchMedia("(display-mode: standalone)").matches) ? "home" : "web";   // which install this is (Admin → Online)
+  try { await rpc("seen_app", { p_ver: APP_VERSION + " " + how }, false); } catch {} }
 setTimeout(seenApp, 10000); setInterval(seenApp, 10 * 6e4);
 $("#settingsBody").addEventListener("input", e => { if (e.target.id === "ttKey") { const b = $("#ttConnect"); if (b) { b.className = "ttbtn"; b.textContent = "Connect"; } } });
 // typing a key saves nothing: only "Connect" saves it, after TomTom says it works. Emptying the box (and leaving it) removes the key.
