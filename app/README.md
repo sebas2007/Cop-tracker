@@ -36,6 +36,9 @@ and `npx cap sync ios`, then press ▶ in Xcode again. Changes to the website it
   offline page. `npx cap sync ios` copies it into the Xcode project.
 - `www/offline.html`: shown when the live site can't load, and whenever the app opens with no signal (so you never see an old
   saved copy of the site with no data). It reopens the site by itself once you're online.
+- `ios/App/App/CarPlaySceneDelegate.swift`: a simple CarPlay test screen (drive, speed, sharing). It shows only in Xcode's
+  CarPlay simulator: `CarPlaySimulator.entitlements` is used for simulator builds only, because a free Apple ID can't sign
+  the CarPlay permission and a real car needs Apple's approval for it (paid account).
 - `ios/App/App/SceneDelegate.swift`: makes the app's window (iOS scene life cycle, which the newest iOS SDK requires)
   and passes links that open the app on to Capacitor.
 - `ios/App/App/AppViewController.swift`: the screen that shows the site (Capacitor's web view). It runs
@@ -74,7 +77,8 @@ and `npx cap sync ios`, then press ▶ in Xcode again. Changes to the website it
 3. ✅ **Local notifications** (`@capacitor/local-notifications`): trip reminders scheduled on the phone itself
    (they work on the free account).
 4. **Haptics and keep-awake** while driving.
-5. *Paid account only:* native push (APNs) through a new Supabase function, TestFlight for friends, home screen
+5. *Paid account only:* CarPlay in a real car (ask Apple for the CarPlay driving task or navigation permission; a test screen
+   already runs in the simulator), native push (APNs) through a new Supabase function, TestFlight for friends, home screen
    widgets (WidgetKit), and Live Activities (train and drive countdown on the lock screen).
 
 ## Rules

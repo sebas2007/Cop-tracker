@@ -66,6 +66,12 @@ final class LocationTracker: NSObject, CLLocationManagerDelegate {
     /// may keep sending this drive: auto-share rules above, or the page was already sharing it (e.g. a share link)
     private var canShare: Bool { canAutoDetect || webDriving }
 
+    /// For the CarPlay test screen: driving now?, speed in mph, and whether this drive is (or would be) shared.
+    var carPlayStatus: (driving: Bool, mph: Int, sharing: Bool) {
+        let mph = lastSpeed.isFinite && lastSpeed > 0 ? Int((lastSpeed * 2.23694).rounded()) : 0
+        return (driving, driving ? mph : 0, driving ? canShare : canAutoDetect)
+    }
+
     func setPrefs(share: Bool?, groups: Int?, mode: String?) {
         if let share = share { defaults.set(share, forKey: "liheat.share") }
         if let groups = groups { defaults.set(groups, forKey: "liheat.groups") }

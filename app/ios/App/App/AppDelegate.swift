@@ -1,4 +1,5 @@
 import UIKit
+import CarPlay
 import Capacitor
 
 @main
@@ -15,6 +16,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     // MARK: scenes (the app's window is made by SceneDelegate; see Info.plist UIApplicationSceneManifest)
 
     func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        if connectingSceneSession.role == .carTemplateApplication {     // CarPlay (test screen, simulator only for now)
+            let car = UISceneConfiguration(name: "CarPlay", sessionRole: connectingSceneSession.role)
+            car.delegateClass = CarPlaySceneDelegate.self
+            return car
+        }
         let config = UISceneConfiguration(name: "Default Configuration", sessionRole: connectingSceneSession.role)
         config.delegateClass = SceneDelegate.self
         config.storyboard = UIStoryboard(name: "Main", bundle: nil)
