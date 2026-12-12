@@ -70,6 +70,23 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 
 /* drive button */
 body.booting .drivebtn{pointer-events:none}
+#splash{position:fixed;inset:0;z-index:9999;background:#05070f;transition:opacity .25s;pointer-events:none}
+#splash.off{opacity:0}
+#splash .sp-c{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);perspective:300px}
+#splash .sp-fl{width:84px;height:96px;position:relative;transform-style:preserve-3d;animation:spfy 1.4s cubic-bezier(.6,0,.3,1) infinite}
+#splash .sp-fl b{position:absolute;inset:0;clip-path:polygon(50% 0,100% 100%,50% 78%,0 100%)}
+#splash .sp-fl b:nth-child(1){background:#3b6df0;transform:translateZ(-6px)}
+#splash .sp-fl b:nth-child(2){background:#5b85f5;transform:translateZ(-3px)}
+#splash .sp-fl b:nth-child(3){background:linear-gradient(90deg,#fff 50%,#9cb8ff 50%);transform:translateZ(3px)}
+#splash .sp-sh{position:absolute;left:50%;top:118px;width:78px;height:10px;margin-left:-39px;border-radius:50%;background:rgba(80,130,255,.35);animation:spsh 1.4s cubic-bezier(.6,0,.3,1) infinite}
+#splash .sp-wm{position:absolute;left:0;right:0;top:calc(42% + 110px);text-align:center;color:#eef3ff;font:600 26px -apple-system,system-ui,sans-serif;letter-spacing:.22em}
+#splash .sp-pr{position:absolute;left:30%;right:30%;top:calc(42% + 160px);height:3px;border-radius:2px;background:#151d33;overflow:hidden}
+#splash .sp-pr i,#ldbar i{position:absolute;left:0;top:0;bottom:0;width:0;background:#7fa6ff;transition:width .2s}
+#ldbar{position:fixed;left:0;right:0;top:0;height:3px;z-index:9998;pointer-events:none;opacity:0;transition:opacity .3s}
+#ldbar.on{opacity:1}
+@keyframes spfy{0%{transform:rotateY(0)}60%,100%{transform:rotateY(360deg)}}
+@keyframes spsh{30%{transform:scaleX(.25)}60%,100%{transform:scaleX(1)}}
+
 .drivebtn{position:fixed;z-index:650;right:12px;bottom:calc(var(--h,208px) + 12px);height:46px;padding:0 16px 0 12px;border-radius:15px;
   display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;transition:bottom .45s var(--ease),transform .15s}
 .drivebtn:active{transform:scale(.95)}
@@ -1098,6 +1115,22 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
 </style>
 </head>
 <body class="booting">
+<div id="splash"><div class="sp-c"><div class="sp-fl"><b></b><b></b><b></b></div><div class="sp-sh"></div></div><div class="sp-wm">SCOUT</div><div class="sp-pr"><i id="spBar" style="width:12%"></i></div></div>
+<div id="ldbar"><i></i></div>
+<script>/* splash + download progress: counts the app's network requests; never waits for them */
+(function () {
+  var P = { n: 0, d: 0, t: 0 }, f = window.fetch, bar = document.getElementById("ldbar");
+  function up() {
+    var tot = P.n + P.d, pct = tot ? Math.max(8, Math.round(P.d / tot * 100)) : 0, sb = document.getElementById("spBar");
+    if (P.n > 0) { bar.classList.add("on"); clearTimeout(P.t); }
+    else if (P.d) { pct = 100; clearTimeout(P.t); P.t = setTimeout(function () { bar.classList.remove("on"); setTimeout(function () { if (!P.n) { P.d = 0; bar.firstChild.style.width = "0"; } }, 300); }, 250); }
+    bar.firstChild.style.width = pct + "%"; if (sb) sb.style.width = pct + "%";
+  }
+  window.ldTrack = function (pr) { P.n++; up(); return Promise.resolve(pr).finally(function () { P.n--; P.d++; up(); }); };
+  if (f) window.fetch = function () { return window.ldTrack(f.apply(this, arguments)); };
+  window.splashOff = function () { var s = document.getElementById("splash"); if (!s || s.classList.contains("off")) return; s.classList.add("off"); setTimeout(function () { s.remove(); }, 300); };
+  setTimeout(window.splashOff, 3000);       // safety net: never stuck on the splash
+})();</script>
 <div class="nosig">No signal · map, route and GPS keep working</div>
 <div id="map"></div>
 <div class="shade"></div>
@@ -1275,7 +1308,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v137";
+const APP_VERSION = "v138";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1558,6 +1591,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  138: ["⚡ New loading screen: a 3D Scout arrow, gone in under a second. Anything still downloading shows as a thin bar at the very top", "💾 Settings → Backup: copy a code before deleting the app, paste it after reinstalling to get settings and groups back"],
   137: ["🧭 LI Heat is now Scout, with a new 3D icon. To get the new icon on your Home Screen: delete the old one, then Safari → Share → Add to Home Screen again"],
   136: ["🚦 Live traffic is on for everyone now (Scout's shared TomTom key, kept on the server): traffic colors, traffic-aware times and Best time to leave, no key needed"],
   135: ["📱 Getting ready for the iPhone app: Scout knows when it's running inside the app (and explains that alerts still come from the Home Screen version for now)"],
@@ -3567,6 +3601,11 @@ function renderSettings() { setTimeout(svcLoad, 50);
   <div class="h3"><span>Shortcuts</span></div>
   <div class="group"><p class="shnote">${/iPhone|iPad/.test(navigator.userAgent) ? "On iPhone: copy a link, open the <b>Shortcuts</b> app → <b>+</b> → <b>Add Action</b> → <b>Open URLs</b> → paste → share button → <b>Add to Home Screen</b>. It gets its own icon that opens Scout straight to it." : "Long-press the Scout icon on your home screen to see these, or copy a link to make your own shortcut."}</p>
     ${SHORTS.map(([k, i, l]) => `<div class="set shrow"><div class="ic" style="background:rgba(168,85,247,.14)">${i}</div><div class="lb"><b>${l}</b><span>?a=${k}</span></div><button class="btn sec" data-shcopy="${k}">Copy link</button></div>`).join("")}</div>
+  <div class="h3"><span>Backup</span></div>
+  <div class="group"><div class="set col"><div class="lb"><b>Moving phones or reinstalling?</b><span>Deleting the Home Screen icon erases the app's settings. Copy a backup code first (paste it in Notes), then paste it here in the new install: settings, cars, places, name, color and groups come back.</span></div>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn sec" id="bkCopy" style="flex:1">Copy backup code</button></div>
+    <div class="sbox" style="height:44px;margin-top:10px"><input id="bkIn" placeholder="Paste a backup code" autocomplete="off"></div>
+    <button class="btn sec" id="bkRestore" style="margin-top:8px;width:100%">Restore</button></div></div>
   <div class="h3"><span>Services</span></div>
   <div class="group"><div class="set col"><div class="top2"><div class="ic" style="background:rgba(255,255,255,.08)">🔌</div><div class="lb"><b>What's connected</b><span>Server keys live in Supabase → Edge Functions → Secrets (never in the app). ✓ = working.</span></div></div>
     <div id="svcList" class="svcl"><div class="rload sm"><i></i>Checking…</div></div></div></div>
@@ -3612,6 +3651,7 @@ const SG = { "Your car": ["🎨", "rgba(244,114,182,.18)", "Your car on the map"
   "Drive mode": ["🏙️", "rgba(251,191,36,.16)", "Drive mode", "3D, auto camera, keep screen on"],
   "Services": ["🔌", "rgba(255,255,255,.08)", "Services", "What's connected on the server"],
   "Admin": ["🛠", "rgba(255,255,255,.08)", "Admin", "Update the data now"],
+  "Backup": ["💾", "rgba(52,211,153,.16)", "Backup", "Keep your settings and friends when you reinstall"],
   "Shortcuts": ["📲", "rgba(168,85,247,.18)", "Home screen shortcuts", "One tap: start a drive, next train home…"] };
 function setGroups() {
   const body = $("#settingsBody"), open = store.get("setOpen", []), first = body.firstElementChild, made = {};
@@ -3622,7 +3662,7 @@ function setGroups() {
     h.replaceWith(d); d.appendChild(g); made[name] = d;
     d.addEventListener("toggle", () => { const o = new Set(store.get("setOpen", [])); d.open ? o.add(name) : o.delete(name); store.set("setOpen", [...o]); if (d.open) chipFit(); }); });
   // most-used first
-  ["Your car", "Alerts", "Map", "Navigation", "My cars", "Drive mode", "Shortcuts", "Services", "Admin"].reverse().forEach(n => made[n] && body.prepend(made[n]));
+  ["Your car", "Alerts", "Map", "Navigation", "My cars", "Drive mode", "Shortcuts", "Backup", "Services", "Admin"].reverse().forEach(n => made[n] && body.prepend(made[n]));
 }
 /* open Settings straight at one setting (opens its section first) */
 function setGo(sel) { setOpen(true); setPane("settings");
@@ -3948,6 +3988,25 @@ async function runShortcut(a) {
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-shcopy]"); if (!b) return; const u = location.origin + location.pathname + "?a=" + b.dataset.shcopy;
   (navigator.clipboard?.writeText(u) || Promise.reject()).then(() => toast("info", "Link copied", "Paste it into an \"Open URLs\" action in the Shortcuts app", 3500)).catch(() => prompt("Copy this link", u)); });
+/* backup code: everything this install keeps on the phone (not the login itself), so a reinstall or new phone gets it all back */
+const BK_SKIP = /^liheat\.(sb\.sess|setOpen)$/;
+function bkMake() {
+  const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k.startsWith("liheat.") || BK_SKIP.test(k)) continue;
+    const v = localStorage.getItem(k); if (v && v.length < 60000) o[k.slice(7)] = v; }
+  return "SCOUT1:" + btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+}
+document.addEventListener("click", async e => {
+  if (e.target.id === "bkCopy") { const c = bkMake();
+    (navigator.clipboard?.writeText(c) || Promise.reject()).then(() => toast("info", "Backup copied", "Paste it in Notes. Restore it here after reinstalling", 4000)).catch(() => prompt("Copy this backup code", c)); }
+  if (e.target.id === "bkRestore") {
+    const raw = ($("#bkIn")?.value || "").trim(); let o;
+    try { if (!raw.startsWith("SCOUT1:")) throw 0; o = JSON.parse(decodeURIComponent(escape(atob(raw.slice(7))))); } catch { return toast("warn", "That's not a backup code", "Copy it again from Settings → Backup", 3500); }
+    Object.entries(o).forEach(([k, v]) => { if (!BK_SKIP.test("liheat." + k)) try { localStorage.setItem("liheat." + k, v); } catch {} });
+    toast("info", "Restoring…", "Rejoining your groups", 3000);
+    try { await restoreAccount(await sbAuth()); } catch {}
+    setTimeout(() => location.reload(), 1200);
+  }
+});
 /* one-tap places on the Live tab: Home, Work, then your last few searches */
 function renderQuick() {
   const el = $("#qdest"); if (!el) return;
@@ -5763,7 +5822,9 @@ const IS_APP = (() => { try { if (new URLSearchParams(location.search).get("app"
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
 let swReg = null;
 navigator.serviceWorker?.addEventListener?.("message", e => { if (e.data?.type === "cop") { FR.lastRep = 0; loadFriendReports(); } });
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").then(r => swReg = r).catch(() => {});
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").then(r => { swReg = r;
+  r.addEventListener("updatefound", () => { const w = r.installing; if (w && window.ldTrack) ldTrack(new Promise(res => { w.addEventListener("statechange", () => { if (w.state !== "installing") res(); }); setTimeout(res, 15000); })); });   // app update download shows in the top bar
+}).catch(() => {});
 const b64u = s => { const p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, c => c.charCodeAt(0)); };
 async function pushSave(sub) {
   const j = sub.toJSON(), at = S.me || ref(); store.set("push.at", { lat: at[0], lon: at[1], t: Date.now() });
@@ -6668,6 +6729,7 @@ async function frInit() {
 
 frInit();
 setTimeout(() => document.body.classList.remove("booting"), 1500);
+try { map.once("load", splashOff); } catch {} setTimeout(splashOff, 600);   // into the app fast: downloads keep going in the thin bar up top
 /* "🏁 Elise finished a drive · 12.4 mi · 23 min · top 61 mph · to Target" → a card with the stats */
 function showDone(title, body) {
   const who = title.replace(/^🏁\s*/, "").replace(/ finished a drive.*$/, "") || "Your friend", parts = body.split(" · ");
