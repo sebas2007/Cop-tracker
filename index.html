@@ -186,7 +186,7 @@ body.sharing .sharepill{display:block}
 .hero .d{font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:1}
 .hero .d small{font-size:15px;color:var(--dim);font-weight:600;margin-left:3px}
 .hero .w{font-size:14px;color:var(--dim);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hero .w b{color:var(--text);font-weight:600}
+.hero .w b{color:var(--text);font-weight:600}.hero>div[style*="flex:1"]{min-width:0}.hero .w{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3}.empty a{color:var(--accent);text-decoration:none;font-weight:600}
 .hero .x{margin-left:auto;text-align:right;flex:none;font-size:12px;color:var(--dim);line-height:1.3}.hero{min-width:0;overflow:hidden}.hero .x{flex:0 1 auto;min-width:0;max-width:30%;white-space:normal;word-break:break-word;padding-left:6px}.hero .x b{white-space:nowrap}
 .hero .x b{display:block;font-size:17px;color:var(--cam);font-weight:700}
 .hero.hot{background:linear-gradient(135deg,rgba(255,59,69,.3),rgba(61,123,255,.18));border-color:rgba(255,59,69,.35)}
@@ -1337,7 +1337,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v146";
+const APP_VERSION = "v147";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1622,6 +1622,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  147: ["🧹 Fixes: switching modes can't leave another mode's page showing under the wrong tabs, and the Clear card's text wraps instead of being cut off"],
   146: ["🚆 Transit overhaul: every walk in a trip (to the first stop, between stops when you change, and to where you're going) has step-by-step walking directions, drawn dotted on the map",
     "🚶 \"Just walk\" shows up when walking is quicker or the place is close, and trips show one bar of walking and rides so you can compare at a glance",
     "🔁 Start a trip and Scout guides you leg by leg: time to leave, change here (with the walk), get off next, then the walk to the door",
@@ -4031,7 +4032,9 @@ $("#settingsBody").addEventListener("input", e => {
 /* ---------- interactions ---------- */
 const PANES = ["live", "predict", "traffic", "m1", "m2", "friends", "settings"];
 function setPane(p) {
-  S.pane = p; const btns = [...$$("#seg button")], b = btns.find(x => x.dataset.p === p) || btns[0], pill = $("#segPill");
+  { const dr = typeof md !== "function" || md() === "drive";       // a tab this mode doesn't have (Marine tabs in Drive…): its first tab
+    if (dr ? (p === "m1" || p === "m2") : ["live", "predict", "traffic"].includes(p)) p = dr ? "live" : "m1"; }
+  const btns = [...$$("#seg button")]; S.pane = p; const b = btns.find(x => x.dataset.p === p) || btns[0], pill = $("#segPill");
   pill.style.width = b.offsetWidth + "px"; pill.style.transform = `translateX(${b.offsetLeft - 3}px)`;
   btns.forEach(x => x.classList.toggle("on", x === b));
   $$(".pane").forEach(x => x.classList.toggle("on", x.id === "p-" + p));
