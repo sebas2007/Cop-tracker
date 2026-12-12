@@ -1,6 +1,6 @@
 {
-  "name": "LI Heat",
-  "short_name": "LI Heat",
+  "name": "Scout",
+  "short_name": "Scout",
   "description": "Live police reports, hotspots, cameras and navigation for Long Island and NYC",
   "start_url": "./",
   "display": "standalone",

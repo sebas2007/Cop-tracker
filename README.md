@@ -1,4 +1,4 @@
-# LI Heat
+# Scout
 
 A live map and navigation app for Long Island, NYC and Indianapolis (GitHub Pages + Supabase), with four modes
 (tap the version label): 🚗 Drive, ⛵ Boat, ✈️ Fly, 🎣 Fish.
@@ -43,4 +43,4 @@ checks a day.
 ## iPhone
 
 Open the site in Safari → Share → Add to Home Screen, open it from the icon, allow location (Precise on) and alerts.
-Add LI Heat to your Driving Focus so alerts come through.
+Add Scout to your Driving Focus so alerts come through.

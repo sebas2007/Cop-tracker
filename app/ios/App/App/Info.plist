@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>LI Heat</string>
+	<string>Scout</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -25,9 +25,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>LI Heat keeps sharing your drive with your friends and keeps navigating while the screen is off.</string>
+	<string>Scout keeps sharing your drive with your friends and keeps navigating while the screen is off.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>LI Heat uses your location for navigation, police and camera alerts near you, and sharing your drive with friends you choose.</string>
+	<string>Scout uses your location for navigation, police and camera alerts near you, and sharing your drive with friends you choose.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Only used if you report hands-free by voice.</string>
 	<key>UILaunchStoryboardName</key>

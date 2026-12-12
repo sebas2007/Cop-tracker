@@ -1,6 +1,6 @@
-# LI Heat iPhone app (private)
+# Scout iPhone app (private)
 
-A native iPhone app around the live LI Heat site. **Nothing moves**: GitHub Pages, the data branch, the GitHub
+A native iPhone app around the live Scout site. **Nothing moves**: GitHub Pages, the data branch, the GitHub
 Actions jobs, and Supabase (database and Edge Functions) all stay exactly as they are. The app opens
 `https://sebas2007.github.io/Cop-tracker/?app=ios` in a full-screen web view, so every push to `main` shows up
 in the app right away, with no rebuild needed.
@@ -55,7 +55,7 @@ With a free Apple ID the app stops opening after **7 days**. Plug in and press â
 
 Paste this into Duet:
 
-> Work on my LI Heat iPhone app in the GitHub repo sebas2007/Cop-tracker, folder `app/` (Capacitor 7, Swift Package
+> Work on my Scout iPhone app in the GitHub repo sebas2007/Cop-tracker, folder `app/` (Capacitor 7, Swift Package
 > Manager, iOS). Read `app/README.md` first and follow its Rules. The app is a native shell that loads the live site;
 > keep GitHub Pages, the GitHub Actions jobs and Supabase exactly as they are. Do the Roadmap in order, starting with
 > step 1, then step 2 (native background location feeding the existing `push_presence` RPC) and step 3 (local

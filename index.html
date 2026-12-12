@@ -6,9 +6,10 @@
 <meta name="theme-color" content="#0a0b0f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>LI Heat</title>
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" type="image/png" href="icon-180.png">
+<title>Scout</title>
+<meta name="apple-mobile-web-app-title" content="Scout">
+<link rel="apple-touch-icon" href="icon-180.png?v=137">
+<link rel="icon" type="image/png" href="icon-180.png?v=137">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5/index.css">
@@ -1104,7 +1105,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
 
 <div class="top">
   <div class="status glass">
-    <h1 class="g">LI Heat<span>.</span><small class="ver" id="ver"></small></h1>
+    <h1 class="g">Scout<span>.</span><small class="ver" id="ver"></small></h1>
     <div class="live" id="live"><i></i><span id="liveT">Loading</span></div>
   </div>
   <button class="ib glass" id="searchBtn" title="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
@@ -1119,7 +1120,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
 
 <button class="drivebtn glass" id="driveBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-4"/><path d="M7 16h10"/></svg>Drive</button>
 
-<div class="glass" id="etaCard"><h2 class="g" id="etaName">Loading…</h2><p id="etaTo"></p><div class="big g num" id="etaBig"></div><p id="etaFoot" style="font-size:12px;margin-top:8px">Live from LI Heat · updates every few seconds</p></div>
+<div class="glass" id="etaCard"><h2 class="g" id="etaName">Loading…</h2><p id="etaTo"></p><div class="big g num" id="etaBig"></div><p id="etaFoot" style="font-size:12px;margin-top:8px">Live from Scout · updates every few seconds</p></div>
 <div class="sharepill" id="sharePill">● Sharing with friends</div>
 <section class="sheet glass" id="sheet">
   <div class="handle" id="handle"><span></span></div>
@@ -1274,7 +1275,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v136";
+const APP_VERSION = "v137";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1543,7 +1544,7 @@ function welcome() {
   if (store.get("welcomed", 0) || S.drive) return;
   const done = k => store.get(k, 0), w = document.createElement("div"); w.id = "welcome";
   const card = (n, ic, t, sub, btn, act, ok) => `<div class="wcard${ok ? " ok" : ""}"><i>${ok ? "✓" : n}</i><span><b>${ic} ${t}</b><small>${sub}</small></span>${ok ? "" : `<button class="ttbtn" data-w="${act}">${btn}</button>`}</div>`;
-  const draw = () => { w.innerHTML = `<div class="wbox"><h3>Welcome to LI Heat 👋</h3><p>Police, speed cameras and traffic from your friends and public traffic cameras. Three quick steps:</p>
+  const draw = () => { w.innerHTML = `<div class="wbox"><h3>Welcome to Scout 👋</h3><p>Police, speed cameras and traffic from your friends and public traffic cameras. Three quick steps:</p>
     ${card(1, "📍", "Allow location", "So it can warn you about what's ahead.", "Allow", "loc", S.watch !== null)}
     ${card(2, "🔔", "Turn on alerts", "Get a notification when a friend reports police near you.", "Turn on", "alerts", typeof Notification !== "undefined" && Notification.permission === "granted")}
     ${card(3, "🚦", "Live traffic (optional)", "Free TomTom key for traffic colors and traffic-aware times.", "Add key", "tt", ttOn())}
@@ -1557,8 +1558,9 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
-  136: ["🚦 Live traffic is on for everyone now (LI Heat's shared TomTom key, kept on the server): traffic colors, traffic-aware times and Best time to leave, no key needed"],
-  135: ["📱 Getting ready for the iPhone app: LI Heat knows when it's running inside the app (and explains that alerts still come from the Home Screen version for now)"],
+  137: ["🧭 LI Heat is now Scout, with a new 3D icon. To get the new icon on your Home Screen: delete the old one, then Safari → Share → Add to Home Screen again"],
+  136: ["🚦 Live traffic is on for everyone now (Scout's shared TomTom key, kept on the server): traffic colors, traffic-aware times and Best time to leave, no key needed"],
+  135: ["📱 Getting ready for the iPhone app: Scout knows when it's running inside the app (and explains that alerts still come from the Home Screen version for now)"],
   134: ["✨ Smart card on the Live tab: shows what's useful right now: low gas with a recommended station, a friend who's driving, the next train when you're at a station, or a severe weather warning",
     "📲 Home screen shortcuts (Settings → Home screen shortcuts): start a drive, navigate home, next train home, report a cop and more in one tap"],
   133: ["🧭 Navigation fix: routes from the second map engine were shown as up to ~20% faster than they really are, so the app sometimes picked odd back roads and then switched roads when it rerouted. All routes are now timed the same way",
@@ -1605,7 +1607,7 @@ function whatsNew(force) {
   const vs = Object.keys(NEWS).map(Number).filter(v => force ? v >= cur - 8 : v > seen && v <= cur).sort((a, b) => b - a).slice(0, 4);
   store.set("seenVer", cur); if (!vs.length || document.getElementById("welcome")) return;
   const w = document.createElement("div"); w.id = "welcome";
-  w.innerHTML = `<div class="wbox"><h3>✨ What's new in LI Heat</h3><p>You're on ${APP_VERSION}.</p>
+  w.innerHTML = `<div class="wbox"><h3>✨ What's new in Scout</h3><p>You're on ${APP_VERSION}.</p>
     ${vs.map(v => `<div class="wnv"><b>v${v}</b><ul>${NEWS[v].map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}
     <button class="ttbtn ok" data-wn style="width:100%;margin-top:8px">Got it</button></div>`;
   w.addEventListener("click", e => { if (e.target === w || e.target.closest("[data-wn]")) w.remove(); }); document.body.appendChild(w);
@@ -2481,7 +2483,7 @@ async function offDownload() {
   offClose(); toast("info", `"${P.name}" saved for offline`, `${(done - bad).toLocaleString()} tiles · ${(bytes / 1048576).toFixed(1)} MB${bad ? ` · ${bad} couldn't download` : ""}`, 4000);
 }
 document.addEventListener("click", async e => {
-  if (e.target.id === "offAdd") { if (!("caches" in window)) return toast("warn", "Not available here", "Open LI Heat from your home screen to save maps", 3500); offOpen(); }
+  if (e.target.id === "offAdd") { if (!("caches" in window)) return toast("warn", "Not available here", "Open Scout from your home screen to save maps", 3500); offOpen(); }
   const sh = e.target.closest("[data-offshow]"); if (sh) { const a = OFF.areas[+sh.dataset.offshow]; if (!a?.bbox) return;   // draw the saved box on the map
     const [W, S_, E, N] = a.bbox, ring = [[W, S_], [E, S_], [E, N], [W, N], [W, S_]];
     if (!map.getSource("offarea")) map.addSource("offarea", { type: "geojson", data: FC() });
@@ -3481,7 +3483,7 @@ setInterval(() => { if (S.autoDrive && !S.sim && Date.now() - (S.fixT || 0) > 30
   if (S.watch !== null && !S.sim && gpsHi() !== S.watchHi) { navigator.geolocation.clearWatch(S.watch); S.watch = null; startLocate(true); return; }
   // no new fix: restart the watch. Driving: after 30 s. Parked / browsing: a phone sitting still often sends nothing, so wait 3 min
   if (S.watch !== null && !S.sim && !document.hidden && Date.now() - (S.fixT || 0) > (S.watchHi ? 30000 : 180000)) { navigator.geolocation.clearWatch(S.watch); S.watch = null; S.fixT = Date.now(); startLocate(true); } }, 10000);
-// leaving LI Heat mid-drive (screen off / other app): send your exact spot now, so OwnTracks picks up from the right place; back again: update at once
+// leaving Scout mid-drive (screen off / other app): send your exact spot now, so OwnTracks picks up from the right place; back again: update at once
 document.addEventListener("visibilitychange", () => { if (S.drive || S.autoDrive) { FR.lastPush = 0; try { frTick(); } catch {} } });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S.watch === null && !S.sim && store.get("loc.ok", 0) && (S.drive || FR.groups?.length)) startLocate(true); });
 function stopLocate() { if (S.watch !== null) navigator.geolocation.clearWatch(S.watch); S.watch = null; S.me = S.heading = S.speed = null;
@@ -3558,12 +3560,12 @@ function renderSettings() { setTimeout(svcLoad, 50);
     <div class="set col"><div class="top2"><div class="ic" style="background:rgba(52,211,153,.16)">⛽</div><div class="lb"><b>MPG if no car is added</b><span>Used for the fuel estimate on each route</span></div></div>${CHIPS("mpg", [[18, "18"], [24, "24"], [30, "30"], [38, "38"], [50, "50+"]])}</div>
     ${TOG("noHwy", "🛣️", "rgba(255,255,255,.08)", "Avoid highways", "")}
     ${TOG("noToll", "💵", "rgba(255,255,255,.08)", "Avoid tolls", "")}
-    <div class="set col"><div class="top2"><div class="ic" style="background:rgba(52,211,153,.16)">🚦</div><div class="lb"><b>TomTom live traffic</b><span>${ttProxy() ? "✓ On for everyone with LI Heat's shared key: nothing to set up. Paste your own key below only if you want your own daily limit. " : "Free key from developer.tomtom.com: "}live traffic colors on the map, traffic-aware route times and "Best time to leave". Route checks used ${N.tt.d === new Date().toDateString() ? N.tt.n : 0}/${C.ttCap} times today (about 5–10 per trip).</span></div></div>
+    <div class="set col"><div class="top2"><div class="ic" style="background:rgba(52,211,153,.16)">🚦</div><div class="lb"><b>TomTom live traffic</b><span>${ttProxy() ? "✓ On for everyone with Scout's shared key: nothing to set up. Paste your own key below only if you want your own daily limit. " : "Free key from developer.tomtom.com: "}live traffic colors on the map, traffic-aware route times and "Best time to leave". Route checks used ${N.tt.d === new Date().toDateString() ? N.tt.n : 0}/${C.ttCap} times today (about 5–10 per trip).</span></div></div>
       <div style="display:flex;gap:8px;align-items:center"><div class="sbox" style="height:44px;flex:1"><input id="ttKey" type="password" placeholder="Paste TomTom API key" value="${esc(C.ttKey)}" autocomplete="off"></div>
       <button class="ttbtn${C.ttKey && C.ttOK ? " ok" : ""}" id="ttConnect">${C.ttKey && C.ttOK ? "✓ Connected" : "Connect"}</button></div></div>
   </div>
   <div class="h3"><span>Shortcuts</span></div>
-  <div class="group"><p class="shnote">${/iPhone|iPad/.test(navigator.userAgent) ? "On iPhone: copy a link, open the <b>Shortcuts</b> app → <b>+</b> → <b>Add Action</b> → <b>Open URLs</b> → paste → share button → <b>Add to Home Screen</b>. It gets its own icon that opens LI Heat straight to it." : "Long-press the LI Heat icon on your home screen to see these, or copy a link to make your own shortcut."}</p>
+  <div class="group"><p class="shnote">${/iPhone|iPad/.test(navigator.userAgent) ? "On iPhone: copy a link, open the <b>Shortcuts</b> app → <b>+</b> → <b>Add Action</b> → <b>Open URLs</b> → paste → share button → <b>Add to Home Screen</b>. It gets its own icon that opens Scout straight to it." : "Long-press the Scout icon on your home screen to see these, or copy a link to make your own shortcut."}</p>
     ${SHORTS.map(([k, i, l]) => `<div class="set shrow"><div class="ic" style="background:rgba(168,85,247,.14)">${i}</div><div class="lb"><b>${l}</b><span>?a=${k}</span></div><button class="btn sec" data-shcopy="${k}">Copy link</button></div>`).join("")}</div>
   <div class="h3"><span>Services</span></div>
   <div class="group"><div class="set col"><div class="top2"><div class="ic" style="background:rgba(255,255,255,.08)">🔌</div><div class="lb"><b>What's connected</b><span>Server keys live in Supabase → Edge Functions → Secrets (never in the app). ✓ = working.</span></div></div>
@@ -5594,21 +5596,21 @@ function renderFriendsLive() {
     + (FR.live.length ? `<p style="margin:8px 0 0;font-size:12px">Tap someone to follow their drive.</p>` : "")
     : !FR.groups.length ? `<div class="emptyx"><div class="ei">👥</div><b>No friends here yet</b><p>Make a group and send the link. Friends show up here and on the map while they drive.</p><button class="ttbtn" data-fgo="new">Make a group</button></div>`
     : FR.board.filter(r => !r.me).length === 0 ? `<div class="emptyx"><div class="ei">📨</div><b>Just you so far</b><p>Send your group's invite link so friends can join.</p><button class="ttbtn" data-inv="${FR.groups[0].code}">Invite friends</button></div>`
-    : `<p style="margin:0">Nobody's driving right now. Friends show up here (and on the map) while they drive: with LI Heat open, or with OwnTracks (🛰) when it's closed.</p>`;
+    : `<p style="margin:0">Nobody's driving right now. Friends show up here (and on the map) while they drive: with Scout open, or with OwnTracks (🛰) when it's closed.</p>`;
 }
 function renderBoard() {
   const el = $("#frBoard"); if (!el) return; const [_, fmt] = METRICS[FR.metric];
   const rows = [...FR.board].sort((a, b) => b[FR.metric] - a[FR.metric]);
-  el.innerHTML = rows.length ? rows.map((r, i) => `<div class="lbrow${r.me ? " mine" : ""}"><div class="rk">${i + 1}</div><div class="lbdot" style="background:${r.color}"></div><div class="nm">${esc(r.name)}${r.me ? " (you)" : ""}${FR.backup && r.id in FR.backup ? `<span class="otb${FR.backup[r.id] && !FR.otWarn?.[r.id] ? " on" : ""}${FR.otWarn?.[r.id] ? " warn" : ""}" title="${FR.backup[r.id] ? "OwnTracks backup on" : "No OwnTracks backup: disappears when LI Heat is paused"}">🛰</span>` : ""}</div><div class="v">${fmt(r[FR.metric])}</div></div>`).join("") : `<div class="emptyx"><div class="ei">🏆</div><b>No leaderboard yet</b><p>It fills in once you and your friends drive this week.</p></div>`;
+  el.innerHTML = rows.length ? rows.map((r, i) => `<div class="lbrow${r.me ? " mine" : ""}"><div class="rk">${i + 1}</div><div class="lbdot" style="background:${r.color}"></div><div class="nm">${esc(r.name)}${r.me ? " (you)" : ""}${FR.backup && r.id in FR.backup ? `<span class="otb${FR.backup[r.id] && !FR.otWarn?.[r.id] ? " on" : ""}${FR.otWarn?.[r.id] ? " warn" : ""}" title="${FR.backup[r.id] ? "OwnTracks backup on" : "No OwnTracks backup: disappears when Scout is paused"}">🛰</span>` : ""}</div><div class="v">${fmt(r[FR.metric])}</div></div>`).join("") : `<div class="emptyx"><div class="ei">🏆</div><b>No leaderboard yet</b><p>It fills in once you and your friends drive this week.</p></div>`;
 }
 async function loadBoard() { if (!FR.groups.length) return; await pushStats(); FR.board = await rpc("leaderboard", { p_week: weekKey() }).catch(() => []) || []; await loadBackup(); renderBoard(); }
-/* 🛰 who has OwnTracks as a backup (it keeps sharing when LI Heat is paused/closed). Needs setup11.sql; without it, no badges. */
+/* 🛰 who has OwnTracks as a backup (it keeps sharing when Scout is paused/closed). Needs setup11.sql; without it, no badges. */
 async function loadBackup() { try { const r = await rpc("ot_backup"); FR.backup = Object.fromEntries((r || []).map(x => [x.id, x.on_])); FR.otWarn = Object.fromEntries((r || []).filter(x => x.warn).map(x => [x.id, x.warn])); } catch { FR.backup = null; FR.otWarn = {}; } }
 const myBackup = () => { const id = FR.sess?.uid || FR.board?.find(r => r.me)?.id; return FR.backup && FR.me && id ? FR.backup[id] : undefined; };
 function backupNag(when) {            // once a day on open, and when you start a drive: you're in a group but have no backup
   if (myBackup() !== false || !FR.groups.length) return;
   const k = "otNag." + when, today = dayKey(); if (store.get(k, "") === today) return; store.set(k, today);
-  toast("warn", "🛰 No backup for your location", "When LI Heat gets paused (screen off, other app) friends lose you. Set up OwnTracks in Friends: 2 min, then it's automatic", 8000);
+  toast("warn", "🛰 No backup for your location", "When Scout gets paused (screen off, other app) friends lose you. Set up OwnTracks in Friends: 2 min, then it's automatic", 8000);
 }
 async function loadGroups() { FR.groups = await rpc("my_groups") || []; if (FR.groups.length) store.set("fr.codes", FR.groups.map(g => g.code)); else store.set("fr.codes", []); }
 function renderFriends() {
@@ -5622,15 +5624,15 @@ function renderFriends() {
       ${FR.err ? `<p style="color:#ff8a90">${esc(FR.err)}</p>` : ""}`; return; }
   const inviteFor = c => location.origin + location.pathname + "?join=" + c;
   const pushCard = `<div class="fr-card"><h4>🔔 Alerts with the app closed</h4>${C.push ? `<div class="otst ok" style="margin:6px 0 8px">✓ Alerts are on on this phone</div>` : ""}
-      <p>${C.push ? `On: you'll get a notification when a friend reports a cop within ${C.pushMi || 15} mi of where you last opened the app (rough area only, never shown to anyone).` : pushOK() || !isIOS ? "Get a phone notification when a friend reports a cop near you, even with LI Heat closed." : "On iPhone: tap Share → <b>Add to Home Screen</b>, open LI Heat from your Home Screen, then turn this on."}</p>
+      <p>${C.push ? `On: you'll get a notification when a friend reports a cop within ${C.pushMi || 15} mi of where you last opened the app (rough area only, never shown to anyone).` : pushOK() || !isIOS ? "Get a phone notification when a friend reports a cop near you, even with Scout closed." : "On iPhone: tap Share → <b>Add to Home Screen</b>, open Scout from your Home Screen, then turn this on."}</p>
       ${C.push ? `<div class="setchips" id="pushMi">${[5, 15, 30].map(v => `<button class="chip${(C.pushMi || 15) === v ? " on" : ""}" data-pmi="${v}">${v} mi</button>`).join("")}</div>
         <div class="set" style="padding:10px 0 0;border:0"><div class="lb"><b style="font-size:14px">When a friend starts driving</b><span>One alert per friend each time they start a drive</span></div><button class="tg${C.driveAlerts !== false ? " on" : ""}" id="drvAlerts"></button></div>
         <div class="fr-in"><button class="btn" id="pushOff" style="flex:1">Turn off</button></div>` : `<div class="fr-in"><button class="btn pri" id="pushOn" style="flex:1">Turn on alerts</button></div>`}</div>`;
   const nb = FR.backup ? FR.board.filter(r => !r.me && FR.backup[r.id] === false && !FR.otWarn?.[r.id]).map(r => r.name) : [];
   const ow = FR.board.filter(r => !r.me && FR.otWarn?.[r.id]).map(r => `<b>${esc(r.name)}</b>: ${esc(FR.otWarn[r.id] === "While Using" ? "OwnTracks location is set to While Using (needs Always)" : FR.otWarn[r.id] === "asleep" ? "OwnTracks hasn't checked in for 2+ days" : "OwnTracks " + FR.otWarn[r.id])}`);
-  B.innerHTML = meetHTML() + (myBackup() === false ? `<div class="fr-card warnc"><h4>🛰 Turn on your backup</h4><p>LI Heat can only share while it's open on screen. OwnTracks keeps sharing when your screen is off or you switch apps. It takes 2 minutes: scroll down to <b>OwnTracks</b>.</p></div>` : "") + `
+  B.innerHTML = meetHTML() + (myBackup() === false ? `<div class="fr-card warnc"><h4>🛰 Turn on your backup</h4><p>Scout can only share while it's open on screen. OwnTracks keeps sharing when your screen is off or you switch apps. It takes 2 minutes: scroll down to <b>OwnTracks</b>.</p></div>` : "") + `
     <div class="fr-card"><h4>Driving now</h4><div id="frLive"></div></div>
-    <div class="fr-card"><h4>This week</h4>${ow.length ? `<div class="otwarn">⚠️ Won't show when LI Heat is closed:<br>${ow.join("<br>")}</div>` : ""}${nb.length ? `<p style="margin:2px 0 6px;font-size:12px">🛰 = OwnTracks backup on. ${esc(nb.join(", "))} ${nb.length > 1 ? "have" : "has"} no backup yet, so they disappear when LI Heat is paused.</p>` : ""}
+    <div class="fr-card"><h4>This week</h4>${ow.length ? `<div class="otwarn">⚠️ Won't show when Scout is closed:<br>${ow.join("<br>")}</div>` : ""}${nb.length ? `<p style="margin:2px 0 6px;font-size:12px">🛰 = OwnTracks backup on. ${esc(nb.join(", "))} ${nb.length > 1 ? "have" : "has"} no backup yet, so they disappear when Scout is paused.</p>` : ""}
       <div class="setchips" id="frMet" style="margin:8px 0 6px">${Object.entries(METRICS).map(([k, [l]]) => `<button class="chip${FR.metric === k ? " on" : ""}" data-m="${k}" style="font-size:12px">${l}</button>`).join("")}</div>
       <div id="frBoard"></div></div>
     <div class="fr-card"><h4>Your groups</h4>
@@ -5638,7 +5640,7 @@ function renderFriends() {
         <button class="btn" data-meet="${g.code}" title="Set a meetup">📍</button><button class="btn" data-inv="${g.code}">Invite</button><button class="btn bad" data-gleave="${g.code}">Leave</button></div>`).join("") : `<p style="color:var(--dim)">👋 Make a group below and send the invite link to friends, or join one with a code.</p>`}
       <div class="fr-in"><input id="frNew" maxlength="32" placeholder="New group name"><button class="btn pri" id="frCreate">Create</button></div>
       <div class="fr-in"><input id="frCode" maxlength="6" placeholder="Join with code" style="text-transform:uppercase"><button class="btn" id="frJoin">Join</button></div></div>
-    <div class="group">${TOG("share", "📡", "rgba(34,197,94,.18)", "Share my drives", "Friends see your car + route only while you're driving: Drive mode, or automatically at 7+ mph while LI Heat is open")}
+    <div class="group">${TOG("share", "📡", "rgba(34,197,94,.18)", "Share my drives", "Friends see your car + route only while you're driving: Drive mode, or automatically at 7+ mph while Scout is open")}
       <div class="set"><div class="ic" style="background:${FR.me.color}">🙂</div><div class="lb"><b>${esc(FR.me.name)}</b><span>Your name on friends' maps</span></div><button class="btn" id="frRename" style="height:34px;padding:0 12px">Edit</button></div></div>
     ${pushCard}${otCard()}${drivesHTML()}
     ${FR.err ? `<p style="color:#ff8a90;font-size:13px">${esc(FR.err)}</p>` : ""}`;
@@ -5776,16 +5778,16 @@ async function pushReg() {          // the helper (sw.js) that shows notificatio
   return swReg;
 }
 async function pushOn() {
-  if (!pushOK()) throw new Error(IS_APP ? "Notifications don't work in the test app yet (they need the paid developer account). Use the Home Screen version of LI Heat for alerts for now."
-    : isIOS ? "Open LI Heat from your Home Screen icon (Share → Add to Home Screen in Safari), not from Safari" : "This browser can't do notifications");
+  if (!pushOK()) throw new Error(IS_APP ? "Notifications don't work in the test app yet (they need the paid developer account). Use the Home Screen version of Scout for alerts for now."
+    : isIOS ? "Open Scout from your Home Screen icon (Share → Add to Home Screen in Safari), not from Safari" : "This browser can't do notifications");
   const btn = $("#pushOn"); if (btn) { btn.textContent = "Turning on…"; btn.disabled = true; }
   const perm = await Notification.requestPermission();
-  if (perm !== "granted") throw new Error("Notifications are blocked for LI Heat. Turn them on in iPhone Settings → Notifications → LI Heat");
+  if (perm !== "granted") throw new Error("Notifications are blocked for Scout. Turn them on in iPhone Settings → Notifications → Scout");
   const reg = await pushReg();
   const sub = await reg.pushManager.getSubscription() || await within(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUB) }), 10000, "Apple didn't answer the alert sign-up. Check your connection and try again.");
   await pushSave(sub); C.push = true; saveC(); FR.pushReal = true;
   toast("info", "✓ Alerts are on", "Sending a test notification…", 3000);
-  try { await reg.showNotification("LI Heat ✓", { body: "Alerts work on this phone. You'll get friends' cop reports and drive alerts here.", icon: "icon-180.png" }); } catch {}
+  try { await reg.showNotification("Scout ✓", { body: "Alerts work on this phone. You'll get friends' cop reports and drive alerts here.", icon: "icon-180.png" }); } catch {}
 }
 async function pushCheck() {        // is this phone really subscribed? (so you never have to wonder if you pressed it)
   if (!pushOK() || !frOn()) return;
@@ -6620,7 +6622,7 @@ function otStatusHTML() { return `<div class="checks" id="otChecks">${otRows()}<
 function otCard() {
   const on = !!FR.otPing;
   return `<div class="fr-card otc"><div class="oth"><div class="oti">🛰️</div><div><h4>Auto-share drives</h4>
-    <p>Friends see you driving even with LI Heat closed and your phone locked, through the free <b>OwnTracks</b> app. Only while you're moving.</p></div></div>
+    <p>Friends see you driving even with Scout closed and your phone locked, through the free <b>OwnTracks</b> app. Only while you're moving.</p></div></div>
     ${otStatusHTML()}
     <div class="otbtns">${on ? `<button class="btn pri" id="otNow">Check now</button>` : `<a class="btn" href="${OT_STORE}" target="_blank" rel="noopener">1 · Get OwnTracks</a>`}
       <a class="btn${on ? "" : " pri"}" id="otLink" href="${FR.otUrl || "#"}">${FR.otUrl ? (on ? "Reconnect" : "2 · Connect") : "Preparing…"}</a></div>
@@ -6640,8 +6642,8 @@ function otUrlFor(tok) {
 }
 function confirmLeave(btn) { if (btn.dataset.sure) return true; const old = btn.textContent; btn.dataset.sure = 1; btn.textContent = "Sure?"; setTimeout(() => { if (btn.isConnected) { btn.textContent = old; delete btn.dataset.sure; } }, 3000); return false; }
 async function shareInvite(code, name) {
-  const url = location.origin + location.pathname + "?join=" + code, text = `Join my LI Heat group "${name}" — code ${code}`;
-  try { if (navigator.share) { await navigator.share({ title: "LI Heat", text, url }); return; } } catch { return; }
+  const url = location.origin + location.pathname + "?join=" + code, text = `Join my Scout group "${name}" — code ${code}`;
+  try { if (navigator.share) { await navigator.share({ title: "Scout", text, url }); return; } } catch { return; }
   try { await navigator.clipboard.writeText(text + "\n" + url); toast("info", "Invite link copied", "Paste it to your friends · code " + code, 3500); }
   catch { toast("info", "Invite code: " + code, url, 6000); }
 }
@@ -6732,7 +6734,7 @@ async function checkUpdate() {
     let v = null; try { const r = await fetch(location.pathname.replace(/[^/]*$/, "") + "version.json?t=" + Date.now(), { cache: "no-store" }); if (r.ok) v = String((await r.json()).v || "").replace(/^v/, ""); } catch {}
     if (!v) { const t = await (await fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" })).text(); v = (t.match(/APP_VERSION = "v(\d+)"/) || [])[1]; }
     if (v && +v > +APP_VERSION.slice(1)) { updShown = true;
-      const b = document.createElement("button"); b.className = "updbar"; b.innerHTML = `✨ LI Heat v${v} is ready · <b>Tap to update</b>`;
+      const b = document.createElement("button"); b.className = "updbar"; b.innerHTML = `✨ Scout v${v} is ready · <b>Tap to update</b>`;
       b.onclick = () => location.replace(location.pathname + "?v=" + v + location.hash);   // a new address skips the old cached copy
       document.body.appendChild(b); }
   } catch {}
@@ -7212,7 +7214,7 @@ function ancCircle() { if (!ANC) return setSrc("m-anc", FC()); const n = 64, R =
   for (let i = 0; i <= n; i++) { const a = i / n * 2 * Math.PI; pts.push([ANC.lon + R * Math.sin(a) / (111320 * Math.cos(ANC.lat * Math.PI / 180)), ANC.lat + R * Math.cos(a) / 110540]); }
   setSrc("m-anc", FC([{ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [pts] } }])); }
 function ancSet(r) { if (!S.me) { toast("warn", "No GPS yet", "Turn on location first", 2500); return; } ANC = { lat: S.me[0], lon: S.me[1], r, t: Date.now() }; store.set("anchor", ANC); ancBad = 0; ancCircle(); wakeOn();
-  try { if (S.watch === null) startLocate(true); } catch {} toast("info", "⚓ Anchor alarm on", `Alarm if you drift more than ${r} ft. Keep LI Heat open.`, 3500); modeUi(); }
+  try { if (S.watch === null) startLocate(true); } catch {} toast("info", "⚓ Anchor alarm on", `Alarm if you drift more than ${r} ft. Keep Scout open.`, 3500); modeUi(); }
 function ancOff() { ANC = null; store.set("anchor", null); ancCircle(); ancBeep(false); if (!BL) wakeOff(); modeUi(); }
 function ancBeep(on) {
   if (!on) { if (ancAudio) { clearInterval(ancAudio.iv); try { ancAudio.ctx.close(); } catch {} ancAudio = null; } return; } if (ancAudio) return;
@@ -7229,7 +7231,7 @@ setInterval(() => { if (!ANC || !S.me) return; const d = miles(S.me, [ANC.lat, A
   if (S.pane === "m2" && md() === "boat") { const el = $("#ancD"); if (el) el.textContent = Math.round(d) + " ft"; } }, 1500);
 function ancHTML() {
   return `<div class="mcard"><h4>⚓ Anchor alarm</h4>${ANC ? `<div class="mgrid g2"><div><b id="ancD">${ANC.d != null ? Math.round(ANC.d) + " ft" : "–"}</b><span>from the anchor</span></div><div><b>${ANC.r} ft</b><span>alarm circle</span></div></div>
-      <button class="mbtn full" data-ancoff style="margin-top:10px">Raise anchor (alarm off)</button><p class="mnote">Keep LI Heat open: the screen stays on and it beeps if you drift.</p>`
+      <button class="mbtn full" data-ancoff style="margin-top:10px">Raise anchor (alarm off)</button><p class="mnote">Keep Scout open: the screen stays on and it beeps if you drift.</p>`
     : `<p class="mnote" style="margin-top:0">Drop anchor, then set a circle. It beeps and vibrates if you drift out of it.</p><div class="mchips" style="margin:0" data-anc>${[100, 150, 250, 400].map(r => `<button data-v="${r}">${r} ft</button>`).join("")}</div>`}</div>`;
 }
 var WAKE = null;
@@ -7701,7 +7703,7 @@ function legCard() {
 function legEnd(quiet) { MS.leg = null; MS.legOn = false; setSrc("m-leg", FC()); modeVis(); $("#mHud")?.classList.remove("on"); if (!quiet) toast("info", "Trip ended", "", 1500); }
 function floatPlan() {
   const L = MS.leg, b = boatCur(), back = new Date(Date.now() + (L ? L.dist / (b ? boatKts(b) : 20) * 2 * 36e5 : 0) + 3 * 36e5);
-  const txt = `FLOAT PLAN\nBoat: ${b ? `${b.name || ""} ${BOATT.find(t => t[0] === b.type)?.[1] || ""}, ${b.len || "?"} ft${b.color ? ", " + b.color : ""}` : "(add your boat in LI Heat)"}\n`
+  const txt = `FLOAT PLAN\nBoat: ${b ? `${b.name || ""} ${BOATT.find(t => t[0] === b.type)?.[1] || ""}, ${b.len || "?"} ft${b.color ? ", " + b.color : ""}` : "(add your boat in Scout)"}\n`
     + `Leaving from: ${S.me ? S.me[0].toFixed(4) + ", " + S.me[1].toFixed(4) : "?"} at ${fmtClock(Date.now())}\nGoing to: ${L ? L.name + " (" + L.to[0].toFixed(4) + ", " + L.to[1].toFixed(4) + ")" : "?"}\n`
     + `Expected back by: ${back.toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}\nPeople on board: ___\nIf I'm not back and you can't reach me, call the Coast Guard: VHF 16 or 911.`;
   if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else navigator.clipboard?.writeText(txt).then(() => toast("info", "Float plan copied", "Paste it to someone on shore", 3000)).catch(() => {});
@@ -8377,7 +8379,7 @@ function trStart(j) {
     acc: j.acc ? { drive: j.acc.drive, m: j.acc.m } : null, last: trName(lb.to), from: P.A ? [P.A.lat, P.A.lon] : null, done: {}, delay: 0 };
   store.set("trGo", TR.go); trGoTick(); trPushSync();
   if (C.push) toast("info", "▶ Trip started", `You'll get a notification when it's time to leave${TR.go.lirr ? ", for your ticket" : ""} and before your stop, even with your phone locked.`, 5000);
-  else toast("warn", "▶ Trip started · turn on notifications?", "Tap here to get the reminders with your phone locked (otherwise only while LI Heat is open).", 9000,
+  else toast("warn", "▶ Trip started · turn on notifications?", "Tap here to get the reminders with your phone locked (otherwise only while Scout is open).", 9000,
     () => pushOn().then(() => trPushSync()).catch(e => toast("warn", "Couldn't turn on notifications", esc(e.message || ""), 6000)));
 }
 function trStop() { TR.go = null; store.set("trGo", null); $("#trGo")?.remove(); trPushSync(); }
@@ -8503,7 +8505,7 @@ function modeSetHTML() {
     <div id="vForm"></div>${BOATS.list.length < 3 ? `<button class="ttbtn" data-vedit="new" style="margin-top:8px">+ Add a boat</button>` : ""}</div></div>`;
   if (m === "fly") return `<div class="h3"><span>My aircraft</span></div><div class="group"><div class="set col">${PLANES.list.map((p, i) => `<div class="vrow${i === PLANES.act ? " on" : ""}"><button class="vpick" data-vpick="${i}"><i></i></button><div class="vi"><b>${esc(p.tail ? p.tail + " · " : "")}${esc(p.n)}</b><span>${p.kts} kt · ${p.gph} gph · empty ${ft(p.ew)} lb @ ${p.earm} in</span></div><button class="mbtn" data-vedit="${i}">Edit</button><button class="mbtn" data-vdel="${i}">✕</button></div>`).join("")}
     <div id="vForm"></div>${PLANES.list.length < 3 ? `<button class="ttbtn" data-vedit="new" style="margin-top:8px">+ Add an airplane</button>` : ""}</div></div>`;
-  if (m === "fish") return `<div class="h3"><span>Fishing</span></div><div class="group"><div class="set col"><div class="lb"><b>Catch reports</b><span>Shared with everyone using LI Heat so predictions get better. "Keep my exact spot private" (on by default) shows others only the area. Reports saved without signal upload later.</span></div></div></div>`;
+  if (m === "fish") return `<div class="h3"><span>Fishing</span></div><div class="group"><div class="set col"><div class="lb"><b>Catch reports</b><span>Shared with everyone using Scout so predictions get better. "Keep my exact spot private" (on by default) shows others only the area. Reports saved without signal upload later.</span></div></div></div>`;
   return "";
 }
 function vForm(i) {

@@ -1,6 +1,6 @@
 {
   "appId": "com.sebas2007.liheat",
-  "appName": "LI Heat",
+  "appName": "Scout",
   "webDir": "www",
   "server": {
     "url": "https://sebas2007.github.io/Cop-tracker/?app=ios",
