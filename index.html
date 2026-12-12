@@ -129,6 +129,7 @@ body.booting .drivebtn{pointer-events:none}
 .admlim input[type=number]{width:74px;height:36px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;font:inherit;text-align:center}.admlim small{font-size:10px;color:var(--dim);width:58px}
 .admchk{display:flex;gap:8px;align-items:center;font-size:14px;margin:8px 0}.admsel{width:100%;height:40px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;font:inherit;padding:0 8px}
 .annbar{position:fixed;z-index:950;left:12px;right:12px;top:calc(var(--st,0px) + 74px);display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(30,58,138,.95);color:#fff;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.tcities{display:grid;gap:8px;margin-top:8px}.tcities .ttbtn{display:flex;flex-direction:column;align-items:flex-start;text-align:left;height:auto;padding:10px 14px}.tcities small{font-size:12px;opacity:.7;font-weight:400}
 .annbar span{flex:1}.annbar button{border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:50%;width:28px;height:28px;font-size:13px}
 .drive .annbar{display:none}
 
@@ -1325,7 +1326,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v140";
+const APP_VERSION = "v141";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1610,6 +1611,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  141: ["🚆 Transit in more cities: Indianapolis (IndyGo), Chicago, Boston, Philadelphia, SF Bay Area, LA, Denver, Atlanta, Portland and Minneapolis. It picks the city you're in (or tap 📍 to choose). Scheduled times; live times stay NYC/LI only for now"],
   140: ["🔐 Admin got 9 new tools: cop report cleanup, who's online, usage limits you can change, server health, announcements (banner + push), rename/delete groups and new invite codes, account cleanup, blocking, feature switches and force update", "🤖 When Gemini runs out of free checks, YOLO keeps checking cameras on your drive (marked unconfirmed, may be wrong)"],
   139: ["🔐 Settings → Admin (password): see every group, remove people, pick each group's admin, and move OwnTracks to a new account"],
   138: ["⚡ New loading screen: a 3D Scout arrow, gone in under a second. Anything still downloading shows as a thin bar at the very top", "💾 Settings → Backup: copy a code before deleting the app, paste it after reinstalling to get settings and groups back"],
@@ -8287,13 +8289,19 @@ function fishLog() {
    signal. Live times and alerts come from the MTA's free real-time feeds through the "transit" Supabase function.
    ================================================================================================= */
 var TR = { lines: null, stops: null, sById: {}, lcol: {}, tt: {}, ttP: {}, net: null, live: {}, liveAt: 0, alerts: null, alertsAt: 0, plan: null, planBusy: false,
-  from: null, to: null, when: "now", whenT: "", acc: "auto", go: null };
+  from: null, to: null, when: "now", whenT: "", acc: "auto", go: null,
+  city: "nyc", cities: null, manual: false, ci: { id: "nyc", name: "New York + Long Island", tz: "America/New_York", l: "LIRR", s: "Subway", si: "🚇", live: true } };
+// other cities (transit/cities.json, built nightly): same files in transit/<city>/, scheduled times only (no live feed there yet)
+const trLab = k => (k === "l" ? TR.ci.l : TR.ci.s) || (k === "l" ? "Rail" : "Transit");
+const trIco = k => k === "l" ? "🚆" : (TR.ci.si || "🚇");
+const trNYC = () => TR.city === "nyc";
 // minutes early at the platform: LIRR (find the track, buy the ticket) / subway
 const TBUF = { tight: [3, 1], comfy: [6, 2], relaxed: [10, 4] };
 const trBuf = id => (TBUF[C.tBuf || "comfy"] || TBUF.comfy)[id.startsWith("L:") ? 0 : 1];
 const trInNYC = p => (TR.stops || []).some(s => s[4] === "s" && meters([p.lat, p.lon], [s[2], s[3]]) < 1300);   // subway nearby = walk to it
-const TRF = f => GH + "transit/" + f;
-const NYF = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+const TRF = f => GH + "transit/" + (trNYC() ? "" : TR.city + "/") + f;
+const tzFmt = tz => new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+let NYF = tzFmt("America/New_York");          // the transit city's clock (schedules are in local time)
 function nyParts(t = Date.now()) { const p = {}; for (const x of NYF.formatToParts(new Date(t))) p[x.type] = x.value;
   return { d: p.year + p.month + p.day, m: (+p.hour % 24) * 60 + +p.minute }; }
 const ymdAdd = (d, n) => { const t = new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8) + n)); return t.toISOString().slice(0, 10).replace(/-/g, ""); };
@@ -8306,10 +8314,31 @@ const trDark = c => { const h = (c || "#888").replace("#", ""), r = parseInt(h.s
 const trBullet = (n, c) => `<i class="tb" style="background:${c || "#808183"};color:${trDark(c) ? "#111" : "#fff"}">${esc(String(n).replace(/X$/, ""))}</i>`;
 const trPill = (n, c) => `<i class="tbl" style="background:${c || "#0039A6"};color:${trDark(c) ? "#111" : "#fff"}">${esc(n)}</i>`;
 
-async function trGet(name) {                                 // one download at a time per file, kept in memory
-  if (TR.ttP[name]) return TR.ttP[name];
-  return TR.ttP[name] = (async () => { const r = await fetch(TRF(name), { cache: "no-cache" }); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })()
-    .catch(e => { delete TR.ttP[name]; throw e; });
+async function trGet(name) {                                 // one download at a time per file, kept in memory (per city)
+  const key = TR.city + "/" + name;
+  if (TR.ttP[key]) return TR.ttP[key];
+  return TR.ttP[key] = (async () => { const r = await fetch(TRF(name), { cache: "no-cache" }); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })()
+    .catch(e => { delete TR.ttP[key]; throw e; });
+}
+/* which city's transit: the one you're in (or looking at), unless you picked one */
+async function trCities() {
+  if (TR.cities) return TR.cities;
+  try { const r = await fetch(GH + "transit/cities.json", { cache: "no-cache" }); if (r.ok) TR.cities = await r.json(); } catch {}
+  return TR.cities || (TR.cities = [TR.ci]);
+}
+async function trAutoCity() {
+  const L = await trCities(); if (TR.manual || L.length < 2) return;
+  const cm = center(), p = S.me && miles(S.me, cm) < 30 ? S.me : cm; let best = null;   // looking at another city on the map: that city
+  for (const c of L) { const d = miles(p, [c.lat, c.lon]); if (d <= c.r && (!best || d < best.d)) best = { c, d }; }
+  if (best && best.c.id !== TR.city) trSetCity(best.c.id);
+}
+function trSetCity(id, manual) {
+  const c = (TR.cities || []).find(x => x.id === id); if (!c) return;
+  if (manual) TR.manual = true;
+  if (c.id === TR.city) return;
+  TR.city = c.id; TR.ci = { live: false, ...c }; NYF = tzFmt(c.tz || "America/New_York");
+  Object.assign(TR, { lines: null, stops: null, sById: {}, lcol: {}, net: null, live: {}, alerts: null, alertsAt: 0, plan: null, boards: {}, rName: null, rCol: null, from: null, to: null });
+  if (md() === "transit") { trLoadMap().then(() => trRefresh()); modeUi(); toast("info", `${trIco("s")} ${c.name}`, "Transit lines and schedules for this city", 2200); }
 }
 async function trLoadMap() {
   if (!TR.stops) try { TR.stops = await trGet("stops.json"); TR.sById = Object.fromEntries(TR.stops.map(s => [s[0], s])); } catch (e) { console.warn("transit stops", e); }
@@ -8389,6 +8418,7 @@ function trJourney(N, lab, k, s, egress, arr) {
 }
 /* ---------------- live times ---------------- */
 async function trLive(stops) {
+  if (!TR.ci.live) return { dep: [] };
   const key = stops.join(","); const c = TR.live[key]; if (c && Date.now() - c.at < 25000) return c.v;
   const feeds = new Set(); for (const id of stops) { const s = TR.sById[id]; if (!s) continue; if (s[4] === "l") feeds.add("lirr"); else for (const l of s[5]) if (SUBFEED[l]) feeds.add(SUBFEED[l]); }
   if (!feeds.size) return { dep: [] };
@@ -8396,6 +8426,7 @@ async function trLive(stops) {
   const v = await r.json(); TR.live[key] = { at: Date.now(), v }; return v;
 }
 async function trAlerts(force) {
+  if (!TR.ci.live) return TR.alerts = [];
   if (!force && TR.alerts && Date.now() - TR.alertsAt < 120000) return TR.alerts;
   try { const r = await fetch(`${SB_URL}/functions/v1/transit?op=alerts`, { signal: AbortSignal.timeout(12000) }); const j = await r.json(); TR.alerts = j.alerts || []; TR.alertsAt = Date.now(); } catch {}
   return TR.alerts;
@@ -8416,9 +8447,20 @@ async function trLirrBoard(id, n = 6) {
   return L;
 }
 async function trSubBoard(id) {                              // subway: live predictions, grouped by line + direction
+  if (!TR.ci.live) return trSchedBoard(id);
   const lv = await trLive([id]), now = Date.now() / 1000, g = new Map();
   for (const d of lv.dep || []) { if (d.st !== id) continue; const k = d.r + "|" + d.dir; if (!g.has(k)) g.set(k, { r: d.r, dir: d.dir, to: d.to, t: [] }); g.get(k).t.push(Math.max(0, Math.round((d.t - now) / 60))); }
   return [...g.values()].sort((a, b) => a.t[0] - b.t[0]);
+}
+/* other cities: the next scheduled departures from a stop, grouped by line + where it's going */
+async function trSchedBoard(id) {
+  const T = await trGet("tt-sub.json"), now = nyParts(), si = T.stops.indexOf(id), g = new Map(); if (si < 0) return [];
+  for (const dd of [0, -1]) { const b = T.dates.indexOf(ymdAdd(now.d, dd)); if (b < 0) continue;
+    for (const p of T.pats) { const pos = p.s.indexOf(si); if (pos < 0 || pos === p.s.length - 1) continue; const r = T.routes[p.r];
+      for (const t of p.trips) { if (!((t[0] >> b) & 1)) continue; let a = t[1]; for (let i = 2; i <= pos + 1; i++) a += t[i]; const m = a - (dd ? 1440 : 0) - now.m;
+        if (m < -1 || m > 120) continue;
+        const k = r[0] + "|" + (p.h || p.s[p.s.length - 1]); if (!g.has(k)) g.set(k, { r: r[1] || r[2] || r[0], c: r[3], hs: p.h || trName(T.stops[p.s[p.s.length - 1]]), t: [] }); g.get(k).t.push(Math.max(0, Math.round(m))); } } }
+  return [...g.values()].map(x => (x.t.sort((a, b) => a - b), x)).sort((a, b) => a.t[0] - b.t[0]);
 }
 /* ---------------- nearby stations + Departures tab ---------------- */
 function trNear() {
@@ -8428,6 +8470,7 @@ function trNear() {
   return [...Su, ...L].sort((a, b) => a.d - b.d);
 }
 async function trRefresh(force) {
+  await trAutoCity();
   await trLoadMap();
   if (!TR.rName) try { const T = await trGet("tt-lirr.json"); TR.rName = {}; TR.rCol = {}; for (const r of T.routes) { TR.rName[r[0]] = (r[2] || r[1]).replace(/ Branch$/, ""); TR.rCol[r[0]] = r[3]; } } catch {} trAlerts(force).then(() => { if (md() === "transit") modeUi(); });
   const near = trNear(); TR.boards = TR.boards || {};
@@ -8441,10 +8484,13 @@ function trBoardHTML(s, B, more) {
   if (s[4] === "l") return v.length ? v.slice(0, more ? 8 : 4).map(x => { const late = x.live && x.delay >= 2, mm = x.live ? x.lm : x.m, inm = Math.round(mm - nyParts().m);
       return `<div class="tdep">${trPill(x.br, x.c)}<span><b>${fmtM(mm)}</b> to ${esc(trName(x.to) || "")}<small>${x.live ? (late ? `<em class="late">${x.delay} min late</em>` : `<em class="ok">on time</em>`) + " · live" : "scheduled"}</small></span><em class="tin">${inm <= 0 ? "now" : inm < 60 ? inm + " min" : ""}</em></div>`; }).join("")
     : `<small style="color:var(--dim)">No more trains in the next few hours.</small>`;
+  if (!TR.ci.live) return v.length ? v.slice(0, more ? 10 : 4).map(g => `<div class="tdep">${trBullet(g.r, g.c || TR.lcol["s:" + g.r])}<span><b>${esc(g.hs || "")}</b><small>scheduled</small></span><em class="tin">${g.t.slice(0, 3).map(t => t <= 0 ? "now" : t).join(", ")}${g.t[0] > 0 ? " min" : ""}</em></div>`).join("")
+    : `<small style="color:var(--dim)">Nothing scheduled in the next 2 hours.</small>`;
   return v.length ? v.slice(0, more ? 10 : 4).map(g => `<div class="tdep">${trBullet(g.r, TR.lcol["s:" + g.r])}<span><b>${esc(trName("S:" + g.to) || (g.dir === "N" ? "Uptown" : "Downtown"))}</b><small>${g.dir === "N" ? "uptown / to the Bronx" : "downtown / to Brooklyn"}</small></span><em class="tin">${g.t.slice(0, 3).map(t => t <= 0 ? "now" : t).join(", ")}${g.t[0] > 0 ? " min" : ""}</em></div>`).join("")
     : `<small style="color:var(--dim)">No live trains right now.</small>`;
 }
 function trAlertsHTML() {
+  if (!TR.ci.live) return "";
   const A = (TR.alerts || []).filter(a => !a.err && a.h); if (!TR.alerts) return `<div class="mcard"><h4>Service status</h4><small style="color:var(--dim)">Checking…</small></div>`;
   const seen = new Set(), dedup = A.filter(a => { const k = a.k + a.h; if (seen.has(k)) return false; seen.add(k); return true; });
   const brName = id => TR.rName?.[id] || "LIRR";
@@ -8456,16 +8502,17 @@ function trAlertsHTML() {
 function trDepPane() {
   if (!TR.stops) { trRefresh(); return `<div class="rload"><i></i>Loading train and bus lines…</div>`; }
   const near = trNear();
-  return `<div class="mchips"><button data-tx="reload">↻ Reload</button><button data-tx="bus" class="${C.tBus !== false ? "on" : ""}">🚌 Bus lines</button><button data-tx="plan">🧭 Plan a trip</button></div>
-    ${near.length ? near.map(({ s, d }) => `<div class="mcard tst"><h4><button class="tsth" data-tst="${s[0]}">${s[4] === "l" ? "🚆" : "🚇"} ${esc(s[1])}</button><span class="r">${d < .2 ? Math.round(d * 5280 / 10) * 10 + " ft" : d.toFixed(1) + " mi"}</span></h4>
+  return `<div class="mchips"><button data-tx="city">📍 ${esc(TR.ci.name)} ▾</button><button data-tx="reload">↻ Reload</button><button data-tx="bus" class="${C.tBus !== false ? "on" : ""}">🚌 Bus lines</button><button data-tx="plan">🧭 Plan a trip</button></div>
+    ${near.length ? near.map(({ s, d }) => `<div class="mcard tst"><h4><button class="tsth" data-tst="${s[0]}">${trIco(s[4])} ${esc(s[1])}</button><span class="r">${d < .2 ? Math.round(d * 5280 / 10) * 10 + " ft" : d.toFixed(1) + " mi"}</span></h4>
       ${s[4] === "s" ? `<div class="tlines">${s[5].map(l => trBullet(l, TR.lcol["s:" + l])).join("")}</div>` : ""}${trBoardHTML(s, TR.boards?.[s[0]])}</div>`).join("")
-      : `<div class="emptyx"><div class="ei">🚉</div><b>No stations near here</b><p>Move the map to Long Island or New York City, or plan a trip.</p></div>`}
+      : `<div class="emptyx"><div class="ei">🚉</div><b>No stations near here</b><p>${trNYC() ? "Move the map to Long Island or New York City, or plan a trip." : `Move the map closer to ${esc(TR.ci.name)}'s ${esc(trLab("s"))} lines, or plan a trip.`}</p></div>`}
     ${trAlertsHTML()}
-    <p class="mnote">Schedules: MTA (LIRR, subway, buses), NICE and Suffolk County Transit, updated nightly. Live times: MTA real-time feeds. Bus lines are shown on the map; bus times are coming later.</p>`;
+    <p class="mnote">${trNYC() ? "Schedules: MTA (LIRR, subway, buses), NICE and Suffolk County Transit, updated nightly. Live times: MTA real-time feeds. Bus lines are shown on the map; bus times are coming later."
+      : `Schedules for ${esc(TR.ci.name)} (${[TR.ci.l, TR.ci.s].filter(Boolean).map(esc).join(", ")}) from the agencies' public timetables, updated nightly. Times are scheduled, not live.`}</p>`;
 }
 async function trStationBox(id) {
   const s = TR.sById[id]; if (!s) return;
-  const head = `<div class="mbh"><div class="t"><b>${s[4] === "l" ? "🚆" : "🚇"} ${esc(s[1])}</b><span>${s[4] === "l" ? "LIRR · " + esc(s[5].join(", ")) : "Subway · " + s[5].join(" ")}</span></div><button class="x" onclick="boxClose()">✕</button></div>`;
+  const head = `<div class="mbh"><div class="t"><b>${trIco(s[4])} ${esc(s[1])}</b><span>${esc(trLab(s[4]))} · ${esc(s[5].join(s[4] === "l" ? ", " : " "))}</span></div><button class="x" onclick="boxClose()">✕</button></div>`;
   const btns = `<div class="fabtns"><button class="ttbtn" data-tgo="from:${id}">Trip from here</button><button class="ttbtn" data-tgo="to:${id}">Trip to here</button></div>`;
   boxOpen(head + `<div id="tsBoard"><small style="color:var(--dim)">Loading times…</small></div>` + btns);
   try { const v = s[4] === "l" ? await trLirrBoard(id, 8) : await trSubBoard(id); const el = $("#tsBoard"); if (el) el.innerHTML = trBoardHTML(s, { v }, true); }
@@ -8484,7 +8531,7 @@ function trPlanPane() {
     <div class="setchips">${[["auto", "✨ Auto" + (TR.acc === "auto" ? " (" + (trInNYC(TR.from || { lat: (S.me || center())[0], lon: (S.me || center())[1] }) ? "walk" : "drive") + ")" : "")], ["walk", "🚶 Walk"], ["drive", "🚗 Drive & park"]].map(([k, l]) => `<button class="chip${TR.acc === k ? " on" : ""}" data-tacc="${k}">${l}</button>`).join("")}</div>
     <div class="tlab">Be at the platform</div>
     <div class="setchips">${[["tight", "Just in time"], ["comfy", "Comfortable"], ["relaxed", "Relaxed"]].map(([k, l]) => `<button class="chip${(C.tBuf || "comfy") === k ? " on" : ""}" data-tbuf="${k}">${l}</button>`).join("")}</div>
-    <small class="tnote">${(() => { const b = TBUF[C.tBuf || "comfy"]; return `${b[0]} min early for the LIRR (track + ticket), ${b[1]} for the subway`; })()}</small>
+    <small class="tnote">${(() => { const b = TBUF[C.tBuf || "comfy"]; return trNYC() ? `${b[0]} min early for the LIRR (track + ticket), ${b[1]} for the subway` : `${b[0]} min early for ${trLab("l")} trains, ${b[1]} for ${trLab("s")}`; })()}</small>
     <button class="ttbtn" data-tx="go" style="width:100%;margin-top:10px"${TR.planBusy ? " disabled" : ""}>${TR.planBusy ? "Finding trains…" : "Find trains"}</button></div>
     <div id="tRes">${trResHTML()}</div>`;
 }
@@ -8521,7 +8568,7 @@ function trResHTML() {
   return h;
 }
 async function trGeo(q) {
-  const me = S.me || center(), ql = q.toLowerCase(), st = (TR.stops || []).filter(s => s[1].toLowerCase().includes(ql)).slice(0, 4).map(s => ({ name: s[1] + (s[4] === "l" ? " (LIRR)" : " (subway)"), lat: s[2], lon: s[3], st: s[0] }));
+  const me = S.me || center(), ql = q.toLowerCase(), st = (TR.stops || []).filter(s => s[1].toLowerCase().includes(ql)).slice(0, 4).map(s => ({ name: s[1] + ` (${trLab(s[4])})`, lat: s[2], lon: s[3], st: s[0] }));
   let pl = []; try { const j = await (await fetch(`${PHOTON}?q=${encodeURIComponent(q)}&lat=${me[0]}&lon=${me[1]}&limit=5&lang=en`)).json();
     pl = (j.features || []).map(f => ({ name: [f.properties.name, f.properties.city || f.properties.county].filter(Boolean).join(", "), lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] })); } catch {}
   return [...st, ...pl].slice(0, 7);
@@ -8625,7 +8672,7 @@ const trEpoch = (D, m) => { const n = nyParts(), dd = Math.round((Date.UTC(+D.sl
 function trStart(j) {
   const P = TR.plan, D = P.D, fb = j.legs.find(l => l.k === "ride"), lb = [...j.legs].reverse().find(l => l.k === "ride");
   TR.go = { D, leave: trEpoch(D, j.dep), board: trEpoch(D, fb.dep), arr: trEpoch(D, lb.arr), at: trEpoch(D, fb.dep) - (j.buf || 0) * 60000,
-    st: fb.from, stName: trName(fb.from), lirr: j.legs.some(l => l.k === "ride" && l.mode === "l"), tid: fb.tid, schedM: fb.dep, mode: fb.mode, line: fb.r.n, c: fb.r.c,
+    st: fb.from, stName: trName(fb.from), lirr: trNYC() && j.legs.some(l => l.k === "ride" && l.mode === "l"), tid: fb.tid, schedM: fb.dep, mode: fb.mode, line: fb.r.n, c: fb.r.c,
     acc: j.acc ? { drive: j.acc.drive, m: j.acc.m } : null, last: trName(lb.to), from: P.A ? [P.A.lat, P.A.lon] : null, done: {}, delay: 0 };
   store.set("trGo", TR.go); trGoTick(); trPushSync();
   if (C.push) toast("info", "▶ Trip started", `You'll get a notification when it's time to leave${TR.go.lirr ? ", for your ticket" : ""} and before your stop, even with your phone locked.`, 5000);
@@ -8684,7 +8731,7 @@ async function trGoTick() {
 }
 function trGoBox() {
   const G = TR.go; if (!G) return; const d = G.delay * 60000;
-  boxOpen(`<div class="mbh"><div class="t"><b>Your trip</b><span>${G.lirr ? "LIRR" : "Subway"} · to ${esc(G.last)}</span></div><button class="x" onclick="boxClose()">✕</button></div>
+  boxOpen(`<div class="mbh"><div class="t"><b>Your trip</b><span>${G.lirr ? "LIRR" : esc(trLab(G.mode || "s"))} · to ${esc(G.last)}</span></div><button class="x" onclick="boxClose()">✕</button></div>
     <div class="tlegs" style="border:0;margin:0;padding:0">
       <div class="tleg"><i class="tli">${G.acc?.drive ? "🚗" : "🚶"}</i><span><b>Leave by ${fmtM(nyParts(G.leave + d).m)}</b><small>${G.acc?.drive ? "Drive" : "Walk"} ${G.acc?.m || 0} min to ${esc(G.stName)}</small></span></div>
       <div class="tleg"><i class="tli">🚉</i><span><b>At the platform by ${fmtM(nyParts(G.at + d).m)}</b><small>${G.lirr ? "Find your track and activate your ticket" : "A couple of minutes to spare"}</small></span></div>
@@ -8697,6 +8744,7 @@ function trDriveTo(id) { const s = TR.sById[id]; if (!s) return; boxClose(); app
 setInterval(trGoTick, 15000); document.addEventListener("visibilitychange", () => { if (!document.hidden) trGoTick(); });
 setTimeout(() => { const g = store.get("trGo", null); if (g && Date.now() < g.arr + 5 * 60000) { TR.go = g; trGoTick(); } }, 1500);
 async function trPlanLive() {                                 // live delays for the LIRR legs
+  if (!TR.ci.live) return;
   const legs = (TR.plan?.opts || []).flatMap(j => j.legs.filter(l => l.k === "ride" && l.mode === "l"));
   const st = [...new Set(legs.map(l => l.from))].slice(0, 6); if (!st.length) return;
   try { const lv = await trLive(st);
@@ -8713,6 +8761,13 @@ function trPane(p) { return p === "m1" ? trDepPane() : trPlanPane(); }
 document.addEventListener("click", async e => {
   if (md() !== "transit") return; const t = e.target;
   const tx = t.closest("[data-tx]")?.dataset.tx;
+  if (tx === "city") { const L = await trCities();
+    boxOpen(`<div class="mbh"><div class="t"><b>📍 Transit city</b><span>Picks the city you're in by itself; choose one to look around</span></div><button class="x" onclick="boxClose()">✕</button></div>
+      <div class="tcities">${L.map(c => `<button class="ttbtn${c.id === TR.city ? " ok" : ""}" data-tcity="${c.id}">${c.id === TR.city ? "✓ " : ""}${esc(c.name)}<small>${esc([c.l, c.s].filter(Boolean).join(" · "))}</small></button>`).join("")}
+      <button class="ttbtn sec" data-tcity="auto">📡 Use where I am</button></div>`); return; }
+  if (t.closest("[data-tcity]")) { const id = t.closest("[data-tcity]").dataset.tcity; boxClose();
+    if (id === "auto") { TR.manual = false; await trAutoCity(); if (md() === "transit") modeUi(); return; }
+    trSetCity(id, true); const c = TR.cities.find(x => x.id === id); if (c && miles(S.me || center(), [c.lat, c.lon]) > c.r) try { map.flyTo({ center: [c.lon, c.lat], zoom: 10.5 }); } catch {} return; }
   if (tx === "reload") { TR.live = {}; TR.alerts = null; const b = t.closest("button"); b.textContent = "↻ Reloading…"; await trRefresh(true); toast("info", "↻ Updated", "Live train times and alerts are fresh", 2000); return; }
   if (tx === "bus") { C.tBus = C.tBus === false; saveC(); modeVis(); modeUi(); return; }
   if (tx === "plan") { setPane("m2"); return; }
@@ -8741,12 +8796,13 @@ document.addEventListener("input", e => {
   clearTimeout(TR.qT); if (!q) { $("#tSug").innerHTML = trMeSug(k); return; }
   TR.qT = setTimeout(async () => { const L = await trGeo(q); const me = S.me || center(); L.unshift({ name: "📍 My location", lat: me[0], lon: me[1], me: true }); TR.sug = L; const el = $("#tSug"); if (el) el.innerHTML = L.map((x, i) => `<button class="mrow" data-tsug="${k}:${i}"><i class="mi" style="background:${x.st ? (x.st[0] === "L" ? "#0039A6" : "#4b5563") : "#374151"}">${x.st ? (x.st[0] === "L" ? "🚆" : "🚇") : "📍"}</i><span><b>${esc(x.name)}</b></span></button>`).join(""); }, 300);
 });
+map.on("moveend", () => { if (md() === "transit" && !TR.manual) { clearTimeout(TR.mvT); TR.mvT = setTimeout(trAutoCity, 800); } });
 map.on("click", "t-st", e => { const id = e.features[0].properties.id; e.originalEvent?.stopPropagation?.(); trStationBox(id); });
 function trMeter() {
   const near = trNear(), l = near.find(x => x.s[4] === "l"), B = l && TR.boards?.[l.s[0]]?.v?.[0], ring = (n, col) => { $("#ringN").textContent = n; $("#ringC").style.strokeDashoffset = 94.2 * (1 - Math.min(1, (typeof n === "number" ? n : 0) / 60)); $("#ringC").style.stroke = col; };
   if (B) { const mm = B.live ? B.lm : B.m, inm = Math.max(0, Math.round(mm - nyParts().m)); ring(inm, B.live && B.delay >= 2 ? "var(--warn)" : "var(--good)");
     $("#mT").textContent = `Next train · ${l.s[1]}`; $("#mS").textContent = `${fmtM(mm)} to ${trName(B.to)}${B.live ? (B.delay >= 2 ? ` · ${B.delay} min late` : " · on time") : ""}`; }
-  else { ring("–", "var(--dim)"); $("#mT").textContent = TR.stops ? "Transit" : "Loading lines…"; $("#mS").textContent = TR.stops ? "LIRR, subway and buses" : ""; }
+  else { ring("–", "var(--dim)"); $("#mT").textContent = TR.stops ? "Transit" : "Loading lines…"; $("#mS").textContent = TR.stops ? (trNYC() ? "LIRR, subway and buses" : [TR.ci.l, TR.ci.s].filter(Boolean).join(", ")) : ""; }
 }
 
 function modeSetHTML() {

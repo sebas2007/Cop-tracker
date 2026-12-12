@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""LI Heat transit data: builds the files Transit mode reads, from the agencies' free GTFS schedules.
+"""Scout transit data: builds the files Transit mode reads, from the agencies' free GTFS schedules.
 
   transit/lines.geojson   every LIRR, subway and bus line (one shape per line), for the map
   transit/stops.json      LIRR + subway stations: [id, name, lat, lon, kind, [lines]]
   transit/tt-lirr.json    LIRR timetable for yesterday .. the next 6 days (the phone plans trips from it, no server needed)
   transit/tt-sub.json     subway timetable, same format
 
+Other cities (CITIES below) get the same four files in transit/<city>/ plus transit/cities.json (which city is where):
+commuter / regional rail in tt-lirr.json ("l", shown like the LIRR), subway / light rail / tram (and buses where the
+whole system is buses, like IndyGo) in tt-sub.json ("s"). Bus lines are drawn on the map. No live times there yet.
+
 Runs on GitHub (transit.yml) once a night. Usage: python transit_build.py OUT_DIR
 """
-import csv, io, json, math, os, sys, time, urllib.request, zipfile, datetime as dt
+import csv, io, json, math, os, re, sys, time, urllib.request, zipfile, datetime as dt
 from collections import defaultdict, Counter
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "pub"
@@ -28,7 +32,7 @@ NY = dt.timezone(dt.timedelta(hours=-5))          # only used to pick "today" (a
 def get(url, tries=3):
     for i in range(tries):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "LI-Heat transit build (github.com/sebas2007/Cop-tracker)"})
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Scout transit build; github.com/sebas2007/Cop-tracker)"})
             with urllib.request.urlopen(req, timeout=180) as r:
                 return r.read()
         except Exception as e:
@@ -214,5 +218,173 @@ def main():
         print(n, os.path.getsize(os.path.join(OUT, "transit", n)) // 1024, "KB")
     print(f"done in {time.time()-t0:.0f}s")
 
+# ---------------------------------------------------------------- other cities ----------------------------------------------------------------
+# kind per GTFS route_type: "l" commuter / regional rail, "s" subway / light rail / tram / BRT, "b" bus (map only, unless the city's buses are timetabled)
+RAIL, METRO, BUSY = {2} | set(range(100, 118)), {0, 1, 5, 7, 11, 12} | set(range(400, 406)) | set(range(900, 907)), {3} | set(range(700, 717))
+CITIES = [
+    # id, name, lat, lon, radius (mi), time zone, labels, feeds: (key, [urls], {"kinds": which kinds to take from this feed, "bus_tt": time buses too})
+    {"id": "indy", "name": "Indianapolis", "lat": 39.768, "lon": -86.158, "r": 25, "tz": "America/Indiana/Indianapolis", "l": "", "s": "IndyGo", "si": "🚌",
+     "feeds": [("indygo", ["page:https://www.indygo.net/about-indygo/indygo-developer-content-area/", "https://files.mobilitydatabase.org/mdb-1237/latest.zip"], {"bus_tt": True})]},
+    {"id": "chicago", "name": "Chicago", "lat": 41.882, "lon": -87.630, "r": 40, "tz": "America/Chicago", "l": "Metra", "s": "CTA L", "si": "🚇",
+     "feeds": [("cta", ["https://www.transitchicago.com/downloads/sch_data/google_transit.zip"], {}),
+               ("metra", ["https://schedules.metrarail.com/gtfs/schedule.zip"], {})]},
+    {"id": "boston", "name": "Boston", "lat": 42.356, "lon": -71.060, "r": 40, "tz": "America/New_York", "l": "Commuter Rail", "s": "MBTA", "si": "🚇",
+     "feeds": [("mbta", ["https://cdn.mbta.com/MBTA_GTFS.zip"], {})]},
+    {"id": "philly", "name": "Philadelphia", "lat": 39.952, "lon": -75.164, "r": 35, "tz": "America/New_York", "l": "SEPTA Regional Rail", "s": "SEPTA", "si": "🚇",
+     "feeds": [("septa", ["https://github.com/septadev/GTFS/releases/latest/download/gtfs_public.zip"], {})]},
+    {"id": "sf", "name": "San Francisco Bay Area", "lat": 37.775, "lon": -122.418, "r": 45, "tz": "America/Los_Angeles", "l": "Caltrain", "s": "BART / Muni", "si": "🚇",
+     "feeds": [("bart", ["https://www.bart.gov/dev/schedules/google_transit.zip"], {}),
+               ("caltrain", ["https://data.trilliumtransit.com/gtfs/caltrain-ca-us/caltrain-ca-us.zip"], {}),
+               ("muni", ["https://gtfs.sfmta.com/transitdata/google_transit.zip"], {"no_bus_map": False})]},
+    {"id": "la", "name": "Los Angeles", "lat": 34.052, "lon": -118.244, "r": 45, "tz": "America/Los_Angeles", "l": "Metrolink", "s": "Metro Rail", "si": "🚇",
+     "feeds": [("lametro", ["https://gitlab.com/LACMTA/gtfs_rail/raw/master/gtfs_rail.zip"], {}),
+               ("metrolink", ["https://metrolinktrains.com/globalassets/about/gtfs/gtfs.zip"], {})]},
+    {"id": "denver", "name": "Denver", "lat": 39.740, "lon": -104.990, "r": 30, "tz": "America/Denver", "l": "RTD Rail", "s": "Light Rail", "si": "🚊",
+     "feeds": [("rtd", ["https://www.rtd-denver.com/files/gtfs/google_transit.zip"], {})]},
+    {"id": "atlanta", "name": "Atlanta", "lat": 33.749, "lon": -84.388, "r": 25, "tz": "America/New_York", "l": "", "s": "MARTA", "si": "🚇",
+     "feeds": [("marta", ["https://itsmarta.com/google_transit_feed/google_transit.zip"], {})]},
+    {"id": "portland", "name": "Portland", "lat": 45.515, "lon": -122.679, "r": 25, "tz": "America/Los_Angeles", "l": "WES", "s": "MAX / Streetcar", "si": "🚊",
+     "feeds": [("trimet", ["https://developer.trimet.org/schedule/gtfs.zip"], {})]},
+    {"id": "minneapolis", "name": "Minneapolis–St. Paul", "lat": 44.978, "lon": -93.265, "r": 30, "tz": "America/Chicago", "l": "Northstar", "s": "METRO", "si": "🚊",
+     "feeds": [("metrotransit", ["https://svc.metrotransit.org/mtgtfs/gtfs.zip"], {})]},
+]
+
+def fetch_zip(urls):
+    """First URL that gives a real GTFS zip. 'page:URL' = find the GTFS .zip link on that web page."""
+    for u in urls:
+        if u.startswith("page:"):
+            html = get(u[5:], tries=2)
+            if not html: continue
+            links = re.findall(r'href=["\']([^"\']+?\.zip[^"\']*)["\']', html.decode("utf-8", "replace"), re.I)
+            links = sorted(links, key=lambda x: (not re.search(r"gtfs|transit", x, re.I), len(x)))
+            if not links: print("  no .zip link on", u[5:]); continue
+            u = urllib.request.urljoin(u[5:], links[0]); print("  found", u)
+        b = get(u, tries=2)
+        if not b: continue
+        try: z = zipfile.ZipFile(io.BytesIO(b))
+        except zipfile.BadZipFile: print("  not a zip:", u); continue
+        names = z.namelist()
+        inner = [n for n in names if n.lower().endswith(".zip")]
+        if "stop_times.txt" not in names and inner:            # a zip of zips (SEPTA: google_bus.zip + google_rail.zip)
+            return [zipfile.ZipFile(io.BytesIO(z.read(n))) for n in inner]
+        if "stop_times.txt" in names: return [z]
+        print("  no stop_times.txt in", u)
+    return []
+
+def city_kind(rt, bus_tt):
+    try: t = int(rt.get("route_type") or 3)
+    except ValueError: t = 3
+    if t in RAIL: return "l"
+    if t in METRO: return "s"
+    if t in BUSY: return "s" if bus_tt else "b"
+    return "b"                                                  # ferries, cable cars…: on the map
+
+def timetable_parts(parts, keep_trip_ids):
+    """Like timetable(), for several feeds / route filters joined into one file. parts: (zip, key, route_ok(route), stop_key(stop_id))."""
+    stops, sidx, rlist, ridx, pats, merged = [], {}, [], {}, {}, {}
+    def si(x):
+        if x not in sidx: sidx[x] = len(stops); stops.append(x)
+        return sidx[x]
+    dates = None
+    for z, key, ok, skey in parts:
+        routes = {r["route_id"]: r for r in table(z, "routes.txt") if ok(r)}
+        if not routes: continue
+        trips = {t["trip_id"]: t for t in table(z, "trips.txt") if t["route_id"] in routes}
+        days = active_days(z)
+        if dates is None: dates = sorted(days)
+        svc = defaultdict(int)
+        for i, d in enumerate(dates):
+            for v in days.get(d, ()): svc[v] |= 1 << i
+        st = defaultdict(list)
+        for row in stream(z, "stop_times.txt"):
+            t = trips.get(row["trip_id"])
+            if not t or not svc.get(t["service_id"]): continue
+            tm = row.get("departure_time") or row.get("arrival_time")
+            if not tm or not tm.strip(): continue
+            try: st[row["trip_id"]].append((int(row["stop_sequence"]), skey(row["stop_id"]), mins(tm)))
+            except ValueError: continue
+        for tid, rows in st.items():
+            rows.sort(); seq = []
+            for _, sx, m in rows:
+                if seq and seq[-1][0] == sx: continue
+                seq.append((sx, m))
+            if len(seq) < 2: continue
+            t = trips[tid]; rid = key + ":" + t["route_id"]
+            if rid not in ridx:
+                rt = routes[t["route_id"]]; ridx[rid] = len(rlist)
+                rlist.append([rid, rt.get("route_short_name") or "", rt.get("route_long_name") or "", hexc(rt.get("route_color"), "#888888")])
+            pk = (rid, tuple(x for x, _ in seq))
+            if pk not in pats: pats[pk] = {"r": ridx[rid], "h": (t.get("trip_headsign") or "")[:40], "s": [si(x) for x in pk[1]], "trips": []}
+            times = [m for _, m in seq]
+            if any(b2 < a for a, b2 in zip(times, times[1:])): continue
+            mk = (pk, tuple(times))
+            if mk in merged: merged[mk][0] |= svc[t["service_id"]]; continue
+            row = [svc[t["service_id"]]] + ([""] if keep_trip_ids else []) + [times[0]] + [b2 - a for a, b2 in zip(times, times[1:])]
+            merged[mk] = row; pats[pk]["trips"].append(row)
+    P = []
+    for p in pats.values():
+        p["trips"].sort(key=lambda r: r[2 if keep_trip_ids else 1]); P.append(p)
+    return {"gen": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "routes": rlist, "stops": stops, "dates": dates or [], "pats": P}
+
+def build_city(c):
+    t0 = time.time(); print(f"== {c['name']}")
+    feeds = []
+    for key, urls, opt in c["feeds"]:
+        zs = fetch_zip(urls)
+        for i, z in enumerate(zs): feeds.append((key + (str(i) if i else ""), z, opt))
+    if not feeds: print("  no schedules downloaded: keeping the old files"); return None
+    feats, stops, parts = [], [], {"l": [], "s": []}
+    for key, z, opt in feeds:
+        bus_tt = opt.get("bus_tt", False)
+        routes = {r["route_id"]: r for r in table(z, "routes.txt")}
+        kind = {rid: city_kind(r, bus_tt) for rid, r in routes.items()}
+        for k, tol, dflt in (("l", 8, "#0039A6"), ("s", 6, "#808183"), ("b", 15, None)):
+            sel = {rid: r for rid, r in routes.items() if kind[rid] == k}
+            if not sel: continue
+            if k == "s" and bus_tt:                             # a bus system: one color per route if it has one, otherwise a calm blue
+                feats += shapes_for(z, sel, "s", 12, lambda r: hexc(r.get("route_color"), "#3B82F6"))
+            else:
+                feats += shapes_for(z, sel, k, tol, (lambda r: "#94A3B8") if k == "b" else (lambda r, d=dflt: hexc(r.get("route_color"), d)))
+        allst = {x["stop_id"]: x for x in table(z, "stops.txt")}
+        par = {sid: (x.get("parent_station") or sid) for sid, x in allst.items()}
+        trips = {t["trip_id"]: t["route_id"] for t in table(z, "trips.txt")}
+        lines = {"l": defaultdict(set), "s": defaultdict(set)}
+        for row in stream(z, "stop_times.txt"):
+            r = trips.get(row["trip_id"]); k = kind.get(r)
+            if k in lines:
+                rt = routes[r]; nm = (rt.get("route_long_name") or rt.get("route_short_name") or r) if k == "l" else (rt.get("route_short_name") or rt.get("route_long_name") or r)
+                lines[k][par.get(row["stop_id"], row["stop_id"])].add(nm[:24])
+        for k, pre in (("l", "L:"), ("s", "S:")):
+            for sid, ln in lines[k].items():
+                x = allst.get(sid)
+                if not x or not x.get("stop_lat"): continue
+                stops.append([pre + key + ":" + sid, x["stop_name"], round(float(x["stop_lat"]), 5), round(float(x["stop_lon"]), 5), k, sorted(ln)[:12]])
+            if lines[k]:
+                parts[k].append((z, key, (lambda r, kk=k, kd=kind: kd.get(r["route_id"]) == kk), (lambda sid, p=pre, kk=key, pp=par: p + kk + ":" + pp.get(sid, sid))))
+    d = os.path.join(OUT, "transit", c["id"]); os.makedirs(d, exist_ok=True)
+    tl = timetable_parts(parts["l"], True); ts = timetable_parts(parts["s"], False)
+    if not tl["pats"] and not ts["pats"]: print("  no trips running this week (old schedule?): keeping the old files"); return None
+    for name, obj in (("lines.geojson", {"type": "FeatureCollection", "features": feats}), ("stops.json", stops), ("tt-lirr.json", tl), ("tt-sub.json", ts)):
+        with open(os.path.join(d, name), "w") as f: json.dump(obj, f, separators=(",", ":"), ensure_ascii=False)
+    print(f"  {len(stops)} stations, {len(tl['pats'])}+{len(ts['pats'])} patterns, "
+          f"{sum(os.path.getsize(os.path.join(d, n)) for n in os.listdir(d)) // 1024} KB, {time.time() - t0:.0f}s")
+    return {k: c[k] for k in ("id", "name", "lat", "lon", "r", "tz", "l", "s", "si")}
+
+def build_cities():
+    idx = [{"id": "nyc", "name": "New York + Long Island", "lat": 40.73, "lon": -73.6, "r": 70, "tz": "America/New_York", "l": "LIRR", "s": "Subway", "si": "🚇", "live": True}]
+    old = {}
+    try:
+        with open(os.path.join(OUT, "transit", "cities.json")) as f: old = {x["id"]: x for x in json.load(f)}
+    except Exception: pass
+    for c in CITIES:
+        try: r = build_city(c)
+        except Exception as e: print("  failed:", e); r = None
+        if r: idx.append(r)
+        elif c["id"] in old and os.path.exists(os.path.join(OUT, "transit", c["id"], "tt-sub.json")): idx.append(old[c["id"]])   # yesterday's files
+    with open(os.path.join(OUT, "transit", "cities.json"), "w") as f: json.dump(idx, f, separators=(",", ":"), ensure_ascii=False)
+    print("cities:", ", ".join(x["id"] for x in idx))
+
 if __name__ == "__main__":
-    main()
+    if os.environ.get("ONLY_CITIES") != "1":
+        main()
+    build_cities()

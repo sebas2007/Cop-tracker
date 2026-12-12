@@ -1,6 +1,6 @@
 name: Update transit
 
-# Once a night: LIRR, subway and bus schedules (MTA, NICE, Suffolk County Transit) → data branch / transit/*.
+# Once a night: LIRR, subway and bus schedules (MTA, NICE, Suffolk County Transit), plus other cities (transit/<city>/) → data branch.
 # Transit mode in the app reads these and plans trips on the phone itself (no limits, works with no signal).
 on:
   schedule:
@@ -17,7 +17,7 @@ concurrency:
 jobs:
   transit:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
