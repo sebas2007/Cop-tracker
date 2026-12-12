@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>LI Heat · offline</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0a0b0f; color: #e5e7eb; font: 16px -apple-system, system-ui, sans-serif; }
+  body { display: flex; align-items: center; justify-content: center; text-align: center;
+         padding: calc(24px + env(safe-area-inset-top)) 28px calc(24px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+  .card { max-width: 340px; }
+  .icon { font-size: 54px; line-height: 1; margin-bottom: 14px; }
+  h1 { font-size: 22px; margin: 0 0 8px; }
+  p { color: #9ca3af; margin: 0 0 22px; line-height: 1.45; }
+  button { appearance: none; border: 0; border-radius: 14px; padding: 14px 26px; font: 600 16px -apple-system, system-ui, sans-serif;
+           background: #3d7bff; color: #fff; }
+  button:active { opacity: .8; }
+  .status { margin-top: 14px; font-size: 13px; color: #6b7280; min-height: 18px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="icon">📡</div>
+  <h1>No connection</h1>
+  <p>LI Heat needs signal to load the live map. It opens again by itself as soon as you're back online.</p>
+  <button id="retry">Try again</button>
+  <div class="status" id="status"></div>
+</div>
+<script>
+  // Shown by the app (capacitor.config.json → server.errorPath) when the live site can't load.
+  var LIVE = "https://sebas2007.github.io/Cop-tracker/?app=ios";
+  var busy = false, statusEl = document.getElementById("status");
+  try { window.Capacitor && Capacitor.Plugins.SplashScreen && Capacitor.Plugins.SplashScreen.hide(); } catch (e) {}
+  function check(manual) {
+    if (busy) return; busy = true;
+    if (manual) statusEl.textContent = "Checking…";
+    // a tiny request first, so we only leave this screen when the site really answers
+    fetch("https://sebas2007.github.io/Cop-tracker/icon-180.png?ping=" + Date.now(), { mode: "no-cors", cache: "no-store" })
+      .then(function () { statusEl.textContent = "Back online, opening…"; location.replace(LIVE); })
+      .catch(function () { if (manual) statusEl.textContent = "Still offline. Trying again in a few seconds."; })
+      .then(function () { busy = false; });
+  }
+  document.getElementById("retry").onclick = function () { check(true); };
+  window.addEventListener("online", function () { check(false); });
+  setInterval(function () { check(false); }, 10000);
+</script>
+</body>
+</html>

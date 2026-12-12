@@ -4,11 +4,21 @@
   "webDir": "www",
   "server": {
     "url": "https://sebas2007.github.io/Cop-tracker/?app=ios",
-    "allowNavigation": ["sebas2007.github.io", "*.supabase.co", "raw.githubusercontent.com"]
+    "allowNavigation": ["sebas2007.github.io", "*.supabase.co", "raw.githubusercontent.com"],
+    "errorPath": "offline.html"
   },
   "ios": {
     "contentInset": "never",
     "limitsNavigationsToAppBoundDomains": true,
     "backgroundColor": "#0a0b0f"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": true,
+      "launchShowDuration": 6000,
+      "launchFadeOutDuration": 300,
+      "backgroundColor": "#0a0b0f",
+      "showSpinner": false
+    }
   }
 }

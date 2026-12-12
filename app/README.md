@@ -27,6 +27,23 @@ TestFlight later with the paid developer account.
 
 With a free Apple ID the app stops opening after **7 days**. Plug in and press ▶ again to renew it (about 30 seconds).
 
+**After pulling new app code** (a new branch or a merged pull request): in `Cop-tracker/app` run `git pull`, `npm install`
+and `npx cap sync ios`, then press ▶ in Xcode again. Changes to the website itself (index.html) need none of this.
+
+## How the app is put together
+
+- `capacitor.config.json`: which site the app opens, which sites may load inside it, the splash screen and the
+  offline page. `npx cap sync ios` copies it into the Xcode project.
+- `www/offline.html`: shown when the live site can't load (no signal). It reopens the site by itself once you're online.
+- `ios/App/App/SceneDelegate.swift`: makes the app's window (iOS scene life cycle, which the newest iOS SDK requires)
+  and passes links that open the app on to Capacitor.
+- `ios/App/App/AppViewController.swift`: the screen that shows the site (Capacitor's web view). It runs
+  `liheat-bridge.js` in the page before the site's own code.
+- `ios/App/App/liheat-bridge.js`: the app-only extras, bundled in the app. The web version never loads it, so the site
+  keeps working on its own in Safari and from the Home Screen.
+- Links to other sites (Apple Maps, TrainTime, the App Store, phone numbers) open outside the app, in Safari or in their
+  own app. Capacitor does this for any site that isn't in `allowNavigation`.
+
 ## Limits of the free 7-day version
 
 - **No push notifications.** Web push doesn't exist inside an app, and native push needs the paid account. Keep the
@@ -36,7 +53,7 @@ With a free Apple ID the app stops opening after **7 days**. Plug in and press �
 
 ## Roadmap (what to add, in order)
 
-1. **Shell polish:** splash screen, status bar, safe areas, links to other sites open in Safari, an offline screen.
+1. ✅ **Shell polish:** splash screen, status bar, safe areas, links to other sites open in Safari, an offline screen.
 2. **Native location** (`@capacitor/geolocation` or a background-location plugin): real background tracking, so it
    can replace OwnTracks. Send updates to the same `push_presence` RPC the web app already uses.
 3. **Local notifications** (`@capacitor/local-notifications`): trip reminders scheduled on the phone itself
