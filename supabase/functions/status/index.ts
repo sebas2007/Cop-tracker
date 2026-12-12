@@ -17,7 +17,7 @@ Deno.serve(async req => {
   const s = {
     push: has("VAPID_PUBLIC") && has("VAPID_PRIVATE"), pushEmail: has("VAPID_SUBJECT"),
     github: has("GH_TOKEN"), gemini: has("GEMINI_API_KEY"), google: has("GOOGLE_PLACES_KEY"),
-    ny511: has("NY511_USER") && has("NY511_PASS"), events: has("SG_CLIENT_ID") || has("TM_KEY"), ais: has("AIS_KEY") || has("AISHUB_USER"),
+    ny511: has("NY511_USER") && has("NY511_PASS"), events: has("SG_CLIENT_ID") || has("TM_KEY"), ais: true,
     admin: has("RUN_PASS"), cronLock: has("CRON_SECRET"), tomtom: has("TOMTOM_KEY") && sw.tomtom !== false,
     states: ["GA511_KEY", "WI511_KEY", "UT511_KEY", "LA511_KEY", "ID511_KEY", "AK511_KEY", "OHGO_KEY", "WSDOT_KEY"].filter(has).map(k => k.replace(/511_KEY|_KEY/, "")),
     cfg: { switches: sw, announce: c.announce?.text ? { id: String(c.announce.id || ""), text: String(c.announce.text).slice(0, 300) } : null, minVer: Number(c.min_ver) || 0 },
