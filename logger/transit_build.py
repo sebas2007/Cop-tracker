@@ -40,8 +40,8 @@ def get(url, tries=3, timeout=180):
     return None
 
 def _reader(f):
-    r = csv.DictReader(io.TextIOWrapper(f, "utf-8-sig"))
-    if r.fieldnames: r.fieldnames = [x.strip() for x in r.fieldnames]       # some feeds have " trip_id" style headers
+    r = csv.DictReader(io.TextIOWrapper(f, "utf-8-sig"), skipinitialspace=True)   # some feeds (Metra) have ", value" with spaces
+    if r.fieldnames: r.fieldnames = [x.strip() for x in r.fieldnames]
     return r
 
 def table(z, name):
