@@ -1623,6 +1623,7 @@ setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
   149: ["🛠️ Fixed: closing the app in Boat, Fly, Fish or Transit mode no longer freezes it on the next open"],
+  149: ["🔒 Settings → Account & privacy: a privacy policy and a Delete my account button (removes your account and everything on the server)"],
   148: ["📱 iPhone app: Scout now hands your trip to the app's own navigation, so turns and police alerts keep coming with the phone locked, plus CarPlay and a Lock Screen / Dynamic Island Live Activity (needs the new app build from Xcode)"],
   147: ["🧹 Fixes: switching modes can't leave another mode's page showing under the wrong tabs, and the Clear card's text wraps instead of being cut off"],
   146: ["🚆 Transit overhaul: every walk in a trip (to the first stop, between stops when you change, and to where you're going) has step-by-step walking directions, drawn dotted on the map",
@@ -3717,6 +3718,9 @@ function renderSettings() { setTimeout(svcLoad, 50);
     <div style="display:flex;gap:8px;margin-top:10px"><button class="btn sec" id="bkCopy" style="flex:1">Copy backup code</button></div>
     <div class="sbox" style="height:44px;margin-top:10px"><input id="bkIn" placeholder="Paste a backup code" autocomplete="off"></div>
     <button class="btn sec" id="bkRestore" style="margin-top:8px;width:100%">Restore</button></div></div>
+  <div class="h3"><span>Account &amp; privacy</span></div>
+  <div class="group"><div class="set col"><div class="lb"><b>Your data</b><span>Scout has no ads and never sells your data. Only your groups see your name, reports and shared drives. <a href="privacy.html" target="_blank" style="color:var(--accent)">Privacy policy</a></span></div>
+    <button class="btn sec" id="delMe" style="margin-top:10px;width:100%;color:#ff6b6b">Delete my account</button></div></div>
   <div class="h3"><span>Services</span></div>
   <div class="group"><div class="set col"><div class="top2"><div class="ic" style="background:rgba(255,255,255,.08)">🔌</div><div class="lb"><b>What's connected</b><span>Server keys live in Supabase → Edge Functions → Secrets (never in the app). ✓ = working.</span></div></div>
     <div id="svcList" class="svcl"><div class="rload sm"><i></i>Checking…</div></div></div></div>
@@ -4184,6 +4188,23 @@ function stepText(s) {
   }
 }
 
+/* Settings → Delete my account: removes the account and everything tied to it on the server (delete-me function),
+   then clears this phone's Scout data and starts fresh. */
+async function delMe() {
+  const k = await askCard("Delete your Scout account?", "Your name, groups, reports, votes and shared drives are removed for good. This can't be undone.",
+    [["no", "Keep it"], ["yes", "Delete everything"]]);
+  if (k !== "yes") return;
+  toast("info", "Deleting your account…", "", 2500);
+  try {
+    const tok = await sbAuth();
+    const r = await fetch(`${SB_URL}/functions/v1/delete-me`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ confirm: "DELETE" }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.error || "HTTP " + r.status);
+    Object.keys(localStorage).filter(x => x.startsWith("liheat.")).forEach(x => localStorage.removeItem(x));
+    toast("info", "Account deleted", "Scout will start fresh.", 2500); setTimeout(() => location.reload(), 1800);
+  } catch (e) { toast("warn", "Couldn't delete your account", esc(String(e.message || e)) + ". Check your signal and try again.", 6000); }
+}
+
 /* ---- spoken directions ----
    Like Apple Maps: an early heads-up ("In half a mile, take exit 52 toward Patchogue"), then the turn itself, with "then ..." when
    two turns come close together, which lanes to use, and which side the destination is on. Each prompt is said once per step. */
@@ -4310,6 +4331,7 @@ function bkMake() {
   return "SCOUT1:" + btoa(unescape(encodeURIComponent(JSON.stringify(o))));
 }
 document.addEventListener("click", async e => {
+  if (e.target.id === "delMe") { delMe(); return; }
   if (e.target.id === "bkCopy") { const c = bkMake();
     (navigator.clipboard?.writeText(c) || Promise.reject()).then(() => toast("info", "Backup copied", "Paste it in Notes. Restore it here after reinstalling", 4000)).catch(() => prompt("Copy this backup code", c)); }
   if (e.target.id === "bkRestore") {
