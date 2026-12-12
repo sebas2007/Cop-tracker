@@ -121,6 +121,12 @@ body.booting .drivebtn{pointer-events:none}
 .swatches button.on{border-color:#fff}
 .grp{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .grp:first-of-type{border-top:0}
+.admg{margin-top:10px;padding:10px;border-radius:14px;background:rgba(255,255,255,.04)}
+.admgh{display:flex;gap:8px;align-items:center;margin-bottom:4px}.admgh b{flex:1;font-size:15px}.admgh span{font-size:12px;color:var(--dim)}
+.admm{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.admm>i{width:12px;height:12px;border-radius:50%;flex:none}.admm .lb{flex:1;min-width:0}.admm b{font-size:14px}.admm b em{font-style:normal;color:#7fa6ff;font-weight:500}
+.admm span{display:block;font-size:12px;color:var(--dim)}.admm .btn{padding:7px 10px;font-size:13px}
+
 .grp .lb{flex:1;min-width:0}.grp b{display:block;font-size:15px}.grp span{font-size:12px;color:var(--dim)}
 .grp .code{font-family:"Space Grotesk",monospace;letter-spacing:1px;color:#fff;font-weight:700}
 .grp .btn{height:34px;padding:0 12px;font-size:13px;flex:none}
@@ -1308,7 +1314,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v138";
+const APP_VERSION = "v139";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1591,6 +1597,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  139: ["🔐 Settings → Admin (password): see every group, remove people, pick each group's admin, and move OwnTracks to a new account"],
   138: ["⚡ New loading screen: a 3D Scout arrow, gone in under a second. Anything still downloading shows as a thin bar at the very top", "💾 Settings → Backup: copy a code before deleting the app, paste it after reinstalling to get settings and groups back"],
   137: ["🧭 LI Heat is now Scout, with a new 3D icon. To get the new icon on your Home Screen: delete the old one, then Safari → Share → Add to Home Screen again"],
   136: ["🚦 Live traffic is on for everyone now (Scout's shared TomTom key, kept on the server): traffic colors, traffic-aware times and Best time to leave, no key needed"],
@@ -3630,9 +3637,7 @@ function renderSettings() { setTimeout(svcLoad, 50);
     ${TOG("wake", "☀️", "rgba(251,191,36,.16)", "Keep screen on", "Stops your phone from sleeping")}
   </div>
   <div class="h3"><span>Admin</span></div>
-  <div class="group"><div class="set col"><div class="top2"><div class="ic" style="background:rgba(61,123,255,.18)">🔄</div><div class="lb"><b>Update data now</b><span>Runs the GitHub "Update data" job (cameras, hotspots). Password protected.</span></div></div>
-    <div style="display:flex;gap:8px;align-items:center"><div class="sbox" style="height:44px;flex:1"><input id="runPass" type="password" placeholder="Password" autocomplete="off"></div>
-    <button class="ttbtn" id="runData">Run</button></div></div></div>
+  <div class="group"><div class="set col" id="admBox">${admBoxHTML()}</div></div>
   <div class="btnrow"><button class="btn pri" id="testA">Test alert</button><button class="btn" id="scanC">Find cameras here</button>
     <button class="btn" id="whatsnew" onclick="whatsNew(true)">✨ What's new</button><button class="btn" id="refresh">Refresh data</button><button class="btn bad" id="reset">Reset settings</button></div>
   <div class="foot"><b>Live data:</b> ${S.demo ? "demo (data server not running yet)" : liveOn() ? (liveEvery() >= 60 ? "hotspots refresh automatically every " + Math.round(liveEvery() / 60) + " h on GitHub · last " : "connected · updated ") + ago(S.live.updated) + " ago" : S.live ? (liveEvery() >= 60 ? "the automatic update is late (check GitHub → Actions) · last " : "disconnected (data server computer off or asleep) · last update ") + ago(S.live.updated) + " ago" : "disconnected"}<br>
@@ -3650,7 +3655,7 @@ const SG = { "Your car": ["🎨", "rgba(244,114,182,.18)", "Your car on the map"
   "My cars": ["⛽", "rgba(59,158,255,.16)", "My cars", "Fuel, range and gas prices"],
   "Drive mode": ["🏙️", "rgba(251,191,36,.16)", "Drive mode", "3D, auto camera, keep screen on"],
   "Services": ["🔌", "rgba(255,255,255,.08)", "Services", "What's connected on the server"],
-  "Admin": ["🛠", "rgba(255,255,255,.08)", "Admin", "Update the data now"],
+  "Admin": ["🛠", "rgba(255,255,255,.08)", "Admin", "Password: update data, manage groups"],
   "Backup": ["💾", "rgba(52,211,153,.16)", "Backup", "Keep your settings and friends when you reinstall"],
   "Shortcuts": ["📲", "rgba(168,85,247,.18)", "Home screen shortcuts", "One tap: start a drive, next train home…"] };
 function setGroups() {
@@ -3733,15 +3738,59 @@ $("#settingsBody").addEventListener("click", async e => {
   else { b.className = "ttbtn bad"; b.textContent = "✕ Didn't work";             // the old (working) key stays; the bad one is never saved
     toast("warn", "TomTom key didn't work", (C.ttKey ? "Kept your previous key. " : "") + "Check you copied the whole key (it's case-sensitive), or try again in a minute.", 5000); }
 });
-/* Admin: start the GitHub data job (password is checked by the "rundata" Supabase function, never stored in this app) */
+/* Admin (password protected): the password is checked by the "admin"/"rundata" Supabase functions, kept only in memory while the app is open */
+var ADM = { pass: "", groups: null, mv: null, busy: false };
+function admBoxHTML() {
+  if (!ADM.pass) return `<div class="top2"><div class="ic" style="background:rgba(61,123,255,.18)">🔐</div><div class="lb"><b>Admin tools</b><span>Update data, manage groups and members. Password protected.</span></div></div>
+    <div style="display:flex;gap:8px;align-items:center"><div class="sbox" style="height:44px;flex:1"><input id="admPass" type="password" placeholder="Password" autocomplete="off"></div>
+    <button class="ttbtn" id="admUnlock">Unlock</button></div>`;
+  return `<div class="top2"><div class="ic" style="background:rgba(52,211,153,.16)">🔓</div><div class="lb"><b>Admin tools</b><span>Unlocked until you close the app.</span></div><button class="btn sec" id="admLock">Lock</button></div>
+    <div class="set" style="padding:10px 0"><div class="lb"><b>🔄 Update data now</b><span>Runs the GitHub "Update data" job (cameras, hotspots)</span></div><button class="ttbtn" id="runData">Run</button></div>
+    <div class="lb" style="margin-top:6px"><b>👥 Groups and members</b><span>${ADM.mv ? "Now tap <b>📡 Here</b> on the account that should get the OwnTracks connection. <a href='#' id='admMvX'>Cancel</a>" : "Remove people, pick each group's admin, move OwnTracks to a new account."}</span></div>
+    <div id="admGroups">${admGroupsHTML()}</div>`;
+}
+function admGroupsHTML() {
+  if (!ADM.groups) return `<div class="rload sm"><i></i>Loading groups…</div>`;
+  const me = FR.sess?.uid;
+  return ADM.groups.map(g => `<div class="admg"><div class="admgh"><b>${esc(g.name)}</b><span class="code">${g.code}</span><span>${g.members.length}</span></div>
+    ${g.members.map(m => `<div class="admm"><i style="background:${esc(m.color)}"></i><div class="lb"><b>${esc(m.name)}${m.user === me ? " <em>(this phone)</em>" : ""}</b>
+      <span>${m.admin ? "★ admin · " : ""}${m.ot ? "📡 OwnTracks · " : ""}${m.seen ? "seen " + ago(m.seen) + " ago" : "never seen"} · #${m.user.slice(0, 4)}</span></div>
+      ${ADM.mv ? (ADM.mv !== m.user ? `<button class="btn sec" data-admto="${m.user}">📡 Here</button>` : "")
+        : `${m.ot ? `<button class="btn sec" data-admmv="${m.user}" title="Move OwnTracks to another account">📡→</button>` : ""}${m.admin ? "" : `<button class="btn sec" data-admadm="${g.code}|${m.user}" title="Make admin">★</button>`}<button class="btn bad" data-admrm="${g.code}|${m.user}|${esc(m.name)}">Remove</button>`}</div>`).join("")}</div>`).join("") || `<p style="color:var(--dim)">No groups yet.</p>`;
+}
+async function admCall(op, extra = {}) {
+  const r = await fetch(`${SB_URL}/functions/v1/admin`, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ pass: ADM.pass, op, ...extra }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) { const e = new Error(j.error || (r.status === 404 ? "Deploy the admin function first" : "Server error " + r.status)); e.status = r.status; throw e; } return j;
+}
+const admDraw = () => { const b = $("#admBox"); if (b) b.innerHTML = admBoxHTML(); };
+async function admLoad() { try { ADM.groups = (await admCall("list")).groups; } catch (e) { toast("warn", "Couldn't load groups", esc(e.message), 4000); ADM.groups = []; } admDraw(); }
 $("#settingsBody").addEventListener("click", async e => {
-  const b = e.target.closest("#runData"); if (!b) return;
-  const pass = ($("#runPass").value || "").trim(); if (!pass) { b.className = "ttbtn bad"; b.textContent = "Password?"; return; }
+  const t = e.target;
+  if (t.id === "admUnlock") { const pw = ($("#admPass").value || "").trim(); if (!pw) { t.className = "ttbtn bad"; t.textContent = "Password?"; return; }
+    t.textContent = "Checking…"; ADM.pass = pw;
+    try { await admCall("check"); ADM.groups = null; admDraw(); admLoad(); }
+    catch (er) { ADM.pass = ""; t.className = "ttbtn bad"; t.textContent = er.status === 401 ? "✕ Wrong" : er.status === 429 ? "✕ Wait 15 min" : "✕ Failed"; if (er.status !== 401) toast("warn", "Admin", esc(er.message), 4000); }
+    return; }
+  if (t.id === "admLock") { ADM.pass = ""; ADM.groups = null; ADM.mv = null; admDraw(); return; }
+  if (t.id === "admMvX") { e.preventDefault(); ADM.mv = null; admDraw(); return; }
+  const rm = t.closest("[data-admrm]"), ad = t.closest("[data-admadm]"), mv = t.closest("[data-admmv]"), to = t.closest("[data-admto]");
+  if (mv) { ADM.mv = mv.dataset.admmv; admDraw(); return; }
+  if ((rm || ad || to) && !ADM.busy) {
+    try {
+      if (rm) { const [code, user, name] = rm.dataset.admrm.split("|"); if (!confirm(`Remove ${name} (#${user.slice(0, 4)}) from ${code}?`)) return;
+        ADM.busy = true; await admCall("remove", { code, user }); toast("info", "Removed", `${name} is out of the group`, 2500); }
+      if (ad) { const [code, user] = ad.dataset.admadm.split("|"); ADM.busy = true; await admCall("makeadmin", { code, user }); toast("info", "New group admin", "", 2000); }
+      if (to) { const from = ADM.mv, dest = to.dataset.admto; if (!confirm(`Move the OwnTracks connection (and drive history) from #${from.slice(0, 4)} to #${dest.slice(0, 4)}? OwnTracks keeps working, no setup needed.`)) return;
+        ADM.busy = true; await admCall("moveot", { from, to: dest }); ADM.mv = null; toast("info", "📡 OwnTracks moved", "It now shares as the new account", 3500); }
+      await admLoad(); try { await loadGroups(); renderFriends(); } catch {}
+    } catch (er) { toast("warn", "Didn't work", esc(er.message), 4000); }
+    ADM.busy = false; return; }
+  const b = t.closest("#runData"); if (!b) return;
   b.className = "ttbtn"; b.textContent = "Starting…"; b.disabled = true;
   try {
-    const r = await fetch(`${SB_URL}/functions/v1/rundata`, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ pass }) });
+    const r = await fetch(`${SB_URL}/functions/v1/rundata`, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ pass: ADM.pass }) });
     const j = await r.json().catch(() => ({}));
-    if (r.ok && j.ok) { b.className = "ttbtn ok"; b.textContent = "✓ Started"; $("#runPass").value = "";
+    if (r.ok && j.ok) { b.className = "ttbtn ok"; b.textContent = "✓ Started";
       toast("info", "Data update started", "GitHub is rebuilding cameras + hotspots. New data shows up in about 5 minutes.", 5000); }
     else { b.className = "ttbtn bad"; b.textContent = r.status === 401 ? "✕ Wrong password" : r.status === 404 ? "✕ Not set up" : "✕ Failed";
       toast("warn", r.status === 404 ? "Deploy the rundata function first" : "Couldn't start the update", esc(j.error || "Server error " + r.status), 6000); }
