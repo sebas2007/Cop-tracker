@@ -1339,7 +1339,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v153";
+const APP_VERSION = "v154";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1625,6 +1625,8 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  154: ["🕐 Drive times are more realistic: they now count traffic lights, stop signs and turns on local roads, plus live traffic, so short trips aren't shown too fast or too slow",
+    "🧭 While driving, the time left follows how the drive is really going and changes smoothly instead of jumping when the route is rebuilt"],
   153: ["🛠️ Fixed: the screen no longer zooms in by itself when you tap a text box or double-tap"],
   151: ["🚩 Settings → Report or block someone (at the bottom): report a name or reports that are offensive or abusive, and block someone so you stop seeing each other"],
   149: ["🛠️ Fixed: closing the app in Boat, Fly, Fish or Transit mode no longer freezes it on the next open"],
@@ -5248,7 +5250,8 @@ function parseOSRM(rt) {
   rt.legs.forEach((leg, li) => { for (const s of leg.steps) {
     if (s.intersections?.some(x => x.classes?.includes("toll"))) tolls.add(s.ref || s.name || "Toll road");
     steps.push({ type: s.maneuver.type, mod: s.maneuver.modifier || "", exit: s.maneuver.exit, name: (s.name || "").split(";")[0].trim(), ref: (s.ref || "").split(";")[0].trim(),
-      dest: s.destinations || "", exits: s.exits || "", lanes: s.intersections?.[0]?.lanes || null, start: acc, dist: s.distance, leg: li });
+      dest: s.destinations || "", exits: s.exits || "", lanes: s.intersections?.[0]?.lanes || null, start: acc, dist: s.distance, leg: li,
+      dur: s.duration, ints: s.intersections ? s.intersections.length - 1 : null, hwy: !!s.intersections?.some(x => x.classes?.includes("motorway")) });
     acc += s.distance; } legEnds.push(acc); });
   return { geom, steps, legEnds, dist: rt.distance, dur: rt.duration, tolls: [...tolls] };
 }
@@ -5286,7 +5289,7 @@ function parseVal(trip) {
       if (m.toll) tolls.add(nm || "Toll road");
       steps.push({ type, mod, exit: m.roundabout_exit_count, name: isRef ? "" : nm, ref: isRef ? nm : "",
         dest: tx(sg.exit_toward_elements) || tx(sg.exit_branch_elements), exits: (sg.exit_number_elements || []).map(e => e.text).join(";"),
-        lanes: null, start: acc, dist: m.length * 1609.34, leg: li });
+        lanes: null, start: acc, dist: m.length * 1609.34, leg: li, dur: m.time, ints: null, hwy: !!m.highway });
       acc += m.length * 1609.34;
     }
     legEnds.push(acc);
@@ -5364,6 +5367,79 @@ function rankRoutes(rs) {
   return rs;
 }
 
+/* ---- realistic drive times (v154) ----
+   The free routing servers time a route as if every light were green, nobody stopped at a stop sign and nothing was ahead
+   of you. That ran far short on local roads (Dec 12: "10 min" took 18). TomTom's own full time went the other way on short
+   trips (a 3-min campus drive showed 6–8). So the time is built here, the same way for every route:
+     road time from the routing server
+   + what lights, stop signs and turns really cost, by type of road (none on highways)
+   + TomTom's view of the same roads blended in when we have it (it knows the lights, but runs high on short local trips)
+   + live traffic delay (TomTom), or at busy hours without live data a small rush-hour allowance
+   While driving, the time left follows the kind of road that's left (not just miles), learns from how the drive is really
+   going (stuck at lights, slow traffic), and moves smoothly instead of jumping when the route is rebuilt. */
+/* ETA-MODEL-START */
+const ETA_K = { loc: 18, mid: 30, art: 42, left: 14, right: 5, uturn: 25, round: 8, ttW: .4, rush: .1 };
+function stepWait(s, t) {                          // seconds lights / stop signs / the turn itself add to one step
+  const mi = s.dist / 1609.34, mph = s.dist / Math.max(1, t) * 2.237;
+  let w = 0;
+  if (!s.hwy && !/ramp|merge/.test(s.type)) {
+    let per = mph < 20 ? ETA_K.loc : mph < 28 ? ETA_K.mid : mph < 50 ? ETA_K.art : 6;
+    if (s.ints != null && mi >= .4) per *= Math.min(1.4, Math.max(.5, s.ints / mi / 10));   // lots of cross streets = more lights
+    w += per * mi;
+  }
+  if (s.type === "turn" || s.type === "end of road" || s.type === "continue" && /left|right/.test(s.mod) && !/slight/.test(s.mod))
+    w += /uturn/.test(s.mod) ? ETA_K.uturn : /left/.test(s.mod) ? ETA_K.left : /right/.test(s.mod) ? ETA_K.right : 0;
+  else if (/roundabout|rotary/.test(s.type)) w += ETA_K.round;
+  return w;
+}
+function rushHour(t = new Date()) {                // busy hours on Long Island / city roads, used only without live traffic
+  const d = t.getDay(), h = t.getHours() + t.getMinutes() / 60;
+  if (d >= 1 && d <= 5) return h >= 6.75 && h < 9.5 || h >= 15.5 && h < 19 ? 1 : h >= 11.5 && h < 13.5 ? .4 : 0;
+  return h >= 11 && h < 18 ? .5 : 0;               // weekend shopping hours
+}
+function roadTime(r) {                             // per-step times with lights and turns, scaled to the route's own total
+  const st = r.steps || [], sum = st.reduce((a, s) => a + (s.dur || 0), 0), k = sum > 0 ? r.dur / sum : 0;
+  const seg = st.map(s => { const t = s.dur != null && k ? s.dur * k : (r.dist ? s.dist / r.dist * r.dur : 0); return t + stepWait(s, t); });
+  const tot = seg.reduce((a, b) => a + b, 0) || r.dur;
+  return { seg, tot, wait: tot - r.dur };
+}
+function etaParts(r, live, now) {                  // → { base (s), m }; live = { free } = TomTom no-traffic time, or null
+  const m = roadTime(r); let base = m.tot;
+  if (live && live.free > 0) base = (1 - ETA_K.ttW) * m.tot + ETA_K.ttW * Math.min(m.tot * 1.6, Math.max(m.tot * .8, live.free));
+  else base += m.tot * ETA_K.rush * rushHour(now);                   // no live data: a little extra at busy hours
+  return { base, m };
+}
+function remLeft(r, trav) {                        // seconds left from `trav` meters along the route (lights, turns and traffic included)
+  const m = r.tm || roadTime(r), st = r.steps || [];
+  let left = 0;
+  for (let i = st.length - 1; i >= 0; i--) { const s = st[i], a = s.start, b = s.start + s.dist;
+    if (trav <= a) left += m.seg[i]; else if (trav < b) left += m.seg[i] * (b - trav) / Math.max(1, s.dist); }
+  if (!st.length) left = m.tot * Math.max(0, r.dist - trav) / Math.max(1, r.dist);
+  const share = m.tot ? left / m.tot : 0;          // the rest of the base/traffic, spread over time still to drive
+  return Math.max(0, share * (r.eta || m.tot));
+}
+/* how the drive is really going vs. the estimate: recent minutes count most; long stops (gas, parking) don't count */
+function paceUpdate(P, dtS, expS, speed) {
+  if (dtS <= 0 || dtS > 60) return P;              // app was asleep: skip that gap
+  if ((speed ?? 9) < 1) P.still = (P.still || 0) + dtS; else P.still = P.held = 0;
+  if (P.still > 150) { if (P.held) { P.act = Math.max(0, (P.act || 0) - P.held); P.held = 0; } return P; }   // stopped over 2.5 min (gas, parking): not traffic, take it back out
+  const f = Math.exp(-dtS / 900);                  // ~15-minute memory
+  P.act = (P.act || 0) * f + dtS; P.exp = (P.exp || 0) * f + Math.max(0, expS);
+  if (P.still) P.held = (P.held || 0) * f + dtS;
+  return P;
+}
+function paceFix(P, left) {                        // stretch or shrink the time left by how the drive is going
+  if (!P || !(P.exp > 90)) return left;
+  const k = Math.min(1.7, Math.max(.8, P.act / P.exp)), w = Math.min(.8, P.exp / 300);   // trusted more after ~5 min of driving
+  return left * (1 + w * (k - 1));
+}
+function etaSmooth(E, targetMs, nowMs) {            // the shown arrival time glides to the new one (~30 s) instead of jumping
+  if (!E.at || !E.t || Math.abs(targetMs - E.at) > 45 * 6e4) { E.at = targetMs; E.t = nowMs; return E.at; }
+  const a = 1 - Math.exp(-(nowMs - E.t) / 30000); E.at += (targetMs - E.at) * Math.max(0, Math.min(1, a)); E.t = nowMs;
+  return E.at;
+}
+/* ETA-MODEL-END */
+
 /* ---- our engine: score each route ---- */
 let hotCache = { t: 0, list: [] };
 function hotNow() {                   // likely spots right now (this hour +/- 1, any day), used to score routes
@@ -5393,7 +5469,9 @@ function scoreRoute(r) {
     .filter(h => !((h.type === "ROAD_CLOSED" || ROADWORK(h)) && h.pub && Date.now() - h.pub > 30 * 864e5)).map(h => ({ h, n: hit(h.lat, h.lon, 40) })).filter(x => x.n);
   const hazDelay = r.haz.reduce((a, { h }) => a + (h.type === "ROAD_CLOSED" ? 1200 : h.type === "ACCIDENT" ? 240 : 60), 0);       // for picking the route only
   r.traffic = (r.tt != null ? r.tt : r.jam) + (r.tt != null ? 0 : r.haz.reduce((a, { h }) => a + (h.type === "ACCIDENT" ? 120 : h.type === "ROAD_CLOSED" ? 0 : 30), 0));   // the ETA: no made-up time for closures            // TomTom traffic delay beats our estimate when we have it
-  r.eta = r.dur + r.traffic;
+  const T = etaParts(r, r.ttFree != null ? { free: r.ttFree } : null);   // road time + lights, stop signs, turns (+ TomTom's view)
+  r.tm = T.m; r.base = T.base;
+  r.eta = r.base + r.traffic;
   r.gal = fuelGal(r);
   const pref = C.routePref || "bal", P = { fast: [0, 0, 0], traffic: [0, 0, 0], fuel: [0, 0, 0], bal: [90, 25, 20], avoid: [420, 45, 90] }[pref] || [90, 25, 20];
   const base = pref === "traffic" ? r.eta + r.traffic * 2 + hazDelay          // dodge slowdowns even if the clean road is a bit longer
@@ -5418,6 +5496,8 @@ async function ttTraffic(r) {                       // live traffic delay for TH
     // TomTom's own "delay from traffic right now". (Its total time minus OSRM's time also counted TomTom simply being slower on
     // small streets, which showed up as fake traffic: 3 extra minutes on a 3-minute campus drive)
     r.tt = Math.max(0, Number.isFinite(s.trafficDelayInSeconds) ? s.trafficDelayInSeconds : s.travelTimeInSeconds - (s.noTrafficTravelTimeInSeconds ?? s.travelTimeInSeconds)); r.ttLive = true;
+    // TomTom's time for the same roads with no traffic (it counts lights): blended into the base time, not used alone (see etaParts)
+    r.ttFree = Number.isFinite(s.noTrafficTravelTimeInSeconds) ? s.noTrafficTravelTimeInSeconds : Math.max(0, s.travelTimeInSeconds - r.tt);
   } catch {}
 }
 
@@ -5476,7 +5556,7 @@ function renderRoutes() {
 function stopEtas(r) {
   if (!r || !N.stops?.length) return; let prevT = 0;
   N.stops.forEach((st, i) => { const el = $("#steta" + i); if (!el) return; const o = routeOff(r, [st.lat, st.lon]); if (!o) { el.textContent = ""; return; }
-    const t = (r.eta || 0) * o.along / Math.max(1, r.dist);
+    const t = Math.max(0, (r.eta || 0) - remLeft(r, o.along));
     el.textContent = `Arrive ${fmtClock(Date.now() + t * 1000)} · ${fmtDur(t)} from now${i ? ` · ${fmtDur(Math.max(60, t - prevT))} after stop ${i}` : ""}`; prevT = t; });
 }
 /* 🌦 weather on the way: for trips over ~40 mi, the forecast at each part of the route for the time you'll be there
@@ -5615,7 +5695,7 @@ function startNav(r, quiet) {
   // a new route starts where you really are (S.me), not where the car happens to be drawn
   { const p0 = S.me || (POSE.cur && [POSE.cur.lat, POSE.cur.lon]), n0 = p0 && r.idx.near(p0, -Infinity, 1500);
     if (n0 && n0.d < 40) { POSE.curA = POSE.navT = n0.along; POSE.navFixT = performance.now(); POSE.navV = 0; N.nav.trav = n0.along; } }
-  if (!quiet) N.lowFuel = false;
+  if (!quiet) { N.lowFuel = false; N.pace = {}; N.etaE = {}; }   // a new trip: forget the last drive's pace (reroutes keep it)
   if (!quiet || !N.trip) N.trip = { t0: Date.now(), dist: 0, top: 0, last: null, cops: new Set(), cams: new Set(), haz: new Set(), reroutes: 0 };
   else N.trip.reroutes++;
   document.body.classList.add("navon"); clearPlan(); drawFlags(); poiVis();
@@ -5727,7 +5807,14 @@ function navUpdate() {
   { const b = $("#bscroll .bprog"), k = curStep(nv), nx = nv.r.steps[k + 1];       // fills up as you get to the next turn (last ~600 m)
     if (b && nx) { const left = nx.start - nv.trav, span = Math.min(600, Math.max(80, nx.start - nv.r.steps[k].start)); b.style.transform = `scaleX(${Math.max(0, Math.min(1, 1 - left / span)).toFixed(3)})`; } }
   if (Date.now() > N.hold && $("#bscroll").scrollLeft > 4) $("#bscroll").scrollTo({ left: 0, behavior: "smooth" });
-  const left = nv.r.eta * (rem / nv.r.dist);   // real-world estimate, also during a demo (the demo is labeled 2x instead)
+  // time left: by the kind of road still ahead (lights, turns, traffic), corrected by how this drive is really going, and smoothed
+  // so a rebuilt route doesn't make it jump. A demo shows the plain estimate (it's labeled 2x).
+  let left = remLeft(nv.r, nv.trav);
+  if (!S.sim) { const now = Date.now(), P = N.pace ||= {};
+    if (P.lastT) paceUpdate(P, (now - P.lastT) / 1000, P.r === nv.r && P.lastLeft != null ? P.lastLeft - left : 0, S.speed);
+    P.lastT = now; P.lastLeft = left; P.r = nv.r;
+    left = paceFix(P, left);
+    left = Math.max(0, (etaSmooth(N.etaE ||= {}, now + left * 1000, now) - now) / 1000); }
   // reached the next stop? you have to really be there: past that part of the route AND within ~60 m of the stop itself
   // (the stop's own pin can sit back from the road in a parking lot, so the end of that leg of the route counts too)
   const st0 = N.stops[0], end0 = nv.r.legEnds.length > 1 ? nv.r.legEnds[0] : null;
@@ -5744,7 +5831,10 @@ function navUpdate() {
 async function reroute(changed) {
   N.lastReroute = Date.now(); N.off = 0; if (!S.me) return;
   try { const rs = rankRoutes(await osrm(S.me, tripPts(), S.heading));
-    startNav(rs[0], true); toast("info", changed ? "Route updated" : "Rerouted", `${fmtDur(rs[0].eta)} to ${esc(N.dest.name)}${N.stops.length ? ` · ${N.stops.length} stop${N.stops.length > 1 ? "s" : ""}` : ""}`, 3000); if (!changed) sayNav("Rerouting"); } catch {}
+    startNav(rs[0], true);
+    // the rebuilt route gets the same live traffic check the planned one had, so both are timed the same way
+    const r0 = rs[0]; if (ttOn() && r0.tt == null) ttTraffic(r0).then(() => { if (N.nav?.r === r0 && r0.tt != null) scoreRoute(r0); });
+    toast("info", changed ? "Route updated" : "Rerouted", `${fmtDur(rs[0].eta)} to ${esc(N.dest.name)}${N.stops.length ? ` · ${N.stops.length} stop${N.stops.length > 1 ? "s" : ""}` : ""}`, 3000); if (!changed) sayNav("Rerouting"); } catch {}
 }
 async function checkBetter() {                       // free OSRM check; TomTom only if a rival looks close
   N.lastCheck = Date.now(); const nv = N.nav; if (!nv || !S.me) return;
@@ -6317,7 +6407,7 @@ function nativeSync(force) {
       cams: (S.cams || []).filter(c => near(c.lat, c.lon, 40)).slice(0, 400).map(c => ({ lat: c.lat, lon: c.lon, max: c.max || "" })),
       places: { home: PL0.home, work: PL0.work, favs: PL0.favs.slice(0, 12), recent: store.get("recent", []).slice(0, 6).map(slim) } };
     if (nav) { const r = nav.r, key = [Math.round(r.dist), Math.round(r.eta), r.geom.length, N.dest?.lat, N.stops.length].join("|");
-      o.nav = { trav: nav.trav };
+      o.nav = { trav: nav.trav, left: Math.round(N.info?.left ?? 0) };
       if (force || key !== NS.key) { NS.key = key;
         o.nav.dest = N.dest ? slim(N.dest) : null; o.nav.stops = N.stops.map(slim);
         o.nav.route = { geom: r.geom.map(g => [r6(g[0]), r6(g[1])]), legEnds: r.legEnds, dist: r.dist, eta: r.eta,
