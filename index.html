@@ -1339,7 +1339,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v155";
+const APP_VERSION = "v156";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1609,22 +1609,28 @@ document.addEventListener("click", e => { if (!e.target.closest("#live")) return
 function welcome() {
   if (store.get("welcomed", 0) || S.drive) return;
   const done = k => store.get(k, 0), w = document.createElement("div"); w.id = "welcome";
-  const noPush = IS_APP && !pushOK();                          // the iPhone app has no notifications yet: don't offer a button that can't work
+  const noPush = IS_APP && !canPush();                         // an older iPhone app build has no notifications: don't offer a button that can't work
   const card = (n, ic, t, sub, btn, act, ok) => `<div class="wcard${ok ? " ok" : ""}"><i>${ok ? "✓" : n}</i><span><b>${ic} ${t}</b><small>${sub}</small></span>${ok ? "" : `<button class="ttbtn" data-w="${act}">${btn}</button>`}</div>`;
   const draw = () => { w.innerHTML = `<div class="wbox"><h3>Welcome to Scout 👋</h3><p>Police, speed cameras and traffic from your friends and public traffic cameras. ${noPush ? "Two" : "Three"} quick steps:</p>
-    ${card(1, "📍", "Allow location", "So it can warn you about what's ahead.", "Allow", "loc", S.watch !== null)}
-    ${noPush ? "" : card(2, "🔔", "Turn on alerts", "Get a notification when a friend reports police near you.", "Turn on", "alerts", typeof Notification !== "undefined" && Notification.permission === "granted")}
+    ${S.watch !== null && locNotAlways() ? card(1, "📍", "Set location to Always", "So friends still see you when your screen is off. Location → Always, and Precise Location on.", "Settings", "locset", false)
+      : card(1, "📍", "Allow location", "So it can warn you about what's ahead.", "Allow", "loc", S.watch !== null)}
+    ${noPush ? "" : card(2, "🔔", "Turn on alerts", "Get a notification when a friend reports police near you.", "Turn on", "alerts", natPush() ? !!C.push : typeof Notification !== "undefined" && Notification.permission === "granted")}
     ${card(noPush ? 2 : 3, "🚦", "Live traffic (optional)", "Free TomTom key for traffic colors and traffic-aware times.", "Add key", "tt", ttOn())}
     <button class="ttbtn ok" data-w="done" style="width:100%;margin-top:6px">Start</button></div>`; };
-  draw(); document.body.appendChild(w);
+  draw(); document.body.appendChild(w); loadLocAuth().then(() => { if (w.isConnected) draw(); });
+  if (inApp()) { const back = () => { if (!w.isConnected) return document.removeEventListener("visibilitychange", back); if (!document.hidden) setTimeout(() => loadLocAuth().then(draw), 600); };
+    document.addEventListener("visibilitychange", back); }
   w.addEventListener("click", async e => { const a = e.target.closest("[data-w]")?.dataset.w; if (!a) return;
-    if (a === "loc") { unlockAudio?.(); startLocate(); setTimeout(draw, 2500); }
-    if (a === "alerts") { try { await Notification.requestPermission(); } catch {} setPane("friends"); setOpen(true); draw(); }
+    if (a === "loc") { unlockAudio?.(); startLocate(); setTimeout(() => loadLocAuth().then(draw), 2500); }
+    if (a === "locset") { openAppSettings(); return; }
+    if (a === "alerts") { if (natPush()) { try { await pushOn(); } catch (er) { toast("warn", "Alerts aren't on", esc(er.message || ""), 5000); } draw(); return; }
+      try { await Notification.requestPermission(); } catch {} setPane("friends"); setOpen(true); draw(); }
     if (a === "tt" || a === "done") { store.set("welcomed", 1); w.remove(); if (a === "tt") setGo("#ttKey"); } });
 }
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  156: ["📍 The iPhone app shows whether location is set to Always, with a button to fix it", "🔔 Turn on alerts works in the iPhone app (with the newest app version)", "🛰️ OwnTracks is gone from the iPhone app: it shares drives by itself"],
   155: ["🧭 Faster rerouting: Scout notices sooner when you leave the route, no longer waits on a slow route server, and tries again quickly if it fails"],
   154: ["📍 The iPhone app no longer asks you to set up an OwnTracks backup"],
   153: ["🛠️ Fixed: the screen no longer zooms in by itself when you tap a text box or double-tap"],
@@ -3727,7 +3733,7 @@ function renderSettings() { setTimeout(svcLoad, 50); setTimeout(rbLoad, 60);
   <div class="h3"><span>Alerts</span></div>
   <div class="group">
     ${TOG("alertCops", "🔔", "rgba(255,59,69,.18)", "Police alerts", "Pop-up when a report is near you")}
-    ${TOG("copPush", "🔒", "rgba(255,59,69,.18)", "Police ahead, screen locked", "Notification when a cop is ahead and your phone is locked. Needs OwnTracks + notifications on")}
+    ${IS_APP ? "" : TOG("copPush", "🔒", "rgba(255,59,69,.18)", "Police ahead, screen locked", "Notification when a cop is ahead and your phone is locked. Needs OwnTracks + notifications on")}
     <div class="set col"><div class="top2"><div class="ic" style="background:rgba(255,90,54,.18)">📏</div><div class="lb"><b>Police alert distance</b><span>How close before you're warned</span></div><div class="val num" id="radV">${C.radius} mi</div></div>
       <input type="range" id="rad" min="0.5" max="5" step="0.5" value="${C.radius}" style="--p:${pct(C.radius, .5, 5)}"></div>
     ${TOG("alertCams", "📸", "rgba(251,191,36,.18)", "Camera warnings", `Warns about ${Math.round(C.camDist * 5280 / 100) * 100} ft before a camera`)}
@@ -4044,8 +4050,8 @@ $("#settingsBody").addEventListener("click", async e => {
   const gdel = q("[data-admgdel]"); if (gdel) { const [code, name] = gdel.dataset.admgdel.split("|"); if (confirm(`Delete the group "${name}" (${code}) for everyone? This can't be undone.`)) admDo(() => admCall("gdelete", { code }), "Group deleted"); return; }
   const urd = q("[data-admurd]"); if (urd) { const [id, undo] = urd.dataset.admurd.split("|"); admDo(() => admCall("ureportdone", { id: +id, undo: !!+undo }), +undo ? "Back on the open list" : "Marked done", "reports"); return; }
   if (t.id === "admUalert") { const me = FR.sess?.uid; if (!me) { toast("warn", "No account on this phone yet", "Open Scout once with internet, then try again.", 4000); return; }
-    const on = !t.classList.contains("on"); if (on) { try { const reg = pushOK() ? await pushReg() : null, sub = reg && await reg.pushManager.getSubscription();
-      if (sub && Notification.permission === "granted") await pushSave(sub); else await pushOn(); } catch (er) { toast("warn", "Alerts aren't on", esc(er.message || ""), 5000); return; } }
+    const on = !t.classList.contains("on"); if (on) { try { if (natPush()) { if (!C.push) await pushOn(); else await pushCheck(); } else { const reg = pushOK() ? await pushReg() : null, sub = reg && await reg.pushManager.getSubscription();
+      if (sub && Notification.permission === "granted") await pushSave(sub); else await pushOn(); } } catch (er) { toast("warn", "Alerts aren't on", esc(er.message || ""), 5000); return; } }
     admDo(() => admCall("ualert", { user: me, on }), on ? "🔔 This phone gets report alerts" : "Report alerts off on this phone", "reports"); return; }
   const dr = q("[data-admdelr]"); if (dr) { if (confirm("Delete this report for everyone?")) admDo(() => admCall("delreport", { id: +dr.dataset.admdelr }), "Report deleted"); return; }
   const go = q("[data-admgo]"); if (go) { const [la, lo] = go.dataset.admgo.split(",").map(Number); try { setOpen(false); map.flyTo({ center: [lo, la], zoom: 15 }); } catch {} return; }
@@ -6169,11 +6175,16 @@ const myBackup = () => { if (inApp()) return undefined;   // the iPhone app keep
 let locAuth = null;                   // {status:"always"|"whenInUse"|"denied"|"restricted"|"notDetermined", precise}
 async function loadLocAuth() {
   if (!inApp()) return null;
-  try { const p = nativeP(); if (!p?.locAuth) return null; const r = await within(p.locAuth(), 4000, "locAuth"); locAuth = r?.status ? r : null; } catch { locAuth = null; }
-  return locAuth;
+  const p = nativeP(); if (!p) return null;
+  try { if (p.locAuth) { const r = await within(p.locAuth(), 4000, "locAuth"); if (r?.status) return locAuth = r; } } catch {}
+  try { if (p.status) { const r = await within(p.status(), 4000, "status");          // older builds: {state, always}
+    if (r && typeof r.always === "boolean") return locAuth = { status: r.always ? "always" : r.state === "granted" ? "whenInUse" : r.state === "denied" ? "denied" : "notDetermined" }; } } catch {}
+  return locAuth = null;
 }
 const locNotAlways = () => !!(locAuth && locAuth.status !== "always");
 const LOC_STEPS = "On your iPhone open Settings → Apps → Scout → Location, choose <b>Always</b>, and turn on <b>Precise Location</b>.";
+const LOC_NAME = { always: "Always", whenInUse: "While Using the App", denied: "Off", restricted: "Off (restricted)", notDetermined: "Not asked yet" };
+function openAppSettings() { try { const p = nativeP(); if (p?.openSettings) return p.openSettings(); } catch {} location.href = "app-settings:"; }
 function backupNag(when) {            // once a day on open, and when you start a drive: you're in a group but sharing stops in the background
   if (!FR.groups.length) return;
   const k = "otNag." + when, today = dayKey();
@@ -6195,13 +6206,13 @@ function renderFriends() {
       ${FR.err ? `<p style="color:#ff8a90">${esc(FR.err)}</p>` : ""}`; return; }
   const inviteFor = c => location.origin + location.pathname + "?join=" + c;
   const pushCard = `<div class="fr-card"><h4>🔔 Alerts with the app closed</h4>${C.push ? `<div class="otst ok" style="margin:6px 0 8px">✓ Alerts are on on this phone</div>` : ""}
-      <p>${C.push ? `On: you'll get a notification when a friend reports a cop within ${C.pushMi || 15} mi of where you last opened the app (rough area only, never shown to anyone).` : pushOK() || !isIOS ? "Get a phone notification when a friend reports a cop near you, even with Scout closed." : "On iPhone: tap Share → <b>Add to Home Screen</b>, open Scout from your Home Screen, then turn this on."}</p>
+      <p>${C.push ? `On: you'll get a notification when a friend reports a cop within ${C.pushMi || 15} mi of where you last opened the app (rough area only, never shown to anyone).` : canPush() || !isIOS ? "Get a phone notification when a friend reports a cop near you, even with Scout closed." : "On iPhone: tap Share → <b>Add to Home Screen</b>, open Scout from your Home Screen, then turn this on."}</p>
       ${C.push ? `<div class="setchips" id="pushMi">${[5, 15, 30].map(v => `<button class="chip${(C.pushMi || 15) === v ? " on" : ""}" data-pmi="${v}">${v} mi</button>`).join("")}</div>
         <div class="set" style="padding:10px 0 0;border:0"><div class="lb"><b style="font-size:14px">When a friend starts driving</b><span>One alert per friend each time they start a drive</span></div><button class="tg${C.driveAlerts !== false ? " on" : ""}" id="drvAlerts"></button></div>
         <div class="fr-in"><button class="btn" id="pushOff" style="flex:1">Turn off</button></div>` : `<div class="fr-in"><button class="btn pri" id="pushOn" style="flex:1">Turn on alerts</button></div>`}</div>`;
   const nb = FR.backup ? FR.board.filter(r => !r.me && FR.backup[r.id] === false && !FR.otWarn?.[r.id]).map(r => r.name) : [];
   const ow = FR.board.filter(r => !r.me && FR.otWarn?.[r.id]).map(r => `<b>${esc(r.name)}</b>: ${esc(FR.otWarn[r.id] === "While Using" ? "OwnTracks location is set to While Using (needs Always)" : FR.otWarn[r.id] === "asleep" ? "OwnTracks hasn't checked in for 2+ days" : "OwnTracks " + FR.otWarn[r.id])}`);
-  B.innerHTML = meetHTML() + (locNotAlways() ? `<div class="fr-card warnc"><h4>📍 Set location to Always</h4><p>Scout can't share your drive with friends while your screen is off unless location is set to Always. ${LOC_STEPS}</p></div>` : "") + (myBackup() === false ? `<div class="fr-card warnc"><h4>🛰 Turn on your backup</h4><p>Scout can only share while it's open on screen. OwnTracks keeps sharing when your screen is off or you switch apps. It takes 2 minutes: scroll down to <b>OwnTracks</b>.</p></div>` : "") + `
+  B.innerHTML = meetHTML() + (locNotAlways() ? `<div class="fr-card warnc"><h4>📍 Set location to Always</h4><p>Scout can't share your drive with friends while your screen is off unless location is set to Always. Right now it's <b>${LOC_NAME[locAuth.status] || locAuth.status}</b>. ${LOC_STEPS}</p><button class="btn pri" data-locset>Open Settings</button></div>` : "") + (myBackup() === false ? `<div class="fr-card warnc"><h4>🛰 Turn on your backup</h4><p>Scout can only share while it's open on screen. OwnTracks keeps sharing when your screen is off or you switch apps. It takes 2 minutes: scroll down to <b>OwnTracks</b>.</p></div>` : "") + `
     <div class="fr-card"><h4>Driving now</h4><div id="frLive"></div></div>
     <div class="fr-card"><h4>This week</h4>${ow.length ? `<div class="otwarn">⚠️ Won't show when Scout is closed:<br>${ow.join("<br>")}</div>` : ""}${nb.length ? `<p style="margin:2px 0 6px;font-size:12px">🛰 = OwnTracks backup on. ${esc(nb.join(", "))} ${nb.length > 1 ? "have" : "has"} no backup yet, so they disappear when Scout is paused.</p>` : ""}
       <div class="setchips" id="frMet" style="margin:8px 0 6px">${Object.entries(METRICS).map(([k, [l]]) => `<button class="chip${FR.metric === k ? " on" : ""}" data-m="${k}" style="font-size:12px">${l}</button>`).join("")}</div>
@@ -6213,13 +6224,14 @@ function renderFriends() {
       <div class="fr-in"><input id="frCode" maxlength="6" placeholder="Join with code" style="text-transform:uppercase"><button class="btn" id="frJoin">Join</button></div></div>
     <div class="group">${TOG("share", "📡", "rgba(34,197,94,.18)", "Share my drives", "Friends see your car + route only while you're driving: Drive mode, or automatically at 7+ mph while Scout is open")}
       <div class="set"><div class="ic" style="background:${FR.me.color}">🙂</div><div class="lb"><b>${esc(FR.me.name)}</b><span>Your name on friends' maps</span></div><button class="btn" id="frRename" style="height:34px;padding:0 12px">Edit</button></div></div>
-    ${IS_APP && !pushOK() ? "" : pushCard}${otCard()}${drivesHTML()}
+    ${IS_APP && !canPush() ? "" : pushCard}${inApp() ? "" : otCard()}${drivesHTML()}
     ${FR.err ? `<p style="color:#ff8a90;font-size:13px">${esc(FR.err)}</p>` : ""}`;
   renderFriendsLive(); renderBoard(); otPrepare();
   B.dataset.inv = ""; B._inviteFor = inviteFor;
 }
 $("#friendsBody").addEventListener("click", async e => {
   const B = $("#friendsBody"), t = e.target;
+  if (t.closest("[data-locset]")) { openAppSettings(); return; }
   const busy = async fn => { if (FR.busy && Date.now() - FR.busyT < 20000) return; FR.busy = true; FR.busyT = Date.now(); FR.err = "";
     try { await fn(); } catch (x) { FR.err = x.message; toast("warn", "Didn't work", esc(x.message), 7000); } FR.busy = false; renderFriends(); };
   if (t.dataset.col) { FR.pick = t.dataset.col; FR.draft = $("#frName")?.value || ""; renderFriends(); return; }
@@ -6377,6 +6389,8 @@ window.scoutNativeCommand = async d => {
   } catch (e) { console.warn("scout native command", e); }
 };
 setTimeout(() => { (window.LIHEAT_NATIVE?.scoutQ || []).splice(0).forEach(d => window.scoutNativeCommand(d)); }, 3000);
+setTimeout(() => { try { nativeP()?.addListener?.("pushTap", d => { const u = String(d?.url || ""); if (u.includes("?")) openFromNotif(new URLSearchParams(u.slice(u.indexOf("?") + 1))).catch?.(() => {}); }); } catch {} }, 1500);
+setTimeout(() => { if (inApp()) loadLocAuth(); }, 4000);
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
 let swReg = null;
 navigator.serviceWorker?.addEventListener?.("message", e => { if (e.data?.type === "cop") { FR.lastRep = 0; loadFriendReports(); } });
@@ -6396,7 +6410,27 @@ async function pushReg() {          // the helper (sw.js) that shows notificatio
   await within(navigator.serviceWorker.ready, 8000, "The alert helper (sw.js) didn't start. Make sure sw.js is uploaded to GitHub, then close and reopen the app.");
   return swReg;
 }
+/* 🔔 iPhone app: Apple notifications through the app itself (needs the pushOn method from a newer app build).
+   The phone's notification address is saved like a web one, as "apns:<prod|sandbox>:<token>", so every alert that
+   goes to web push goes here too (the server sends it through Apple instead). */
+const natPush = () => { try { return inApp() && !!nativeP()?.pushOn; } catch { return false; } };
+const canPush = () => pushOK() || natPush();
+async function natPushSave(r) {
+  const ep = `apns:${r.env === "sandbox" ? "sandbox" : "prod"}:${r.token}`, old = store.get("push.native", "");
+  if (old && old !== ep) rpc("delete_push", { p_endpoint: old }).catch(() => {});
+  const at = S.me || ref(); store.set("push.native", ep); store.set("push.at", { lat: at[0], lon: at[1], t: Date.now() });
+  await rpc("save_push", { p_endpoint: ep, p_p256dh: "-", p_auth: "-", p_lat: at[0], p_lon: at[1], p_radius: C.pushMi || 15 });
+}
+async function natPushOn() {
+  const btn = $("#pushOn"); if (btn) { btn.textContent = "Turning on…"; btn.disabled = true; }
+  const r = await within(nativeP().pushOn(), 30000, "iPhone didn't answer. Try again.");
+  if (!r?.granted) throw new Error("Notifications are off for Scout. Turn them on in iPhone Settings → Notifications → Scout");
+  if (!r.token) throw new Error("Apple didn't give this phone a notification address yet. Check your connection and try again.");
+  await natPushSave(r); C.push = true; saveC(); FR.pushReal = true;
+  toast("info", "✓ Alerts are on", "You'll get friends' police reports and drive alerts on this phone.", 3500);
+}
 async function pushOn() {
+  if (natPush()) return natPushOn();
   if (!pushOK()) throw new Error(IS_APP ? "Notifications aren't available in the iPhone app yet."
     : isIOS ? "Open Scout from your Home Screen icon (Share → Add to Home Screen in Safari), not from Safari" : "This browser can't do notifications");
   const btn = $("#pushOn"); if (btn) { btn.textContent = "Turning on…"; btn.disabled = true; }
@@ -6409,6 +6443,9 @@ async function pushOn() {
   try { await reg.showNotification("Scout ✓", { body: "Alerts work on this phone. You'll get friends' cop reports and drive alerts here.", icon: "icon-180.png" }); } catch {}
 }
 async function pushCheck() {        // is this phone really subscribed? (so you never have to wonder if you pressed it)
+  if (natPush() && frOn()) { try { const r = await within(nativeP().pushState(), 5000, "pushState"), on = !!(r?.granted && r.token && store.get("push.native", ""));
+      if (on !== !!C.push) { C.push = on; saveC(); if (S.pane === "friends") renderFriends(); }
+      if (on) natPushSave(r).catch(() => {}); } catch {} return; }
   if (!pushOK() || !frOn()) return;
   try { const reg = await pushReg(), sub = await reg.pushManager.getSubscription(), on = !!sub && Notification.permission === "granted";
     if (on !== !!C.push) { C.push = on; saveC(); if (S.pane === "friends") renderFriends(); }
@@ -6416,13 +6453,15 @@ async function pushCheck() {        // is this phone really subscribed? (so you 
   catch { if (C.push) { C.push = false; saveC(); if (S.pane === "friends") renderFriends(); } }   // can't confirm it works → show "Turn on alerts" again
 }
 async function pushOff() {
+  if (natPush()) { const ep = store.get("push.native", ""); if (ep) await rpc("delete_push", { p_endpoint: ep }).catch(() => {}); store.set("push.native", ""); C.push = false; saveC(); return; }
   const reg = swReg || await navigator.serviceWorker?.ready, sub = await reg?.pushManager.getSubscription();
   if (sub) { await rpc("delete_push", { p_endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe().catch(() => {}); }
   C.push = false; saveC();
 }
 async function pushArea() {        // keep your rough alert area current (only when it changed a lot)
-  if (!C.push || !S.me || !pushOK()) return; const a = store.get("push.at", null);
+  if (!C.push || !S.me || !canPush()) return; const a = store.get("push.at", null);
   if (a && miles([a.lat, a.lon], S.me) < 3 && Date.now() - a.t < 6 * 36e5) return;
+  if (natPush()) { try { const r = await nativeP().pushState(); if (r?.token) natPushSave(r).catch(() => {}); } catch {} return; }
   const reg = swReg || await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) pushSave(sub).catch(() => {});
 }
 

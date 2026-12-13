@@ -7,6 +7,37 @@
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+// 🔔 iPhone app notifications: a push_subs row whose endpoint is "apns:<prod|sandbox>:<device token>" is sent through Apple
+// (APNs) instead of web push. Needs the Edge Function secrets APNS_KEY (the .p8 file's text), APNS_KEY_ID and APNS_TEAM_ID.
+// Without them those rows are just skipped. Same message as web push: { title, body, tag, url }.
+let apnsJwt = { t: 0, tok: "" };
+async function apnsAuth() {
+  if (Date.now() - apnsJwt.t < 40 * 6e4) return apnsJwt.tok;
+  const pem = Deno.env.get("APNS_KEY"), kid = Deno.env.get("APNS_KEY_ID"), iss = Deno.env.get("APNS_TEAM_ID");
+  if (!pem || !kid || !iss) throw new Error("APNs secrets not set");
+  const der = Uint8Array.from(atob(pem.replace(/-----[^-]+-----|\\n|\s/g, "")), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const b64u = (x: string | ArrayBuffer) => btoa(typeof x === "string" ? x : String.fromCharCode(...new Uint8Array(x))).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+  const head = b64u(JSON.stringify({ alg: "ES256", kid })), claims = b64u(JSON.stringify({ iss, iat: Math.floor(Date.now() / 1000) }));
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(head + "." + claims));
+  apnsJwt = { t: Date.now(), tok: `${head}.${claims}.${b64u(sig)}` };
+  return apnsJwt.tok;
+}
+type PushMsg = { title: string; body: string; tag?: string; url?: string };
+async function sendPush(t: { endpoint: string; p256dh: string; auth: string }, m: PushMsg, opt: { TTL?: number; urgency?: string } = {}) {
+  if (!t.endpoint.startsWith("apns:")) return webpush.sendNotification({ endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth } }, JSON.stringify(m), opt as never);
+  const [, env, dev] = t.endpoint.split(":");
+  const r = await fetch(`https://${env === "sandbox" ? "api.sandbox.push.apple.com" : "api.push.apple.com"}/3/device/${dev}`, {
+    method: "POST",
+    headers: { authorization: "bearer " + await apnsAuth(), "apns-topic": Deno.env.get("APNS_TOPIC") || "com.sebas2007.liheat", "apns-push-type": "alert",
+      "apns-priority": "10", "apns-expiration": String(Math.floor(Date.now() / 1000) + (opt.TTL || 900)), ...(m.tag ? { "apns-collapse-id": m.tag.slice(0, 64) } : {}) },
+    body: JSON.stringify({ aps: { alert: { title: m.title, body: m.body }, sound: "default", "thread-id": (m.tag || "scout").split("-")[0] }, url: m.url || "" }),
+  });
+  if (r.ok) return;
+  const e = await r.json().catch(() => ({})) as { reason?: string };
+  throw Object.assign(new Error(`APNs ${r.status} ${e.reason || ""}`), { statusCode: r.status === 410 || e.reason === "Unregistered" ? 410 : r.status === 404 ? 400 : r.status });
+}
+
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
@@ -39,8 +70,7 @@ Deno.serve(async (req) => {
     let sent = 0;
     await Promise.all((targets || []).map(async (t: { endpoint: string; p256dh: string; auth: string; title: string; body: string; lat?: number; lon?: number }) => {
       try {
-        await webpush.sendNotification({ endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth } },
-          JSON.stringify({ title: t.title, body: t.body, tag: body.type === "drive" || body.type === "done" ? "drive-" + u.user.id : "cop-" + report_id,
+        await sendPush(t, ({ title: t.title, body: t.body, tag: body.type === "drive" || body.type === "done" ? "drive-" + u.user.id : "cop-" + report_id,
             url: body.type === "drive" ? "?follow=" + u.user.id : body.type === "done" ? doneUrl(u.user.id, t.title, t.body) : `?cop=${t.lat},${t.lon}` }), { TTL: 900, urgency: "high" });
         sent++;
       } catch (e) {

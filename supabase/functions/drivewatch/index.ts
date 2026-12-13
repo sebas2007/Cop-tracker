@@ -5,6 +5,37 @@
 // Optional lock: set the CRON_SECRET Edge Function secret and send it from the cron job as an "x-cron-secret" header.
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
+
+// 🔔 iPhone app notifications: a push_subs row whose endpoint is "apns:<prod|sandbox>:<device token>" is sent through Apple
+// (APNs) instead of web push. Needs the Edge Function secrets APNS_KEY (the .p8 file's text), APNS_KEY_ID and APNS_TEAM_ID.
+// Without them those rows are just skipped. Same message as web push: { title, body, tag, url }.
+let apnsJwt = { t: 0, tok: "" };
+async function apnsAuth() {
+  if (Date.now() - apnsJwt.t < 40 * 6e4) return apnsJwt.tok;
+  const pem = Deno.env.get("APNS_KEY"), kid = Deno.env.get("APNS_KEY_ID"), iss = Deno.env.get("APNS_TEAM_ID");
+  if (!pem || !kid || !iss) throw new Error("APNs secrets not set");
+  const der = Uint8Array.from(atob(pem.replace(/-----[^-]+-----|\\n|\s/g, "")), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const b64u = (x: string | ArrayBuffer) => btoa(typeof x === "string" ? x : String.fromCharCode(...new Uint8Array(x))).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+  const head = b64u(JSON.stringify({ alg: "ES256", kid })), claims = b64u(JSON.stringify({ iss, iat: Math.floor(Date.now() / 1000) }));
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(head + "." + claims));
+  apnsJwt = { t: Date.now(), tok: `${head}.${claims}.${b64u(sig)}` };
+  return apnsJwt.tok;
+}
+type PushMsg = { title: string; body: string; tag?: string; url?: string };
+async function sendPush(t: { endpoint: string; p256dh: string; auth: string }, m: PushMsg, opt: { TTL?: number; urgency?: string } = {}) {
+  if (!t.endpoint.startsWith("apns:")) return webpush.sendNotification({ endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth } }, JSON.stringify(m), opt as never);
+  const [, env, dev] = t.endpoint.split(":");
+  const r = await fetch(`https://${env === "sandbox" ? "api.sandbox.push.apple.com" : "api.push.apple.com"}/3/device/${dev}`, {
+    method: "POST",
+    headers: { authorization: "bearer " + await apnsAuth(), "apns-topic": Deno.env.get("APNS_TOPIC") || "com.sebas2007.liheat", "apns-push-type": "alert",
+      "apns-priority": "10", "apns-expiration": String(Math.floor(Date.now() / 1000) + (opt.TTL || 900)), ...(m.tag ? { "apns-collapse-id": m.tag.slice(0, 64) } : {}) },
+    body: JSON.stringify({ aps: { alert: { title: m.title, body: m.body }, sound: "default", "thread-id": (m.tag || "scout").split("-")[0] }, url: m.url || "" }),
+  });
+  if (r.ok) return;
+  const e = await r.json().catch(() => ({})) as { reason?: string };
+  throw Object.assign(new Error(`APNs ${r.status} ${e.reason || ""}`), { statusCode: r.status === 410 || e.reason === "Unregistered" ? 410 : r.status === 404 ? 400 : r.status });
+}
 const json = (b: unknown) => new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json" } });
 const SUBJ = () => Deno.env.get("VAPID_SUBJECT") || "mailto:liheat@example.com";
 
@@ -21,8 +52,7 @@ Deno.serve(async (req) => {
     if (!targets?.length) continue;
     webpush.setVapidDetails(SUBJ(), Deno.env.get("VAPID_PUBLIC")!, Deno.env.get("VAPID_PRIVATE")!);
     await Promise.all(targets.map((t: { endpoint: string; p256dh: string; auth: string; title: string; body: string; follow: string }) =>
-      webpush.sendNotification({ endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth } },
-        JSON.stringify({ title: t.title, body: t.body, tag: "drive-" + t.follow,
+      sendPush(t, ({ title: t.title, body: t.body, tag: "drive-" + t.follow,
           url: `?done=${t.follow}&t=${encodeURIComponent(t.title)}&b=${encodeURIComponent(t.body)}` }), { TTL: 1800 })
         .then(() => { sent++; })
         .catch(async (e: { statusCode?: number }) => { if (e.statusCode === 404 || e.statusCode === 410) await admin.rpc("drop_push", { p_endpoint: t.endpoint }); })));
@@ -37,8 +67,7 @@ Deno.serve(async (req) => {
     if (ys?.length) {
       webpush.setVapidDetails(SUBJ(), Deno.env.get("VAPID_PUBLIC")!, Deno.env.get("VAPID_PRIVATE")!);
       await Promise.all(ys.map((t: { scan_id: number; endpoint: string; p256dh: string; auth: string; found: number; failed: boolean }) =>
-        webpush.sendNotification({ endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth } },
-          JSON.stringify({ title: t.failed ? "🔍 YOLO scan didn't finish" : t.found ? `🔍 YOLO scan done: ${t.found} possible police` : "🔍 YOLO scan done",
+        sendPush(t, ({ title: t.failed ? "🔍 YOLO scan didn't finish" : t.found ? `🔍 YOLO scan done: ${t.found} possible police` : "🔍 YOLO scan done",
             body: t.failed ? "Something went wrong on GitHub. Try again in a few minutes." : t.found ? "Tap to see them on the map. Not double-checked." : "No high-confidence matches on any camera right now.",
             tag: "yolo-" + t.scan_id, url: `?yolo=${t.scan_id}` }), { TTL: 1800 })
           .then(() => { sent++; })
@@ -51,8 +80,7 @@ Deno.serve(async (req) => {
     if (ta?.length) {
       webpush.setVapidDetails(SUBJ(), Deno.env.get("VAPID_PUBLIC")!, Deno.env.get("VAPID_PRIVATE")!);
       await Promise.all(ta.map((t: { ak: string; atitle: string; abody: string; aurl: string; endpoint: string; p256dh: string; auth: string }) =>
-        webpush.sendNotification({ endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth } },
-          JSON.stringify({ title: t.atitle, body: t.abody, tag: "trgo-" + t.ak, url: t.aurl || "?trip=1" }), { TTL: 600, urgency: "high" })
+        sendPush(t, ({ title: t.atitle, body: t.abody, tag: "trgo-" + t.ak, url: t.aurl || "?trip=1" }), { TTL: 600, urgency: "high" })
           .then(() => { sent++; })
           .catch(async (e: { statusCode?: number }) => { if (e.statusCode === 404 || e.statusCode === 410) await admin.rpc("drop_push", { p_endpoint: t.endpoint }); })));
     }
