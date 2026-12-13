@@ -1339,7 +1339,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v153";
+const APP_VERSION = "v154";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1625,6 +1625,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  154: ["📍 The iPhone app no longer asks you to set up an OwnTracks backup"],
   153: ["🛠️ Fixed: the screen no longer zooms in by itself when you tap a text box or double-tap"],
   151: ["🚩 Settings → Report or block someone (at the bottom): report a name or reports that are offensive or abusive, and block someone so you stop seeing each other"],
   149: ["🛠️ Fixed: closing the app in Boat, Fly, Fish or Transit mode no longer freezes it on the next open"],
@@ -3633,6 +3634,7 @@ setInterval(() => { if (S.autoDrive && !S.sim && Date.now() - (S.fixT || 0) > 30
   // no new fix: restart the watch. Driving: after 30 s. Parked / browsing: a phone sitting still often sends nothing, so wait 3 min
   if (S.watch !== null && !S.sim && !document.hidden && Date.now() - (S.fixT || 0) > (S.watchHi ? 30000 : 180000)) { navigator.geolocation.clearWatch(S.watch); S.watch = null; S.fixT = Date.now(); startLocate(true); } }, 10000);
 // leaving Scout mid-drive (screen off / other app): send your exact spot now, so OwnTracks picks up from the right place; back again: update at once
+document.addEventListener("visibilitychange", () => { if (!document.hidden && inApp()) { const was = locNotAlways(); loadLocAuth().then(() => { if (was !== locNotAlways() && S.pane === "friends" && FR.me) renderFriends(); }); } });   // back from iPhone Settings: recheck Always
 document.addEventListener("visibilitychange", () => { if (S.drive || S.autoDrive) { FR.lastPush = 0; try { frTick(); } catch {} } });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S.watch === null && !S.sim && store.get("loc.ok", 0) && (S.drive || FR.groups?.length)) startLocate(true); });
 function stopLocate() { if (S.watch !== null) navigator.geolocation.clearWatch(S.watch); S.watch = null; S.me = S.heading = S.speed = null;
@@ -6143,10 +6145,25 @@ function renderBoard() {
 async function loadBoard() { if (!FR.groups.length) return; await pushStats(); FR.board = await rpc("leaderboard", { p_week: weekKey() }).catch(() => []) || []; await loadBackup(); renderBoard(); }
 /* 🛰 who has OwnTracks as a backup (it keeps sharing when Scout is paused/closed). Needs setup11.sql; without it, no badges. */
 async function loadBackup() { try { const r = await rpc("ot_backup"); FR.backup = Object.fromEntries((r || []).map(x => [x.id, x.on_])); FR.otWarn = Object.fromEntries((r || []).filter(x => x.warn).map(x => [x.id, x.warn])); } catch { FR.backup = null; FR.otWarn = {}; } }
-const myBackup = () => { const id = FR.sess?.uid || FR.board?.find(r => r.me)?.id; return FR.backup && FR.me && id ? FR.backup[id] : undefined; };
-function backupNag(when) {            // once a day on open, and when you start a drive: you're in a group but have no backup
-  if (myBackup() !== false || !FR.groups.length) return;
-  const k = "otNag." + when, today = dayKey(); if (store.get(k, "") === today) return; store.set(k, today);
+const inApp = () => { try { return IS_APP; } catch { return false; } };
+const myBackup = () => { if (inApp()) return undefined;   // the iPhone app keeps sharing in the background itself: no OwnTracks backup needed
+  const id = FR.sess?.uid || FR.board?.find(r => r.me)?.id; return FR.backup && FR.me && id ? FR.backup[id] : undefined; };
+/* 📍 iPhone app: is location set to "Always"? Needs the native locAuth method (newer app build); older builds answer nothing, so no warning. */
+let locAuth = null;                   // {status:"always"|"whenInUse"|"denied"|"restricted"|"notDetermined", precise}
+async function loadLocAuth() {
+  if (!inApp()) return null;
+  try { const p = nativeP(); if (!p?.locAuth) return null; const r = await within(p.locAuth(), 4000, "locAuth"); locAuth = r?.status ? r : null; } catch { locAuth = null; }
+  return locAuth;
+}
+const locNotAlways = () => !!(locAuth && locAuth.status !== "always");
+const LOC_STEPS = "On your iPhone open Settings → Apps → Scout → Location, choose <b>Always</b>, and turn on <b>Precise Location</b>.";
+function backupNag(when) {            // once a day on open, and when you start a drive: you're in a group but sharing stops in the background
+  if (!FR.groups.length) return;
+  const k = "otNag." + when, today = dayKey();
+  if (inApp()) { loadLocAuth().then(() => { if (!locNotAlways() || store.get(k, "") === today) return; store.set(k, today);
+    toast("warn", "📍 Set location to Always", "Friends lose you when your screen is off. iPhone Settings → Apps → Scout → Location → Always", 9000); }); return; }
+  if (myBackup() !== false) return;
+  if (store.get(k, "") === today) return; store.set(k, today);
   toast("warn", "🛰 No backup for your location", "When Scout gets paused (screen off, other app) friends lose you. Set up OwnTracks in Friends: 2 min, then it's automatic", 8000);
 }
 async function loadGroups() { FR.groups = await rpc("my_groups") || []; if (FR.groups.length) store.set("fr.codes", FR.groups.map(g => g.code)); else store.set("fr.codes", []); }
@@ -6167,7 +6184,7 @@ function renderFriends() {
         <div class="fr-in"><button class="btn" id="pushOff" style="flex:1">Turn off</button></div>` : `<div class="fr-in"><button class="btn pri" id="pushOn" style="flex:1">Turn on alerts</button></div>`}</div>`;
   const nb = FR.backup ? FR.board.filter(r => !r.me && FR.backup[r.id] === false && !FR.otWarn?.[r.id]).map(r => r.name) : [];
   const ow = FR.board.filter(r => !r.me && FR.otWarn?.[r.id]).map(r => `<b>${esc(r.name)}</b>: ${esc(FR.otWarn[r.id] === "While Using" ? "OwnTracks location is set to While Using (needs Always)" : FR.otWarn[r.id] === "asleep" ? "OwnTracks hasn't checked in for 2+ days" : "OwnTracks " + FR.otWarn[r.id])}`);
-  B.innerHTML = meetHTML() + (myBackup() === false ? `<div class="fr-card warnc"><h4>🛰 Turn on your backup</h4><p>Scout can only share while it's open on screen. OwnTracks keeps sharing when your screen is off or you switch apps. It takes 2 minutes: scroll down to <b>OwnTracks</b>.</p></div>` : "") + `
+  B.innerHTML = meetHTML() + (locNotAlways() ? `<div class="fr-card warnc"><h4>📍 Set location to Always</h4><p>Scout can't share your drive with friends while your screen is off unless location is set to Always. ${LOC_STEPS}</p></div>` : "") + (myBackup() === false ? `<div class="fr-card warnc"><h4>🛰 Turn on your backup</h4><p>Scout can only share while it's open on screen. OwnTracks keeps sharing when your screen is off or you switch apps. It takes 2 minutes: scroll down to <b>OwnTracks</b>.</p></div>` : "") + `
     <div class="fr-card"><h4>Driving now</h4><div id="frLive"></div></div>
     <div class="fr-card"><h4>This week</h4>${ow.length ? `<div class="otwarn">⚠️ Won't show when Scout is closed:<br>${ow.join("<br>")}</div>` : ""}${nb.length ? `<p style="margin:2px 0 6px;font-size:12px">🛰 = OwnTracks backup on. ${esc(nb.join(", "))} ${nb.length > 1 ? "have" : "has"} no backup yet, so they disappear when Scout is paused.</p>` : ""}
       <div class="setchips" id="frMet" style="margin:8px 0 6px">${Object.entries(METRICS).map(([k, [l]]) => `<button class="chip${FR.metric === k ? " on" : ""}" data-m="${k}" style="font-size:12px">${l}</button>`).join("")}</div>
@@ -7241,7 +7258,7 @@ async function frInit() {
   try {
     if (FR.me) { await loadGroups();
       // in a group but GPS is off: drives can't count toward the leaderboard, so say so once
-      loadBackup().then(() => setTimeout(() => backupNag("open"), 9000));
+      Promise.all([loadBackup(), loadLocAuth()]).then(() => { if (S.pane === "friends") renderFriends(); setTimeout(() => backupNag("open"), 9000); });
       setTimeout(() => { if (FR.groups.length && S.watch === null && !S.sim && !document.hidden) toast("warn", "Location is off", "Your drives won't count or show to friends · tap 📍 to turn it on", 6000); }, 7000);
       if (FR.pendingJoin) { const g = await rpc("join_group", { p_code: FR.pendingJoin }); FR.pendingJoin = null; await loadGroups(); toast("info", "Joined " + esc(g), "Friends will see you when you drive", 3500); setPane("friends"); }
       loadBoard(); }
