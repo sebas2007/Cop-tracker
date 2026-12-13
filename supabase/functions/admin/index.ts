@@ -4,6 +4,7 @@
 //   check · config · list · remove · makeadmin · moveot · block
 //   reports · delreport · online · usage · setlimits · health · announce · unannounce
 //   grename · gdelete · gnewcode · cleanlist · cleando · switches · forceupdate
+//   ureports · ureportdone · ualert   (setup31.sql + setup32.sql: reports about people and the alert to the admin's phone)
 // Deploy as  admin  (Verify JWT off).
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const J = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -105,6 +106,28 @@ Deno.serve(async (req) => {
       const id = Math.floor(Number(b.id)); if (!(id > 0)) return J({ error: "bad request" }, 400);
       await db(`reports?id=eq.${id}`, { method: "DELETE" }); await db(`sightings?id=eq.f${id}`, { method: "DELETE" }).catch(() => {});
       return J({ ok: true });
+    }
+
+    // ---- reports about people (Settings → Report or block someone, setup31.sql) and the admin alert (setup32.sql) ----
+    if (op === "ureports") {
+      const [rows, P, c, blk] = await Promise.all([db("user_reports?select=id,reporter,target,target_name,reason,note,created_at,handled&order=created_at.desc&limit=100"), names(), getCfg(), opt("blocked?select=user_id")]);
+      const B = new Set((blk || []).map((x: any) => x.user_id)), nm = (id: string) => (P.get(id) as any)?.name || "(no name)";
+      return J({ ok: true, alert: Array.isArray(c.report_alert) ? c.report_alert : [], reports: rows.map((r: any) => ({ id: r.id, reason: r.reason, note: r.note, at: r.created_at, handled: r.handled,
+        reporter: r.reporter, reporterName: nm(r.reporter), target: r.target, targetName: r.target ? nm(r.target) : (r.target_name || ""), blocked: !!r.target && B.has(r.target) })) });
+    }
+    if (op === "ureportdone") {
+      const id = Math.floor(Number(b.id)); if (!(id > 0)) return J({ error: "bad request" }, 400);
+      await db(`user_reports?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ handled: b.undo ? false : true }) });
+      return J({ ok: true });
+    }
+    if (op === "ualert") {                                                                   // which accounts get a phone notification for a new report
+      if (!UUID.test(b.user || "")) return J({ error: "bad request" }, 400);
+      if (b.on && !((await db(`push_subs?user_id=eq.${b.user}&select=endpoint&limit=1`)) || []).length)
+        return J({ error: "Turn on alerts in Scout on this phone first (Home Screen version), then try again." }, 400);
+      const c = await getCfg(), list = new Set((Array.isArray(c.report_alert) ? c.report_alert : []).filter((x: string) => UUID.test(x)));
+      if (b.on) list.add(b.user); else list.delete(b.user);
+      await setCfg("report_alert", [...list].slice(0, 5));
+      return J({ ok: true, alert: [...list] });
     }
 
     // ---- who's online ----

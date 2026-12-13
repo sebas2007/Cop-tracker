@@ -1338,7 +1338,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v151";
+const APP_VERSION = "v152";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -3905,6 +3905,17 @@ function admBoxHTML() {
 }
 const admLoading = `<div class="rload sm"><i></i>Loading…</div>`;
 const admWhen = t => t ? ago(typeof t === "number" ? t : Date.parse(t)) + " ago" : "never";
+function admUrepHTML() {                                          // reports about people (Settings → Report or block someone)
+  const u = ADM.d.urep, me = FR.sess?.uid; if (!u) return `<p class="admhint">🚩 Reports about people couldn't load.</p>`;
+  const on = !!me && u.alert.includes(me), open = u.reports.filter(r => !r.handled), done = u.reports.filter(r => r.handled).slice(0, 10);
+  const row = r => `<div class="admm${r.handled ? " blk" : ""}"><i style="background:${r.handled ? "#6b7280" : "#f59e0b"}"></i><div class="lb"><b>${esc(r.targetName || "Something else")} · ${esc(r.reason || "Other")}${r.blocked ? " ⛔" : ""}</b>
+    <span>${r.note ? "“" + esc(r.note) + "” · " : ""}from ${esc(r.reporterName)} · ${admWhen(r.at)}</span></div>
+    ${r.target ? `<button class="btn sec" data-admblk="${r.target}|${r.blocked ? 0 : 1}" title="${r.blocked ? "Unblock" : "Block from reporting"}">${r.blocked ? "✅" : "⛔"}</button>` : ""}
+    <button class="btn sec" data-admurd="${r.id}|${r.handled ? 1 : 0}">${r.handled ? "Undo" : "Done"}</button></div>`;
+  return `<div class="admlim"><div class="lb"><b>🔔 Alert me about reports</b><span>${on ? "This phone gets a notification for each new report about a person." : "Get a notification on this phone when someone reports a person. Needs alerts on (Home Screen version)."}</span></div><button class="tg${on ? " on" : ""}" id="admUalert"></button></div>
+    <p class="admhint">🚩 Reports about people: ${open.length ? open.length + " open. Look at each one within a day; ⛔ stops that person from posting reports." : "none open."}</p>` +
+    open.map(row).join("") + (done.length ? `<p class="admhint">Done</p>` + done.map(row).join("") : "") + `<p class="admhint" style="margin-top:14px">🚓 Cop reports</p>`;
+}
 function admPaneHTML() {
   const d = ADM.d, me = FR.sess?.uid;
   switch (ADM.tab) {
@@ -3920,7 +3931,7 @@ function admPaneHTML() {
     }
     case "reports": {
       if (!d.reports) return admLoading;
-      return `<p class="admhint">Cop reports from the last 48 hours. Delete fake or wrong ones; ⛔ stops that person from reporting.</p>` + (d.reports.map(r => `<div class="admm"><i style="background:#ef4444"></i><div class="lb"><b>${esc(r.street || "Unnamed road")}</b>
+      return admUrepHTML() + `<p class="admhint">Cop reports from the last 48 hours. Delete fake or wrong ones; ⛔ stops that person from reporting.</p>` + (d.reports.map(r => `<div class="admm"><i style="background:#ef4444"></i><div class="lb"><b>${esc(r.street || "Unnamed road")}</b>
         <span>${esc(r.name)}${r.blocked ? " ⛔" : ""} · ${admWhen(r.created_at)} · 👍 ${r.confirms || 0} · 👎 ${r.gones || 0}</span></div>
         <button class="btn sec" data-admgo="${r.lat},${r.lon}" title="Show on map">📍</button><button class="btn sec" data-admblk="${r.user_id}|${r.blocked ? 0 : 1}">${r.blocked ? "✅" : "⛔"}</button><button class="btn bad" data-admdelr="${r.id}">Delete</button></div>`).join("") || `<p class="admhint">No reports in the last 48 hours.</p>`);
     }
@@ -3990,7 +4001,7 @@ async function admLoad(tab = ADM.tab, force) {
   const d = ADM.d, get = async (k, op, x) => { if (!force && d[k]) return; try { d[k] = await admCall(op, x); } catch (e) { toast("warn", "Admin", esc(e.message), 4000); d[k] = null; ADM.err = true; } };
   try {
     if (tab === "groups") { try { ADM.groups = (await admCall("list")).groups; } catch (e) { toast("warn", "Couldn't load groups", esc(e.message), 4000); ADM.groups = []; } }
-    if (tab === "reports") { force = true; await get("reports", "reports"); if (d.reports) d.reports = d.reports.reports; }
+    if (tab === "reports") { force = true; await Promise.all([get("reports", "reports"), get("urep", "ureports")]); if (d.reports) d.reports = d.reports.reports; }
     if (tab === "online") { force = true; await get("online", "online"); }
     if (tab === "usage") { force = true; await get("usage", "usage"); }
     if (tab === "health") { force = true; d.health = null; admPane(); await get("health", "health"); }
@@ -4025,6 +4036,11 @@ $("#settingsBody").addEventListener("click", async e => {
   const gren = q("[data-admgren]"); if (gren) { const n = prompt("New group name", ADM.groups?.find(g => g.code === gren.dataset.admgren)?.name || ""); if (n && n.trim()) admDo(() => admCall("grename", { code: gren.dataset.admgren, name: n.trim() }), "Renamed"); return; }
   const gcode = q("[data-admgcode]"); if (gcode) { if (confirm(`Make a new invite code for ${gcode.dataset.admgcode}? The old code stops working; members stay in the group.`)) admDo(() => admCall("gnewcode", { code: gcode.dataset.admgcode }), j => "New code: " + j.code); return; }
   const gdel = q("[data-admgdel]"); if (gdel) { const [code, name] = gdel.dataset.admgdel.split("|"); if (confirm(`Delete the group "${name}" (${code}) for everyone? This can't be undone.`)) admDo(() => admCall("gdelete", { code }), "Group deleted"); return; }
+  const urd = q("[data-admurd]"); if (urd) { const [id, undo] = urd.dataset.admurd.split("|"); admDo(() => admCall("ureportdone", { id: +id, undo: !!+undo }), +undo ? "Back on the open list" : "Marked done", "reports"); return; }
+  if (t.id === "admUalert") { const me = FR.sess?.uid; if (!me) { toast("warn", "No account on this phone yet", "Open Scout once with internet, then try again.", 4000); return; }
+    const on = !t.classList.contains("on"); if (on) { try { const reg = pushOK() ? await pushReg() : null, sub = reg && await reg.pushManager.getSubscription();
+      if (sub && Notification.permission === "granted") await pushSave(sub); else await pushOn(); } catch (er) { toast("warn", "Alerts aren't on", esc(er.message || ""), 5000); return; } }
+    admDo(() => admCall("ualert", { user: me, on }), on ? "🔔 This phone gets report alerts" : "Report alerts off on this phone", "reports"); return; }
   const dr = q("[data-admdelr]"); if (dr) { if (confirm("Delete this report for everyone?")) admDo(() => admCall("delreport", { id: +dr.dataset.admdelr }), "Report deleted"); return; }
   const go = q("[data-admgo]"); if (go) { const [la, lo] = go.dataset.admgo.split(",").map(Number); try { setOpen(false); map.flyTo({ center: [lo, la], zoom: 15 }); } catch {} return; }
   const sw = q("[data-admsw]"); if (sw) { const k = sw.dataset.admsw, on = !sw.classList.contains("on"); sw.classList.toggle("on", on);
@@ -7254,6 +7270,7 @@ async function openFromNotif(q) {
   const fid = q.get("follow"), cop = q.get("cop");
   if (cop && md() !== "drive") applyMode("drive", true);              // a police alert: show it on the drive map
   if (q.get("done")) return showDone(q.get("t") || "", q.get("b") || "");
+  if (q.get("ureports")) { ADM.tab = "reports"; setGo("#admBox"); if (ADM.pass) setTimeout(() => admLoad("reports", true), 400); return; }
   if (q.get("yolo")) { if (md() !== "drive") applyMode("drive", true); setPane("live"); setOpen(false); return yoloResult(+q.get("yolo")); }
   if (q.get("report")) { const t0 = +q.get("report"); await openDrives(); const d = allDrives().find(x => Math.abs(x.t0 - t0) < 9e4); if (d) openDrive(d.k); return; }
   if (cop) { const [la, lo] = cop.split(",").map(Number); if (isFinite(la)) { setPane("live"); setOpen(false); map.flyTo({ center: [lo, la], zoom: 15, duration: 1200 }); FR.lastRep = 0; loadFriendReports();
