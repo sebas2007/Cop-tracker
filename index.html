@@ -1339,7 +1339,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v154";
+const APP_VERSION = "v155";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1625,6 +1625,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  155: ["🧭 Faster rerouting: Scout notices sooner when you leave the route, no longer waits on a slow route server, and tries again quickly if it fails"],
   154: ["📍 The iPhone app no longer asks you to set up an OwnTracks backup"],
   153: ["🛠️ Fixed: the screen no longer zooms in by itself when you tap a text box or double-tap"],
   151: ["🚩 Settings → Report or block someone (at the bottom): report a name or reports that are offensive or abusive, and block someone so you stop seeing each other"],
@@ -5259,8 +5260,15 @@ async function osrmOnly(from, pts, hd) {
   const all = [from, ...pts];
   let url = `${OSRM}${all.map(p => p[1].toFixed(6) + "," + p[0].toFixed(6)).join(";")}?alternatives=${pts.length > 1 ? "false" : "3"}&steps=true&geometries=geojson&overview=full`;
   if (hd != null) url += `&bearings=${Math.round((hd + 360) % 360)},60${";".repeat(pts.length)}`;
-  const r = await fetch(url);
-  const j = await r.json(); if (j.code !== "Ok" || !j.routes?.length) throw new Error(j.message || "No route");
+  // the free server can hang or answer "too many requests": give up after 7 s, and try once more after a short pause
+  let j;
+  for (let t = 0; t < 2; t++) {
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 7000);
+    try { const r = await fetch(url, { signal: ctl.signal }); if (r.status === 429 && !t) { await new Promise(ok => setTimeout(ok, 1200)); continue; } j = await r.json(); break; }
+    catch (e) { if (t) throw e; await new Promise(ok => setTimeout(ok, 800)); }
+    finally { clearTimeout(tm); }
+  }
+  if (j?.code !== "Ok" || !j.routes?.length) throw new Error(j?.message || "No route");
   return j.routes.map(parseOSRM);
 }
 
@@ -5316,7 +5324,7 @@ function sameRoute(a, b) {                             // two options that are b
   return n / k > .9;
 }
 // all route options: OSRM for normal driving, Valhalla when avoiding roads, plus a shortest-distance option for fuel
-async function osrm(from, pts, hd, full) {
+async function osrm(from, pts, hd, full, fast) {
   const avoid = C.noHwy || C.noToll, wantShort = full || C.routePref === "fuel";
   const jobs = [avoid ? valhalla(from, pts, hd) : osrmOnly(from, pts, hd)];
   // city speed: also ask "turning around is allowed". Forcing the current direction makes a 1-block trip into a loop around the area
@@ -5326,13 +5334,18 @@ async function osrm(from, pts, hd, full) {
     if (back) { r.dur += 45; r.uturn = true; } return r; })));      // ~45 s to turn around safely
   if (C.routePref === "fuel") jobs.push(valhalla(from, pts, hd, { shortest: true }));   // shortest distance: only when saving fuel is the setting
   if (full && !avoid) jobs.push(valhalla(from, pts, hd));            // a second opinion often finds a different road
-  const got = await Promise.allSettled(jobs);
+  // rerouting (fast): use the main answer as soon as it's in; the extra options get at most 1.5 s more
+  const got = fast ? await new Promise(done => { const res = jobs.map(() => null); let left = jobs.length, cut = null;
+      const fin = () => { clearTimeout(cut); done(res.map(x => x || { status: "rejected", reason: new Error("slow") })); };
+      jobs.forEach((jb, i) => jb.then(v => ({ status: "fulfilled", value: v }), e => ({ status: "rejected", reason: e })).then(x => { res[i] = x;
+        if (--left === 0) return fin(); if (i === 0 && !cut) cut = setTimeout(fin, 1500); })); })
+    : await Promise.allSettled(jobs);
   let rs = got.flatMap(g => g.status === "fulfilled" ? g.value : []);
   /* Valhalla's drive times run ~20–25% short of OSRM's for the very same roads (checked on a real 39-mile drive: 50 vs 63 min),
      so its routes "won" without being faster, then rerouting (OSRM) switched roads and the time jumped. Re-time each Valhalla
      route with OSRM along the same roads, so every option is compared on one clock. */
   if (!avoid) await Promise.all(rs.filter(r => r.src === "val").map(async r => {
-    try { if (pts.length > 1) throw 0;                                   // with stops: no re-timing, just the usual correction const g = r.geom, cum = cumDist(g), L = cum.at(-1), via = []; for (let i = 1; i < 10; i++) via.push(routeAt(g, cum, L * i / 10));
+    try { if (pts.length > 1 || fast) throw 0;                                   // with stops: no re-timing, just the usual correction const g = r.geom, cum = cumDist(g), L = cum.at(-1), via = []; for (let i = 1; i < 10; i++) via.push(routeAt(g, cum, L * i / 10));
       const x = (await Promise.race([osrmOnly(from, [...via, ...pts.slice(-1)], null), new Promise((_, no) => setTimeout(no, 6000))]))[0];
       if (x && Math.abs(x.dist - r.dist) / r.dist < .06) { r.dur = x.dur; r.retimed = true; } else r.dur *= 1.22; }
     catch { r.dur *= 1.22; }
@@ -5710,7 +5723,7 @@ function navUpdate() {
     if (!nearTurn && meters(g[i], g[i + 1]) > 8) wrong = Math.abs(((bearing(g[i], g[i + 1]) - S.heading + 540) % 360) - 180) > 130; }   // navMatch already prefers your direction, so this means no right-way road nearby
   N.wrong = wrong ? (N.wrong || 0) + 1 : 0;
   if (N.wrong >= 4 && trusty && Date.now() - N.lastReroute > 12000) { N.wrong = 0; reroute(); }
-  if (!n || n.d > 45) { if (trusty && ++N.off >= 3 && Date.now() - N.lastReroute > 15000) reroute(); }
+  if (!n || n.d > 45) { if (trusty && ++N.off >= (!n || n.d > 90 ? 2 : 3) && Date.now() - N.lastReroute > 10000) reroute(); }
   else { N.off = 0; if (n.along > nv.trav) nv.trav = n.along;          // progress only moves forward
     if ((S.speed || 0) < 3 || S.heading == null) { const g = nv.r.geom, i = Math.min(n.i, g.length - 2); S.heading = bearing(g[i], g[i + 1]); } }
   const rem = nv.r.dist - nv.trav;
@@ -5744,9 +5757,13 @@ function navUpdate() {
   if (Date.now() - N.lastCheck > 5 * 6e4) checkBetter();
 }
 async function reroute(changed) {
-  N.lastReroute = Date.now(); N.off = 0; if (!S.me) return;
-  try { const rs = rankRoutes(await osrm(S.me, tripPts(), S.heading));
-    startNav(rs[0], true); toast("info", changed ? "Route updated" : "Rerouted", `${fmtDur(rs[0].eta)} to ${esc(N.dest.name)}${N.stops.length ? ` · ${N.stops.length} stop${N.stops.length > 1 ? "s" : ""}` : ""}`, 3000); if (!changed) sayNav("Rerouting"); } catch {}
+  N.lastReroute = Date.now(); N.off = 0; if (!S.me || N.rerouting) return;
+  N.rerouting = true; if (!changed) sayNav("Rerouting");             // say it now, not after the new route arrives
+  try { const rs = rankRoutes(await osrm(S.me, tripPts(), S.heading, false, true));
+    if (!N.nav) return;
+    startNav(rs[0], true); toast("info", changed ? "Route updated" : "Rerouted", `${fmtDur(rs[0].eta)} to ${esc(N.dest.name)}${N.stops.length ? ` · ${N.stops.length} stop${N.stops.length > 1 ? "s" : ""}` : ""}`, 3000); }
+  catch { N.lastReroute = Date.now() - 11000; }                         // didn't get a route: try again in ~4 s, not 15
+  finally { N.rerouting = false; }
 }
 async function checkBetter() {                       // free OSRM check; TomTom only if a rival looks close
   N.lastCheck = Date.now(); const nv = N.nav; if (!nv || !S.me) return;
