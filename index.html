@@ -1630,7 +1630,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
-  157: ["🔊 The voice button now goes Voice on, then Alerts only (police and hazards spoken, no turn directions), then off", "🔔 Turning on alerts in the iPhone app sends a test notification to your phone", "🛠️ Alerts reach test builds of the iPhone app too"],
+  157: ["🛣️ No more \"Est. limit 35\" on the interstate: Scout uses your speed to pick the right road and shows nothing when unsure", "🔊 The voice button now goes Voice on, then Alerts only (police and hazards spoken, no turn directions), then off", "🔔 Turning on alerts in the iPhone app sends a test notification to your phone", "🛠️ Alerts reach test builds of the iPhone app too"],
   156: ["📍 The iPhone app shows whether location is set to Always, with a button to fix it", "🔔 Turn on alerts works in the iPhone app (with the newest app version)", "🛰️ OwnTracks is gone from the iPhone app: it shares drives by itself"],
   155: ["🧭 Faster rerouting: Scout notices sooner when you leave the route, no longer waits on a slow route server, and tries again quickly if it fails"],
   154: ["📍 The iPhone app no longer asks you to set up an OwnTracks backup"],
@@ -2730,7 +2730,7 @@ function estLimit(t, me) {
   const hw = (t.highway || "").replace(/_link$/, ""), link = /_link$/.test(t.highway || ""), [la, lo] = me;
   const nyc = la > 40.49 && la < 40.92 && lo > -74.27 && lo < -73.68;
   const ind = la > 37.7 && la < 41.8 && lo > -88.1 && lo < -84.78, indyMetro = la > 39.63 && la < 39.93 && lo > -86.33 && lo < -85.93;
-  if (link) return hw === "motorway" || hw === "trunk" ? 35 : 25;
+  if (link) return null;                     // ramp limits vary too much to guess (it used to say 35, even when the ramp was picked by mistake on the interstate)
   if (nyc) return hw === "motorway" ? 50 : hw === "trunk" ? 40 : 25;                                   // NYC: 25 unless posted
   const T = ind ? { motorway: indyMetro ? 55 : 70, trunk: indyMetro ? 45 : 55, primary: indyMetro ? 40 : 50, secondary: indyMetro ? 35 : 45, tertiary: 30, unclassified: 30, residential: 30, road: 30, living_street: 15 }
     : { motorway: 55, trunk: 45, primary: 40, secondary: 35, tertiary: 30, unclassified: 30, residential: 30, road: 30, living_street: 15 };
@@ -2759,9 +2759,12 @@ async function updateLimit() {
       const navName = N.nav ? (N.nav.r.steps[curStep(N.nav)]?.name || "") : "";
       const score = dmin + ang * 1.2 - (navName && w.tags.name === navName ? 25 : 0);
       const posted = parseLimit(w.tags.maxspeed), lim = posted || estLimit(w.tags, me);
-      if (lim && dmin < 45 && (!best || score - (posted ? 6 : 0) < best.score)) best = { score: score - (posted ? 6 : 0), lim, est: !posted };   // a posted sign wins a close tie
+      // your speed is strong evidence: at 65 mph you're on the interstate, not the ramp or the 35 mph road beside it
+      const mph = (S.speed || 0) * 2.237, slow = lim && mph > 40 ? Math.max(0, mph - lim - 15) * 3 : 0;
+      if (lim && dmin < 45 && (!best || score + slow - (posted ? 6 : 0) < best.score)) best = { score: score + slow - (posted ? 6 : 0), lim, est: !posted };   // a posted sign wins a close tie
     }
-    if (best) { S.limit = best.lim; S.limitEst = best.est; } else if (fresh) { S.limit = null; S.limitEst = false; } else { limCache.delete(key); S.limT = 0; }
+    if (best && best.est && (S.speed || 0) * 2.237 > best.lim + 25) { S.limit = null; S.limitEst = false; }   // a guess far below your speed is wrong: show nothing
+    else if (best) { S.limit = best.lim; S.limitEst = best.est; } else if (fresh) { S.limit = null; S.limitEst = false; } else { limCache.delete(key); S.limT = 0; }
   } catch { /* keep the last value */ }
   limBusy = false; renderHud();
 }
