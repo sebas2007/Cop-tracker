@@ -1337,7 +1337,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v149";
+const APP_VERSION = "v150";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -3640,7 +3640,7 @@ const CHIPS = (k, opts) => `<div class="setchips">${opts.map(([v, l]) => `<butto
 /* Settings → Services: which server keys are set (the "status" function only says yes/no, never the key) */
 const SVC = [["push", "🔔 Push alerts", "VAPID_PUBLIC + VAPID_PRIVATE"], ["pushEmail", "📧 Push contact email", "VAPID_SUBJECT = mailto:you@gmail.com"],
   ["gemini", "🤖 AI camera check (Gemini)", "GEMINI_API_KEY"], ["github", "🔍 YOLO scans + camera watch", "GH_TOKEN"], ["google", "⛽ Gas prices + places", "GOOGLE_PLACES_KEY"],
-  ["ny511", "🚧 NY 511 incidents", "NY511_USER + NY511_PASS"], ["events", "🎟 Events near you", "SG_CLIENT_ID (SeatGeek)"], ["ais", "🚢 Boats (AIS)", "AIS_KEY or AISHUB_USER"]];
+  ["ny511", "🚧 NY 511 incidents", "NY511_USER + NY511_PASS"], ["events", "🎟 Events near you", "SG_CLIENT_ID (SeatGeek)"], ["ais", "🚢 Boats (AIS)", "Open Waters (free, no key)"]];
 async function svcLoad() {
   const el = $("#svcList"); if (!el) return;
   try { const j = await (await fetch(`${SB_URL}/functions/v1/status`, { headers: { apikey: SB_KEY }, signal: AbortSignal.timeout(8000) })).json();
@@ -8094,11 +8094,15 @@ const AISK = t => t >= 70 && t < 80 ? ["cargo", "Cargo ship"] : t >= 80 && t < 9
   : t === 36 ? ["sail", "Sailboat"] : t === 37 ? ["pleasure", "Pleasure craft"] : t === 31 || t === 32 || t === 52 ? ["tug", "Tug"] : t === 35 ? ["mil", "Military"] : t === 50 ? ["pilot", "Pilot boat"]
   : t === 51 ? ["sar", "Search & rescue"] : t === 55 ? ["law", "Law enforcement"] : ["other", "Vessel"];
 async function loadAis(force) {
-  if (map.getZoom() < 8.5 && !S.me) return; const c = center(), key = c[0].toFixed(2) + "," + c[1].toFixed(2);
-  if (MS.aisSetup === false && Date.now() - MS.aisAt < 30 * 6e4) return;     // no AIS key on the server: ask again only every 30 min
+  if (map.getZoom() < 5) return;
+  const b = map.getBounds(), south = Math.max(-90, b.getSouth()), north = Math.min(90, b.getNorth()),
+    west = Math.max(-180, b.getWest()), east = Math.min(180, b.getEast());
+  const key = [south, west, north, east].map(x => x.toFixed(3)).join(",");
   if (MS.busy.ais || (!force && Date.now() - MS.aisAt < 30000 && key === MS.aisKey) || Date.now() - MS.aisAt < 8000) return;
   MS.busy.ais = true; MS.aisAt = Date.now(); MS.aisKey = key;
-  try { const j = await fnApi("ais", `lat=${c[0].toFixed(3)}&lon=${c[1].toFixed(3)}&nm=15`, 20000);
+  try {
+    const q = new URLSearchParams({ south: south.toFixed(4), west: west.toFixed(4), north: north.toFixed(4), east: east.toFixed(4) });
+    const j = await fnApi("ais", q.toString(), 20000);
     if (j.setup === false || j.noKey) { MS.aisSetup = false; MS.ais = []; }
     else if (Array.isArray(j.v)) { MS.aisSetup = true; MS.ais = j.v; }
   } catch (e) { console.warn("ais", e); }
@@ -8487,7 +8491,7 @@ function boatPane() {
     <div class="mcard"><h4>Tides <span class="r">${T?.name ? esc(T.name) : ""}</span></h4>
       ${td ? `<div class="mgrid g2"><div><b>${td.rising ? "Rising ↑" : "Falling ↓"}</b><span>right now</span></div><div><b>${td.next.k === "H" ? "High" : "Low"} ${fmtClock(td.next.t)}</b><span>${td.next.v.toFixed(1)} ft · in ${hm(td.toTurn)}</span></div></div>${tideSvg()}`
         : T?.none ? `<p class="mnote">No tide station within 40 miles of ${S.me && miles(S.me, center()) < 15 ? "you" : "the middle of the map"}. Tides are for the coast: move the map to the water you're going to (Long Island, the Sound…) and they'll load.</p>` : T?.err ? `<p class="mnote">Couldn't load tides.</p>` : `<p class="mnote">Loading…</p>`}</div>
-    ${C.mAis !== false && MS.aisSetup ? `<div class="mcard"><h4>Boats nearby <span class="r">${MS.ais.length || ""}</span></h4>${MS.aisSetup === false ? `<p class="mnote">To see ships and boats with AIS: get a free key at aisstream.io, add it in Supabase → Edge Functions → Secrets as <b>AIS_KEY</b>, and deploy the <b>ais</b> function.</p>`
+    ${C.mAis !== false && MS.aisSetup ? `<div class="mcard"><h4>Boats nearby <span class="r">${MS.ais.length || ""}</span></h4>${MS.aisSetup === false ? `<p class="mnote">To see ships and boats with AIS: deploy the <b>ais</b> Edge Function and run <b>setup30.sql</b> in Supabase → SQL Editor. Open Waters is free and needs no API key.</p>`
       : ais.length ? ais.map(({ x, d }) => { const [k, kt] = AISK(x.type || 0); return `<button class="mrow" data-ais="${x.lat},${x.lon}"><i class="mi" style="background:#1e3a8a">🚢</i><span><b>${esc(x.name || "MMSI " + x.mmsi)}</b><small>${kt} · ${x.sog != null ? x.sog.toFixed(1) + " kt" : "–"}${x.cog != null && x.sog > .5 ? " " + cmp(x.cog) : ""}</small></span><em>${fmtNm(d)}</em></button>`; }).join("")
       : `<p class="mnote">No AIS boats in view right now. Most small boats don't broadcast AIS.</p>`}</div>` : ""}
     <p class="mnote">Charts and data are for planning, not navigation.</p>`;
