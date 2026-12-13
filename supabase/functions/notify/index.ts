@@ -27,14 +27,23 @@ type PushMsg = { title: string; body: string; tag?: string; url?: string };
 async function sendPush(t: { endpoint: string; p256dh: string; auth: string }, m: PushMsg, opt: { TTL?: number; urgency?: string } = {}) {
   if (!t.endpoint.startsWith("apns:")) return webpush.sendNotification({ endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth } }, JSON.stringify(m), opt as never);
   const [, env, dev] = t.endpoint.split(":");
-  const r = await fetch(`https://${env === "sandbox" ? "api.sandbox.push.apple.com" : "api.push.apple.com"}/3/device/${dev}`, {
+  // a build run from Xcode gets a test-only (sandbox) address even when the app labels it "prod", and the reverse can happen too:
+  // when Apple says the address is unknown on one server, try the other one before giving up
+  const bearer = "bearer " + await apnsAuth();
+  const send = (sandbox: boolean) => fetch(`https://${sandbox ? "api.sandbox.push.apple.com" : "api.push.apple.com"}/3/device/${dev}`, {
     method: "POST",
-    headers: { authorization: "bearer " + await apnsAuth(), "apns-topic": Deno.env.get("APNS_TOPIC") || "com.sebas2007.liheat", "apns-push-type": "alert",
+    headers: { authorization: bearer, "apns-topic": Deno.env.get("APNS_TOPIC") || "com.sebas2007.liheat", "apns-push-type": "alert",
       "apns-priority": "10", "apns-expiration": String(Math.floor(Date.now() / 1000) + (opt.TTL || 900)), ...(m.tag ? { "apns-collapse-id": m.tag.slice(0, 64) } : {}) },
     body: JSON.stringify({ aps: { alert: { title: m.title, body: m.body }, sound: "default", "thread-id": (m.tag || "scout").split("-")[0] }, url: m.url || "" }),
   });
+  let r = await send(env === "sandbox");
   if (r.ok) return;
-  const e = await r.json().catch(() => ({})) as { reason?: string };
+  let e = await r.json().catch(() => ({})) as { reason?: string };
+  if (r.status === 400 && e.reason === "BadDeviceToken") {
+    r = await send(env !== "sandbox");
+    if (r.ok) return;
+    e = await r.json().catch(() => ({})) as { reason?: string };
+  }
   throw Object.assign(new Error(`APNs ${r.status} ${e.reason || ""}`), { statusCode: r.status === 410 || e.reason === "Unregistered" ? 410 : r.status === 404 ? 400 : r.status });
 }
 
@@ -56,6 +65,16 @@ Deno.serve(async (req) => {
     if (ue || !u?.user) return json({ error: "not signed in" }, 401);
 
     const body = await req.json();
+    // {type:"test", endpoint}: one "Scout ✓" alert to the caller's own phone, right after they turn alerts on
+    if (body.type === "test") {
+      const { data: mine } = await admin.from("push_subs").select("endpoint, p256dh, auth").eq("user_id", u.user.id).eq("endpoint", String(body.endpoint || "")).limit(1);
+      if (!mine?.length) return json({ error: "no alert sign-up for this phone" }, 404);
+      webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT") || "mailto:liheat@example.com", Deno.env.get("VAPID_PUBLIC")!, Deno.env.get("VAPID_PRIVATE")!);
+      try {
+        await sendPush(mine[0], { title: "Scout ✓", body: "Alerts work on this phone. You'll get friends' police reports and drive alerts here.", tag: "test-" + u.user.id }, { TTL: 300 });
+        return json({ sent: 1 });
+      } catch (e) { return json({ sent: 0, error: String((e as Error).message || e).slice(0, 120) }); }
+    }
     const report_id = body.report_id;
     const num = (v: unknown, max: number) => Math.max(0, Math.min(max, Number(v) || 0));
     const { data: targets, error } = body.type === "drive"            // "Sebas started driving"

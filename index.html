@@ -1339,7 +1339,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v156";
+const APP_VERSION = "v157";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1630,6 +1630,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  157: ["🔔 Turning on alerts in the iPhone app sends a test notification to your phone", "🛠️ Alerts reach test builds of the iPhone app too"],
   156: ["📍 The iPhone app shows whether location is set to Always, with a button to fix it", "🔔 Turn on alerts works in the iPhone app (with the newest app version)", "🛰️ OwnTracks is gone from the iPhone app: it shares drives by itself"],
   155: ["🧭 Faster rerouting: Scout notices sooner when you leave the route, no longer waits on a slow route server, and tries again quickly if it fails"],
   154: ["📍 The iPhone app no longer asks you to set up an OwnTracks backup"],
@@ -6427,7 +6428,12 @@ async function natPushOn() {
   if (!r?.granted) throw new Error("Notifications are off for Scout. Turn them on in iPhone Settings → Notifications → Scout");
   if (!r.token) throw new Error("Apple didn't give this phone a notification address yet. Check your connection and try again.");
   await natPushSave(r); C.push = true; saveC(); FR.pushReal = true;
-  toast("info", "✓ Alerts are on", "You'll get friends' police reports and drive alerts on this phone.", 3500);
+  toast("info", "✓ Alerts are on", "Sending a test notification…", 3000);
+  try {   // one "Scout ✓" alert to this phone only, so you know it really works
+    const res = await within(fetch(`${SB_URL}/functions/v1/notify`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + await sbAuth(), "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "test", endpoint: store.get("push.native", "") }) }).then(x => x.json()), 15000, "timeout");
+    if (!res?.sent) toast("warn", "Alerts are on, but the test didn't arrive", esc(String(res?.error || "Apple didn't take it. Try again in a minute.")), 6000);
+  } catch { toast("warn", "Alerts are on", "Couldn't send the test notification right now.", 4000); }
 }
 async function pushOn() {
   if (natPush()) return natPushOn();
