@@ -8089,7 +8089,7 @@ function tideSvg() {
     <line x1="${X(now)}" x2="${X(now)}" y1="0" y2="${H}" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="3 3"/>${marks}</svg>`;
 }
 
-/* ---------------- AIS: boats nearby (edge function "ais" → aisstream.io) ---------------- */
+/* ---------------- AIS: boats for the visible viewport (stored in Supabase via Open Waters) ---------------- */
 const AISK = t => t >= 70 && t < 80 ? ["cargo", "Cargo ship"] : t >= 80 && t < 90 ? ["tanker", "Tanker"] : t >= 60 && t < 70 ? ["pass", "Passenger / ferry"] : t === 30 ? ["fish", "Fishing boat"]
   : t === 36 ? ["sail", "Sailboat"] : t === 37 ? ["pleasure", "Pleasure craft"] : t === 31 || t === 32 || t === 52 ? ["tug", "Tug"] : t === 35 ? ["mil", "Military"] : t === 50 ? ["pilot", "Pilot boat"]
   : t === 51 ? ["sar", "Search & rescue"] : t === 55 ? ["law", "Law enforcement"] : ["other", "Vessel"];
@@ -8110,6 +8110,8 @@ async function loadAis(force) {
   setSrc("m-ais", FC(MS.ais.map(v => { const [k, kt] = AISK(v.type || 0); return { type: "Feature", properties: { n: v.name || "", mmsi: v.mmsi, s: v.sog, c: v.cog, h: v.hdg ?? v.cog ?? 0, k, kt, age: Math.round((Date.now() - (v.t || Date.now())) / 1000) },
     geometry: { type: "Point", coordinates: [v.lon, v.lat] } }; })));
   if (S.pane === "m1" && md() === "boat") modeUi();
+  const v = map.getBounds(), latest = [v.getSouth(), v.getWest(), v.getNorth(), v.getEast()].map(x => x.toFixed(3)).join(",");
+  if (latest !== key) setTimeout(() => loadAis(true), 250);
 }
 
 /* ---------------- my boats / my aircraft (like My cars) ---------------- */
