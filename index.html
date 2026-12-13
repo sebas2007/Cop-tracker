@@ -293,6 +293,7 @@ button:disabled,.ttbtn:disabled{opacity:.55;filter:saturate(.6)}
 .nowc{display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;margin:0 0 10px;border-radius:16px;background:var(--card2);border:1px solid var(--line);text-align:left;animation:sgin .3s var(--ease)}
 .nowc i{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:20px;font-style:normal;flex:none}.nowc span{flex:1;min-width:0;display:flex;flex-direction:column}
 .nowc b{font-size:14.5px}.nowc small{color:var(--dim);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nowc em{font-style:normal;color:var(--faint);font-size:22px}
+.rbx{margin:4px 2px 22px;font-size:12px;color:var(--dim)}.rbx summary{cursor:pointer;padding:6px 0;list-style:none;opacity:.8}.rbx summary::-webkit-details-marker{display:none}.rbx p{margin:4px 0 8px;line-height:1.45}.rbp{display:flex;align-items:center;gap:6px;padding:3px 0}.rbp span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text,#e5e7eb)}.rbx .btn{height:28px;padding:0 10px;font-size:12px;flex:none}.rbrow2{display:flex;gap:6px;margin-top:8px}.rbrow2 input{flex:1;min-width:0;height:30px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:inherit;padding:0 10px;font-size:12px}
 .shnote{font-size:13px;color:var(--dim);line-height:1.5;padding:12px 14px 4px;margin:0}.shrow .btn{height:36px;padding:0 12px;font-size:13px;flex:none}
 .qdest{display:flex;gap:8px;overflow-x:auto;margin:2px 0 12px;padding:1px}
 .qd{flex:none;height:38px;padding:0 14px;border-radius:19px;background:var(--card2);border:1px solid var(--line);font-weight:600;font-size:13.5px;white-space:nowrap;display:flex;align-items:center;gap:6px;max-width:190px}
@@ -1337,7 +1338,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v150";
+const APP_VERSION = "v151";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1622,6 +1623,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  151: ["🚩 Settings → Report or block someone (at the bottom): report a name or reports that are offensive or abusive, and block someone so you stop seeing each other"],
   149: ["🛠️ Fixed: closing the app in Boat, Fly, Fish or Transit mode no longer freezes it on the next open"],
   149: ["🔒 Settings → Account & privacy: a privacy policy and a Delete my account button (removes your account and everything on the server)"],
   148: ["📱 iPhone app: Scout now hands your trip to the app's own navigation, so turns and police alerts keep coming with the phone locked, plus CarPlay and a Lock Screen / Dynamic Island Live Activity (needs the new app build from Xcode)"],
@@ -3649,7 +3651,43 @@ async function svcLoad() {
       + (j.states?.length ? `<small style="color:var(--dim)">Other state 511 feeds: ${esc(j.states.join(", "))}</small>` : "");
   } catch { el.innerHTML = `<small style="color:var(--dim)">Couldn't check (deploy the "status" function, or no signal).</small>`; }
 }
-function renderSettings() { setTimeout(svcLoad, 50);
+/* 🚩 Settings → Report or block someone (bottom). Reports land in Supabase → user_reports; a block works both ways
+   (setup31.sql: the server leaves blocked people out of friends_live, friend_reports and leaderboard). */
+const RB = { blocked: [] };
+function rbPeople() {
+  const me = FR.sess?.uid, m = new Map();
+  [...(FR.board || []), ...(FR.live || [])].forEach(r => { if (r?.id && r.id !== me && !r.me && !m.has(r.id)) m.set(r.id, r.name || "Driver"); });
+  RB.blocked.forEach(b => m.set(b.id, b.name || "Driver"));
+  return [...m].map(([id, name]) => ({ id, name, blocked: RB.blocked.some(b => b.id === id) }));
+}
+async function rbLoad() {
+  const el = $("#rbList"); if (!el) return;
+  if (frOn()) { try { RB.blocked = await rpc("my_blocks") || []; } catch { RB.blocked = []; } }
+  const L = rbPeople();
+  el.innerHTML = L.length ? L.map(p => `<div class="rbp"><span>${esc(p.name)}${p.blocked ? " · blocked" : ""}</span>
+    <button class="btn sec" data-rbrep="${p.id}">Report</button><button class="btn sec" data-rbblk="${p.id}|${p.blocked ? 0 : 1}">${p.blocked ? "Unblock" : "Block"}</button></div>`).join("")
+    : `<p>No one from your groups yet.</p>`;
+}
+async function rbAfter() { try { FR.live = await rpc("friends_live") || []; drawFriends(); } catch {} loadFriendReports(); loadBoard().catch(() => {}); rbLoad(); }
+$("#settingsBody").addEventListener("click", async e => {
+  const rp = e.target.closest("[data-rbrep]"), bk = e.target.closest("[data-rbblk]"), snd = e.target.closest("#rbSend");
+  if (rp) { const id = rp.dataset.rbrep, who = rbPeople().find(p => p.id === id)?.name || "this person";
+    const k = await askCard(`Report ${who}?`, "What's wrong?", [["Offensive name", "Offensive name"], ["Fake or spam reports", "Fake or spam reports"], ["Harassment or threats", "Harassment or threats"], ["Something else", "Something else"], ["", "Cancel"]]);
+    if (!k) return;
+    try { await rpc("report_user", { p_target: id, p_reason: k, p_note: "" }); } catch (er) { toast("warn", "Report didn't send", er.message); return; }
+    const b = rbPeople().find(p => p.id === id)?.blocked ? "no" : await askCard("Report sent", `Do you also want to block ${who}? You'd stop seeing each other in Scout.`, [["yes", "Block"], ["no", "Not now"]]);
+    if (b === "yes") { try { await rpc("block_user", { p_target: id, p_on: true }); toast("info", "⛔ Blocked", who); } catch (er) { toast("warn", "Couldn't block", er.message); } }
+    else toast("info", "🚩 Report sent", "Thanks. Scout's developer will look at it.");
+    rbAfter(); return; }
+  if (bk) { const [id, on] = bk.dataset.rbblk.split("|"), who = rbPeople().find(p => p.id === id)?.name || "this person";
+    if (+on && await askCard(`Block ${who}?`, "You stop seeing each other's car, cop reports and scores. You can unblock them here later.", [["yes", "Block"], ["no", "Cancel"]]) !== "yes") return;
+    try { await rpc("block_user", { p_target: id, p_on: !!+on }); toast("info", +on ? "⛔ Blocked" : "✅ Unblocked", who); } catch (er) { toast("warn", "That didn't work", er.message); return; }
+    rbAfter(); return; }
+  if (snd) { const inp = $("#rbNote"), t = (inp?.value || "").trim(); if (!t) { toast("warn", "Describe the problem first", ""); inp?.focus(); return; }
+    try { await rpc("report_user", { p_target: null, p_reason: "Other", p_note: t }); inp.value = ""; toast("info", "🚩 Report sent", "Thanks. Scout's developer will look at it."); }
+    catch (er) { toast("warn", "Report didn't send", er.message); } }
+});
+function renderSettings() { setTimeout(svcLoad, 50); setTimeout(rbLoad, 60);
   const pct = (v, a, b) => ((v - a) / (b - a) * 100) + "%";
   $("#settingsBody").innerHTML = `
   <div class="h3"><span>Map</span></div>
@@ -3751,7 +3789,11 @@ function renderSettings() { setTimeout(svcLoad, 50);
   <div class="foot"><b>Live data:</b> ${S.demo ? "demo (data server not running yet)" : liveOn() ? (liveEvery() >= 60 ? "hotspots refresh automatically every " + Math.round(liveEvery() / 60) + " h on GitHub · last " : "connected · updated ") + ago(S.live.updated) + " ago" : S.live ? (liveEvery() >= 60 ? "the automatic update is late (check GitHub → Actions) · last " : "disconnected (data server computer off or asleep) · last update ") + ago(S.live.updated) + " ago" : "disconnected"}<br>
     <b>Hotspots:</b> ${(S.histTotal || 0).toLocaleString()} ${S.histSrc === "crashes" ? "official crash reports (Indianapolis + NYC open data; police respond to every one)" : "police sightings"}, plus your groups' cop reports${S.histSince ? " over " + Math.max(1, Math.round((Date.now() - S.histSince) / 864e5)) + " days" : ""}<br>
     <b>Cameras:</b> OpenStreetMap community data. It can be incomplete, so don't rely on it alone.<br>
-    Cop reports come from people in your groups and can be wrong or out of date.<br><b>App version:</b> ${APP_VERSION}</div>`;
+    Cop reports come from people in your groups and can be wrong or out of date.<br><b>App version:</b> ${APP_VERSION}</div>
+  <details class="rbx"><summary>🚩 Report or block someone</summary>
+    <p>Report a name or cop reports that are offensive, fake or abusive; reports go to Scout's developer. A block hides you from each other.</p>
+    <div id="rbList"><div class="rload sm"><i></i>Loading…</div></div>
+    <div class="rbrow2"><input id="rbNote" maxlength="500" placeholder="Report something else" autocomplete="off"><button class="btn sec" id="rbSend">Send</button></div></details>`;
   setGroups(); applyCar(); chipFit();
   try { modeSettings(); } catch (e) { console.warn(e); }
 }
