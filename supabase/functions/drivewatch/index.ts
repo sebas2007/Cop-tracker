@@ -12,8 +12,11 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 let apnsJwt = { t: 0, tok: "" };
 async function apnsAuth() {
   if (Date.now() - apnsJwt.t < 40 * 6e4) return apnsJwt.tok;
-  const pem = Deno.env.get("APNS_KEY"), kid = Deno.env.get("APNS_KEY_ID"), iss = Deno.env.get("APNS_TEAM_ID");
+  const pem = Deno.env.get("APNS_KEY"), kid = (Deno.env.get("APNS_KEY_ID") || "").trim(), iss = (Deno.env.get("APNS_TEAM_ID") || "").trim();
   if (!pem || !kid || !iss) throw new Error("APNs secrets not set");
+  // both IDs are exactly 10 letters/digits; say which one is off (by length only, never the value)
+  if (!/^[A-Z0-9]{10}$/i.test(kid)) throw new Error(`APNS_KEY_ID should be the 10-character Key ID (it has ${kid.length} characters)`);
+  if (!/^[A-Z0-9]{10}$/i.test(iss)) throw new Error(`APNS_TEAM_ID should be your 10-character Team ID (it has ${iss.length} characters)`);
   const der = Uint8Array.from(atob(pem.replace(/-----[^-]+-----|\\n|\s/g, "")), (c) => c.charCodeAt(0));
   const key = await crypto.subtle.importKey("pkcs8", der, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
   const b64u = (x: string | ArrayBuffer) => btoa(typeof x === "string" ? x : String.fromCharCode(...new Uint8Array(x))).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
@@ -38,6 +41,7 @@ async function sendPush(t: { endpoint: string; p256dh: string; auth: string }, m
   let r = await send(env === "sandbox");
   if (r.ok) return;
   let e = await r.json().catch(() => ({})) as { reason?: string };
+  if (/ProviderToken/.test(e.reason || "")) apnsJwt.t = 0;   // Apple refused our sign-in token: make a fresh one next time (e.g. after the secrets are fixed)
   if (r.status === 400 && e.reason === "BadDeviceToken") {
     r = await send(env !== "sandbox");
     if (r.ok) return;
