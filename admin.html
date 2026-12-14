@@ -110,7 +110,7 @@ $("#lf").onsubmit = async e => {
   catch (x) { $("#lerr").textContent = x.message; }
 };
 
-const TABS = { people: "People", api: "API use", perperson: "API by person", growth: "Growth", reports: "Reports", groups: "Groups", controls: "Controls", health: "Health" };   // who's online is a filter in People now
+const TABS = { people: "People", api: "API use", perperson: "API by person", growth: "Growth", issues: "Issues", reports: "Reports", groups: "Groups", controls: "Controls", health: "Health" };   // who's online is a filter in People now
 function show(t) {
   TAB = t; $("#tabs").innerHTML = Object.entries(TABS).map(([k, l]) => `<button data-tab="${k}" class="${k === t ? "on" : ""}">${l}</button>`).join("");
   load();
@@ -125,12 +125,13 @@ async function load() {
     if (TAB === "growth") D.growth = await call("growth", { days: GR.days });
     if (TAB === "groups") D.groups = await call("list");
     if (TAB === "reports") { const [r, u] = await Promise.all([call("reports", { hours: RP.hours }), call("ureports")]); D.reports = r; D.ureports = u; }
+    if (TAB === "issues") D.issues = await call("issues");
     if (TAB === "controls") D.config = await call("config");
     if (TAB === "health") D.health = await call("health");
     draw(); $("#upd").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   } catch (x) { M.innerHTML = `<div class="card err">${esc(x.message)}</div>`; }
 }
-function draw() { $("#main").innerHTML = ({ people, api, perperson, growth, groups, reports, controls, health })[TAB](); if ($("#psort")) $("#psort").value = PF.sort; }
+function draw() { $("#main").innerHTML = ({ people, api, perperson, growth, groups, issues, reports, controls, health })[TAB](); if ($("#psort")) $("#psort").value = PF.sort; }
 
 /* ---- People: one list of every account, named or not, with a fact card for each ---- */
 const PF = { q: "", f: "all", sort: "active", open: new Set() };
@@ -416,6 +417,31 @@ function reports() {
       ${r.target ? `<button class="btn" data-block="${r.blocked ? 0 : 1}" data-u="${r.target}">${r.blocked ? "Unblock" : "Block"}</button>` : ""}<button class="btn" data-udone="${r.id}" data-undo="${r.handled ? 1 : 0}">${r.handled ? "Reopen" : "Mark handled"}</button></div>`).join("") || `<p class="dim">None.</p>`}</div>`;
 }
 
+/* ---- Issues: problems and ideas people sent from Settings → Help (private, setup39.sql) ---- */
+const IS = { show: "open", kind: "all" };
+const ISTATE = { open: ["warn", "open"], fixed: ["ok", "fixed"], wontfix: ["", "won't fix"] };
+function issues() {
+  const A = D.issues.issues || [], open = A.filter(x => x.status === "open");
+  const L = A.filter(x => (IS.show === "all" || (IS.show === "open" ? x.status === "open" : x.status !== "open")) && (IS.kind === "all" || x.kind === IS.kind));
+  const chip = (grp, k, l, n) => `<button class="chip${IS[grp] === k ? " on" : ""}" data-isf="${grp}:${k}">${l}${n != null ? ` (${n})` : ""}</button>`;
+  const vers = {}; for (const x of open) { const v = (x.ver || "?").split(" ")[0]; vers[v] = (vers[v] || 0) + 1; }
+  return `<div class="stats"><div class="stat"><b>${open.filter(x => x.kind === "bug").length}</b><span>open problems</span></div><div class="stat"><b>${open.filter(x => x.kind === "idea").length}</b><span>open ideas</span></div>
+      <div class="stat"><b>${A.filter(x => Date.now() - new Date(x.at) < 7 * 864e5).length}</b><span>sent this week</span></div><div class="stat"><b>${A.filter(x => x.status === "fixed").length}</b><span>fixed</span></div></div>
+    <div class="card"><h3>Issues people sent</h3>
+      <div class="tools" style="flex-wrap:wrap;gap:6px">${chip("show", "open", "Open", open.length)}${chip("show", "done", "Done", A.length - open.length)}${chip("show", "all", "All", A.length)}
+        <span style="width:10px"></span>${chip("kind", "all", "Both")}${chip("kind", "bug", "🐞 Problems")}${chip("kind", "idea", "💡 Ideas")}</div>
+      ${Object.keys(vers).length ? `<p class="note" style="margin:6px 0">Open by version: ${Object.entries(vers).sort((a, b) => b[0].localeCompare(a[0])).map(([v, n]) => `${esc(v)} ${n}`).join(" · ")}</p>` : ""}
+      ${L.map(x => { const [tone, word] = ISTATE[x.status] || ["", x.status];
+        return `<div class="row" style="align-items:flex-start"><div class="lb"><b>${x.kind === "idea" ? "💡 Idea" : "🐞 Problem"}<span class="pill ${tone}">${word}</span></b>
+          <div style="white-space:pre-wrap;margin:4px 0;color:var(--text,#e5e7eb)">${esc(x.body)}</div>
+          <span>${x.name ? esc(x.name) : `<span class="unn">Unnamed #${esc((x.user || "").slice(0, 4))}</span>`} · ${ago(x.at)}${x.ver ? " · " + esc(x.ver.replace(/ app$/, " · iPhone app").replace(/ home$/, " · Home Screen").replace(/ web$/, " · browser")) : ""}${x.device ? " · " + esc(x.device) : ""}</span>
+          ${x.note ? `<div class="note">Your note: ${esc(x.note)}</div>` : ""}</div>
+          <div class="acts">${x.status === "open" ? `<button class="btn pri" data-iss="${x.id}" data-st="fixed">Fixed</button><button class="btn" data-iss="${x.id}" data-st="wontfix">Won't fix</button>`
+            : `<button class="btn" data-iss="${x.id}" data-st="open">Reopen</button>`}<button class="btn" data-issnote="${x.id}">Note</button><button class="btn bad" data-issdel="${x.id}">Delete</button></div></div>`; }).join("")
+        || `<p class="dim">${A.length ? "Nothing here." : "No reports yet. People send them from Scout → Settings → Help → Report a problem with Scout."}</p>`}
+      <p class="note">Only you see these. The phones in Reports → "Alert me about reports" also get a notification for each new one.</p></div>`;
+}
+
 /* ---- Controls: announcement, per-person daily limits, force update (switches live in API use and API by person) ---- */
 const KIND = { tomtom: "TomTom (routes + incidents)", tomtom_api: "TomTom calls", tomtom_tiles: "TomTom map tiles", camscan: "Gemini camera checks", yolo: "YOLO scans", route: "Route watch", places: "Google places", fuel: "Gas prices", events: "Events", ny511: "511" };
 function controls() {
@@ -472,6 +498,10 @@ $("#main").addEventListener("click", async e => {
   if (d.grename) return go("grename", { code: d.grename, name: document.querySelector(`[data-gname="${d.grename}"]`).value });
   if (d.gdelete) return go("gdelete", { code: d.gdelete }, "Delete this group for everyone in it?");
   if (d.delrep) return go("delreport", { id: +d.delrep }, "Delete this report?");
+  if (d.isf) { const [g, k] = d.isf.split(":"); IS[g] = k; return draw(); }
+  if (d.iss) return go("issueset", { id: +d.iss, status: d.st });
+  if (d.issdel) return go("issueset", { id: +d.issdel, del: true }, "Delete this report for good?");
+  if (d.issnote) { const x = (D.issues?.issues || []).find(i => i.id === +d.issnote), n = prompt("A note for yourself (only you see it)", x?.note || ""); if (n === null) return; return go("issueset", { id: +d.issnote, note: n }); }
   if (d.udone) return go("ureportdone", { id: +d.udone, undo: d.undo === "1" });
   if (d.sw) return go("switches", { switches: { [d.sw]: d.v === "1" } }, d.v === "1" ? "" : "Turn this off for everyone? It stops within a minute; everything else keeps working.");
   if (t.id === "unann") return go("unannounce", {});
