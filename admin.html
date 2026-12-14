@@ -107,6 +107,7 @@ function people() {
   const seen = p => { const o = on.get(p.user); const t = Math.max(o?.last || 0, p.seen ? Date.parse(p.seen) : 0); return t ? "seen " + ago(t) : "not seen this week"; };
   const row = (p, btns) => `<div class="row"><div class="lb"><b>${esc(p.name)}${p.approver ? `<span class="pill ok">approver</span>` : ""}${p.note === "review" ? `<span class="pill warn">App Review name</span>` : ""}</b>
     <span>${p.state === "pending" ? "asked " + ago(p.asked) : (p.state === "approved" ? "approved " : "declined ") + day(p.decided)} · ${seen(p)}${p.ver ? " · v" + esc(p.ver) : ""}</span>
+    ${p.reason ? `<div class="note" style="font-style:italic;white-space:pre-wrap">“${esc(p.reason)}”${p.resends > 1 ? ` · sent ${p.resends} times` : ""}</div>` : ""}
     <div class="mono">${esc(p.user)}</div></div>${btns}</div>`;
   return `<div class="stats"><div class="stat"><b>${pend.length}</b><span>waiting</span></div><div class="stat"><b>${ok.length}</b><span>approved</span></div>
       <div class="stat"><b>${no.length}</b><span>declined</span></div><div class="stat"><b>${(D.online?.people || []).length}</b><span>used Scout this week</span></div></div>

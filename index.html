@@ -256,6 +256,7 @@ body.sharing .sharepill{display:block}
 .tg.on{background:var(--good)} .tg.on::after{transform:translateX(20px)}
 .lockb{width:50px;height:30px;border-radius:99px;background:rgba(255,255,255,.10);flex:none;font-size:14px;color:inherit;border:0}
 .lockt{display:block;margin-top:3px;font-size:11.5px;color:#fbbf24}
+.accwhy{display:block;font-size:12.5px;font-style:italic;color:var(--dim);white-space:pre-wrap;word-break:break-word}
 .set.col{flex-direction:column;align-items:stretch;gap:10px}
 .set.col .top2{display:flex;align-items:center;gap:12px}
 /* chip rows slide sideways when they don't fit (nothing cut off or squeezed onto two lines) */
@@ -1586,7 +1587,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v178";
+const APP_VERSION = "v179";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -6261,7 +6262,9 @@ async function rpc(fn, args = {}, retry = true) {
 function accSet(j) {
   if (!j || !j.state) return false;
   const was = ACC.state + "|" + ACC.admin; ACC.state = j.state; ACC.admin = !!j.admin; ACC.name = j.name || "";
-  store.set("acc", { state: ACC.state, admin: ACC.admin, name: ACC.name });
+  const rs = (ACC.reason || "") + "|" + (ACC.next || ""); ACC.reason = j.reason || ""; ACC.next = j.next_at || "";
+  store.set("acc", { state: ACC.state, admin: ACC.admin, name: ACC.name, reason: ACC.reason, next: ACC.next });
+  if (was === ACC.state + "|" + ACC.admin && rs !== ACC.reason + "|" + ACC.next) return true;
   if (was === ACC.state + "|" + ACC.admin) return false;
   try { ttShared(); } catch {} try { loadNy511(true); } catch {}
   if (accOk() && was.startsWith("pending")) toast("info", "You're approved", "Traffic, Google features and groups are on now", 4000);
@@ -6280,18 +6283,28 @@ async function accLoad(force) {
 }
 setTimeout(accLoad, 1500); setInterval(accLoad, 5 * 6e4);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(accLoad, 800); });
+/* pending or declined: "Submit a request" opens a box to say why (setup35.sql: 300 characters, one request every 12 hours) */
+function accReqHTML() {
+  const wait = ACC.next ? Date.parse(ACC.next) - Date.now() : 0;
+  const mine = ACC.reason ? `<p class="accwhy" style="margin:8px 0 0">Your last request: “${esc(ACC.reason)}”</p>` : "";
+  if (wait > 0) { const h = Math.ceil(wait / 36e5); return mine + `<p style="color:var(--dim);font-size:12px;margin:8px 0 0">You can send another request in ${h} hour${h > 1 ? "s" : ""}.</p>`; }
+  if (!FR.reqOpen) return mine + `<button class="btn" id="accReq" style="margin-top:10px">📝 Submit a request</button>`;
+  return mine + `<textarea id="accWhy" maxlength="300" rows="3" placeholder="Who are you, and why would you like access?" style="width:100%;margin-top:10px;box-sizing:border-box;border-radius:10px;padding:8px;background:rgba(255,255,255,.06);color:inherit;border:1px solid rgba(255,255,255,.14);font:inherit">${esc(FR.reqDraft || "")}</textarea>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn pri" id="accSend">Send request</button><button class="btn" id="accCancel">Cancel</button></div>`;
+}
+$("#friendsBody").addEventListener("input", e => { if (e.target.id === "accWhy") FR.reqDraft = e.target.value; });
 function accHTML() {
   if (ACC.admin) {
     const L = ACC.list || [], when = t => t ? new Date(t).toLocaleDateString([], { month: "short", day: "numeric" }) : "";
-    const row = (a, btns) => `<div class="grp"><div class="lb"><b>${esc(a.name)}</b><span>${a.note === "review" ? "Test name for App Review" : a.state === "pending" ? "Asked " + when(a.asked) : when(a.decided)}</span></div>${btns}</div>`;
+    const row = (a, btns) => `<div class="grp"><div class="lb"><b>${esc(a.name)}</b><span>${a.note === "review" ? "Test name for App Review" : a.state === "pending" ? "Asked " + when(a.asked) + (a.resends > 1 ? ` · sent ${a.resends} times` : "") : when(a.decided)}</span>${a.reason ? `<span class="accwhy">“${esc(a.reason)}”</span>` : ""}</div>${btns}</div>`;
     const pend = L.filter(a => a.state === "pending"), ok = L.filter(a => a.state === "approved"), no = L.filter(a => a.state === "declined");
     return `<div class="fr-card"><h4>🙋 Pending${pend.length ? " (" + pend.length + ")" : ""}</h4>
       ${pend.length ? pend.map(a => row(a, `<button class="btn pri" data-accok="${a.user}">Accept</button><button class="btn bad" data-accno="${a.user}">Decline</button>`)).join("") : `<p style="color:var(--dim)">No one is waiting. New people show up here after they pick a name.</p>`}
       ${ok.length ? `<details><summary style="cursor:pointer;color:var(--dim);margin-top:8px">Approved (${ok.length})</summary>${ok.map(a => row(a, a.approver ? `<span style="color:var(--dim);font-size:12px">You</span>` : `<button class="btn bad" data-accno="${a.user}">Remove</button>`)).join("")}</details>` : ""}
       ${no.length ? `<details><summary style="cursor:pointer;color:var(--dim);margin-top:8px">Declined (${no.length})</summary>${no.map(a => row(a, `<button class="btn" data-accok="${a.user}">Accept</button>`)).join("")}</details>` : ""}</div>`;
   }
-  if (ACC.state === "pending") return `<div class="fr-card warnc"><h4>⏳ Waiting for approval</h4><p>You're on the list. Live traffic, 511, Google places and gas prices, and the AI camera checks turn on once you're approved. Everything else works now, including friends' cop reports.</p></div>`;
-  if (ACC.state === "declined") return `<div class="fr-card"><h4>Not approved</h4><p>Live traffic and Google features stay off on this phone. Everything else still works, including friends' cop reports.</p></div>`;
+  if (ACC.state === "pending") return `<div class="fr-card warnc"><h4>⏳ Waiting for approval</h4><p>You're on the list. Live traffic, 511, Google places and gas prices, the AI camera checks and groups turn on once you're approved. Everything else works now, including friends' cop reports.</p>${accReqHTML()}</div>`;
+  if (ACC.state === "declined") return `<div class="fr-card"><h4>Not approved</h4><p>Live traffic, Google features and groups stay off on this phone. Everything else still works, including friends' cop reports.</p>${accReqHTML()}</div>`;
   return "";
 }
 const weekKey = (d = new Date()) => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), dn = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - dn);
@@ -6559,6 +6572,10 @@ $("#friendsBody").addEventListener("click", async e => {
   if (t.closest("[data-lock]")) { toast("info", "🔒 Locked for now", "Creating and joining groups unlock once you're approved", 4000); return; }
   const busy = async fn => { if (FR.busy && Date.now() - FR.busyT < 20000) return; FR.busy = true; FR.busyT = Date.now(); FR.err = "";
     try { await fn(); } catch (x) { FR.err = x.message; toast("warn", "Didn't work", esc(x.message), 7000); } FR.busy = false; renderFriends(); };
+  if (t.id === "accReq") { FR.reqOpen = true; renderFriends(); setTimeout(() => $("#accWhy")?.focus(), 50); return; }
+  if (t.id === "accCancel") { FR.reqOpen = false; renderFriends(); return; }
+  if (t.id === "accSend") { const why = ($("#accWhy")?.value || "").trim(); if (!why) { toast("warn", "Say a few words first", "", 2500); $("#accWhy")?.focus(); return; }
+    return busy(async () => { accSet(await rpc("access_resend", { p_reason: why })); FR.reqOpen = false; FR.reqDraft = ""; toast("info", "📝 Request sent", "You'll get everything once you're approved", 3500); }); }
   if (t.dataset.accok || t.dataset.accno) { const u = t.dataset.accok || t.dataset.accno, st = t.dataset.accok ? "approved" : "declined";
     return busy(async () => { await rpc("access_decide", { p_user: u, p_state: st }); ACC.list = await rpc("access_list"); }); }
   if (t.dataset.col) { FR.pick = t.dataset.col; FR.draft = $("#frName")?.value || ""; renderFriends(); return; }
