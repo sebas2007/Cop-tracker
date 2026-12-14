@@ -42,6 +42,25 @@
   .err { color: #ff8a90; } .note { color: var(--dim); font-size: 13px; margin: 6px 0 0; }
   details summary { cursor: pointer; color: var(--dim); margin: 8px 0; }
   .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--dim); }
+  .stat[data-pf] { cursor: pointer; } .stat.on { border-color: var(--pri); }
+  .tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
+  .tools input { flex: 1; min-width: 180px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 4px; }
+  .chip { background: #1b1f2a; border: 1px solid var(--line); color: var(--dim); border-radius: 99px; padding: 4px 11px; font: inherit; font-size: 13px; cursor: pointer; }
+  .chip.on { background: rgba(59,130,246,.18); border-color: var(--pri); color: var(--text); }
+  .person { border-top: 1px solid var(--line); }
+  .person:first-of-type { border-top: 0; }
+  .phead { display: flex; align-items: center; gap: 10px; padding: 10px 0; cursor: pointer; }
+  .phead .lb { flex: 1; min-width: 0; } .phead .lb b { display: block; } .phead .lb span { color: var(--dim); font-size: 13px; }
+  .phead .chev { color: var(--dim); font-size: 20px; transition: transform .15s; } .person.open .chev { transform: rotate(90deg); }
+  .pbody { padding: 2px 0 14px 19px; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-bottom: 10px; }
+  .fbox { background: #10131a; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; }
+  .fbox h4 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--dim); font-weight: 600; }
+  .kv { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 2px 0; }
+  .kv span:first-child { color: var(--dim); } .kv span:last-child { text-align: right; }
+  .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .unn { color: var(--dim); font-weight: 500; }
 </style>
 </head>
 <body>
@@ -79,7 +98,7 @@ $("#lf").onsubmit = async e => {
   catch (x) { $("#lerr").textContent = x.message; }
 };
 
-const TABS = { people: "People", usage: "Usage", online: "Online", groups: "Groups", reports: "Reports", controls: "Controls", health: "Health" };
+const TABS = { people: "People", groups: "Groups", reports: "Reports", usage: "Usage", controls: "Controls", health: "Health" };   // who's online is a filter in People now
 function show(t) {
   TAB = t; $("#tabs").innerHTML = Object.entries(TABS).map(([k, l]) => `<button data-tab="${k}" class="${k === t ? "on" : ""}">${l}</button>`).join("");
   load();
@@ -88,9 +107,8 @@ $("#tabs").onclick = e => { const b = e.target.closest("[data-tab]"); if (b) sho
 async function load() {
   const M = $("#main"); M.innerHTML = `<p class="dim">Loading…</p>`;
   try {
-    if (TAB === "people") { const [a, o] = await Promise.all([call("access"), call("online").catch(() => ({ people: [] }))]); D.access = a; D.online = o; }
+    if (TAB === "people") D.access = await call("access");
     if (TAB === "usage") D.usage = await call("usage");
-    if (TAB === "online") D.online = await call("online");
     if (TAB === "groups") D.groups = await call("list");
     if (TAB === "reports") { const [r, u] = await Promise.all([call("reports"), call("ureports")]); D.reports = r; D.ureports = u; }
     if (TAB === "controls") D.config = await call("config");
@@ -98,26 +116,96 @@ async function load() {
     draw(); $("#upd").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   } catch (x) { M.innerHTML = `<div class="card err">${esc(x.message)}</div>`; }
 }
-function draw() { $("#main").innerHTML = ({ people, usage, online, groups, reports, controls, health })[TAB](); }
+function draw() { $("#main").innerHTML = ({ people, usage, groups, reports, controls, health })[TAB](); if ($("#psort")) $("#psort").value = PF.sort; }
 
-/* ---- People: approvals ---- */
+/* ---- People: one list of every account, named or not, with a fact card for each ---- */
+const PF = { q: "", f: "all", sort: "active", open: new Set() };
+const when = t => t ? new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "never";
+const ms = t => t ? (typeof t === "number" ? t : Date.parse(t)) || 0 : 0;
+const okColor = c => /^#[0-9a-f]{3,8}$/i.test(c || "") ? c : "#6b7280";
+
+/* which phone or computer, and which way they open Scout ("v179 app" / "home" / "web" from the app itself, else the sign-in's browser string) */
+function device(ua, how) {
+  ua = ua || ""; let hw = "", os = "", m;
+  if (/^App\/\d+ CFNetwork/.test(ua)) hw = "iPhone";
+  else if ((m = /(iPhone|iPad); CPU (?:iPhone )?OS (\d+)_(\d+)/.exec(ua))) { hw = m[1]; os = `iOS ${m[2]}.${m[3]}`; }
+  else if ((m = /Android (\d+(?:\.\d+)?)/.exec(ua))) { hw = "Android phone"; os = "Android " + m[1]; }
+  else if (/Macintosh/.test(ua)) hw = "Mac"; else if (/Windows/.test(ua)) hw = "Windows PC"; else if (/CrOS/.test(ua)) hw = "Chromebook"; else if (/Linux/.test(ua)) hw = "Linux computer";
+  const br = how === "app" || /^App\/\d+ CFNetwork/.test(ua) ? "Scout iOS app" : how === "home" ? "Home Screen icon"
+    : /Instagram/.test(ua) ? "Instagram's browser" : /FBAN|FBAV/.test(ua) ? "Facebook's browser" : /Snapchat/.test(ua) ? "Snapchat's browser" : /GSA\//.test(ua) ? "Google app"
+    : /EdgiOS|Edg\//.test(ua) ? "Edge" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /FxiOS|Firefox/.test(ua) ? "Firefox" : /Safari/.test(ua) ? "Safari"
+    : /iPhone|iPad/.test(ua) ? "Scout app or Home Screen icon" : ua ? "an app's browser" : "";
+  return { hw, os, br, short: br && hw ? `${br} on ${hw}` : br || hw || "Unknown device" };
+}
+
+function folks() {
+  const A = new Map((D.access.people || []).map(p => [p.user, p])), F = new Map((D.access.facts || []).map(f => [f.user, f]));
+  return [...new Set([...A.keys(), ...F.keys()])].map(id => {
+    const a = A.get(id) || {}, f = F.get(id) || {}, ver = f.ver || a.ver || "", how = (/\b(app|home|web)$/.exec(ver) || [])[1];
+    const asked = a.name && !/^Unnamed( #|$)/.test(a.name) ? a.name : "", name = f.name || asked;
+    const last = Math.max(ms(f.sessionAt), ms(f.appAt), ms(f.presAt), ms(f.useAt), ms(f.ot), ms(f.reportAt), ms(a.seen));
+    return { ...a, ...f, user: id, name, named: !!name, state: a.state || "none", approver: !!a.approver, note: a.note || "", reason: a.reason || "", resends: a.resends || 0,
+      ver: ver.split(" ")[0], how, last, dev: device(f.ua, how), label: name || "Unnamed #" + id.slice(0, 4) };
+  });
+}
+const FILTERS = { all: "All", pending: "Waiting", approved: "Approved", declined: "Declined", unnamed: "Unnamed", week: "Active this week", new: "New this week", blocked: "Blocked" };
+const fit = (p, f) => f === "all" || (f === "unnamed" ? !p.named : f === "week" ? Date.now() - p.last < 7 * 864e5 : f === "new" ? Date.now() - ms(p.created) < 7 * 864e5 : f === "blocked" ? p.blocked : p.state === f);
+
 function people() {
-  const P = D.access.people || [], on = new Map((D.online?.people || []).map(x => [x.user, x]));
-  const pend = P.filter(p => p.state === "pending"), ok = P.filter(p => p.state === "approved"), no = P.filter(p => p.state === "declined");
-  const seen = p => { const o = on.get(p.user); const t = Math.max(o?.last || 0, p.seen ? Date.parse(p.seen) : 0); return t ? "seen " + ago(t) : "not seen this week"; };
-  const row = (p, btns) => `<div class="row"><div class="lb"><b>${esc(p.name)}${p.approver ? `<span class="pill ok">approver</span>` : ""}${p.note === "review" ? `<span class="pill warn">App Review name</span>` : ""}</b>
-    <span>${p.state === "pending" ? "asked " + ago(p.asked) : (p.state === "approved" ? "approved " : "declined ") + day(p.decided)} · ${seen(p)}${p.ver ? " · v" + esc(p.ver) : ""}</span>
-    ${p.reason ? `<div class="note" style="font-style:italic;white-space:pre-wrap">“${esc(p.reason)}”${p.resends > 1 ? ` · sent ${p.resends} times` : ""}</div>` : ""}
-    <div class="mono">${esc(p.user)}</div></div>${btns}</div>`;
-  return `<div class="stats"><div class="stat"><b>${pend.length}</b><span>waiting</span></div><div class="stat"><b>${ok.length}</b><span>approved</span></div>
-      <div class="stat"><b>${no.length}</b><span>declined</span></div><div class="stat"><b>${(D.online?.people || []).length}</b><span>used Scout this week</span></div></div>
-    <div class="card"><h3>Waiting for you</h3>${pend.length ? pend.map(p => row(p, `<button class="btn pri" data-decide="approved" data-u="${p.user}">Accept</button><button class="btn bad" data-decide="declined" data-u="${p.user}">Decline</button>`)).join("") : `<p class="dim">No one is waiting.</p>`}</div>
-    <div class="card"><h3>Approved</h3>${ok.map(p => row(p, (p.approver ? (ok.filter(x => x.approver).length > 1 ? `<button class="btn" data-apv="0" data-u="${p.user}">Stop approving</button>` : "")
-        : `<button class="btn" data-apv="1" data-u="${p.user}">Make approver</button><button class="btn bad" data-decide="declined" data-u="${p.user}">Remove</button>`))).join("") || `<p class="dim">None yet.</p>`}
-      <p class="note">An approver phone sees Friends → Pending in Scout and can accept people there.</p></div>
-    ${no.length ? `<div class="card"><h3>Declined</h3>${no.map(p => row(p, `<button class="btn" data-decide="approved" data-u="${p.user}">Accept</button><button class="btn" data-decide="pending" data-u="${p.user}">Back to waiting</button>`)).join("")}</div>` : ""}
+  const P = folks(); D.folks = P;
+  const n = f => P.filter(p => fit(p, f)).length, st = (f, l) => `<div class="stat${PF.f === f ? " on" : ""}" data-pf="${f}"><b>${n(f)}</b><span>${l}</span></div>`;
+  const wait = P.filter(p => p.state === "pending").sort((a, b) => ms(b.asked) - ms(a.asked));
+  return `<div class="stats">${st("pending", "waiting for you")}${st("approved", "approved")}${st("unnamed", "never picked a name")}${st("week", "active this week")}${st("new", "new this week")}</div>
+    ${wait.length ? `<div class="card"><h3>Waiting for you (${wait.length})</h3>${wait.map(personRow).join("")}</div>` : ""}
+    <div class="card"><h3>Everyone</h3>
+      <div class="tools"><input id="pq" type="search" placeholder="Search name, device, version or ID" value="${esc(PF.q)}">
+        <select id="psort"><option value="active">Last active</option><option value="new">Newest account</option><option value="name">Name</option><option value="use">Most use</option></select></div>
+      <div class="chips">${Object.entries(FILTERS).map(([k, l]) => `<button class="chip${PF.f === k ? " on" : ""}" data-pf="${k}">${l} · ${n(k)}</button>`).join("")}</div>
+      <div id="plist">${plist()}</div>
+      <p class="note">Tap anyone for their details. "Unnamed" accounts are phones or browsers that opened Scout but never saved a name in Friends.</p></div>
     <div class="card"><h3>App Review test name</h3><p class="dim" style="margin-top:0">Whoever saves exactly this name in Friends is approved right away. Leave it empty to turn it off.</p>
       <div class="row"><input id="rv" maxlength="24" value="${esc(D.access.review)}" style="flex:1"><button class="btn pri" id="rvSave">Save</button></div></div>`;
+}
+const uses = p => (p.useAll || 0) + (p.reports || 0) + (p.drives || 0);
+function plist() {
+  const q = PF.q.trim().toLowerCase();
+  const L = (D.folks || []).filter(p => fit(p, PF.f) && (!q || [p.label, p.dev.short, p.dev.os, p.ver, p.user, p.reason, ...(p.groups || []).map(g => g.name)].join(" ").toLowerCase().includes(q)));
+  const by = { active: (a, b) => b.last - a.last, new: (a, b) => ms(b.created) - ms(a.created), name: (a, b) => (a.named === b.named ? a.label.localeCompare(b.label) : a.named ? -1 : 1),
+    use: (a, b) => uses(b) - uses(a) }[PF.sort];
+  return L.sort(by).map(personRow).join("") || `<p class="dim">No one matches.</p>`;
+}
+const STATE = { pending: ["warn", "waiting"], approved: ["ok", "approved"], declined: ["bad", "declined"], none: ["", "no request"] };
+function personRow(p) {
+  const [tone, word] = STATE[p.state] || STATE.none, open = PF.open.has(p.user);
+  const sub = [p.last ? "active " + ago(p.last) : "no activity seen", p.dev.short, p.ver].filter(Boolean).join(" · ");
+  return `<div class="person${open ? " open" : ""}"><div class="phead" data-open="${p.user}"><span class="dot" style="background:${okColor(p.color)}"></span>
+    <div class="lb"><b>${p.named ? esc(p.label) : `<span class="unn">${esc(p.label)}</span>`}<span class="pill ${tone}">${word}</span>${p.approver ? `<span class="pill ok">approver</span>` : ""}${p.note === "review" ? `<span class="pill warn">App Review name</span>` : ""}${p.driving ? `<span class="pill ok">driving now</span>` : ""}${p.blocked ? `<span class="pill bad">blocked</span>` : ""}</b>
+      <span>${esc(sub)}</span>${p.reason && p.state !== "approved" ? `<div class="note" style="font-style:italic;white-space:pre-wrap">“${esc(p.reason)}”${p.resends > 1 ? ` · sent ${p.resends} times` : ""}</div>` : ""}</div>
+    <span class="chev">›</span></div>${open ? `<div class="pbody">${details(p)}</div>` : ""}</div>`;
+}
+function details(p) {
+  const kv = (k, v) => v === "" || v == null ? "" : `<div class="kv"><span>${k}</span><span>${v}</span></div>`;
+  const box = (h, body) => body.trim() ? `<div class="fbox"><h4>${h}</h4>${body}</div>` : "";
+  const U = p.use7 || {}, KN = { tomtom: "TomTom", yolo: "YOLO scans", route: "Route watch", camscan: "Camera checks", places: "Google places", fuel: "Gas prices", events: "Events", ny511: "511" };
+  const used = Object.entries(U).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc(KN[k] || k)} ${v}`).join(", ");
+  const act = [];
+  if (p.state === "pending") act.push(`<button class="btn pri" data-decide="approved" data-u="${p.user}">Accept</button>`, `<button class="btn bad" data-decide="declined" data-u="${p.user}">Decline</button>`);
+  else if (p.state === "declined" || p.state === "none") act.push(`<button class="btn pri" data-decide="approved" data-u="${p.user}">Accept</button>`, ...(p.state === "declined" ? [`<button class="btn" data-decide="pending" data-u="${p.user}">Back to waiting</button>`] : []));
+  else if (p.approver) { if ((D.folks || []).filter(x => x.approver).length > 1) act.push(`<button class="btn" data-apv="0" data-u="${p.user}">Stop approving</button>`); }
+  else act.push(`<button class="btn" data-apv="1" data-u="${p.user}">Make approver</button>`, `<button class="btn bad" data-decide="declined" data-u="${p.user}" data-confirm="Take away this person's access? Their keyed features and groups lock again.">Remove access</button>`);
+  act.push(`<button class="btn${p.blocked ? "" : " bad"}" data-block="${p.blocked ? 0 : 1}" data-u="${p.user}">${p.blocked ? "Unblock" : "Block"}</button>`, `<button class="btn" data-copy="${p.user}">Copy ID</button>`);
+  return `<div class="facts">
+    ${box("Account", kv("Made", when(p.created)) + kv("Name", p.named ? esc(p.name) : "never picked one") + kv("Last active", p.last ? `${ago(p.last)} (${when(p.last)})` : "never") + kv("ID", `<span class="mono">${esc(p.user)}</span>`))}
+    ${box("Device", kv("Device", esc(p.dev.hw || "unknown")) + kv("System", esc(p.dev.os)) + kv("Opens Scout in", esc(p.dev.br)) + kv("Scout version", esc(p.ver || "not reported")) + kv("Last opened app", p.appAt ? ago(p.appAt) : "")
+      + kv("Browsers used", p.devices > 1 ? p.devices : "") + `${p.ua ? `<details><summary>Raw browser info</summary><div class="mono" style="word-break:break-all">${esc(p.ua)}</div></details>` : ""}`)}
+    ${box("Approval", kv("Status", esc((STATE[p.state] || STATE.none)[1])) + kv("Asked", p.asked && p.note !== "kept" ? when(p.asked) : "") + kv("Decided", p.decided ? when(p.decided) : "")
+      + kv("How", p.note === "kept" ? "kept when the gate started" : p.note === "review" ? "App Review name" : "") + kv("Requests sent", p.resends > 0 ? p.resends + 1 : "")
+      + (p.reason ? `<div class="note" style="font-style:italic;white-space:pre-wrap">“${esc(p.reason)}”</div>` : ""))}
+    ${box("Using Scout", kv("Groups", (p.groups || []).length ? p.groups.map(g => esc(g.name) + (g.admin ? " (admin)" : "")).join(", ") : "none") + kv("Cop reports posted", p.reports ? `${p.reports} · last ${ago(p.reportAt)}` : "0")
+      + kv("Drives saved", p.drives ? `${p.drives} · ${p.miles} mi` : "0") + kv("Keyed features, last 7 days", used || "none") + kv("Keyed features, all time", p.useAll || 0)
+      + kv("YOLO scans", p.yolo || "") + kv("Camera checks", p.camscan || "") + kv("Phone alerts", p.push ? "on" : "off") + kv("Location sharing", p.presAt ? "last " + ago(p.presAt) + (p.src ? ` (${esc(p.src)})` : "") : "never")
+      + kv("OwnTracks", p.ot ? "last ping " + ago(p.ot) : "") + kv("Reported by others", p.reportedBy ? `<span class="err">${p.reportedBy}</span>` : ""))}
+  </div><div class="acts">${act.join("")}</div>`;
 }
 
 /* ---- Usage today ---- */
@@ -130,13 +218,6 @@ function usage() {
       <span>Top: ${U[k].top.map(t => `${esc(t.name)} ${t.n}`).join(", ")}</span></div></div>`).join("") : `<p class="dim">Nothing used yet today.</p>`}</div>
     <div class="card"><h3>Daily limit per person</h3>${Object.entries(L).map(([k, v]) => `<div class="row"><div class="lb"><b>${esc(KIND[k] || k)}</b></div><input type="number" min="0" max="100000" data-lim="${esc(k)}" value="${v}" style="width:110px"></div>`).join("")}
       <div class="row"><span class="lb"></span><button class="btn pri" id="limSave">Save limits</button></div></div>`;
-}
-
-/* ---- Online this week ---- */
-function online() {
-  const P = D.online.people || [];
-  return `<div class="card"><h3>Used Scout in the last 7 days (${P.length})</h3>${P.map(p => `<div class="row"><span class="dot" style="background:${/^#[0-9a-f]{3,8}$/i.test(p.color) ? p.color : "#888"}"></span>
-    <div class="lb"><b>${esc(p.name)}${p.drive ? `<span class="pill ok">driving</span>` : ""}</b><span>${ago(p.last)}${p.ver ? " · v" + esc(p.ver) : ""}${p.ot ? " · OwnTracks " + ago(p.ot) : ""}</span></div></div>`).join("") || `<p class="dim">No one.</p>`}</div>`;
 }
 
 /* ---- Groups ---- */
@@ -184,10 +265,15 @@ function health() {
 }
 
 /* ---- buttons ---- */
+$("#main").addEventListener("input", e => { if (e.target.id === "pq") { PF.q = e.target.value; $("#plist").innerHTML = plist(); } });
+$("#main").addEventListener("change", e => { if (e.target.id === "psort") { PF.sort = e.target.value; $("#plist").innerHTML = plist(); } });
 $("#main").addEventListener("click", async e => {
-  const t = e.target.closest("button"); if (!t) return;
+  const f = e.target.closest("[data-pf]"); if (f) { PF.f = PF.f === f.dataset.pf && f.classList.contains("stat") ? "all" : f.dataset.pf; draw(); return; }
+  const t = e.target.closest("button");
+  if (!t) { const h = e.target.closest("[data-open]"); if (h) { const u = h.dataset.open; PF.open.has(u) ? PF.open.delete(u) : PF.open.add(u); $("#plist") && (h.closest("#plist") ? $("#plist").innerHTML = plist() : draw()); } return; }
   const d = t.dataset, go = async (op, extra, msg) => { if (msg && !confirm(msg)) return; t.disabled = true; try { await call(op, extra); await load(); } catch (x) { alert(x.message); t.disabled = false; } };
-  if (d.decide) return go("decide", { user: d.u, state: d.decide });
+  if (d.copy) { try { await navigator.clipboard.writeText(d.copy); t.textContent = "Copied"; } catch { prompt("Copy this ID", d.copy); } return; }
+  if (d.decide) return go("decide", { user: d.u, state: d.decide }, d.confirm || "");
   if (d.apv) return go("approver", { user: d.u, on: d.apv === "1" });
   if (t.id === "rvSave") return go("review", { name: $("#rv").value });
   if (t.id === "limSave") { const l = {}; document.querySelectorAll("[data-lim]").forEach(i => l[i.dataset.lim] = Number(i.value)); return go("setlimits", { limits: l }); }

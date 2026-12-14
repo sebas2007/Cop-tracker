@@ -5,7 +5,7 @@
 //   reports · delreport · online · usage · setlimits · health · announce · unannounce
 //   grename · gdelete · gnewcode · cleanlist · cleando · switches · forceupdate
 //   ureports · ureportdone · ualert   (setup31.sql + setup32.sql: reports about people and the alert to the admin's phone)
-//   access · decide · approver · review   (setup33.sql: the approval gate)
+//   access · decide · approver · review   (setup33.sql: the approval gate; setup36.sql adds the facts per account)
 // Used by Settings → Admin in the app and by the admin page (admin.html).
 // Deploy as  admin  (Verify JWT off).
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -107,7 +107,9 @@ Deno.serve(async (req) => {
       for (const a of apv) if (!rows.some((r: any) => r.user_id === a.user_id))
         people.push({ user: a.user_id, name: (P.get(a.user_id) as any)?.name || "(no name)", state: "approved", note: "", asked: a.at, decided: a.at, approver: true,
           seen: (S.get(a.user_id) as any)?.at || null, ver: (S.get(a.user_id) as any)?.ver || null });
-      return J({ ok: true, people, review: rv?.[0]?.v || "" });
+      // setup36.sql: one card of facts per account (device, activity, groups, use), named or not
+      const facts = await fetch(`${SBU}/rest/v1/rpc/admin_people`, { method: "POST", headers: H, body: "{}" }).then(async r => r.ok ? r.json() : null).catch(() => null);
+      return J({ ok: true, people, review: rv?.[0]?.v || "", facts });
     }
     if (op === "decide") {
       if (!UUID.test(b.user || "") || !["approved", "declined", "pending"].includes(b.state)) return J({ error: "bad request" }, 400);
