@@ -1584,7 +1584,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v174";
+const APP_VERSION = "v175";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -7715,11 +7715,27 @@ function applyMode(m, quiet) {
   const paneOk = m === "drive" ? !/^m[12]$/.test(S.pane) : !["live", "predict", "traffic"].includes(S.pane);
   if (m !== was || !quiet || !paneOk) { const wasOpen = typeof open !== "undefined" ? open : true; setPane(m === "drive" ? "live" : "m1"); if (quiet && !wasOpen) setOpen(false); }
   try { map.setMinZoom(m === "fly" ? 2.5 : 4); } catch {}
-  if (m !== "fly") { document.body.classList.remove("ftnav", "fmenu"); if (typeof CKM !== "undefined" && CKM && CKM.on) ckSync(false); } else if (typeof FT !== "undefined" && FT.on) setTimeout(() => { try { ftNavPaint(); } catch {} }, 0);
+  if (m !== "fly") flyOff(); else if (typeof FT !== "undefined" && FT.on) setTimeout(() => { try { ftNavPaint(); } catch {} }, 0);
   syncLayers(); modeLayers(); modeRefresh(true); render(); try { applyCar(); } catch {}
+  if (m !== was) setTimeout(mapKick, 0);
   if (m !== "drive" && store.get("loc.ok", 0) && S.watch === null) { try { startLocate(true); } catch {} }
   if (!quiet) toast("info", `${MODES[m][0]} ${MODES[m][1]} mode`, { drive: "Cops, cameras, traffic and navigation", boat: "Nautical charts, marine weather, tides and boats nearby",
     fly: "Sectional charts, airport weather, weight & balance", fish: "Fishing spots, bite times and catch reports", transit: "LIRR, subway and bus lines, live train times and a trip planner" }[m], 2600);
+}
+/* leaving Fly: nothing of it may stay on the map or the screen. Each step is caught, so one failing can't stop the rest
+   (or stop applyMode before it switches the other modes' layers). */
+function flyOff() {
+  try { document.body.classList.remove("ftnav", "fmenu", "ckon", "ck3d", "ckcock"); } catch {}
+  try { if (typeof FTX !== "undefined" && FTX.demo) ftStop(); } catch (e) { console.warn("fly off: demo", e); }       // a demo only makes sense to watch in Fly
+  try { if (typeof CKM !== "undefined" && CKM) { if (CKM.on) ckSync(false); ckTerrain(false); ckModelOff(); } } catch (e) { console.warn("fly off: 3D", e); }
+  try { const el = $("#map"); if (el) el.style.transform = ""; } catch {}
+  try { if (map.getMaxPitch() > 72) map.setMaxPitch(72); } catch {}
+  const ids = ["m-sec", "m-tac", "m-ifr", "m-tfr-fill", "m-tfr-line", "m-apt", "m-apt-t"].concat(typeof FT_LAYERS !== "undefined" ? FT_LAYERS : []);
+  for (const id of ids) { try { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none"); } catch {} }
+}
+function mapKick() {                                     // after a mode change: if the map's frame queue is stuck, free it, then redraw
+  try { const q = map._renderTaskQueue; if (q && q._currentlyRunning) { MAPERR.push({ t: Date.now(), m: "map frame queue was stuck on a mode change, freed it" }); q._currentlyRunning = false; q._cleared = false; } } catch {}
+  try { map.triggerRepaint(); } catch {}
 }
 function modePick() {
   let el = $("#modePick");
@@ -10919,10 +10935,11 @@ function ckLeave() {
   CKM.on = false; CKM.view = ""; cancelAnimationFrame(CKM.raf); CKM.raf = 0;
   ckTerrain(false); ckModelOff(); ckMeLayers(true);
   const m = $("#map"); if (m) m.style.transform = "";
-  try { map.setMaxPitch(72); map.easeTo({ pitch: 0, duration: 500 }); } catch {}
+  try { map.setMaxPitch(72); if (md() === "fly") map.easeTo({ pitch: 0, duration: 500 }); } catch {}
   FTX.zk = ""; FTX.userAt = 0; ftCam(FTX.X);
 }
 function ckMeLayers(show) {                                   // the round "you are here" marker hides when the 3D airplane stands in for it
+  if (show && md() !== "fly") return;                         // outside Fly the flight layers stay hidden (modeVis)
   try { for (const l of map.getStyle().layers) if (l.source === "ft-pos") map.setLayoutProperty(l.id, "visibility", show ? "visible" : "none"); } catch {}
 }
 function ckTerrain(on) {                                       // real 3D ground (the same free elevation tiles as the AGL readout), no exaggeration
@@ -11516,7 +11533,7 @@ document.addEventListener("keydown", e => {
   if (e.target.id === "ftPaste") { e.preventDefault(); e.target.blur(); $("[data-ft=paste]")?.click(); }
   if (e.target.id === "ftAcS") { e.preventDefault(); const v = e.target.value.toUpperCase().trim(), hit = ftAcMatch(v)[0]; if (hit) ftAcSet(hit.code); else if (/^[A-Z][A-Z0-9]{1,3}$/.test(v)) ftAcSet(v); }
 });
-for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) map.on(ev, e => { if (FT.on && e?.originalEvent) { FTX.userAt = Date.now(); try { ftNavPaint(); } catch {} } });   // you moved the map: it stays put for 25 s, or until you tap Follow
+for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) map.on(ev, e => { if (FT.on && e?.originalEvent && md() === "fly") { FTX.userAt = Date.now(); try { ftNavPaint(); } catch {} } });   // you moved the map: it stays put for 25 s, or until you tap Follow
 map.on("moveend", () => { clearTimeout(FTX.nearT); FTX.nearT = setTimeout(() => ftNearAptMap().catch(() => {}), 600); });
 map.on("click", "ft-fix", e => { const p = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>${esc(p.id)}</b><br>${esc({ fix: "Fix", awy: "Fix on an airway", sid: "Departure procedure (SID)", star: "Arrival (STAR)", apt: "Airport", VOR: "VOR", "VOR/DME": "VOR/DME", VORTAC: "VORTAC", NDB: "NDB" }[p.k] || p.k)}`).addTo(map); });
 map.on("click", "ft-ad-gate", e => { const p = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>${p.k === "gate" ? "Gate" : "Stand"} ${esc(p.ref || "")}</b>${p.n ? "<br>" + esc(p.n) : ""}<br><small style="color:var(--dim)">© OpenStreetMap</small>`).addTo(map); });
