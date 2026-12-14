@@ -1587,7 +1587,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v184";
+const APP_VERSION = "v185";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -5831,11 +5831,11 @@ function stopEtas(r) {
 }
 /* 🌦 weather on the way: for trips over ~40 mi, the forecast at each part of the route for the time you'll be there
    (Open-Meteo, free, no key). Only bad stuff is shown: storms, snow/ice, heavy rain, fog, strong wind. */
-const RWX = { key: "", html: "" };
+const RWX = { key: "", html: "", bad: [] };
 const WXBAD = c => c >= 95 ? ["⛈", "Thunderstorms", 5] : (c >= 71 && c <= 77) || c === 85 || c === 86 ? ["🌨", "Snow", 4] : c === 66 || c === 67 || c === 56 || c === 57 ? ["🧊", "Freezing rain", 5]
   : c === 65 || c === 82 ? ["🌧", "Heavy rain", 3] : c === 63 || c === 81 ? ["🌧", "Rain", 2] : c === 45 || c === 48 ? ["🌫", "Fog", 2] : c === 61 || c === 80 || c === 51 || c === 53 || c === 55 ? ["🌦", "Light rain", 1] : null;
 async function routeWx(r) {
-  const el = $("#wxRow"); if (!el) return; if (!r || r.dist < 64000) { el.innerHTML = ""; return; }
+  const el = $("#wxRow"); if (!el) return; if (!r || r.dist < 64000) { el.innerHTML = ""; RWX.bad = []; return; }
   const key = Math.round(r.dist) + ":" + Math.round(r.eta / 600); if (RWX.key === key) { el.innerHTML = RWX.html; return; } RWX.key = key; el.innerHTML = "";
   try {
     const cd = cumDist(r.geom), tot = cd.at(-1), n = Math.min(8, Math.max(3, Math.round(tot / 80000))), pts = [];
@@ -5848,6 +5848,7 @@ async function routeWx(r) {
       if (w && w[1].includes("rain") && tF <= 33) w = ["🧊", "Icy rain", 5];
       if (!w && g >= 45) w = ["💨", `Gusts ${Math.round(g)} mph`, 2];
       if (w) bad.push({ ...x, w, tF, pp: h.precipitation_probability?.[i] }); });
+    RWX.bad = bad.map(x => ({ lat: x.p[0], lon: x.p[1], at: x.t, what: x.w[1], sev: x.w[2] }));   // also handed to the car (CarPlay); nothing on screen changes
     if (!bad.length) { RWX.html = `<p class="fsnote" style="margin:6px 2px">🌤 No bad weather expected along the way.</p>`; }
     else { const worst = [...bad].sort((a, b) => b.w[2] - a.w[2]).slice(0, 3).sort((a, b) => a.d - b.d);
       RWX.html = `<div class="rwx"><b>Weather on the way</b>${worst.map(x => `<div>${x.w[0]} <b>${esc(x.w[1])}</b> about ${Math.round(x.d / 1609)} mi in, around ${fmtClock(x.t)}${x.pp != null ? ` · ${x.pp}%` : ""} · ${Math.round(x.tF)}°F</div>`).join("")}</div>`; }
@@ -6751,6 +6752,15 @@ function nativeSync(force) {
         .map(p => ({ id: String(p.id), lat: p.lat, lon: p.lon, street: p.street || "", pub: p.pub || 0, friend: !!p.friend, rid: p.rid || null })),
       cams: (S.cams || []).filter(c => near(c.lat, c.lon, 40)).slice(0, 400).map(c => ({ lat: c.lat, lon: c.lon, max: c.max || "" })),
       places: { home: PL0.home, work: PL0.work, favs: PL0.favs.slice(0, 12), recent: store.get("recent", []).slice(0, 6).map(slim) } };
+    // Extra data for the car screen only (CarPlay map layers and warnings). Read-only: nothing here changes the phone.
+    try { o.x = { pred: (predList || []).map(p => ({ lat: p.lat, lon: p.lon, street: p.street || "", hi: !!p.hi })),
+      alpr: (S.alpr || []).filter(c => near(c.lat, c.lon, 40)).slice(0, 400).map(c => ({ lat: c.lat, lon: c.lon, who: c.who || "" })),
+      haz: liveHaz().filter(h => h.lat != null && near(h.lat, h.lon, 40)).slice(0, 150)
+        .map(h => ({ id: String(h.id), lat: h.lat, lon: h.lon, type: h.type || "", sub: h.sub || "", street: h.street || "" })),
+      wx: nav ? (RWX.bad || []) : [], road: WX.bad || "", wxCode: WX.code ?? null,
+      school: [...SCH.values()].flat().filter(x => near(x.lat, x.lon, 3)).slice(0, 40).map(x => ({ lat: x.lat, lon: x.lon, name: x.name || "School" })),
+      schoolNow: schoolTime(), glare: C.glare !== false };
+    } catch (e) { o.x = null; }
     if (nav) { const r = nav.r, key = [Math.round(r.dist), Math.round(r.eta), r.geom.length, N.dest?.lat, N.stops.length].join("|");
       o.nav = { trav: nav.trav };
       if (force || key !== NS.key) { NS.key = key;
