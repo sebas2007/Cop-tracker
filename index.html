@@ -10933,7 +10933,8 @@ function ftIapMatch(B, X) {                                  // the approach you
 }
 function ftAltTxt(r) {                                       // 3,000+ / 2,500− / 2,000–3,000 / 1,800
   if (r.a1 == null) return ""; const f = v => v >= 18000 ? "FL" + Math.round(v / 100) : v.toLocaleString();
-  return r.ad === "+" ? f(r.a1) + "+" : r.ad === "-" ? f(r.a1) + "−" : r.ad === "B" && r.a2 != null ? `${f(r.a2)}–${f(r.a1)}` : f(r.a1); }
+  const d = r.ad || "";                                     // ARINC 424: + H J = at or above alt1, - = at or below, B = between, C = at or above alt2
+  return /^[+HJ]$/.test(d) ? f(r.a1) + "+" : d === "-" ? f(r.a1) + "−" : d === "B" && r.a2 != null ? `${f(r.a2)}–${f(r.a1)}` : d === "C" && r.a2 != null ? f(r.a2) + "+" : f(r.a1); }
 function ftIapPick(B, rwy, cat) {                            // the approach to expect on this runway, by the weather
   const L = ftIap(B); if (!L?.length) return null; const on = L.filter(a => a.rw && a.rw === rwN(rwy)); if (!on.length) return null;
   const pref = IAP_PREF[cat] || IAP_PREF.mid, rank = a => { const i = pref.indexOf(a.ty); return (i < 0 ? 50 : i) * 10 + (/[YZ]$/.test(a.id) ? (a.id.endsWith("Z") ? 0 : 1) : 0); };
@@ -11005,7 +11006,7 @@ function ftPilotPaint() {
     const w = ap.m, wind = w?.wdir == null ? "" : w.wspd === 0 ? "calm" : `${w.wdir === "VRB" ? "variable" : deg3(w.wdir)} ${w.wspd} kt${w.wgst ? " G" + w.wgst : ""}`;
     const nm = ap.iap ? esc(ap.iap.n) : `runway ${esc(ap.rwy)} · ${esc(ap.type)}`;
     head = `<div class="fph"><b>${ap.aligned ? "On final · " : ap.matched ? "Flying the " : "Expect "}${nm}</b><small>${ap.matched ? "Matched to the published FAA path: " + esc(ap.why) : `Inferred from ${ap.from === "track" ? "your track" : esc(ap.from)} and ${esc(ap.why)}`}${wind ? ` · wind ${wind}` : ""}${ap.cig != null ? ` · ceiling ${ft(ap.cig)} ft` : ""}</small></div>`;
-    if (ap.nx && ap.nx.r && !/^RW/.test(ap.nx.r.id)) T("Next fix", `${esc(ap.nx.r.id)}${ap.nx.alt ? " · " + ap.nx.alt : ""}`, X?.alt != null && ap.nx.r.a1 != null && ap.nx.r.ad === "+" && X.alt < ap.nx.r.a1 - 100 ? "warn" : "");
+    if (ap.nx && ap.nx.r && !/^RW/.test(ap.nx.r.id)) T("Next fix", `${esc(ap.nx.r.id)}${ap.nx.alt ? " · " + ap.nx.alt : ""}`, X?.alt != null && ap.nx.r.a1 != null && /^[+HJ]$/.test(ap.nx.r.ad || "") && X.alt < ap.nx.r.a1 - 100 ? "warn" : "");
     if (ap.nx?.faf) T("To final fix", `${esc(ap.nx.faf.id)} · ${nmi(X.p, ap.nx.faf.p).toFixed(1)} nm`);
     if (ap.gp != null) { const g = Math.round(ap.gp / 10) * 10, ok = Math.abs(g) < 100;
       T(`Glidepath (${(+ap.va).toFixed(1)}°)`, ok ? "On it" : `${Math.abs(g).toLocaleString()} ft ${g > 0 ? "high" : "low"}`, ok ? "good" : Math.abs(g) > 300 ? "bad" : "warn");
