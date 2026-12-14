@@ -1,0 +1,35 @@
+name: Car list
+
+# Keeps Scout's car list (makes, models, versions, MPG) saved in Supabase (table epa_cars, setup40.sql), so adding a car
+# works even when the EPA's fueleconomy.gov is down. Checks once a day; refreshes from the EPA every 30 days.
+# If the EPA site is down, the saved list stays and tomorrow's run tries again.
+# "Run workflow" fills it right away (force = 1 refreshes even if the list is new).
+# Secrets: SUPABASE_URL, SUPABASE_SERVICE_KEY (already set for camwatch).
+on:
+  schedule:
+    - cron: "41 9 * * *"           # daily at 9:41 UTC
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "1 = refresh now even if the saved list is less than 30 days old"
+        default: ""
+
+concurrency:
+  group: cars
+  cancel-in-progress: false
+
+jobs:
+  cars:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Save the EPA car list into Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          FORCE: ${{ github.event.inputs.force || '' }}
+        run: python logger/epa_cars.py

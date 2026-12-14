@@ -1587,7 +1587,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v185";
+const APP_VERSION = "v186";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -5190,10 +5190,10 @@ async function carStep(step) {                    // make → year → model →
   const wait = t => { box.querySelector(".carmsg")?.remove(); box.insertAdjacentHTML("beforeend", `<p class="carmsg">${t}</p>`); };
   try {
     if (step === "make") { wait("Loading car makers…");
-      let makes = (await fuelApi({ op: "makes" }, 30000).catch(() => ({}))).makes?.map(m => ({ t: m, v: m }));
+      const mj = await fuelApi({ op: "makes" }, 30000).catch(() => ({})); let makes = mj.makes?.map(m => ({ t: m, v: m }));
       if (!makes?.length) { const y = new Date().getFullYear(), [a, b] = await Promise.all([menu("make?year=" + y).catch(() => []), menu("make?year=2012").catch(() => [])]);
         makes = [...new Map([...a, ...b].map(x => [x.v, x])).values()].sort((p, q) => p.t.localeCompare(q.t)); }   // older fuel function: the quick list
-      if (!makes.length) throw new Error("no makers");
+      if (!makes.length) throw new Error(mj.error || "no makers");
       box.innerHTML = `<div class="carform">${sel("cMake", "Make", makes)}<select id="cModel" disabled><option>Model</option></select><select id="cYear" disabled><option>Year</option></select><select id="cOpt" disabled><option>Version</option></select>
         <div class="cartank"></div>
         <div class="offbtns"><button class="ttbtn" data-carcancel>Cancel</button><button class="ttbtn ok" data-carsave disabled>Add car</button></div></div>`; }
@@ -5217,7 +5217,7 @@ async function carStep(step) {                    // make → year → model →
         A.tank = await tankLookup(v, A.opt); A.tankSrc = A.tank ? "ai" : "guess"; A.tank = A.tank || tankGuess(v);
         $(".cartank .tankq").textContent = `Tank: ${A.tank} gal${A.tankSrc === "guess" ? " (estimate)" : ""} · it gets exact after your first fill-up`; $("[data-carsave]").disabled = false; } }
     box.querySelector(".carmsg")?.remove();
-  } catch (e) { wait(`Couldn't load the car list (${esc(e.message || "no signal")}). Deploy the  fuel  function in Supabase first.`); }
+  } catch (e) { wait(/EPA/.test(e.message || "") ? esc(e.message) : `Couldn't load the car list (${esc(e.message || "no signal")}). Try again in a minute.`); }
 }
 document.addEventListener("change", e => { const id = e.target.id;
   if (id === "cMake") carStep("model"); if (id === "cModel") carStep("year"); if (id === "cYear") carStep("opt"); if (id === "cOpt") carStep("veh"); });
