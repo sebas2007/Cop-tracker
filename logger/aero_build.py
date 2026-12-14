@@ -12,9 +12,12 @@
   aero/apt/<C>.json         airports with runway ends: {"JFK": {"i": "KJFK", "n": name, "p": [lat, lon], "e": elev ft,
                             "r": [[end, lat, lon, true heading, elev], ...]}}
   aero/apd.json             FAA airport diagram PDF for each airport that has one: {"JFK": url}
+  aero/iap/<C>.json         instrument approaches from FAA CIFP: {"JFK": {"I31R": {"n": "ILS RWY 31R", "ty": "ILS", "rw": "31R",
+                            "va": 3.0, "f": [[fix, lat, lon, alt, alt2, altdesc, role], ...] (final), "m": [...] (missed),
+                            "t": {"CRI": [...]}}}  role is IAF, IF, FAF, MAP or RW
 
 Sources (all free, no key): FAA Command Center preferred routes + CDRs (fly.faa.gov), FAA NASR 28-day subscription CSVs
-(nfdc.faa.gov), FAA d-TPP metafile (aeronav.faa.gov). Runs on GitHub (aero.yml) once a week. Usage: python aero_build.py OUT_DIR
+(nfdc.faa.gov), FAA d-TPP metafile and CIFP (aeronav.faa.gov). Runs on GitHub (aero.yml) once a week. Usage: python aero_build.py OUT_DIR
 """
 import csv, io, json, os, re, sys, time, urllib.request, zipfile, datetime as dt
 import xml.etree.ElementTree as ET
@@ -316,10 +319,140 @@ def load_apd():
     write("apd.json", apd)
 
 
+# ---------- 4. instrument approaches (FAA CIFP, ARINC 424) ----------
+# aero/iap/<C>.json   {"JFK": {"I31R": {"n": "ILS 31R", "ty": "ILS", "rw": "31R", "va": 3.0,
+#                       "f": [[fix, lat, lon, alt, alt2, altdesc, role], ...]   final approach (IF/FAF → runway / MAP)
+#                       "m": [[fix, lat, lon, alt, alt2, altdesc, role], ...]   missed approach
+#                       "t": {"CRI": [[...], ...]}}}                            transitions, by name
+IAP_TYPES = {"I": "ILS", "L": "LOC", "R": "RNAV (GPS)", "H": "RNAV (RNP)", "V": "VOR", "D": "VOR/DME", "N": "NDB",
+             "Q": "NDB/DME", "B": "LOC BC", "X": "LDA", "U": "SDF", "P": "GPS", "S": "VOR", "J": "GLS", "T": "TACAN", "W": "MLS"}
+LL_RE = re.compile(r"([NS])(\d{2})(\d{2})(\d{2})(\d{2})([EW])(\d{3})(\d{2})(\d{2})(\d{2})")
+PATHS = {"IF", "TF", "CF", "DF", "FA", "FC", "FD", "FM", "CA", "CD", "CI", "CR", "RF", "AF", "VA", "VD", "VI", "VM", "VR", "PI", "HA", "HF", "HM"}
+
+
+def ll(text):
+    m = LL_RE.search(text)
+    if not m: return None
+    g = m.groups()
+    la = int(g[1]) + int(g[2]) / 60 + (int(g[3]) + int(g[4]) / 100) / 3600
+    lo = int(g[6]) + int(g[7]) / 60 + (int(g[8]) + int(g[9]) / 100) / 3600
+    return [r4(-la if g[0] == "S" else la), r4(-lo if g[5] == "W" else lo)]
+
+
+def alt_ft(v):
+    v = v.strip()
+    if not v: return None
+    if v.startswith("FL"):
+        try: return int(v[2:]) * 100
+        except ValueError: return None
+    try: return int(v)
+    except ValueError: return None
+
+
+def cifp_blob():
+    for d, _ in reversed(airac()[-2:]):
+        url = f"https://aeronav.faa.gov/Upload_313-d/cifp/CIFP_{d.strftime('%y%m%d')}.zip"
+        try:
+            return get(url, tries=2, timeout=300), url
+        except Exception:
+            problem(f"CIFP {d} not available")
+    return None, None
+
+
+def load_cifp():
+    blob, url = cifp_blob()
+    if not blob: return
+    META["cifp"] = url
+    z = zipfile.ZipFile(io.BytesIO(blob))
+    name = next((n for n in z.namelist() if re.search(r"FAACIFP", n, re.I)), None)
+    if not name:
+        problem("CIFP: no FAACIFP file in the zip"); return
+    lines = z.read(name).decode("latin-1").splitlines()
+    fixes, legs = {}, defaultdict(list)
+    icao_to_id = {v.get("i"): k for k, v in apts.items() if v.get("i")}
+    sample = []
+    for r in lines:
+        if len(r) < 120 or r[0] != "S": continue
+        sec = r[4]
+        cont = r[38] if r[4:5] == "P" and r[12] == "F" else r[21]       # continuation number: col 39 on procedure legs, col 22 elsewhere
+        if sec == "E" and r[5] == "A":                                   # enroute waypoint
+            p = ll(r[32:52])
+            if p: fixes.setdefault(("W", r[13:18].strip(), ""), p)
+        elif sec == "D":                                                  # navaids: VHF (VOR/DME) and NDB
+            p = ll(r[32:52]) or ll(r[55:75])
+            if p: fixes.setdefault(("V" if r[5] == " " else "N", r[13:17].strip(), ""), p)
+        elif sec == "P":
+            apt, sub = r[6:10].strip(), r[12]
+            if sub == "C":
+                p = ll(r[32:52])
+                if p: fixes[("W", r[13:18].strip(), apt)] = p
+            elif sub == "N":
+                p = ll(r[32:52])
+                if p: fixes[("N", r[13:17].strip(), apt)] = p
+            elif sub == "G" and cont in "01":
+                p = ll(r[32:52])
+                if p: fixes[("R", r[13:18].strip(), apt)] = p
+            elif sub == "A" and cont in "01":
+                p = ll(r[32:52])
+                if p: fixes[("A", apt, apt)] = p
+            elif sub == "F" and cont in "01":
+                pt = r[47:49]
+                if pt not in PATHS: continue
+                ident, rtype, trans = r[13:19].strip(), r[19], r[20:25].strip()
+                fix, fsec, fsub = r[29:34].strip(), r[36], r[37]
+                va = r[102:106].strip()
+                legs[(apt, ident)].append({"seq": int(r[26:29]) if r[26:29].strip().isdigit() else 0, "rt": rtype, "tr": trans, "fix": fix,
+                                           "fs": fsec + fsub, "desc": r[39:43], "pt": pt, "ad": r[82].strip(), "a1": alt_ft(r[84:89]),
+                                           "a2": alt_ft(r[89:94]), "va": va})
+                if apt == "KJFK" and ident.startswith("I31R") and len(sample) < 6: sample.append(r)
+    META["cifp_sample"] = sample
+
+    def where(fix, fs, apt, ref):
+        kinds = {"PC": ["W"], "EA": ["W"], "D ": ["V"], "DB": ["N"], "PN": ["N"], "PG": ["R"], "PA": ["A"]}.get(fs, ["W", "V", "N", "R"])
+        for k in kinds:
+            for key in ((k, fix, apt), (k, fix, "")):
+                if key in fixes: return fixes[key]
+        p = near_pt(fix, ref) if ref else None
+        return [p[0], p[1]] if p else None
+
+    out, n = defaultdict(dict), 0
+    for (apt, ident), L in legs.items():
+        aid = icao_to_id.get(apt) or (apt[1:] if len(apt) == 4 and apt[0] == "K" else apt)
+        A = apts.get(aid)
+        ref = A["p"] if A else fixes.get(("A", apt, apt))
+        m = re.match(r"([A-Z])(\d{2}[LRC]?)", ident)
+        ty = IAP_TYPES.get(ident[0], ident[0])
+        rw = m.group(2) if m else ""
+        P = {"n": f"{ty} {('RWY ' + rw) if rw else ''}{(' ' + ident[len(m.group(0)):].strip('-')) if m and len(ident) > len(m.group(0)) else ''}".strip(),
+             "ty": ty, "rw": rw, "f": [], "m": [], "t": {}}
+        L.sort(key=lambda x: (x["rt"] == "A", x["tr"], x["seq"]))
+        fin = [x for x in L if x["rt"] != "A"]
+        missed = False
+        for x in fin:
+            p = where(x["fix"], x["fs"], apt, ref) if x["fix"] else None
+            role = "MAP" if x["desc"][3:4] == "M" else "FAF" if x["desc"][3:4] == "F" else "IAF" if x["desc"][3:4] == "A" else "IF" if x["desc"][3:4] == "I" else "RW" if x["fix"].startswith("RW") else ""
+            row = [x["fix"], p[0] if p else None, p[1] if p else None, x["a1"], x["a2"], x["ad"], role]
+            (P["m"] if missed else P["f"]).append(row)
+            if x["va"] and x["va"].lstrip("-").isdigit() and not missed:
+                try: P["va"] = round(abs(int(x["va"])) / 100, 2)
+                except ValueError: pass
+            if role in ("MAP", "RW") or (x["fix"].startswith("RW") and not missed): missed = True
+        for x in L:
+            if x["rt"] != "A" or not x["tr"]: continue
+            p = where(x["fix"], x["fs"], apt, ref) if x["fix"] else None
+            role = "IAF" if x["desc"][3:4] == "A" else ""
+            P["t"].setdefault(x["tr"], []).append([x["fix"], p[0] if p else None, p[1] if p else None, x["a1"], x["a2"], x["ad"], role])
+        if P["f"]:
+            out[aid][ident] = P; n += 1
+    META["counts"]["approaches"] = n
+    META["counts"]["approach_airports"] = len(out)
+    chunked("iap", dict(out))
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     stamp = load_nasr()
-    for step in (lambda: load_airways(stamp), lambda: load_procs(stamp), load_routes, load_apd):
+    for step in (lambda: load_airways(stamp), lambda: load_procs(stamp), load_routes, load_apd, load_cifp):
         try: step()
         except Exception as e: problem(f"{getattr(step, '__name__', 'step')}: {e}")
     chunked("pts", dict(pts))
