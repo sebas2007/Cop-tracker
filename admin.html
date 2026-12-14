@@ -201,7 +201,7 @@ function personRow(p) {
 function details(p) {
   const kv = (k, v) => v === "" || v == null ? "" : `<div class="kv"><span>${k}</span><span>${v}</span></div>`;
   const box = (h, body) => body.trim() ? `<div class="fbox"><h4>${h}</h4>${body}</div>` : "";
-  const U = p.use7 || {}, KN = { tomtom: "TomTom", yolo: "YOLO scans", route: "Route watch", camscan: "Camera checks", places: "Google places", fuel: "Gas prices", events: "Events", ny511: "511" };
+  const U = p.use7 || {}, KN = { tomtom: "TomTom", ttsearch: "Place search (TomTom)", yolo: "YOLO scans", route: "Route watch", camscan: "Camera checks", places: "Google places", fuel: "Gas prices", events: "Events", ny511: "511" };
   const used = Object.entries(U).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc(KN[k] || k)} ${v}`).join(", ");
   const act = [];
   if (p.state === "pending") act.push(`<button class="btn pri" data-decide="approved" data-u="${p.user}">Accept</button>`, `<button class="btn bad" data-decide="declined" data-u="${p.user}">Decline</button>`);
@@ -224,11 +224,11 @@ function details(p) {
 }
 
 /* ---- the keyed services: one color each, always the same (dark-mode chart palette, checked for colorblind separation) ---- */
-const SV = { tomtom: ["TomTom traffic", "#338ced"], ny511: ["511 traffic", "#e76624"], google: ["Google Places", "#00a888"], gemini: ["Gemini AI", "#d28e05"],
+const SV = { tomtom: ["TomTom traffic", "#338ced"], ttsearch: ["TomTom place search", "#5fa8f5"], ny511: ["511 traffic", "#e76624"], google: ["Google Places", "#00a888"], gemini: ["Gemini AI", "#d28e05"],
   events: ["Events", "#e24d8b"], yolo: ["YOLO scans", "#0aac23"], route: ["Route watch", "#9887ef"] };
-const SVHELP = { tomtom: "Routes and incidents (map tiles aren't counted)", ny511: "Crashes, closures and police from 511 feeds", google: "Place reviews and gas prices",
+const SVHELP = { tomtom: "Routes and incidents (map tiles aren't counted)", ttsearch: "Finds places OpenStreetMap doesn't have. Stops by itself at 80 a day and 2,400 a month, inside TomTom's free amount", ny511: "Crashes, closures and police from 511 feeds", google: "Place reviews and gas prices",
   gemini: "AI camera checks and car tank sizes", events: "Concerts and games near you", yolo: "Manual YOLO camera scans", route: "Route watch camera runs (GitHub)" };
-const SWK = { tomtom: "tomtom", ny511: "ny511", google: "google", gemini: "camscan", events: "events", yolo: "yolo", route: "yolo" };   // the switch for everyone that covers it
+const SWK = { tomtom: "tomtom", ttsearch: "ttsearch", ny511: "ny511", google: "google", gemini: "camscan", events: "events", yolo: "yolo", route: "yolo" };   // the switch for everyone that covers it
 const fmtN = n => Math.round(n || 0).toLocaleString();
 const shortDay = d => new Date(d + "T12:00:00Z").toLocaleDateString([], { month: "short", day: "numeric" });
 const AP = { days: 30, who: "", kind: "all", q: "" };
@@ -443,7 +443,7 @@ function issues() {
 }
 
 /* ---- Controls: announcement, per-person daily limits, force update (switches live in API use and API by person) ---- */
-const KIND = { tomtom: "TomTom (routes + incidents)", tomtom_api: "TomTom calls", tomtom_tiles: "TomTom map tiles", camscan: "Gemini camera checks", yolo: "YOLO scans", route: "Route watch", places: "Google places", fuel: "Gas prices", events: "Events", ny511: "511" };
+const KIND = { tomtom: "TomTom (routes + incidents)", ttsearch: "TomTom place searches", tomtom_api: "TomTom calls", tomtom_tiles: "TomTom map tiles", camscan: "Gemini camera checks", yolo: "YOLO scans", route: "Route watch", places: "Google places", fuel: "Gas prices", events: "Events", ny511: "511" };
 function controls() {
   const c = D.config, a = c.announce;
   return `<div class="card"><h3>Announcement</h3>${a?.text ? `<div class="row"><div class="lb"><b>Showing now</b><span>“${esc(a.text)}”${a.at ? " · posted " + ago(a.at) : ""}</span></div><button class="btn" id="unann">Take down</button></div>` : `<p class="dim" style="margin-top:0">No banner showing.</p>`}

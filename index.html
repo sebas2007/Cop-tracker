@@ -513,7 +513,7 @@ body.placepeek .search{opacity:0;pointer-events:none}body.placepeek #sheet,body.
 .sr .t{flex:1;min-width:0}
 .sr .t b{display:block;font-size:16px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sr .t span{display:block;font-size:13px;color:var(--dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.stag{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.05em;border-radius:5px;padding:1px 5px;margin-right:5px;vertical-align:1px}.stag.sv{background:rgba(255,69,58,.18);color:#ff8a80}.stag.pin{background:rgba(10,132,255,.2);color:#7cb8ff}.stag.rt{background:rgba(48,209,88,.18);color:#5be38a}.stag.op{background:rgba(48,209,88,.14);color:#5be38a}.stag.cl{background:rgba(255,255,255,.08);color:var(--dim)}
+.stag{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.05em;border-radius:5px;padding:1px 5px;margin-right:5px;vertical-align:1px}.stag.sv{background:rgba(255,69,58,.18);color:#ff8a80}.stag.pin{background:rgba(10,132,255,.2);color:#7cb8ff}.stag.rt{background:rgba(48,209,88,.18);color:#5be38a}.stag.op{background:rgba(48,209,88,.14);color:#5be38a}.stag.cl{background:rgba(255,255,255,.08);color:var(--dim)}.stag.tt{background:rgba(255,255,255,.08);color:var(--dim)}
 .sr .km{font-size:13px;color:var(--faint);font-weight:600;white-space:nowrap}
 .saved{display:flex;gap:6px;overflow-x:auto;padding:6px 2px 8px;scrollbar-width:none;flex:none}.saved::-webkit-scrollbar{display:none}
 .sv{flex:none;width:70px;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;color:inherit;position:relative;padding:2px 0;cursor:pointer;font:inherit}
@@ -1587,7 +1587,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v183";
+const APP_VERSION = "v184";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -4761,7 +4761,8 @@ function resRow(f, i, rec) {
   const sub = [kl, f.addr].filter(Boolean).join(" · "), oh = f.oh ? ohNow(f.oh) : null;
   const tags = (f.saved ? `<em class="stag sv">${f.saved === "home" ? "HOME" : f.saved === "work" ? "WORK" : f.saved === "fav" ? "SAVED" : "RECENT"}</em>` : "")
     + (f.pin ? `<em class="stag pin">PIN</em>` : "") + (f.rt ? `<em class="stag rt">${f.rt.mi < .15 ? "RIGHT AHEAD" : f.rt.mi.toFixed(f.rt.mi < 10 ? 1 : 0) + " MI AHEAD"} · +${f.rt.min} MIN</em>` : "")
-    + (oh ? `<em class="stag ${oh.open ? "op" : "cl"}">${oh.open ? (oh.soon ? "CLOSES SOON" : "OPEN") : "CLOSED"}</em>` : "");
+    + (oh ? `<em class="stag ${oh.open ? "op" : "cl"}">${oh.open ? (oh.soon ? "CLOSES SOON" : "OPEN") : "CLOSED"}</em>` : "")
+    + (f.src === "tt" ? `<em class="stag tt">TOMTOM</em>` : "");
   return `<div class="sr" data-i="${i}"><div class="pin${rec ? " rec" : ""}${k && !rec ? " k" : ""}">${rec ? ic("clock") : ic(k ? k[0] : "pin")}${!rec && i < 15 && document.body.classList.contains("sres-on") ? `<i>${i + 1}</i>` : ""}</div><div class="t"><b>${esc(f.name)}</b><span>${tags}${esc(sub)}</span></div><div class="km">${d < 100 ? d.toFixed(1) : Math.round(d)} mi</div><button class="hrt${fav ? " on" : ""}" data-h="${i}" aria-label="Favorite">${fav ? "♥" : "♡"}</button></div>`;
 }
 let sList = [];
@@ -4857,6 +4858,19 @@ const fromOP = (j, label) => (j.elements || []).map(e => { const t = e.tags || {
   const name = t.name || t.brand || (t.amenity === "charging_station" && (t.network || t.operator)) || label;
   return { name, addr: [extra.startsWith(name) ? extra.slice(name.length).replace(/^ · /, "") : extra, addr].filter(Boolean).join(" · ") || (t.brand && t.name !== t.brand ? t.brand : ""),
     lat: e.lat ?? e.center?.lat, lon: e.lon ?? e.center?.lon, rich: addr ? 1 : 0, kind: t.amenity || t.shop || t.tourism || "", cuisine: t.cuisine || "", oh: t.opening_hours || "" }; });
+/* TomTom place search: a backup for places OpenStreetMap doesn't have (approved accounts through the server, or your own TomTom key) */
+const TT_KIND = { restaurant: "restaurant", "café/pub": "cafe", "coffee shop": "cafe", "petrol station": "fuel", "parking garage": "parking", "open parking area": "parking",
+  pharmacy: "pharmacy", "hotel/motel": "hotel", hotel: "hotel", motel: "motel", "electric vehicle station": "charging_station", "cash dispenser": "atm", bank: "bank",
+  bar: "bar", pub: "pub", hospital: "hospital", "hospital/polyclinic": "hospital", "car wash": "car_wash", supermarket: "supermarket", "supermarkets & hypermarkets": "supermarket", "convenience store": "convenience" };
+async function ttSearch(q, me, sig) {
+  const ll = `lat=${me[0].toFixed(4)}&lon=${me[1].toFixed(4)}`;
+  const j = C.ttKey
+    ? await getJ(`https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${encodeURIComponent(C.ttKey)}&${ll}&limit=10&typeahead=false&language=en-US&idxSet=POI,PAD,Addr&countrySet=US,CA,PR`, sig, 9000)
+      .then(r => ({ results: (r.results || []).map(x => ({ name: x.poi?.name || x.address?.freeformAddress, addr: x.address?.freeformAddress || "", lat: x.position?.lat, lon: x.position?.lon, cats: x.poi?.categories || [] })) }))
+    : await getJ(`${SB_URL}/functions/v1/tomtom?op=search&q=${encodeURIComponent(q)}&${ll}`, sig, 10000, { headers: { apikey: SB_KEY, Authorization: "Bearer " + await sbAuth() } });
+  return (j.results || []).filter(x => x.name && isFinite(x.lat) && isFinite(x.lon)).map(x => { const k = (x.cats || []).map(c => TT_KIND[String(c).toLowerCase()]).find(Boolean) || "";
+    const addr = x.addr && x.addr !== x.name ? x.addr : ""; return { name: x.name, addr, lat: +x.lat, lon: +x.lon, kind: k, src: "tt" }; });
+}
 /* OpenStreetMap opening hours ("Mo-Fr 08:00-21:00; Sa 09:00-18:00; Su off", "24/7") → open right now? Anything unusual → unknown (no tag shown). */
 function ohNow(spec, at = new Date()) { try {
   spec = String(spec).trim(); if (/^24\/7$/.test(spec)) return { open: true };
@@ -4934,6 +4948,8 @@ async function doSearch(q) {
     ...(isName ? [[500, async () => fromOP(await overpassRace(`[out:json][timeout:10];nwr[~"^(name|brand)$"~"${rx}",i](around:30000,${me[0].toFixed(4)},${me[1].toFixed(4)});out center 40;`, sig, 9000), q)]] : []),
     // backup search engine if nothing has answered after 3 s
     [2500, async () => fromNomi(await getJ(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=15&q=${qq}&viewbox=${vb[0]},${vb[3]},${vb[2]},${vb[1]}`, sig, 6000)), 4],
+    // TomTom, only when OpenStreetMap had no good name match (keeps it inside TomTom's free amount)
+    ...(isName && (accOk() || C.ttKey) ? [[3500, async () => sList.some(f => !f.saved && relOf(f, q) <= 1) ? [] : ttSearch(q, me, sig)]] : []),
   ];
   srcs.label = q; searchBusy = Date.now() + 15000;
   const ctx = routeCtx();

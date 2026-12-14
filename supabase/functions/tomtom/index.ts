@@ -1,6 +1,9 @@
 // Scout "tomtom" Edge Function: everyone uses YOUR TomTom key, kept here as a secret (never in the app or the repo).
 //   ?op=tile&z=&x=&y=            traffic-color map tile (PNG)
 //   ?op=api&path=…&q=…           routing/1/calculateRoute/… or traffic/services/5/incidentDetails (the app's own query, minus the key)
+//   ?op=search&q=…&lat=…&lon=…   place search by name (Scout's search asks this only when OpenStreetMap had no good match).
+//                                Counted as "ttsearch" on the admin page, with its own switch; capped app-wide at SEARCH_DAY / SEARCH_MONTH
+//                                (places_usage table, setup17.sql) so it stays inside TomTom's free search amount.
 // Set the secret:  Supabase → Edge Functions → Secrets → TOMTOM_KEY = your key.  Deploy as  tomtom  (Verify JWT off: it checks
 // who's asking itself: only phones approved in Friends → Pending (setup33.sql) can use it, each with a daily limit).
 // ---- approval gate (setup33.sql): only phones the app's owner approved (Friends → Pending) can use the services behind his keys ----
@@ -34,7 +37,8 @@ async function offFor(uid: string): Promise<string[]> {           // services sw
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "GET, OPTIONS" };
 const J = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const PATHS = [/^routing\/1\/calculateRoute\/[-0-9.,:]+\/json$/, /^traffic\/services\/5\/incidentDetails$/];
-const API_DAY = 400, TILE_DAY = 4000;                     // per person per day by default (Admin → Usage can change them; shared key: stay in the free plan)
+const API_DAY = 400, TILE_DAY = 4000, SEARCH_USER_DAY = 25;   // per person per day by default (Admin → Usage can change them; shared key: stay in the free plan)
+const SEARCH_DAY = 80, SEARCH_MONTH = 2400;                // place search for the whole app (TomTom's free Search API amount is 2,500 a month)
 let CFG = { at: 0, v: {} as Record<string, any> };          // Admin settings (setup29.sql app_config), re-read every minute
 async function cfg() {
   if (Date.now() - CFG.at < 60000) return CFG.v;
@@ -45,11 +49,17 @@ async function cfg() {
 }
 const tiles = new Map<string, { d: string; n: number }>();
 
-async function take(uid: string, perDay: number): Promise<string | null> {  // daily limit kept in the database (setup26.sql fn_take)
+async function take(uid: string, perDay: number, kind = "tomtom"): Promise<string | null> {  // daily limit kept in the database (setup26.sql fn_take)
   const SBU = Deno.env.get("SUPABASE_URL")!, SKY = Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   try { const r = await fetch(`${SBU}/rest/v1/rpc/fn_take`, { method: "POST", headers: { apikey: SKY, Authorization: `Bearer ${SKY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ p_kind: "tomtom", p_uid: uid, p_gap_s: 0, p_user_day: perDay }) }); return r.ok ? await r.json() : null; } catch { return null; }
+      body: JSON.stringify({ p_kind: kind, p_uid: uid, p_gap_s: 0, p_user_day: perDay }) }); return r.ok ? await r.json() : null; } catch { return null; }
 }
+async function appTake(kind: string, day: number, month: number): Promise<boolean> {  // whole-app cap (setup17.sql places_take); can't check = no
+  const s = SW_SB();
+  try { const r = await fetch(`${s.u}/rest/v1/rpc/places_take`, { method: "POST", headers: s.h, body: JSON.stringify({ p_kind: kind, p_n: 1, p_day: day, p_month: month }), signal: AbortSignal.timeout(4000) });
+    return r.ok && Number(await r.json()) > 0; } catch { return false; }
+}
+type TTHit = { poi?: { name?: string; categories?: string[] }; address?: { freeformAddress?: string }; position?: { lat?: number; lon?: number } };
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -61,6 +71,24 @@ Deno.serve(async (req) => {
     return J({ ok: true, tile: t ? t.status : 0, looksRight: /^[A-Za-z0-9]{32}$/.test(key) });
   }
   const C = await cfg(), L = C.limits || {};
+  if (op === "search") {                                   // place search by name: its own switch, so turning it off leaves traffic alone
+    if (C.switches?.ttsearch === false) return J({ error: "Extra place search is switched off right now.", off: true }, 503);
+    if ((await offFor(uid)).includes("ttsearch")) return J({ error: "Extra place search is switched off for this account.", off: true }, 503);
+    const q = (u.searchParams.get("q") || "").trim().slice(0, 100), lat = Number(u.searchParams.get("lat")), lon = Number(u.searchParams.get("lon"));
+    if (q.length < 2 || !isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return J({ error: "bad request" }, 400);
+    const t = await take(uid, Number(L.ttsearch) || SEARCH_USER_DAY, "ttsearch"); if (t === "daily limit") return J({ error: "Daily place search limit reached.", limit: true }, 429);
+    if (!(await appTake("ttsearch", SEARCH_DAY, SEARCH_MONTH))) return J({ results: [], limit: true });   // free amount used up: answer nothing, never pay
+    const p = new URLSearchParams({ key, lat: lat.toFixed(4), lon: lon.toFixed(4), limit: "10", typeahead: "false", language: "en-US", idxSet: "POI,PAD,Addr", countrySet: "US,CA,PR" });
+    try {
+      const r = await fetch(`https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?${p}`, { signal: AbortSignal.timeout(8000) });
+      if (!r.ok) { console.log("tomtom search upstream", r.status); return J({ error: "tomtom " + r.status }, 502); }
+      const j = await r.json();
+      const results = ((j.results || []) as TTHit[]).map(x => ({ name: x.poi?.name || x.address?.freeformAddress || "", addr: x.address?.freeformAddress || "",
+        lat: Number(x.position?.lat), lon: Number(x.position?.lon), cats: (x.poi?.categories || []).slice(0, 4), poi: !!x.poi }))
+        .filter(x => x.name && isFinite(x.lat) && isFinite(x.lon));
+      return new Response(JSON.stringify({ results }), { headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });   // TomTom: no shared caching
+    } catch (e) { console.log("tomtom search error", String(e)); return J({ error: "timeout" }, 504); }
+  }
   if (C.switches?.tomtom === false) return J({ error: "Live traffic is switched off right now." }, 503);
   if ((await offFor(uid)).includes("tomtom")) return J({ error: "Live traffic is switched off for this account." }, 503);
   if (op === "tile") {
