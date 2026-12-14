@@ -254,6 +254,8 @@ body.sharing .sharepill{display:block}
 .tg{width:50px;height:30px;border-radius:99px;background:rgba(255,255,255,.14);position:relative;flex:none;transition:background .25s}
 .tg::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .3s var(--ease);box-shadow:0 2px 6px rgba(0,0,0,.4)}
 .tg.on{background:var(--good)} .tg.on::after{transform:translateX(20px)}
+.lockb{width:50px;height:30px;border-radius:99px;background:rgba(255,255,255,.10);flex:none;font-size:14px;color:inherit;border:0}
+.lockt{display:block;margin-top:3px;font-size:11.5px;color:#fbbf24}
 .set.col{flex-direction:column;align-items:stretch;gap:10px}
 .set.col .top2{display:flex;align-items:center;gap:12px}
 /* chip rows slide sideways when they don't fit (nothing cut off or squeezed onto two lines) */
@@ -1584,7 +1586,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v176";
+const APP_VERSION = "v177";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1679,6 +1681,10 @@ function setSrc(id, data) { D[id] = data; try { map.getSource(id)?.setData(data)
 var ACC = Object.assign({ state: "", admin: false, name: "", list: null, at: 0 }, store.get("acc", {}));
 const accOk = () => ACC.state === "approved";
 const ACC_MSG = "This turns on once you're approved (Friends tab).";
+/* features that run on the app's own keys: shown with a lock (not hidden, not silently off) until this phone is approved */
+const LOCKED = k => !accOk() && (k === "events" || k === "aiWatch" || k === "yoloRoute" || (k === "traffic" && !C.ttKey));
+const LOCK_TAG = `<small class="lockt">🔒 Locked · unlocks when you're approved (Friends tab)</small>`;
+const lockTap = () => toast("info", "🔒 Locked for now", "Unlocks once you're approved. Tap to open Friends.", 4500, () => { $('[data-p="friends"]')?.click(); setOpen(true); });
 var TTS = { on: false, tok: "" };
 const ttOn = () => !!C.ttKey || TTS.on;
 const ttProxy = () => !C.ttKey && TTS.on;
@@ -3919,7 +3925,9 @@ function stopLocate() { if (S.watch !== null) navigator.geolocation.clearWatch(S
 $("#locBtn").onclick = () => { unlockAudio(); stopSim(); S.watch !== null ? (S.drive || stopLocate()) : startLocate(); };
 
 /* ---------- settings UI ---------- */
-const TOG = (k, ic, bg, title, sub) => `<div class="set"><div class="ic" style="background:${bg}">${ic}</div><div class="lb"><b>${title}</b><span>${sub}</span></div><button class="tg${C[k] ? " on" : ""}" data-t="${k}"></button></div>`;
+const TOG = (k, ic, bg, title, sub) => LOCKED(k)
+  ? `<div class="set"><div class="ic" style="background:${bg}">${ic}</div><div class="lb"><b>${title}</b><span>${sub}</span>${LOCK_TAG}</div><button class="lockb" data-lock="${k}">🔒</button></div>`
+  : `<div class="set"><div class="ic" style="background:${bg}">${ic}</div><div class="lb"><b>${title}</b><span>${sub}</span></div><button class="tg${C[k] ? " on" : ""}" data-t="${k}"></button></div>`;
 const CHIPS = (k, opts) => `<div class="setchips">${opts.map(([v, l]) => `<button class="chip${C[k] === v ? " on" : ""}" data-c="${k}" data-v="${v}">${l}</button>`).join("")}</div>`;
 /* Settings → Services: which server keys are set (the "status" function only says yes/no, never the key) */
 const SVC = [["push", "🔔 Push alerts", "VAPID_PUBLIC + VAPID_PRIVATE"], ["pushEmail", "📧 Push contact email", "VAPID_SUBJECT = mailto:you@gmail.com"],
@@ -3989,13 +3997,13 @@ function renderSettings() { setTimeout(svcLoad, 50); setTimeout(rbLoad, 60);
     ${TOG("tcam", "🎥", "rgba(34,211,238,.16)", "Traffic camera feeds", `Tap a camera to watch it · ${TC.index ? Object.values(TC.index.tiles).reduce((a, b) => a + b, 0).toLocaleString() + " public DOT cameras" : "loading"} · purple = live video`)}
     ${TOG("aiWatch", "🤖", "rgba(239,68,68,.16)", "AI camera watch", "Every 2 min while driving, AI checks 4 traffic cameras ahead of you (on your route when navigating). Possible police show as police markers, not hotspots.")}
     <div class="set col"><div class="top2"><div class="ic" style="background:rgba(168,85,247,.18)">🔍</div><div class="lb"><b>YOLO camera scan</b><span>One scan with our police model only: cameras within 25 mi of you, or along your route while navigating. Can be wrong.</span></div></div>
-      <button class="ttbtn" id="yoloBtn" style="align-self:flex-start">Scan cameras now</button></div>
+      ${accOk() ? `<button class="ttbtn" id="yoloBtn" style="align-self:flex-start">Scan cameras now</button>` : `${LOCK_TAG}<button class="ttbtn" data-lock="yolo" style="align-self:flex-start">🔒 Scan cameras now</button>`}</div>
     ${TOG("yoloRoute", "🛣️", "rgba(168,85,247,.18)", "Watch my whole route", "While navigating, every 5 min YOLO checks every camera along the rest of your route (up to 40 mi) and Gemini double-checks what it flags. Confirmed police show up like normal AI alerts.")}
     ${TOG("predWarn", "🚓", "rgba(245,158,11,.16)", "Police-likely heads-up", "In Drive mode, a heads-up when you're about to pass a spot where police are often at this hour (from past reports). A guess, not a sighting.")}
     ${TOG("air", "🚁", "rgba(96,165,250,.18)", "Helicopters & planes", "Live aircraft near you. Police helicopters are highlighted, with a heads-up when one is overhead")}
     ${TOG("wxAlerts", "⚠️", "rgba(245,158,11,.18)", "Weather warnings", "National Weather Service warnings where you are: floods, ice, storms")}
     ${TOG("alpr", "🟣", "rgba(167,139,250,.18)", "License plate readers", `${S.alpr.length.toLocaleString()} loaded · Flock & other plate cameras (no tickets)`)}
-    ${TOG("hazards", "💥", "rgba(255,107,61,.18)", "Accidents & hazards", "Crashes, objects on the road, closures")}
+    ${TOG("hazards", "💥", "rgba(255,107,61,.18)", "Accidents & hazards", "Crashes, objects on the road, closures" + (accOk() || C.ttKey ? "" : ". TomTom and 511 crashes unlock when you're approved"))}
     ${TOG("traffic", "🚗", "rgba(251,146,60,.18)", "Traffic jams", "Colored by how slow they are")}
     ${TOG("heatLive", "🔥", "rgba(219,39,119,.18)", "Hotspots on Live tab", "Show the prediction heatmap all the time")}
     <div class="set col"><div class="top2"><div class="ic" style="background:rgba(255,255,255,.08)">⏱️</div><div class="lb"><b>Hide reports older than</b><span>Old reports are usually gone</span></div></div>${CHIPS("maxAge", [[30, "30m"], [60, "1h"], [120, "2h"], [9999, "Never"]])}</div>
@@ -4116,6 +4124,7 @@ function modeSettings() {                                  // boat / fly / fish:
   while (body.firstChild) d.appendChild(body.firstChild); body.appendChild(d); body.insertAdjacentHTML("afterbegin", modeSetHTML());
 }
 $("#settingsBody").addEventListener("click", async e => {
+  if (e.target.closest("[data-lock]")) { lockTap(); return; }
   const t = e.target.closest("[data-t]"), ch = e.target.closest("[data-c]");
   if (t) { const k = t.dataset.t; C[k] = !C[k]; saveC(); t.classList.toggle("on", C[k]); if (k === "radar") addRadar(); if (k === "events") drawEvents();
     if (k === "voice" && C.voice) say("Voice alerts on"); if (k === "navVoice") { unlockAudio(); if (C.navVoice) sayNav("Spoken directions on"); }
@@ -5262,9 +5271,9 @@ async function openFuel(mode, want) {             // mode: "route" (planned / cu
   let j; try {
     if (r) { const g = r.geom, k = Math.max(1, Math.ceil(g.length / 280)), pts = g.filter((_, i) => i % k === 0 || i === g.length - 1); j = await fuelApi({ op: "stations", kind: ev ? "ev" : "gas", poly: encPoly(pts) }, 15000); }
     else { const me = S.me || ref(); j = await fuelApi({ op: "stations", kind: ev ? "ev" : "gas", lat: me[0], lon: me[1] }, 15000); }
-  } catch { j = { error: "offline" }; }
+  } catch { j = accOk() ? { error: "offline" } : { wait: true }; }
   const B = $("#fsBody"); if (!B || !el.classList.contains("on")) return;
-  if (!j.list) { B.innerHTML = `<p class="pnote">${j.setup === false ? "Gas prices need the Google key + the  fuel  function in Supabase." : j.limit ? "Today's gas-price lookups are used up (resets tomorrow)." : "Couldn't load stations (no signal?)."}</p>`; return []; }
+  if (!j.list) { B.innerHTML = `<p class="pnote">${j.wait ? "🔒 Gas prices unlock once you're approved (Friends tab)." : j.setup === false ? "Gas prices need the Google key + the  fuel  function in Supabase." : j.limit ? "Today's gas-price lookups are used up (resets tomorrow)." : "Couldn't load stations (no signal?)."}</p>`; return []; }
   j.list.forEach(s => FSC.set(s.id, s)); const R = rankFuel(j.list, { r, from: S.me || ref(), ev });
   // on a route (gas): ⭐ Recommended = cheapest you can reach on the gas you have (may be far down the road),
   // then 📍 Close + good price = distance and price together, then everything else in the usual order
@@ -5325,7 +5334,7 @@ async function cheapGas() {
     closeSearch(); N.pick = null; addFuelStop(pick);
     toast("info", `⛽ ${esc(pick.name)} · $${pick.pr.toFixed(2)}`, `${pick.toMi < 1 ? "Right ahead" : "In " + Math.round(pick.toMi) + " mi"}${pick.detMin > 1 ? ` · +${pick.detMin} min` : ", on your route"}${save > .5 ? ` · about $${save.toFixed(2)} less than a typical station here` : ""}`, 6000);
     try { say(`Added ${pick.name}, ${pick.pr.toFixed(2)} a gallon, ${pick.toMi < 1 ? "right ahead" : Math.round(pick.toMi) + " miles ahead"}.`); } catch {}
-  } catch { toast("warn", "Couldn't get gas prices", "No signal?", 3000); }
+  } catch { if (!accOk()) lockTap(); else toast("warn", "Couldn't get gas prices", "No signal?", 3000); }
   finally { if (b) { b.disabled = false; b.textContent = "⛽ Cheapest gas on my route"; } }
 }
 document.addEventListener("click", e => { if (e.target.closest("#cheapGas")) cheapGas(); });
@@ -5479,7 +5488,7 @@ async function placeLoad(f) {
       j = r.status === 404 ? { setup: false } : await r.json(); if (j.found || j.found === false) PLC.set(key, j); } catch { j = { error: "offline" }; } }
   const el = $("#placeCard"); if (!el || el._f !== f) return;          // you already closed it or picked another place
   const B = $("#pBody"), A = f.addr ? `<p class="paddr">${esc(f.addr)}</p>` : "";
-  if (!j.found) { B.innerHTML = A + `<p class="pnote">${j.wait ? "Google reviews turn on once you're approved (Friends tab)." : j.setup === false ? "Google reviews aren't set up yet." : j.found === false ? "No Google listing found for this place." : j.limit ? "Today's Google reviews limit is used up (it resets tomorrow)." : "Couldn't load reviews (no signal?)."}</p>`; return; }
+  if (!j.found) { B.innerHTML = A + `<p class="pnote">${j.wait ? "🔒 Google reviews unlock once you're approved (Friends tab)." : j.setup === false ? "Google reviews aren't set up yet." : j.found === false ? "No Google listing found for this place." : j.limit ? "Today's Google reviews limit is used up (it resets tomorrow)." : "Couldn't load reviews (no signal?)."}</p>`; return; }
   if (!j.fuel?.length && /fuel/.test(f.kind)) { const m = [...FSC.values()].find(s => Object.keys(s.prices || {}).length && meters([s.lat, s.lon], [f.lat, f.lon]) < 120);
     if (m) j = { ...j, fuel: Object.entries(m.prices).map(([g, v]) => ({ type: { regular: "REGULAR_UNLEADED", midgrade: "MIDGRADE", premium: "PREMIUM", diesel: "DIESEL", e85: "E85" }[g], p: v.p, t: v.t })) }; }
   const price = { PRICE_LEVEL_INEXPENSIVE: "$", PRICE_LEVEL_MODERATE: "$$", PRICE_LEVEL_EXPENSIVE: "$$$", PRICE_LEVEL_VERY_EXPENSIVE: "$$$$" }[j.price] || "";
