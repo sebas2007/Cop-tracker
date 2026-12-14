@@ -6,13 +6,17 @@
 //   grename · gdelete · gnewcode · cleanlist · cleando · switches · forceupdate
 //   ureports · ureportdone · ualert   (setup31.sql + setup32.sql: reports about people and the alert to the admin's phone)
 //   access · decide · approver · review   (setup33.sql: the approval gate; setup36.sql adds the facts per account)
+//   api · setcaps · useroff · testalert · growth · delreports   (setup37.sql: API use per service and person, switches per person, alerts, growth)
 // Used by Settings → Admin in the app and by the admin page (admin.html).
 // Deploy as  admin  (Verify JWT off).
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const J = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, CODE = /^[A-Z2-9]{6}$/;
 const LIMITS = { tomtom_api: 400, tomtom_tiles: 4000, yolo: 12, route: 60, camscan: 40 };     // defaults: per person per day
-const SWITCHES = { tomtom: true, camscan: true, yolo: true };
+const SWITCHES = { tomtom: true, ny511: true, google: true, camscan: true, events: true, yolo: true };   // camscan = Gemini (older name)
+const KINDS = ["tomtom", "ny511", "google", "gemini", "events", "yolo"];                                      // services that can be off for one person
+const CAPS = { tomtom: 2500, gemini: 1500, google: 70, events: 5000, ny511: 0, yolo: 0, route: 0 };          // whole-app daily alert limits (0 = just count)
+const NOBODY = "00000000-0000-0000-0000-000000000000";
 let fails: number[] = [];
 
 async function same(a: string, b: string) {
@@ -49,6 +53,11 @@ Deno.serve(async (req) => {
     try { const r = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/${wf}/runs?per_page=1`, { headers: { Authorization: `Bearer ${tok}`, Accept: "application/vnd.github+json", "User-Agent": "Scout" } });
       if (!r.ok) return { wf, error: "GitHub " + r.status }; const x = (await r.json()).workflow_runs?.[0];
       return x ? { wf, status: x.status, result: x.conclusion, at: x.run_started_at || x.created_at, title: x.display_title } : { wf, status: "never" }; } catch { return { wf, error: "offline" }; }
+  };
+  const rpc = async (fn: string, args: Record<string, unknown> = {}) => {
+    const r = await fetch(`${SBU}/rest/v1/rpc/${fn}`, { method: "POST", headers: H, body: JSON.stringify(args) });
+    if (!r.ok) { const t = await r.text(); throw new Error(/PGRST202|42883|does not exist/.test(t) ? "Run setup37.sql in Supabase first" : `${r.status} ${t.slice(0, 160)}`); }
+    return r.json();
   };
   const op = b.op;
   try {
@@ -135,10 +144,17 @@ Deno.serve(async (req) => {
 
     // ---- cop reports (last 48 h) ----
     if (op === "reports") {
-      const since = new Date(now - 48 * 36e5).toISOString();
+      const hours = [48, 168, 720].includes(Number(b.hours)) ? Number(b.hours) : 48, since = new Date(now - hours * 36e5).toISOString();
       const [rows, P, blk] = await Promise.all([db(`reports?select=id,user_id,lat,lon,street,created_at,confirms,gones&created_at=gte.${since}&order=created_at.desc&limit=200`), names(), opt("blocked?select=user_id")]);
       const B = new Set((blk || []).map((x: any) => x.user_id));
-      return J({ ok: true, reports: rows.map((r: any) => ({ ...r, name: (P.get(r.user_id) as any)?.name || "(no name)", blocked: B.has(r.user_id) })) });
+      return J({ ok: true, hours, reports: rows.map((r: any) => ({ ...r, name: (P.get(r.user_id) as any)?.name || "(no name)", blocked: B.has(r.user_id) })) });
+    }
+    if (op === "delreports") {                                                            // every cop report one person posted in the window
+      if (!UUID.test(b.user || "")) return J({ error: "bad request" }, 400);
+      const hours = [48, 168, 720].includes(Number(b.hours)) ? Number(b.hours) : 48, since = new Date(now - hours * 36e5).toISOString();
+      const gone = (await db(`reports?user_id=eq.${b.user}&created_at=gte.${since}`, { method: "DELETE", headers: { Prefer: "return=representation" } })) || [];
+      const ids = gone.map((r: any) => "f" + r.id); if (ids.length) await db(`sightings?id=in.(${ids.join(",")})`, { method: "DELETE" }).catch(() => {});
+      return J({ ok: true, deleted: gone.length });
     }
     if (op === "delreport") {
       const id = Math.floor(Number(b.id)); if (!(id > 0)) return J({ error: "bad request" }, 400);
@@ -196,6 +212,35 @@ Deno.serve(async (req) => {
       const l: Record<string, number> = {}; for (const k of Object.keys(LIMITS)) { const v = Math.round(Number(b.limits?.[k])); if (v >= 0 && v <= 100000) l[k] = v; }
       await setCfg("limits", l); return J({ ok: true, limits: { ...LIMITS, ...l } });
     }
+
+    // ---- API use per service and per person, switches per person, alerts (setup37.sql) ----
+    if (op === "api") {
+      const days = Math.max(7, Math.min(90, Math.round(Number(b.days)) || 30));
+      const [x, P, c] = await Promise.all([rpc("admin_api", { p_days: days }), names(), getCfg()]);
+      const ids = new Set<string>([...(x.rows || []).map((r: any) => r[1]), ...(x.off || []).map((r: any) => r[0])]), people: Record<string, any> = {};
+      for (const u of ids) { const p: any = u === NOBODY ? { name: "Not known (older counts)", color: "#6b7280", unnamed: true } : P.get(u) || {}; people[u] = { name: p.name || "(no name)", color: p.color || "#888", unnamed: !!p.unnamed }; }
+      return J({ ok: true, days, ...x, people, caps: { ...CAPS, ...(c.api_caps || {}) }, alert: { on: true, pct: 80, ...(c.api_alert || {}) },
+        switches: { ...SWITCHES, ...(c.switches || {}) }, kinds: KINDS });
+    }
+    if (op === "setcaps") {
+      const l: Record<string, number> = {}; for (const k of Object.keys(CAPS)) { const v = Math.round(Number(b.caps?.[k])); if (v >= 0 && v <= 10_000_000) l[k] = v; }
+      await setCfg("api_caps", l);
+      if (b.alert) await setCfg("api_alert", { on: b.alert.on !== false, pct: Math.max(10, Math.min(99, Math.round(Number(b.alert.pct)) || 80)) });
+      return J({ ok: true });
+    }
+    if (op === "useroff") {                                                                 // one service off (or back on) for one person
+      if (!UUID.test(b.user || "") || !KINDS.includes(b.kind)) return J({ error: "bad request" }, 400);
+      if (b.off) await db("api_user_off", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: JSON.stringify({ user_id: b.user, kind: b.kind }) });
+      else await db(`api_user_off?user_id=eq.${b.user}&kind=eq.${b.kind}`, { method: "DELETE" });
+      return J({ ok: true });
+    }
+    if (op === "testalert") {                                                               // the usage alert, once, to the approvers' phones
+      const [ap, ps] = await Promise.all([db("approvers?select=user_id"), db("push_subs?select=user_id")]);
+      const have = new Set(ps.map((p: any) => p.user_id)), to = [...new Set(ap.map((a: any) => a.user_id))].filter(u => have.has(u)), at = new Date().toISOString();
+      if (to.length) await db("trip_alerts", { method: "POST", body: JSON.stringify(to.map(u => ({ user_id: u, k: "api_cap", fire_at: at, title: "⚠️ Scout API use", body: "Test: this is how a usage alert looks.", url: "./" }))) });
+      return J({ ok: true, sent: to.length });
+    }
+    if (op === "growth") return J({ ok: true, ...(await rpc("admin_growth", { p_days: Math.max(7, Math.min(180, Math.round(Number(b.days)) || 60)) })) });
 
     // ---- server health ----
     if (op === "health") {

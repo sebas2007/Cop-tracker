@@ -24,6 +24,21 @@ async function approvedUid(req: Request): Promise<string> {       // the approve
 }
 const NOT_APPROVED = { error: "Waiting for approval. This turns on once you're approved in Friends.", approval: false };
 // ---- end approval gate ----
+// ---- service switches + counting (setup37.sql): a service can be off for everyone or for one person (admin page) ----
+const OFFS = new Map<string, { at: number; k: string[] }>();
+const SW_SB = () => { const SK = Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  return { u: Deno.env.get("SUPABASE_URL")!, h: { apikey: SK, Authorization: `Bearer ${SK}`, "Content-Type": "application/json" } }; };
+async function offFor(uid: string): Promise<string[]> {           // services switched off for this person (re-read every minute)
+  const c = OFFS.get(uid); if (c && Date.now() - c.at < 60000) return c.k;
+  let k: string[] = []; const s = SW_SB();
+  try { const r = await fetch(`${s.u}/rest/v1/rpc/api_off`, { method: "POST", headers: s.h, body: JSON.stringify({ p_uid: uid }), signal: AbortSignal.timeout(4000) });
+    if (r.ok) k = (await r.json()) || []; } catch { /* can't check: leave it on */ }
+  if (OFFS.size > 5000) OFFS.clear(); OFFS.set(uid, { at: Date.now(), k }); return k;
+}
+async function countUse(kind: string, uid: string) {             // one request, for the admin page's API use
+  const s = SW_SB(); try { await fetch(`${s.u}/rest/v1/rpc/api_hit`, { method: "POST", headers: s.h, body: JSON.stringify({ p_kind: kind, p_uid: uid }), signal: AbortSignal.timeout(3000) }); } catch { /* not counted */ }
+}
+// ---- end switches ----
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const HUB = "https://nysdot.carsprogram.org/hub/";
 type Ev = { id: string; type: string; sub: string; lat: number; lon: number; road: string; dir: string; desc: string; lanes: string; sev: string; planned: boolean; pub: number; src: string };
@@ -199,7 +214,9 @@ if (typeof Deno !== "undefined" && Deno.serve) Deno.serve(async (req) => {
     console.log("record", rows.length, "events, new:", saved);
     return new Response(JSON.stringify({ seen: rows.length, saved }), { headers: { ...CORS, "Content-Type": "application/json" } });
   }
-  if (!(await approvedUid(req))) return new Response(JSON.stringify(NOT_APPROVED), { status: 403, headers: { ...CORS, "Content-Type": "application/json" } });
+  const uid = await approvedUid(req); if (!uid) return new Response(JSON.stringify(NOT_APPROVED), { status: 403, headers: { ...CORS, "Content-Type": "application/json" } });
+  if ((await offFor(uid)).includes("ny511")) return new Response(JSON.stringify({ ev: [], stat: {}, off: true }), { headers: { ...CORS, "Content-Type": "application/json" } });
+  await countUse("ny511", uid);
   const want = SRC.filter(s => !box || hit(s[1], box));
   const got = await Promise.all(want.map(s => src(s[0], s[2])));
   const stat: Record<string, string> = {}, out: Ev[] = [];

@@ -18,6 +18,18 @@ async function approvedUid(req: Request): Promise<string> {       // the approve
 }
 const NOT_APPROVED = { error: "Waiting for approval. This turns on once you're approved in Friends.", approval: false };
 // ---- end approval gate ----
+// ---- service switches + counting (setup37.sql): a service can be off for everyone or for one person (admin page) ----
+const OFFS = new Map<string, { at: number; k: string[] }>();
+const SW_SB = () => { const SK = Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  return { u: Deno.env.get("SUPABASE_URL")!, h: { apikey: SK, Authorization: `Bearer ${SK}`, "Content-Type": "application/json" } }; };
+async function offFor(uid: string): Promise<string[]> {           // services switched off for this person (re-read every minute)
+  const c = OFFS.get(uid); if (c && Date.now() - c.at < 60000) return c.k;
+  let k: string[] = []; const s = SW_SB();
+  try { const r = await fetch(`${s.u}/rest/v1/rpc/api_off`, { method: "POST", headers: s.h, body: JSON.stringify({ p_uid: uid }), signal: AbortSignal.timeout(4000) });
+    if (r.ok) k = (await r.json()) || []; } catch { /* can't check: leave it on */ }
+  if (OFFS.size > 5000) OFFS.clear(); OFFS.set(uid, { at: Date.now(), k }); return k;
+}
+// ---- end switches ----
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const J = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 let lastRun = 0, lastGem = 0;
@@ -64,6 +76,7 @@ Deno.serve(async (req) => {
   if (!who) return J({ error: "Sign in to the app first." }, 401);
   const C = await cfg(), L = C.limits || {};
   if (C.switches?.yolo === false) return J({ error: "YOLO camera scans are switched off right now." }, 503);
+  if ((await offFor(who)).includes("yolo")) return J({ error: "YOLO camera scans are switched off for this account." }, 503);
   const take = async (kind: string, gapS: number, perDay: number): Promise<string | null> => {
     try { const r = await fetch(`${SBU}/rest/v1/rpc/fn_take`, { method: "POST", headers: { apikey: SKY, Authorization: `Bearer ${SKY}`, "Content-Type": "application/json" },
         body: JSON.stringify({ p_kind: kind, p_uid: who || null, p_gap_s: gapS, p_user_day: perDay }) });

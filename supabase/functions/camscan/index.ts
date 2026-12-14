@@ -27,6 +27,18 @@ async function approvedUid(req: Request): Promise<string> {       // the approve
 }
 const NOT_APPROVED = { error: "Waiting for approval. This turns on once you're approved in Friends.", approval: false };
 // ---- end approval gate ----
+// ---- service switches + counting (setup37.sql): a service can be off for everyone or for one person (admin page) ----
+const OFFS = new Map<string, { at: number; k: string[] }>();
+const SW_SB = () => { const SK = Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  return { u: Deno.env.get("SUPABASE_URL")!, h: { apikey: SK, Authorization: `Bearer ${SK}`, "Content-Type": "application/json" } }; };
+async function offFor(uid: string): Promise<string[]> {           // services switched off for this person (re-read every minute)
+  const c = OFFS.get(uid); if (c && Date.now() - c.at < 60000) return c.k;
+  let k: string[] = []; const s = SW_SB();
+  try { const r = await fetch(`${s.u}/rest/v1/rpc/api_off`, { method: "POST", headers: s.h, body: JSON.stringify({ p_uid: uid }), signal: AbortSignal.timeout(4000) });
+    if (r.ok) k = (await r.json()) || []; } catch { /* can't check: leave it on */ }
+  if (OFFS.size > 5000) OFFS.clear(); OFFS.set(uid, { at: Date.now(), k }); return k;
+}
+// ---- end switches ----
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -122,7 +134,7 @@ Deno.serve(async (req) => {
     if (ue || !u?.user) return json({ error: "not signed in" }, 401);
     const C = await cfg(), lim = Number(C.limits?.camscan) || 0;
     const body = await req.json().catch(() => ({}));
-    let gemOff = body.noGemini === true || C.switches?.camscan === false;
+    let gemOff = body.noGemini === true || C.switches?.camscan === false || (await offFor(u.user.id)).includes("gemini");
     if (!gemOff && lim) { const { data: cu } = await admin.from("camscan_use").select("n").eq("user_id", u.user.id).eq("day", new Date().toISOString().slice(0, 10)).maybeSingle();
       if ((cu?.n || 0) >= lim) gemOff = true; }
     const list = (Array.isArray(body.cams) ? body.cams : body.url ? [body] : []).slice(0, 6)
