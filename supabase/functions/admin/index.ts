@@ -12,10 +12,10 @@
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const J = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, CODE = /^[A-Z2-9]{6}$/;
-const LIMITS = { tomtom_api: 400, tomtom_tiles: 4000, yolo: 12, route: 60, camscan: 40 };     // defaults: per person per day
-const SWITCHES = { tomtom: true, ny511: true, google: true, camscan: true, events: true, yolo: true };   // camscan = Gemini (older name)
-const KINDS = ["tomtom", "ny511", "google", "gemini", "events", "yolo"];                                      // services that can be off for one person
-const CAPS = { tomtom: 2500, gemini: 1500, google: 70, events: 5000, ny511: 0, yolo: 0, route: 0 };          // whole-app daily alert limits (0 = just count)
+const LIMITS = { tomtom_api: 400, tomtom_tiles: 4000, ttsearch: 25, yolo: 12, route: 60, camscan: 40 };     // defaults: per person per day
+const SWITCHES = { tomtom: true, ttsearch: true, ny511: true, google: true, camscan: true, events: true, yolo: true };   // camscan = Gemini (older name)
+const KINDS = ["tomtom", "ttsearch", "ny511", "google", "gemini", "events", "yolo"];                                      // services that can be off for one person
+const CAPS = { tomtom: 2500, ttsearch: 80, gemini: 1500, google: 70, events: 5000, ny511: 0, yolo: 0, route: 0 };          // whole-app daily alert limits (0 = just count)
 const NOBODY = "00000000-0000-0000-0000-000000000000";
 let fails: number[] = [];
 
