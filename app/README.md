@@ -52,8 +52,9 @@ already in the app target. The card itself is a widget extension, which Xcode ha
 6. Select the ScoutFlightWidget target, General tab, and set Minimum Deployments to iOS 16.2 and the same Team as the app.
 7. Build and run on your iPhone, start tracking a flight, and lock the phone.
 
-The card refreshes while Scout is open or running in the background with location on. If it can't refresh for 20
-minutes it says "Open Scout to refresh"; the landing countdown keeps running on its own. On the website (not the app)
+The card refreshes while Scout is on screen. Once the phone locks, iOS pauses the web page, so the numbers hold until you
+open Scout again (the landing countdown keeps running on its own, and after 20 minutes it says "Open Scout to refresh").
+Live updates with the screen off come with roadmap step 2 (native background location). On the website (not the app)
 nothing changes.
 
 ## Roadmap (what to add, in order)
