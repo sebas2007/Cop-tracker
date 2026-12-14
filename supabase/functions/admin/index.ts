@@ -7,6 +7,7 @@
 //   ureports · ureportdone · ualert   (setup31.sql + setup32.sql: reports about people and the alert to the admin's phone)
 //   access · decide · approver · review   (setup33.sql: the approval gate; setup36.sql adds the facts per account)
 //   api · setcaps · useroff · testalert · growth · delreports   (setup37.sql: API use per service and person, switches per person, alerts, growth)
+//   recovercode · delaccount   (setup40.sql: a one-time code that gets a lost account back on a new phone; deleting one account)
 // Used by Settings → Admin in the app and by the admin page (admin.html).
 // Deploy as  admin  (Verify JWT off).
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -23,6 +24,17 @@ async function same(a: string, b: string) {
   const h = async (s: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
   const [x, y] = await Promise.all([h(a), h(b)]); let d = 0; for (let i = 0; i < x.length; i++) d |= x[i] ^ y[i]; return d === 0;
 }
+// recovery codes: 10 letters/digits (no 0/O/1/I), shown as ABCDE-FGHJK. Only the SHA-256 is stored (recover_account() in setup40.sql hashes the same way).
+const recCode = () => { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let c = ""; for (const x of crypto.getRandomValues(new Uint8Array(10))) c += A[x % 32]; return c.slice(0, 5) + "-" + c.slice(5); };
+const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s.toUpperCase().replace(/[^A-Z0-9]/g, ""))))].map(x => x.toString(16).padStart(2, "0")).join("");
+// every table with a column pointing at the person (same list as the delete-me function), for Delete account
+const BY_USER: [string, string][] = [
+  ["report_votes", "user_id"], ["reports", "user_id"], ["fish_reports", "user_id"], ["presence", "user_id"], ["shares", "user_id"],
+  ["my_drives", "user_id"], ["stats", "user_id"], ["push_subs", "user_id"], ["trip_alerts", "user_id"], ["ot_tokens", "user_id"],
+  ["ot_watch", "user_id"], ["cop_pushed", "user_id"], ["meetup_status", "user_id"], ["meetups", "created_by"], ["app_seen", "user_id"],
+  ["camscan_use", "user_id"], ["fn_uses", "uid"], ["yolo_scans", "uid"], ["blocked", "user_id"], ["api_user_off", "user_id"], ["user_blocks", "blocker"], ["user_blocks", "blocked"],
+  ["recover_codes", "user_id"], ["members", "user_id"], ["access", "user_id"], ["profiles", "id"],
+];
 const newCode = () => { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let c = ""; const r = crypto.getRandomValues(new Uint8Array(6)); for (const x of r) c += A[x % A.length]; return c; };
 
 Deno.serve(async (req) => {
@@ -118,7 +130,41 @@ Deno.serve(async (req) => {
           seen: (S.get(a.user_id) as any)?.at || null, ver: (S.get(a.user_id) as any)?.ver || null });
       // setup36.sql: one card of facts per account (device, activity, groups, use), named or not
       const facts = await fetch(`${SBU}/rest/v1/rpc/admin_people`, { method: "POST", headers: H, body: "{}" }).then(async r => r.ok ? r.json() : null).catch(() => null);
-      return J({ ok: true, people, review: rv?.[0]?.v || "", facts });
+      const rc = await opt("recover_codes?select=user_id,made_at,expires_at");                           // setup40.sql: open recovery codes (when made, until when)
+      const recover = Object.fromEntries((rc || []).map((x: any) => [x.user_id, { made: x.made_at, expires: x.expires_at }]));
+      return J({ ok: true, people, review: rv?.[0]?.v || "", facts, recover });
+    }
+    // ---- recovery codes and deleting one account (setup40.sql) ----
+    if (op === "recovercode") {                                                            // a new one-time code; shown once here, only its hash is kept
+      if (!UUID.test(b.user || "")) return J({ error: "bad request" }, 400);
+      const u = await fetch(`${SBU}/auth/v1/admin/users/${b.user}`, { headers: { apikey: SK, Authorization: `Bearer ${SK}` } }); await u.text();
+      if (!u.ok) return J({ error: "That account doesn't exist any more." }, 404);
+      const code = recCode(), expires = new Date(now + 2 * 864e5).toISOString();
+      const r = await fetch(`${SBU}/rest/v1/recover_codes`, { method: "POST", headers: { ...H, Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify({ user_id: b.user, code_hash: await sha(code), made_at: new Date().toISOString(), expires_at: expires }) });
+      if (!r.ok) { const t = await r.text(); return J({ error: /does not exist|42P01|PGRST20[25]/.test(t) ? "Run setup40.sql in Supabase first" : `${r.status} ${t.slice(0, 160)}` }, 500); }
+      return J({ ok: true, code, expires });
+    }
+    if (op === "recoverstop") {                                                            // cancel an unused code
+      if (!UUID.test(b.user || "")) return J({ error: "bad request" }, 400);
+      await db(`recover_codes?user_id=eq.${b.user}`, { method: "DELETE" }); return J({ ok: true });
+    }
+    if (op === "delaccount") {                                                             // same clean-up as Settings → Delete my account, for one account
+      if (!UUID.test(b.user || "") || b.confirm !== "DELETE") return J({ error: "bad request" }, 400);
+      if ((await db(`approvers?user_id=eq.${b.user}&select=user_id`)).length) return J({ error: "That account is an approver. Tap Stop approving first." }, 400);
+      const mine = await db(`groups?created_by=eq.${b.user}&select=code`);                 // groups they run go to the oldest other member
+      for (const g of mine || []) {
+        const m = await db(`members?group_code=eq.${g.code}&user_id=neq.${b.user}&select=user_id&order=joined_at&limit=1`);
+        await db(`groups?code=eq.${g.code}`, { method: "PATCH", body: JSON.stringify({ created_by: m?.[0]?.user_id ?? null }) });
+      }
+      const failed: string[] = [];
+      for (const [t, c] of BY_USER) {
+        const r = await fetch(`${SBU}/rest/v1/${t}?${c}=eq.${b.user}`, { method: "DELETE", headers: H });
+        if (!r.ok) { const txt = await r.text(); if (!/does not exist|42P01|PGRST20[25]/.test(txt)) failed.push(t); } else await r.text();
+      }
+      const r = await fetch(`${SBU}/auth/v1/admin/users/${b.user}`, { method: "DELETE", headers: { apikey: SK, Authorization: `Bearer ${SK}` } }); await r.text();
+      if (!r.ok && r.status !== 404) return J({ error: "Couldn't delete the login (" + r.status + "). Try again.", failed }, 500);
+      return J({ ok: true, failed });
     }
     if (op === "decide") {
       if (!UUID.test(b.user || "") || !["approved", "declined", "pending"].includes(b.state)) return J({ error: "bad request" }, 400);
