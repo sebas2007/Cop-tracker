@@ -1587,7 +1587,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v182";
+const APP_VERSION = "v183";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -7774,6 +7774,17 @@ async function openFromNotif(q) {
   }
 }
 { const q = new URLSearchParams(location.search); if (q.get("follow") || q.get("cop") || q.get("done") || q.get("report") || q.get("yolo") || q.get("a") || q.get("tapcheck")) { history.replaceState(null, "", location.pathname); setTimeout(() => openFromNotif(q), 800); } }
+/* iPhone app opened by tapping a drive alert: when the tap itself launches Scout, the app can hand the tap over before the
+   page is listening, so it's lost. As a backup, on a fresh open: if a friend started driving in the last 3 min, offer to
+   follow them with one tap (skipped when a tap did arrive, or you're driving, navigating or already following). */
+if (IS_APP) [4000, 9000].forEach(ms => setTimeout(async () => { try {
+  if (window.NOTIF_OPEN || window.COLD_TAP_ASKED || FOL.id || S.drive || N.nav || !frOn()) return;
+  const rows = await rpc("friends_live") || [], now = Date.now(), me = FR.sess?.uid;
+  const f = rows.filter(x => x.id !== me && x.nav?.since && now - x.nav.since < 18e4 && !x.nav.demo).sort((a, b) => b.nav.since - a.nav.since)[0];
+  window.COLD_TAP_ASKED = true;
+  if (!f || window.NOTIF_OPEN || FOL.id) return;
+  toast("info", `${esc(f.name || "A friend")} started driving`, "Tap to follow them", 9000, () => openFromNotif(new URLSearchParams("follow=" + f.id)).catch?.(() => {}));
+} catch {} }, ms));
 let notifLast = "";
 const notifGo = url => { if (!url || url === notifLast) return; notifLast = url; setTimeout(() => { if (notifLast === url) notifLast = ""; }, 15000); openFromNotif(new URL(url, location.href).searchParams); };
 navigator.serviceWorker?.addEventListener?.("message", e => { if (e.data?.type === "open" && e.data.url) notifGo(e.data.url); });
