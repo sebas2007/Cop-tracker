@@ -13,7 +13,8 @@ how the flight flew yesterday, today's delays and thunderstorm areas, and the ai
 GPS in airplane mode, live ADS-B on plane Wi-Fi, OpenStreetMap taxiway and gate maps that turn heading up while you taxi, inferred phase of flight, every likely route saved for offline, a pilot data panel with the inferred approach, glidepath, airspeeds, wind and autopilot
 from ADS-B, altitude in ft MSL plus AGL from terrain tiles, published FAA instrument approaches (CIFP) drawn with fix altitudes and matched to your track,
 winds-aloft landing times, dead reckoning when GPS drops, a north-up / track-up button, a flight logbook with replay and GPX, a Lock Screen card in the iPhone app,
-and an airplane picker with about 90 types).
+a 3D view switch with a camera button for a chase view over real 3D terrain, a cockpit view and a glass panel
+(3D airplanes are CC0, see models/LICENSE.md), and an airplane picker with about 90 types).
 **Fish:** bite score, fishing spots (wrecks, reefs, piers, ramps), catch log and predicted spots.
 
 ## How it fits together
