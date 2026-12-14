@@ -169,6 +169,22 @@ Deno.serve(async (req) => {
       return J({ ok: true, alert: Array.isArray(c.report_alert) ? c.report_alert : [], reports: rows.map((r: any) => ({ id: r.id, reason: r.reason, note: r.note, at: r.created_at, handled: r.handled,
         reporter: r.reporter, reporterName: nm(r.reporter), target: r.target, targetName: r.target ? nm(r.target) : (r.target_name || ""), blocked: !!r.target && B.has(r.target) })) });
     }
+    // ---- problems and ideas about the app itself (Settings → Help → Report a problem with Scout, setup39.sql). Private: never sent anywhere else ----
+    if (op === "issues") {
+      const [rows, P] = await Promise.all([opt("app_issues?select=id,user_id,kind,body,ver,device,created_at,status,admin_note&order=created_at.desc&limit=300"), names()]);
+      return J({ ok: true, issues: (rows || []).map((r: any) => ({ id: r.id, user: r.user_id, name: (P.get(r.user_id) as any)?.name || "", kind: r.kind, body: r.body, ver: r.ver, device: r.device,
+        at: r.created_at, status: r.status, note: r.admin_note || "" })) });
+    }
+    if (op === "issueset") {
+      const id = Math.floor(Number(b.id)); if (!(id > 0)) return J({ error: "bad request" }, 400);
+      const patch: Record<string, string> = {};
+      if (b.status !== undefined) { if (!["open", "fixed", "wontfix"].includes(b.status)) return J({ error: "bad request" }, 400); patch.status = b.status; }
+      if (b.note !== undefined) patch.admin_note = String(b.note).slice(0, 500);
+      if (b.del) { await db(`app_issues?id=eq.${id}`, { method: "DELETE" }); return J({ ok: true }); }
+      if (!Object.keys(patch).length) return J({ error: "bad request" }, 400);
+      await db(`app_issues?id=eq.${id}`, { method: "PATCH", body: JSON.stringify(patch) });
+      return J({ ok: true });
+    }
     if (op === "ureportdone") {
       const id = Math.floor(Number(b.id)); if (!(id > 0)) return J({ error: "bad request" }, 400);
       await db(`user_reports?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ handled: b.undo ? false : true }) });
