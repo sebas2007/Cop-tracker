@@ -1,0 +1,41 @@
+name: Update flight data
+
+# Fly mode's flight tracker: FAA preferred routes, Coded Departure Routes, fixes, navaids, airways, SIDs/STARs,
+# runways and airport diagram links (logger/aero_build.py) → the `aero` branch, which the app reads.
+# FAA data changes every 28 days (NASR) / 56 days (charts), so once a week is plenty.
+on:
+  schedule:
+    - cron: "41 9 * * 1"          # Mondays, ~4:41 AM New York time
+  workflow_dispatch:
+  push:
+    paths:                        # rebuild right away when the builder itself changes
+      - logger/aero_build.py
+      - .github/workflows/aero.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aero
+  cancel-in-progress: false
+
+jobs:
+  aero:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build flight data
+        run: python logger/aero_build.py pub
+      - name: Publish to the aero branch
+        run: |
+          cd pub
+          git init -q -b aero
+          git config user.name "li-heat-data"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "aero $(date -u +'%Y-%m-%d %H:%M')"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" aero

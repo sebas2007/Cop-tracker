@@ -7,7 +7,9 @@ A live map and navigation app for Long Island, NYC and Indianapolis (GitHub Page
 "police likely" predictions by hour, live traffic (TomTom), 511 incidents, navigation with lanes and alerts,
 gas prices and the cheapest gas on your route, best time to leave, parking, follow a friend, drive history.
 **Boat:** fast NOAA chart, depth shading + "too shallow for your boat", buoys and lights, tides, marine weather,
-anchor alarm, man-overboard, trip log. **Fly:** FAA sectional / TAC / IFR charts, METAR/TAF, TFRs, weight & balance.
+anchor alarm, man-overboard, trip log. **Fly:** FAA sectional / TAC / IFR charts, METAR/TAF, TFRs, weight & balance, and a flight tracker
+("I'm flying now": FAA preferred / CDR / TEC routes for your airports, GPS in airplane mode, live ADS-B on plane Wi-Fi,
+OpenStreetMap taxiway and gate maps, inferred phase of flight, save the whole flight for offline).
 **Fish:** bite score, fishing spots (wrecks, reefs, piers, ramps), catch log and predicted spots.
 
 ## How it fits together
@@ -16,6 +18,7 @@ anchor alarm, man-overboard, trip log. **Fly:** FAA sectional / TAC / IFR charts
 |---|---|---|
 | `index.html`, `sw.js`, icons | GitHub Pages (`.github/workflows/fetch.yml`) | the whole app; the deploy also writes `version.json` for the update check |
 | `.github/workflows/data.yml` + `logger/` | GitHub Actions, every 6 h | crash data → hotspots, cameras, 511, traffic-camera tiles → `data` branch |
+| `.github/workflows/aero.yml` + `logger/aero_build.py` | GitHub Actions, weekly | FAA routes, fixes, airways, SIDs/STARs, runway ends, diagram links → `aero` branch (flight tracker) |
 | `.github/workflows/camwatch.yml` + `yolo/camwatch.py` | GitHub Actions (started every 15 min by Supabase `drivewatch`) | YOLO screens every public traffic camera, Gemini confirms → `cam_ai` |
 | `.github/workflows/train-yolo.yml` + `yolo/train_yolo.py` | GitHub Actions, by hand | retrains the police detector, including your "cop / not a cop" answers |
 | `supabase/setup*.sql` | Supabase → SQL Editor, in number order | the database (friends, reports, drives, AI results, limits…) |
