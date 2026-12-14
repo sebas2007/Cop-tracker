@@ -1,6 +1,6 @@
 // Scout "delete-me" Edge Function: Settings → Delete my account.
 // Deletes the signed-in person's account and everything tied to it on the server:
-// name, group memberships, reports and votes, shared drives, push sign-ups, reminders, OwnTracks link, usage counters.
+// name, approval request, group memberships, reports and votes, shared drives, push sign-ups, reminders, OwnTracks link, usage counters.
 // Groups they made stay for the other members (the oldest remaining member becomes the admin).
 // Deploy as  delete-me  (Verify JWT off: it checks the sign-in itself, like the tomtom function).
 import { createRemoteJWKSet, jwtVerify } from "npm:jose@5.9.6";
@@ -15,7 +15,7 @@ const BY_USER: [string, string][] = [
   ["report_votes", "user_id"], ["reports", "user_id"], ["fish_reports", "user_id"], ["presence", "user_id"], ["shares", "user_id"],
   ["my_drives", "user_id"], ["stats", "user_id"], ["push_subs", "user_id"], ["trip_alerts", "user_id"], ["ot_tokens", "user_id"],
   ["ot_watch", "user_id"], ["cop_pushed", "user_id"], ["meetup_status", "user_id"], ["meetups", "created_by"], ["app_seen", "user_id"],
-  ["camscan_use", "user_id"], ["fn_uses", "uid"], ["yolo_scans", "uid"], ["blocked", "user_id"], ["members", "user_id"], ["profiles", "id"],
+  ["camscan_use", "user_id"], ["fn_uses", "uid"], ["yolo_scans", "uid"], ["blocked", "user_id"], ["members", "user_id"], ["access", "user_id"], ["profiles", "id"],
 ];
 
 Deno.serve(async (req) => {

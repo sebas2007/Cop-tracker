@@ -11,6 +11,22 @@
 // Needs setup7.sql + setup8.sql (daily limits so you stay inside Gemini's free tier, and the saved results).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
+// ---- approval gate (setup33.sql): only phones the app's owner approved (Friends → Pending) can use the services behind his keys ----
+import { createRemoteJWKSet as gateKeys, jwtVerify as gateVerify } from "npm:jose@5.9.6";
+const GATE_JWKS = gateKeys(new URL(`${Deno.env.get("SUPABASE_URL")}/auth/v1/.well-known/jwks.json`));
+const GATE = new Map<string, { at: number; uid: string; ok: boolean }>();
+async function approvedUid(req: Request): Promise<string> {       // the approved person's account id, or "" (not signed in / not approved)
+  const a = req.headers.get("authorization") || ""; if (!/^bearer /i.test(a)) return "";
+  const c = GATE.get(a); if (c && Date.now() - c.at < (c.ok ? 60000 : 15000)) return c.ok ? c.uid : "";
+  let uid = "", ok = false;
+  try { const { payload } = await gateVerify(a.slice(7).trim(), GATE_JWKS); if (payload.role === "authenticated") uid = String(payload.sub || ""); } catch { /* bad or expired sign-in */ }
+  if (uid) { const SBU = Deno.env.get("SUPABASE_URL")!, SK = Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    try { const r = await fetch(`${SBU}/rest/v1/rpc/access_ok`, { method: "POST", headers: { apikey: SK, Authorization: `Bearer ${SK}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_uid: uid }), signal: AbortSignal.timeout(5000) }); ok = r.ok && (await r.json()) === true; } catch { /* can't check: not approved */ } }
+  if (GATE.size > 5000) GATE.clear(); GATE.set(a, { at: Date.now(), uid, ok }); return ok ? uid : "";
+}
+const NOT_APPROVED = { error: "Waiting for approval. This turns on once you're approved in Friends.", approval: false };
+// ---- end approval gate ----
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -97,6 +113,7 @@ Deno.serve(async (req) => {
       const buf = new Uint8Array(await r.arrayBuffer()); if (buf.length > 4_000_000) return json({ error: "too big" }, 413);
       return new Response(buf, { headers: { ...CORS, "Content-Type": type, "Cache-Control": "public, max-age=30" } });
     }
+    if (!(await approvedUid(req))) return json(NOT_APPROVED, 403);
     const key = Deno.env.get("GEMINI_API_KEY");
     if (!key) return json({ error: "GEMINI_API_KEY isn't set in Supabase → Edge Functions → Secrets" }, 500);
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });

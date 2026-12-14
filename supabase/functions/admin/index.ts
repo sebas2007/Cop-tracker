@@ -5,6 +5,8 @@
 //   reports · delreport · online · usage · setlimits · health · announce · unannounce
 //   grename · gdelete · gnewcode · cleanlist · cleando · switches · forceupdate
 //   ureports · ureportdone · ualert   (setup31.sql + setup32.sql: reports about people and the alert to the admin's phone)
+//   access · decide · approver · review   (setup33.sql: the approval gate)
+// Used by Settings → Admin in the app and by the admin page (admin.html).
 // Deploy as  admin  (Verify JWT off).
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const J = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -93,6 +95,40 @@ Deno.serve(async (req) => {
       if (b.on) await db("blocked", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: JSON.stringify({ user_id: b.user }) });
       else await db(`blocked?user_id=eq.${b.user}`, { method: "DELETE" });
       return J({ ok: true });
+    }
+
+    // ---- the approval gate (setup33.sql): who may use the services behind your keys ----
+    if (op === "access") {
+      const [rows, apv, seen, rv] = await Promise.all([db("access?select=user_id,name,state,note,asked_at,decided_at&order=asked_at.desc"), db("approvers?select=user_id,at"),
+        opt("app_seen?select=user_id,ver,at"), opt("access_cfg?select=v&k=eq.review_name")]);
+      const S = new Map((seen || []).map((x: any) => [x.user_id, x])), A = new Set(apv.map((x: any) => x.user_id)), P = await names();
+      const people = rows.map((r: any) => ({ user: r.user_id, name: r.name, state: A.has(r.user_id) ? "approved" : r.state, note: r.note, asked: r.asked_at, decided: r.decided_at,
+        approver: A.has(r.user_id), seen: (S.get(r.user_id) as any)?.at || null, ver: (S.get(r.user_id) as any)?.ver || null }));
+      for (const a of apv) if (!rows.some((r: any) => r.user_id === a.user_id))
+        people.push({ user: a.user_id, name: (P.get(a.user_id) as any)?.name || "(no name)", state: "approved", note: "", asked: a.at, decided: a.at, approver: true,
+          seen: (S.get(a.user_id) as any)?.at || null, ver: (S.get(a.user_id) as any)?.ver || null });
+      return J({ ok: true, people, review: rv?.[0]?.v || "" });
+    }
+    if (op === "decide") {
+      if (!UUID.test(b.user || "") || !["approved", "declined", "pending"].includes(b.state)) return J({ error: "bad request" }, 400);
+      if (b.state !== "approved" && (await db(`approvers?user_id=eq.${b.user}&select=user_id`)).length) return J({ error: "That phone is an approver. Take it off the approvers first." }, 400);
+      const got = await db(`access?user_id=eq.${b.user}&select=user_id`);
+      if (got.length) await db(`access?user_id=eq.${b.user}`, { method: "PATCH", body: JSON.stringify({ state: b.state, decided_at: new Date().toISOString() }) });
+      else { const P = await names(); const nm = String((P.get(b.user) as any)?.name || "Unnamed").slice(0, 24);
+        await db("access", { method: "POST", body: JSON.stringify({ user_id: b.user, name: nm, state: b.state, decided_at: new Date().toISOString() }) }); }
+      return J({ ok: true });
+    }
+    if (op === "approver") {                                                               // phones that see Friends → Pending and can accept people
+      if (!UUID.test(b.user || "")) return J({ error: "bad request" }, 400);
+      if (b.on) await db("approvers", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: JSON.stringify({ user_id: b.user }) });
+      else { const n = (await db("approvers?select=user_id")).length; if (n <= 1) return J({ error: "Keep at least one approver phone." }, 400);
+        await db(`approvers?user_id=eq.${b.user}`, { method: "DELETE" }); }
+      return J({ ok: true });
+    }
+    if (op === "review") {                                                                 // the name the App Store reviewer types (approved on the spot); "" turns it off
+      const v = String(b.name || "").trim().slice(0, 24);
+      await db("access_cfg", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ k: "review_name", v }) });
+      return J({ ok: true, review: v });
     }
 
     // ---- cop reports (last 48 h) ----
@@ -283,7 +319,8 @@ Deno.serve(async (req) => {
         if (!r.ok) throw new Error("auth " + r.status); const j = await r.json(); const us = j.users || []; all.push(...us); if (us.length < 500) break;
       }
       const [mem, pres, ot, seen, P] = await Promise.all([db("members?select=user_id"), db("presence?select=user_id,updated_at"), db("ot_tokens?select=user_id,last_ping"), opt("app_seen?select=user_id,at"), names()]);
-      const inGroup = new Set(mem.map((m: any) => m.user_id)), last = new Map<string, number>();
+      const kept = [...((await opt("access?select=user_id&state=eq.approved")) || []), ...((await opt("approvers?select=user_id")) || [])].map((x: any) => x.user_id);
+      const inGroup = new Set([...mem.map((m: any) => m.user_id), ...kept]), last = new Map<string, number>();   // approved people are never cleaned up
       const bump = (u: string, t?: string | null) => { if (t) last.set(u, Math.max(last.get(u) || 0, Date.parse(t))); };
       pres.forEach((p: any) => bump(p.user_id, p.updated_at)); ot.forEach((o: any) => bump(o.user_id, o.last_ping)); (seen || []).forEach((s: any) => bump(s.user_id, s.at));
       const stale = all.filter(u => !inGroup.has(u.id)).map(u => ({ user: u.id, name: (P.get(u.id) as any)?.name || "(no name)",

@@ -3,6 +3,22 @@
 // otherwise Ticketmaster ( TM_KEY ). Keys live only in Supabase → Edge Functions → Secrets. Results per area are reused for 30 minutes.
 // Only bigger venues are kept (ones with lots of upcoming events), so a bar gig doesn't show up as "event traffic".
 // Deploy: Edge Functions → Deploy new function → name it  events  → paste → Deploy (keep Verify JWT on).
+// ---- approval gate (setup33.sql): only phones the app's owner approved (Friends → Pending) can use the services behind his keys ----
+import { createRemoteJWKSet as gateKeys, jwtVerify as gateVerify } from "npm:jose@5.9.6";
+const GATE_JWKS = gateKeys(new URL(`${Deno.env.get("SUPABASE_URL")}/auth/v1/.well-known/jwks.json`));
+const GATE = new Map<string, { at: number; uid: string; ok: boolean }>();
+async function approvedUid(req: Request): Promise<string> {       // the approved person's account id, or "" (not signed in / not approved)
+  const a = req.headers.get("authorization") || ""; if (!/^bearer /i.test(a)) return "";
+  const c = GATE.get(a); if (c && Date.now() - c.at < (c.ok ? 60000 : 15000)) return c.ok ? c.uid : "";
+  let uid = "", ok = false;
+  try { const { payload } = await gateVerify(a.slice(7).trim(), GATE_JWKS); if (payload.role === "authenticated") uid = String(payload.sub || ""); } catch { /* bad or expired sign-in */ }
+  if (uid) { const SBU = Deno.env.get("SUPABASE_URL")!, SK = Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    try { const r = await fetch(`${SBU}/rest/v1/rpc/access_ok`, { method: "POST", headers: { apikey: SK, Authorization: `Bearer ${SK}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_uid: uid }), signal: AbortSignal.timeout(5000) }); ok = r.ok && (await r.json()) === true; } catch { /* can't check: not approved */ } }
+  if (GATE.size > 5000) GATE.clear(); GATE.set(a, { at: Date.now(), uid, ok }); return ok ? uid : "";
+}
+const NOT_APPROVED = { error: "Waiting for approval. This turns on once you're approved in Friends.", approval: false };
+// ---- end approval gate ----
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "GET, OPTIONS" };
 const out = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const mem = new Map<string, { t: number; v: unknown }>();
@@ -11,6 +27,7 @@ const iso = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const sg = Deno.env.get("SG_CLIENT_ID"), key = Deno.env.get("TM_KEY"); if (!sg && !key) return out({ setup: false, events: [] });
+  if (!(await approvedUid(req))) return out({ ...NOT_APPROVED, events: [] }, 403);
   const u = new URL(req.url), lat = Number(u.searchParams.get("lat")), lon = Number(u.searchParams.get("lon"));
   if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return out({ error: "bad request" }, 400);
   const ck = `${(lat / 0.2).toFixed(0)}:${(lon / 0.2).toFixed(0)}`, h = mem.get(ck);
