@@ -1319,7 +1319,7 @@ body.m-fly #meter #ringN{font-variant-numeric:tabular-nums}body.m-fly #meter #mT
 #fthud .halt b{color:#6ee7b7;font-variant-numeric:tabular-nums}#fthud .halt span{color:rgba(165,220,255,.62)}
 #fthud .halt i{font-style:normal;color:#fde68a}
 #fthud .halt.low{border-color:rgba(251,191,36,.6)}#fthud .halt.low b{color:#fde68a}
-#fthud .hmid .h1{color:#67e8f9;font-variant-numeric:tabular-nums}#fthud .hmid .h1 small{color:rgba(165,220,255,.62)}
+#fthud .hmid .h1{color:#67e8f9;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}#fthud .hmid .h1 small{color:rgba(165,220,255,.62);display:block;margin:1px 0 0;font-size:11px;letter-spacing:.04em;text-transform:uppercase}
 #fthud .hmid .h2 b{color:#e0f2fe}
 #fthud .hb{background:rgba(125,211,252,.09);border:1px solid rgba(125,211,252,.2)}
 #fthud .hb.x{background:rgba(251,113,133,.14);border-color:rgba(251,113,133,.35);color:#fecdd3}
@@ -1584,7 +1584,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v173";
+const APP_VERSION = "v174";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1640,6 +1640,21 @@ function mapFailUi(msg) {
 }
 if (MAPFAIL) setTimeout(() => mapFailUi(/library/.test(MAPFAIL.message) ? "The map files didn't download (weak signal or blocked)." : ""), 0);
 else map.on("webglcontextlost", () => mapFailUi("The phone took the map's graphics away (low memory)."));
+/* one bad map event handler must never freeze the map. MapLibre runs camera moves and finger gestures as steps in a queue, and if any
+   handler throws inside a step the queue stays "busy" for good: the picture stops, and panning, zooming and 3D all stop with it.
+   So every handler added here is caught, and a watchdog frees the queue if something inside MapLibre ever leaves it stuck. */
+var MAPERR = [];
+if (!MAPFAIL) (() => {
+  const W = new WeakMap(), note = e => { MAPERR.push({ t: Date.now(), m: String(e?.message || e).slice(0, 160) }); if (MAPERR.length > 20) MAPERR.shift(); console.warn("map handler", e); };
+  const wrap = f => { if (typeof f !== "function") return f; let g = W.get(f); if (!g) { g = function (...a) { try { return f.apply(this, a); } catch (e) { note(e); } }; W.set(f, g); } return g; };
+  for (const k of ["on", "once", "off"]) { const o = map[k].bind(map);
+    map[k] = (t, a, b) => k === "off" ? (typeof a === "function" ? o(t, W.get(a) || a) : o(t, a, W.get(b) || b)) : typeof a === "function" ? o(t, wrap(a)) : b === undefined ? o(t, a) : o(t, a, wrap(b)); }
+  setInterval(() => {                                   // a timer never runs in the middle of a map frame, so a queue still "running" now is stuck
+    const q = map._renderTaskQueue; if (!q || !q._currentlyRunning) return;
+    note(new Error("map frame queue was stuck, freed it")); q._currentlyRunning = false; q._cleared = false;
+    try { map.stop(); } catch {} try { map.triggerRepaint(); } catch {}
+  }, 1500);
+})();
 map.touchZoomRotate.disableRotation();
 map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: "Hotspots: Indianapolis & NYC open crash data" }), "bottom-left");
 const DM = map;
@@ -10284,7 +10299,7 @@ function ftGps() {                                         // phone GPS, checked
   return G.buf[G.buf.length - 1] || null;
 }
 function ftPos() {
-  if (FTX.demo) return dmStep();                              // demo flight: the simulated airplane
+  if (FTX.demo) return fdmStep();                              // demo flight: the simulated airplane
   const now = Date.now(), A = FT.adsb, role = FT.role || "board";
   let ad = null;
   if (A && now - A.t < 75000) {                            // ADS-B positions arrive every ~15 s: move it forward to now at its speed and track
@@ -10788,10 +10803,12 @@ function ftNavPaint() {
   $("#fTop").innerHTML = min != null ? `${fmtClock(Date.now() + min * 6e4)}<small>${FT.wasAir ? "landing" : "est. landing"}</small>` : "–";
   $("#fSub").innerHTML = [min != null ? hm(min / 60) : "", togo != null ? fmtNm(togo) : "", X?.vs != null && Math.abs(X.vs) > 300 && FT.wasAir ? `<b>${X.vs > 0 ? "↑" : "↓"} ${Math.abs(Math.round(X.vs / 100) * 100).toLocaleString()} ft/min</b>` : ""].filter(Boolean).join(" · ");
   const air = X?.alt != null && (FT.wasAir || X.alt > (P?.from?.e ?? 0) + 300), agl = air ? ftAgl(X) : null;
-  $("#fAlt").classList.toggle("off", !air); $("#fAlt").classList.toggle("low", !!agl && agl.h < 1000);
-  $("#fAltV").textContent = air ? (X.alt >= 18000 ? "FL" + String(Math.round(X.alt / 100)).padStart(3, "0") : (Math.round(X.alt / 100) * 100).toLocaleString()) : "–";
+  // on the ground: the field's elevation (the airport you're at), else the GPS or ADS-B altitude rounded to 10 ft
+  const fld = !air && X?.p ? [P?.from, P?.to].find(A => A?.p && A.e != null && nmi(X.p, A.p) < 4) : null, gAlt = !air ? (fld ? fld.e : X?.alt ?? null) : null;
+  $("#fAlt").classList.toggle("off", !air && gAlt == null); $("#fAlt").classList.toggle("low", !!agl && agl.h < 1000);
+  $("#fAltV").textContent = air ? (X.alt >= 18000 ? "FL" + String(Math.round(X.alt / 100)).padStart(3, "0") : (Math.round(X.alt / 100) * 100).toLocaleString()) : gAlt != null ? (Math.round(gAlt / 10) * 10).toLocaleString() : "–";
   $("#fAltU").textContent = air && X.alt >= 18000 ? "flight level" : "ft MSL";
-  $("#fAgl").textContent = agl ? `${agl.h.toLocaleString()} ft AGL${agl.src === "terrain" ? " · terrain" : agl.src === "runway" ? " · runway" : ""}` : "";
+  $("#fAgl").textContent = agl ? `${agl.h.toLocaleString()} ft AGL${agl.src === "terrain" ? " · terrain" : agl.src === "runway" ? " · runway" : ""}` : gAlt != null ? (fld ? "field elevation" : "on the ground") : "";
   if (P && R) { const f = Math.max(0, Math.min(1, 1 - (togo ?? R.len) / R.len)), pc = (f * 100).toFixed(1), el = $("#fxProg");
     el.innerHTML = `<b>${esc(P.from.i || P.from.id)}</b><div class="fxbar"><i style="width:${pc}%"></i><em style="left:${pc}%">${FT_ICON.plane}</em></div><b>${esc(P.to.i || P.to.id)}</b><small>${Math.round(f * 100)}%</small>`; }
   else $("#fxProg").innerHTML = "";
@@ -10799,10 +10816,10 @@ function ftNavPaint() {
   const src = X ? X.src : "", c = P?.cands?.[P.ci];
   $("#fChips").innerHTML = [
     chip("ftp", esc(ph?.t || "Starting…")),
-    src === "demo" ? chip("fts s-adsb", "▶ DEMO · " + esc(dmRateTxt()), "dmspd") : chip("fts s-" + (src === "GPS" ? "gps" : src === "ADS-B" ? "adsb" : "est"), src ? esc(src === "estimate" ? "Estimated" : src === "dead reckoning" ? "GPS lost · DR" : src) : "No position"),
+    src === "demo" ? chip("fts s-adsb", "▶ DEMO · " + esc(fdmRateTxt()), "dmspd") : chip("fts s-" + (src === "GPS" ? "gps" : src === "ADS-B" ? "adsb" : "est"), src ? esc(src === "estimate" ? "Estimated" : src === "dead reckoning" ? "GPS lost · DR" : src) : "No position"),
     P?.sug === 0 ? chip("ftsug", `↪ ${esc(P.cands[0].label)} fits better`, "sug") : "",
     c ? chip("ftr", `${c.like === "Predicted" ? "Predicted route" : esc(c.label)} ▾`, "routes") : "",
-    chip("ftpil" + (FT.pilot ? " on" : ""), "🧑‍✈️ Pilot data", "pilot"), chip("", "🗺️ Overview", "fit"), FT.follow === false ? chip("ftsug", "🎯 Follow", "follow") : "",
+    chip("ftpil" + (FT.pilot ? " on" : ""), "🧑‍✈️ Pilot data", "pilot"), chip("", "🗺️ Overview", "fit"), (FT.follow === false || Date.now() - FTX.userAt < 25000) ? chip("ftsug", "🎯 Follow", "follow") : "",
     A?.sq ? chip("", "Squawk " + esc(A.sq)) : "", A?.em ? chip("hot", "Emergency: " + esc(A.em)) : ""].join("");
   if (document.body.classList.contains("fmenu")) ftMenuPaint();
   ftPilotPaint();
@@ -10861,10 +10878,20 @@ var CKM = { on: false, view: "", raf: 0, lay: null, T: null, kind: "", obj: null
 const ckView = () => CK_VIEWS.some(v => v[0] === FT.ckv) ? FT.ckv : "chase";
 const ck3d = () => CKM.on && ckView() !== "glass";
 function ckNow() {                                            // where the airplane is right now: the last fix carried forward by its speed, track and climb
-  const X = FTX.demo ? dmStep() : FTX.X; if (!X?.p) return null; const dt = Math.max(0, Math.min(8, (Date.now() - (X.t || Date.now())) / 1000));
+  const X = FTX.demo ? fdmStep() : FTX.X; if (!X?.p) return null; const dt = Math.max(0, Math.min(8, (Date.now() - (X.t || Date.now())) / 1000));
   const p = X.trk != null && (X.gs ?? 0) > 2 ? ftMove(X.p, X.trk, (X.gs ?? 0) * dt / 3600) : X.p;
   const A = FT.adsb && Date.now() - (FT.adsb.t || 0) < 60000 ? FT.adsb : null;
   return { p, alt: X.alt != null ? X.alt + (X.vs ?? 0) * dt / 60 : null, gs: X.gs, trk: X.trk ?? FTX.gTrk ?? 0, vs: X.vs, hdg: A?.hdg ?? null, roll: A?.roll ?? null, A, X };
+}
+function ckZ(N) {                                            // the airplane's height in the map's 3D frame, in metres
+  // With 3D ground on, MapLibre measures heights from the ground under the middle of the screen, not from sea level, so a sea-level
+  // altitude would float the airplane (or bury it). Work out its height above the ground under it, then add that ground.
+  let gRel = null; try { gRel = map.queryTerrainElevation?.({ lng: N.p[1], lat: N.p[0] }); } catch {}
+  const onT = isFinite(gRel) && gRel != null, E = onT ? (map.transform?.elevation ?? 0) : 0, gnd = N.X?.gnd ?? !FT.air;
+  const field = [FT.plan?.from, FT.plan?.to].find(A => A?.p && A.e != null && nmi(N.p, A.p) < 6);
+  const groundFt = onT ? (gRel + E) / .3048 : FTX.ter?.e ?? field?.e ?? 0;
+  const aglM = gnd || N.alt == null ? 0 : Math.max(0, (N.alt - groundFt) * .3048);
+  return { z: (onT ? gRel : 0) + aglM + .3, agl: aglM, gnd };
 }
 const ckFpa = N => N?.vs != null && (N.gs ?? 0) > 40 ? Math.atan2(N.vs, N.gs * 101.27) * 180 / Math.PI : null;   // flight path angle, degrees
 function ckSync(navOn) {                                      // turn the cockpit views on or off with the flight view and the switch
@@ -10941,15 +10968,15 @@ function ckModelLayer() {                                      // the airplane, 
   scene.add(CKM.obj);
   const lay = { id: "ft-3d", type: "custom", renderingMode: "3d",
     onAdd(m, gl) { this.r = new T.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true }); this.r.autoClear = false; },
-    render(gl, matrix) {
+    render(gl, matrix) { try {
       const N = ckNow(); if (!N || !CKM.obj || ckView() === "cock") return;
-      const mc = maplibregl.MercatorCoordinate.fromLngLat([N.p[1], N.p[0]], (N.alt ?? 0) * .3048), s = mc.meterInMercatorCoordinateUnits();
-      const fpa = ckFpa(N) ?? 0, hdg = N.hdg ?? N.trk ?? 0;
+      const Z = ckZ(N), mc = maplibregl.MercatorCoordinate.fromLngLat([N.p[1], N.p[0]], Z.z), s = mc.meterInMercatorCoordinateUnits();
+      const fpa = Z.gnd ? 0 : ckFpa(N) ?? 0, hdg = N.hdg ?? N.trk ?? 0;
       CKM.obj.rotation.set(fpa * Math.PI / 180, -hdg * Math.PI / 180, -(N.roll ?? 0) * Math.PI / 180);
       const l = new T.Matrix4().makeTranslation(mc.x, mc.y, mc.z).scale(new T.Vector3(s, -s, s)).multiply(new T.Matrix4().makeRotationX(Math.PI / 2));
       cam.projectionMatrix = new T.Matrix4().fromArray(matrix).multiply(l);
       this.r.resetState(); this.r.render(scene, cam);
-    } };
+    } catch (e) { if (!CKM.rErr) { CKM.rErr = 1; console.warn("ck render", e); } } } };
   try { map.addLayer(lay); } catch (e) { console.warn("ck layer", e); }
 }
 function ckModelOff() { try { if (map.getLayer("ft-3d")) map.removeLayer("ft-3d"); } catch {} }
@@ -10961,9 +10988,10 @@ function ckCamera(N) {                                         // put the map's 
   if (v === "chase") { back = 120 * ac; up = 26 * ac; dep = Math.atan2(up, back) * 180 / Math.PI; }
   else { back = -3 * ac; up = 1.5 * ac; dep = Math.max(5, Math.min(25, 7 - fpa)); }
   dep = Math.max(5, dep);
-  const camP = ftMove(N.p, hdg, -back / 1852), gAt = p => { let g = null; try { g = map.queryTerrainElevation?.({ lng: p[1], lat: p[0] }); } catch {} return isFinite(g) && g != null ? g : FTX.ter ? FTX.ter.e * .3048 : 0; };
+  const camP = ftMove(N.p, hdg, -back / 1852), gAt = p => { let g = null; try { g = map.queryTerrainElevation?.({ lng: p[1], lat: p[0] }); } catch {} return isFinite(g) && g != null ? g : 0; };
+  const pz = ckZ(N).z;                                       // the airplane, in the map's frame (heights from the ground under the middle)
   let ground = gAt(camP), h, ahead, ctr;                     // the map measures the camera from the ground under the center, so solve twice
-  for (let k = 0; k < 2; k++) { h = Math.max(4, (N.alt ?? 0) * .3048 + up - ground); ahead = h / Math.tan(dep * Math.PI / 180); ctr = ftMove(camP, hdg, ahead / 1852); ground = gAt(ctr); }
+  for (let k = 0; k < 2; k++) { h = Math.max(4, pz + up - ground); ahead = h / Math.tan(dep * Math.PI / 180); ctr = ftMove(camP, hdg, ahead / 1852); ground = gAt(ctr); }
   const D = Math.hypot(h, ahead), mpp = D / Dpx, zoom = Math.log2(40075016.7 * Math.cos(camP[0] * Math.PI / 180) / (512 * mpp));
   map.jumpTo({ center: [ctr[1], ctr[0]], zoom: Math.max(3, Math.min(19.5, zoom)), pitch: Math.min(85, 90 - dep), bearing: hdg, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
 }
@@ -11031,33 +11059,33 @@ function ckPanel(N) {
 /* ---- Demo flight: flies your route from a gate at the departure airport to a gate at the arrival, so you can watch the
    tracking, the pilot data and the 3D views work. Taxi uses the airport map's taxiways when Scout has them. Everything is
    labeled DEMO and nothing goes in the logbook. ---- */
-const DM_RATES = ["auto", 1, 4, 16, 64];
-function dmSlerp(a, b, f) { const r = Math.PI / 180, v = q => [Math.cos(q[0] * r) * Math.cos(q[1] * r), Math.cos(q[0] * r) * Math.sin(q[1] * r), Math.sin(q[0] * r)], A = v(a), B = v(b);
+const FDM_RATES = ["auto", 1, 4, 16, 64];
+function fdmSlerp(a, b, f) { const r = Math.PI / 180, v = q => [Math.cos(q[0] * r) * Math.cos(q[1] * r), Math.cos(q[0] * r) * Math.sin(q[1] * r), Math.sin(q[0] * r)], A = v(a), B = v(b);
   const w = Math.acos(Math.max(-1, Math.min(1, A[0] * B[0] + A[1] * B[1] + A[2] * B[2]))); if (w < 1e-9) return a.slice();
   const s1 = Math.sin((1 - f) * w) / Math.sin(w), s2 = Math.sin(f * w) / Math.sin(w), x = A[0] * s1 + B[0] * s2, y = A[1] * s1 + B[1] * s2, z = A[2] * s1 + B[2] * s2;
   return [Math.atan2(z, Math.hypot(x, y)) / r, Math.atan2(y, x) / r]; }
-function dmDense(P, step) { const out = [P[0]]; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], d = nmi(a, b), n = Math.floor(d / step);
-  for (let k = 1; k <= n; k++) out.push(dmSlerp(a, b, k / (n + 1))); out.push(b); } return out; }
-function dmCum(P) { const c = [0]; for (let i = 1; i < P.length; i++) c.push(c[i - 1] + nmi(P[i - 1], P[i])); return c; }
-function dmAt(D, s) {                                          // the point s nm along the demo path, and the direction of that piece of it
+function fdmDense(P, step) { const out = [P[0]]; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], d = nmi(a, b), n = Math.floor(d / step);
+  for (let k = 1; k <= n; k++) out.push(fdmSlerp(a, b, k / (n + 1))); out.push(b); } return out; }
+function fdmCum(P) { const c = [0]; for (let i = 1; i < P.length; i++) c.push(c[i - 1] + nmi(P[i - 1], P[i])); return c; }
+function fdmAt(D, s) {                                          // the point s nm along the demo path, and the direction of that piece of it
   const P = D.pts, C = D.cum, n = C.length; s = Math.max(0, Math.min(C[n - 1], s)); let lo = 1, hi = n - 1;
   while (lo < hi) { const m = (lo + hi) >> 1; if (C[m] < s) lo = m + 1; else hi = m; }
   const a = P[lo - 1], b = P[lo], L = C[lo] - C[lo - 1], f = L > 1e-9 ? (s - C[lo - 1]) / L : 1;
   return { p: [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], trk: L > 1e-6 ? brg(a, b) : null, i: lo }; }
-function dmProj(D, p, s0) {                                     // how far along the path the airplane is (searched near where it was)
-  const P = D.pts, C = D.cum, i0 = dmAt(D, s0).i; let best = { d: 1e9, s: s0 };
+function fdmProj(D, p, s0) {                                     // how far along the path the airplane is (searched near where it was)
+  const P = D.pts, C = D.cum, i0 = fdmAt(D, s0).i; let best = { d: 1e9, s: s0 };
   for (let i = Math.max(1, i0 - 3); i < Math.min(P.length, i0 + 12); i++) { const [ax, ay] = ftLocal(P[i - 1], p), [bx, by] = ftLocal(P[i], p), dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
     const f = L2 > 1e-12 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L2)) : 0, d = Math.hypot(ax + dx * f, ay + dy * f);
     if (d < best.d) best = { d, s: C[i - 1] + (C[i] - C[i - 1]) * f }; }
   return Math.max(s0, best.s); }
-function dmGraph(A) {                                           // the airport map's taxiways as a network
+function fdmGraph(A) {                                           // the airport map's taxiways as a network
   const O = FTX.osm[A?.id]; if (!O) return null; const N = new Map();
   const node = c => { const k = c[1].toFixed(6) + "," + c[0].toFixed(6); let n = N.get(k); if (!n) N.set(k, n = { p: [c[1], c[0]], e: [] }); return n; };
   for (const f of O.f) { if (!["taxiway", "taxilane"].includes(f.properties.k) || f.geometry.type !== "LineString") continue; const g = f.geometry.coordinates;
     for (let i = 1; i < g.length; i++) { const a = node(g[i - 1]), b = node(g[i]), w = nmi(a.p, b.p); a.e.push([b, w]); b.e.push([a, w]); } }
   return N.size ? [...N.values()] : null; }
-function dmNear(G, p, maxNm) { let b = null, bd = maxNm ?? 1e9; for (const n of G || []) { const d = nmi(n.p, p); if (d < bd) { bd = d; b = n; } } return b; }
-function dmRoute(G, a, b) {                                     // shortest taxi route between two taxiway points (Dijkstra)
+function fdmNear(G, p, maxNm) { let b = null, bd = maxNm ?? 1e9; for (const n of G || []) { const d = nmi(n.p, p); if (d < bd) { bd = d; b = n; } } return b; }
+function fdmRoute(G, a, b) {                                     // shortest taxi route between two taxiway points (Dijkstra)
   const dist = new Map([[a, 0]]), prev = new Map(), H = [[0, a]], done = new Set();
   const up = () => { let i = H.length - 1; while (i) { const j = (i - 1) >> 1; if (H[j][0] <= H[i][0]) break; [H[i], H[j]] = [H[j], H[i]]; i = j; } };
   const pop = () => { const t = H[0], l = H.pop(); if (H.length) { H[0] = l; let i = 0; for (;;) { const x = 2 * i + 1, y = x + 1; let m = i;
@@ -11065,37 +11093,37 @@ function dmRoute(G, a, b) {                                     // shortest taxi
   while (H.length) { const [d, n] = pop(); if (done.has(n)) continue; done.add(n); if (n === b) break;
     for (const [m, w] of n.e) { const nd = d + w; if (nd < (dist.get(m) ?? 1e9)) { dist.set(m, nd); prev.set(m, n); H.push([nd, m]); up(); } } }
   if (!done.has(b)) return null; const out = []; for (let n = b; n; n = prev.get(n)) out.push(n.p); return out.reverse(); }
-function dmTaxi(G, from, to) { if (G) { const a = dmNear(G, from, .6), b = dmNear(G, to, .6);
-  if (a && b) { const r = a === b ? [a.p] : dmRoute(G, a, b); if (r?.length) return [from, ...r, to]; } } return [from, to]; }
-function dmGate(A) {                                            // a gate (or a parking spot) on the airport map, the one nearest the middle of the airport
+function fdmTaxi(G, from, to) { if (G) { const a = fdmNear(G, from, .6), b = fdmNear(G, to, .6);
+  if (a && b) { const r = a === b ? [a.p] : fdmRoute(G, a, b); if (r?.length) return [from, ...r, to]; } } return [from, to]; }
+function fdmGate(A) {                                            // a gate (or a parking spot) on the airport map, the one nearest the middle of the airport
   const L0 = (FTX.osm[A?.id]?.f || []).filter(f => f.geometry.type === "Point" && (f.properties.k === "gate" || f.properties.k === "parking_position"));
   const g = L0.filter(f => f.properties.k === "gate"), L = g.length ? g : L0; if (!L.length) return null;
   const f = L.map(f => ({ f, d: nmi([f.geometry.coordinates[1], f.geometry.coordinates[0]], A.p) })).sort((x, y) => x.d - y.d)[0].f;
   return [f.geometry.coordinates[1], f.geometry.coordinates[0]]; }
-function dmRwy(A, hdg, ac) {                                     // the runway most in line with the way the route leaves (or arrives), long enough for the airplane
+function fdmRwy(A, hdg, ac) {                                     // the runway most in line with the way the route leaves (or arrives), long enough for the airplane
   let L = rwyPairs(A).filter(r => r.b); if (!L.length) return null; const ok = L.filter(r => nmi(r.a, r.b) >= (ac.c === "jet" ? 1.1 : .4)); if (ok.length) L = ok;
   return L.sort((x, y) => angDiff(brg(x.a, x.b), hdg) - angDiff(brg(y.a, y.b), hdg) || nmi(y.a, y.b) - nmi(x.a, x.b))[0]; }
-function dmBuild() {
+function fdmBuild() {
   const P = FT.plan, R = FT.R, A = P?.from, B = P?.to; if (!A?.p || !B?.p || !R?.pts) return null; const ac = ftAc(), jet = ac.c === "jet";
   const air = R.pts.filter(q => q[1] != null && q[2] != null && q[3] !== "apt").map(q => [q[1], q[2]]);
   const out1 = air.find(q => nmi(A.p, q) > 15) || B.p, inb = [...air].reverse().find(q => nmi(B.p, q) > 15) || A.p;
   const sy = (Ap, h) => ({ end: String(Math.round((((h % 360) + 360) % 360) / 10) || 36).padStart(2, "0"), a: ftMove(Ap.p, h + 180, .7), b: ftMove(Ap.p, h, .7), hdg: h, elev: Ap.e ?? 0 });
-  const rA = dmRwy(A, brg(A.p, out1), ac) || sy(A, brg(A.p, out1)), rB = dmRwy(B, brg(inb, B.p), ac) || sy(B, brg(inb, B.p));
-  const hA = brg(rA.a, rA.b), hB = brg(rB.a, rB.b), eA = rA.elev ?? A.e ?? 0, eB = rB.elev ?? B.e ?? 0, GA = dmGraph(A), GB = dmGraph(B);
+  const rA = fdmRwy(A, brg(A.p, out1), ac) || sy(A, brg(A.p, out1)), rB = fdmRwy(B, brg(inb, B.p), ac) || sy(B, brg(inb, B.p));
+  const hA = brg(rA.a, rA.b), hB = brg(rB.a, rB.b), eA = rA.elev ?? A.e ?? 0, eB = rB.elev ?? B.e ?? 0, GA = fdmGraph(A), GB = fdmGraph(B);
   // hold short ~100 m to the side of the runway, on the side the taxiways are
-  const holdA = [90, -90].map(sd => { const hp = ftMove(ftMove(rA.a, hA, .03), hA + sd, .055); return { hp, d: GA ? nmi(dmNear(GA, hp).p, hp) : 0 }; }).sort((x, y) => x.d - y.d)[0].hp;
-  const gateA = dmGate(A) || ftMove(holdA, brg(rA.a, holdA), .4), taxiOut = dmTaxi(GA, gateA, holdA);
+  const holdA = [90, -90].map(sd => { const hp = ftMove(ftMove(rA.a, hA, .03), hA + sd, .055); return { hp, d: GA ? nmi(fdmNear(GA, hp).p, hp) : 0 }; }).sort((x, y) => x.d - y.d)[0].hp;
+  const gateA = fdmGate(A) || ftMove(holdA, brg(rA.a, holdA), .4), taxiOut = fdmTaxi(GA, gateA, holdA);
   // landing: touch down 0.15 nm (about 1,000 ft) past the threshold, slow down on the runway, turn off onto the nearest taxiway, taxi to a gate
   const len = nmi(rB.a, rB.b), exitS = Math.min(len - .15, Math.max(jet ? 1.4 : .5, Math.min(len * .55, jet ? 1.8 : .9))), exitP = ftMove(rB.a, hB, exitS);
   let off = null; if (GB) { const n = GB.filter(n => { const q = rwyRel({ a: rB.a, hdg: hB }, n.p); return q.across > .04 && q.across < .3 && q.along > exitS - .1 && q.along < exitS + .4; })
     .sort((x, y) => nmi(x.p, exitP) - nmi(y.p, exitP))[0]; if (n) off = n.p; }
   if (!off) off = ftMove(ftMove(exitP, hB, .08), hB + 90, .12);
-  const gateB = dmGate(B) || ftMove(off, brg(exitP, off), .3), taxiIn = dmTaxi(GB, off, gateB);
+  const gateB = fdmGate(B) || ftMove(off, brg(exitP, off), .3), taxiIn = fdmTaxi(GB, off, gateB);
   const mid = air.filter(q => nmi(A.p, q) > 8 && nmi(B.p, q) > 20);
   const seq = [...taxiOut]; const iHold = seq.length - 1; seq.push(rA.a); const iThrA = seq.length - 1;
   seq.push(rA.b, ftMove(rA.b, hA, jet ? 4 : 2), ...mid, ftMove(rB.a, hB + 180, jet ? 18 : 8), ftMove(rB.a, hB + 180, jet ? 10 : 4), rB.a); const iThrB = seq.length - 1;
   seq.push(exitP); const iExit = seq.length - 1; seq.push(...taxiIn);
-  const C0 = dmCum(seq), pts = dmDense(seq, 5), cum = dmCum(pts);
+  const C0 = fdmCum(seq), pts = fdmDense(seq, 5), cum = fdmCum(pts);
   const m = { hold: C0[iHold], thrA: C0[iThrA], thrB: C0[iThrB], td: C0[iThrB] + .15, exit: C0[iExit], end: cum[cum.length - 1] };
   // cruise altitude: the airplane's usual one, lower when the trip is too short to climb that high and come back down
   const kc = (jet ? 300 : ac.clb) / 60 / ac.roc, room = (m.td - m.thrA) * .85 / (kc + 1 / 318);
@@ -11104,20 +11132,20 @@ function dmBuild() {
   return { pts, cum, m, ac, jet, eA, eB, cr, rA, rB, hA, hB, s: 0, p: pts[0].slice(), trk: brg(pts[0], pts[t0]), gs: 0, alt: eA, vs: 0, vsC: 0, roll: 0,
     st: "gate", wait: 20, desc: false, mode: "auto", rate: 6, rt: Date.now(), A, B };
 }
-function dmRate(D) {                                            // auto: real speed for takeoff and landing, quicker on the ground and in the climb, much quicker in cruise
+function fdmRate(D) {                                            // auto: real speed for takeoff and landing, quicker on the ground and in the climb, much quicker in cruise
   if (D.mode !== "auto") return D.mode;
   if (["gate", "taxi", "hold", "lineup", "ready", "taxiin", "parked"].includes(D.st)) return 6;
   const agl = D.alt - (D.desc ? D.eB : D.eA);
   if (D.st !== "air" || agl < 2500) return 2;
   return Math.abs(D.vs) > 300 ? 12 : D.jet ? 40 : 24; }
-function dmGround(D, dt, trk) { const q = dmAt(D, D.s); D.p = q.p; const want = trk ?? q.trk;
+function fdmGround(D, dt, trk) { const q = fdmAt(D, D.s); D.p = q.p; const want = trk ?? q.trk;
   if (want != null) { const d = ((((want - D.trk) % 360) + 540) % 360) - 180, mx = 45 * dt; D.trk = (D.trk + Math.max(-mx, Math.min(mx, d)) + 360) % 360; }
   D.roll += (0 - D.roll) * Math.min(1, dt * 2); }
-function dmAdv(D, dt) {                                          // move the demo airplane dt seconds
+function fdmAdv(D, dt) {                                          // move the demo airplane dt seconds
   const ac = D.ac, m = D.m, jet = D.jet, taxi = jet ? 16 : 12;
   const acc = (tgt, up, dn) => { D.gs = D.gs < tgt ? Math.min(tgt, D.gs + up * dt) : Math.max(tgt, D.gs - dn * dt); };
-  const gmove = (end, vmax) => { acc(end - D.s < .03 ? Math.max(3, vmax / 3) : vmax, 2, 4); D.s = Math.min(end, D.s + D.gs * dt / 3600); dmGround(D, dt); return D.s >= end - 1e-7; };
-  const wait = next => { D.gs = 0; dmGround(D, dt, D.st === "ready" ? D.hA : null); D.wait -= dt; if (D.wait <= 0) D.st = next; };
+  const gmove = (end, vmax) => { acc(end - D.s < .03 ? Math.max(3, vmax / 3) : vmax, 2, 4); D.s = Math.min(end, D.s + D.gs * dt / 3600); fdmGround(D, dt); return D.s >= end - 1e-7; };
+  const wait = next => { D.gs = 0; fdmGround(D, dt, D.st === "ready" ? D.hA : null); D.wait -= dt; if (D.wait <= 0) D.st = next; };
   D.vs = 0;
   switch (D.st) {
     case "gate": return wait("taxi");
@@ -11125,7 +11153,7 @@ function dmAdv(D, dt) {                                          // move the dem
     case "hold": return wait("lineup");
     case "lineup": if (gmove(m.thrA, 8)) { D.st = "ready"; D.wait = 12; D.gs = 0; D.trk = D.hA; } return;
     case "ready": return wait("roll");
-    case "roll": case "rotate": acc(ac.vr + 20, jet ? 3.2 : 2.5, 0); D.s += D.gs * dt / 3600; dmGround(D, dt, D.hA); D.alt = D.eA;
+    case "roll": case "rotate": acc(ac.vr + 20, jet ? 3.2 : 2.5, 0); D.s += D.gs * dt / 3600; fdmGround(D, dt, D.hA); D.alt = D.eA;
       if (D.st === "roll" && D.gs >= ac.vr) { D.st = "rotate"; D.wait = 4; } else if (D.st === "rotate" && (D.wait -= dt) <= 0) { D.st = "air"; D.vs = D.vsC = Math.round(ac.roc * .6); D.alt += 10; } return;
     case "air": {
       const toThr = m.thrB - D.s, agl = D.alt - D.eA; let tgt = D.desc ? ac.des : D.alt < D.cr - 500 ? ac.clb : ac.crz;
@@ -11138,19 +11166,19 @@ function dmAdv(D, dt) {                                          // move the dem
       else { D.vsC = Math.min(ac.roc * (D.alt < 10000 ? 1.15 : D.alt > D.cr - 3000 ? .6 : 1), D.vsC + 500 * dt); na = Math.min(D.cr, D.alt + D.vsC * dt / 60); }
       D.vs = (na - D.alt) / dt * 60; D.alt = na;
       // fly it: steer toward a point a little ahead on the path, turning at most at the standard rate (3° a second), and bank for the turn
-      const L = Math.max(.6, D.gs * 18 / 3600), want = brg(D.p, dmAt(D, D.s + L).p), d = ((((want - D.trk) % 360) + 540) % 360) - 180, turn = Math.max(-3 * dt, Math.min(3 * dt, d));
-      D.trk = (D.trk + turn + 360) % 360; D.p = ftMove(D.p, D.trk, D.gs * dt / 3600); D.s = dmProj(D, D.p, D.s);
+      const L = Math.max(.6, D.gs * 18 / 3600), want = brg(D.p, fdmAt(D, D.s + L).p), d = ((((want - D.trk) % 360) + 540) % 360) - 180, turn = Math.max(-3 * dt, Math.min(3 * dt, d));
+      D.trk = (D.trk + turn + 360) % 360; D.p = ftMove(D.p, D.trk, D.gs * dt / 3600); D.s = fdmProj(D, D.p, D.s);
       const bank = Math.atan(D.gs * .5144 * (turn / dt) * Math.PI / 180 / 9.81) * 180 / Math.PI; D.roll += (Math.max(-25, Math.min(25, bank)) - D.roll) * Math.min(1, dt * 1.5);
       if (D.s >= m.td) { D.st = "rollout"; D.alt = D.eB; D.vs = 0; ftEvent("Touchdown (demo)"); }
       return; }
-    case "rollout": acc(18, 0, jet ? 4 : 3); D.s += D.gs * dt / 3600; dmGround(D, dt, D.hB); if (D.s >= m.exit) D.st = "taxiin"; return;
+    case "rollout": acc(18, 0, jet ? 4 : 3); D.s += D.gs * dt / 3600; fdmGround(D, dt, D.hB); if (D.s >= m.exit) D.st = "taxiin"; return;
     case "taxiin": if (gmove(m.end, taxi)) { D.st = "parked"; D.wait = 25; D.gs = 0; } return;
     case "parked": D.gs = 0; D.wait -= dt; if (D.wait <= 0) D.done = true; return;
   }
 }
-function dmStep() {                                             // bring the demo up to now and return its position, like a real fix
+function fdmStep() {                                             // bring the demo up to now and return its position, like a real fix
   const D = FTX.demo; if (!D) return null; const now = Date.now(), dt = Math.min(1.5, Math.max(0, (now - D.rt) / 1000)); D.rt = now;
-  let sim = dt * (D.rate = dmRate(D)); while (sim > 1e-6 && !D.done) { const h = Math.min(1, sim); dmAdv(D, h); sim -= h; }
+  let sim = dt * (D.rate = fdmRate(D)); while (sim > 1e-6 && !D.done) { const h = Math.min(1, sim); fdmAdv(D, h); sim -= h; }
   if (D.done && !D.endAt) { D.endAt = now; setTimeout(() => { if (FTX.demo === D) { ftStop(); toast("info", "Demo flight finished", "Tap Demo flight in the menu to fly it again.", 3500); } }, 5000); }
   const gnd = D.st !== "air", alt = D.alt, th = 288.15 - .0019812 * Math.min(alt, 36089), ratio = alt < 36089 ? Math.pow(th / 288.15, 4.2559) : .2971 * Math.exp(-(alt - 36089) / 20806);
   const ias = gnd ? D.gs : D.gs * Math.sqrt(ratio), mach = D.gs / (38.9678 * Math.sqrt(th));
@@ -11159,7 +11187,7 @@ function dmStep() {                                             // bring the dem
     ws: null, wd: null, oat: gnd ? null : Math.round(th - 273.15), roll: gnd ? 0 : Math.round(D.roll * 10) / 10, qnh: null, hdg: D.trk };
   return { p: D.p.slice(), src: "demo", t: now, gs: D.gs, alt, trk: D.trk, vs: gnd ? 0 : D.vs, gnd, demo: true };
 }
-const dmRateTxt = () => { const D = FTX.demo; return !D ? "" : D.mode === "auto" ? `auto · ${D.rate}×` : D.mode === 1 ? "real time" : D.mode + "×"; };
+const fdmRateTxt = () => { const D = FTX.demo; return !D ? "" : D.mode === "auto" ? `auto · ${D.rate}×` : D.mode === 1 ? "real time" : D.mode + "×"; };
 async function ftDemo() {
   if (FTX.demo) return ftStop();
   const P = FT.plan; if (!P || !FT.R) return toast("info", "Set up your route first", "Type the flight number or the two airports, pick a route, then tap Demo flight.", 3600);
@@ -11168,7 +11196,7 @@ async function ftDemo() {
   try {
     if (!FTX.osm[P.from.id] || !FTX.osm[P.to.id]) toast("info", "✈️ Getting the demo ready", "Loading both airport maps for the taxi…", 2500);
     await Promise.race([Promise.all([ftAptOsm(P.from), ftAptOsm(P.to)]).catch(() => {}), new Promise(r => setTimeout(r, 9000))]);
-    let D = null; try { D = dmBuild(); } catch (e) { console.warn("demo flight", e); }
+    let D = null; try { D = fdmBuild(); } catch (e) { console.warn("demo flight", e); }
     if (!D) return toast("warn", "Demo flight unavailable", "Scout couldn't build a path for this route.", 3000);
     FTX.demo = D; FT.demo = true; D.rt = Date.now(); ftStart();
     ftEvent(`Demo plan: runway ${D.rA.end} out of ${P.from.i || P.from.id}, cruise ${fl3(D.cr)}, runway ${D.rB.end} into ${P.to.i || P.to.id}${FTX.osm[P.from.id] ? "" : " (no airport map, so the taxi is a straight line)"}`);
@@ -11259,8 +11287,8 @@ document.addEventListener("click", e => {
   if (a === "setup") { setPane("m2"); setOpen?.(true); setTimeout(() => $("#ftQ")?.focus(), 350); return; }
   if (a === "start") return ftStart();
   if (a === "demo") { document.body.classList.remove("fmenu"); return ftDemo(); }
-  if (a === "dmspd" && FTX.demo) { const D = FTX.demo, i = DM_RATES.indexOf(D.mode); D.mode = DM_RATES[(i + 1) % DM_RATES.length];
-    toast("info", "Demo speed: " + dmRateTxt(), D.mode === "auto" ? "Real speed for takeoff and landing, faster on the ground and in cruise." : D.mode === 1 ? "The whole flight at real speed." : `Everything ${D.mode} times faster than real.`, 2200); ftNavPaint(); return; }
+  if (a === "dmspd" && FTX.demo) { const D = FTX.demo, i = FDM_RATES.indexOf(D.mode); D.mode = FDM_RATES[(i + 1) % FDM_RATES.length];
+    toast("info", "Demo speed: " + fdmRateTxt(), D.mode === "auto" ? "Real speed for takeoff and landing, faster on the ground and in cruise." : D.mode === 1 ? "The whole flight at real speed." : `Everything ${D.mode} times faster than real.`, 2200); ftNavPaint(); return; }
   if (a === "stop") { document.body.classList.remove("fmenu"); return ftStop(); }
   if (a === "exit") { if (b.dataset.sure) { delete b.dataset.sure; return ftStop(); } b.dataset.sure = 1; b.textContent = "Stop?"; b.style.width = "auto"; b.style.padding = "0 12px"; b.style.borderRadius = "22px";
     setTimeout(() => { delete b.dataset.sure; b.textContent = "✕"; b.style.cssText = ""; }, 3500); return; }
@@ -11272,7 +11300,7 @@ document.addEventListener("click", e => {
   if (a === "sug" && FT.plan) { FT.plan.picked = false; FT.plan.sug = null; ftUse(0).then(ftNavPaint); return; }
   if (a === "more") { FTX.showAll = !FTX.showAll; modeUi(); return; }
   if (a === "off") return ftOffline();
-  if (a === "follow") { FT.follow = FT.follow === false; FTX.userAt = 0; FTX.zk = ""; ftSave(); document.body.classList.remove("fmenu"); ftNavPaint(); if (FT.follow) ftTick(); return; }
+  if (a === "follow") { FT.follow = FT.follow === false || Date.now() - FTX.userAt < 25000; FTX.userAt = 0; FTX.zk = ""; ftSave(); document.body.classList.remove("fmenu"); ftNavPaint(); if (FT.follow) ftTick(); return; }
   if (a === "acpick") return ftAcPick();
   if (a === "pilot") { FT.pilot = !FT.pilot; ftSave(); ftNavPaint(); return; }
   if (a === "ck") { FT.ck = !FT.ck; ftSave(); ckSync(true); ftCompass(); if (FT.ck) toast("info", "🛩️ 3D view on", "Tap the camera to switch between the chase view, the cockpit and the glass panel."); return; }
@@ -11488,7 +11516,7 @@ document.addEventListener("keydown", e => {
   if (e.target.id === "ftPaste") { e.preventDefault(); e.target.blur(); $("[data-ft=paste]")?.click(); }
   if (e.target.id === "ftAcS") { e.preventDefault(); const v = e.target.value.toUpperCase().trim(), hit = ftAcMatch(v)[0]; if (hit) ftAcSet(hit.code); else if (/^[A-Z][A-Z0-9]{1,3}$/.test(v)) ftAcSet(v); }
 });
-map.on("dragstart", () => { if (FT.on) { FTX.userAt = Date.now(); ftNavPaint(); } });
+for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) map.on(ev, e => { if (FT.on && e?.originalEvent) { FTX.userAt = Date.now(); try { ftNavPaint(); } catch {} } });   // you moved the map: it stays put for 25 s, or until you tap Follow
 map.on("moveend", () => { clearTimeout(FTX.nearT); FTX.nearT = setTimeout(() => ftNearAptMap().catch(() => {}), 600); });
 map.on("click", "ft-fix", e => { const p = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>${esc(p.id)}</b><br>${esc({ fix: "Fix", awy: "Fix on an airway", sid: "Departure procedure (SID)", star: "Arrival (STAR)", apt: "Airport", VOR: "VOR", "VOR/DME": "VOR/DME", VORTAC: "VORTAC", NDB: "NDB" }[p.k] || p.k)}`).addTo(map); });
 map.on("click", "ft-ad-gate", e => { const p = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>${p.k === "gate" ? "Gate" : "Stand"} ${esc(p.ref || "")}</b>${p.n ? "<br>" + esc(p.n) : ""}<br><small style="color:var(--dim)">© OpenStreetMap</small>`).addTo(map); });
