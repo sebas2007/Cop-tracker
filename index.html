@@ -6542,10 +6542,10 @@ function renderFriends() {
       ${FR.err ? `<p style="color:#ff8a90">${esc(FR.err)}</p>` : ""}`; return; }
   const inviteFor = c => location.origin + location.pathname + "?join=" + c;
   const pushCard = `<div class="fr-card"><h4>🔔 Alerts with the app closed</h4>${C.push ? `<div class="otst ok" style="margin:6px 0 8px">✓ Alerts are on on this phone</div>` : ""}
-      <p>${C.push ? `On: you'll get a notification when a friend reports a cop within ${C.pushMi || 15} mi of where you last opened the app (rough area only, never shown to anyone).` : canPush() || !isIOS ? "Get a phone notification when a friend reports a cop near you, even with Scout closed." : "On iPhone: tap Share → <b>Add to Home Screen</b>, open Scout from your Home Screen, then turn this on."}</p>
+      <p>${C.push ? `On: you'll get a notification when a friend reports a cop within ${C.pushMi || 15} mi of where you last opened the app (rough area only, never shown to anyone).` : canPush() || !isIOS || IS_APP ? "Get a phone notification when a friend reports a cop near you, even with Scout closed." : "On iPhone: tap Share → <b>Add to Home Screen</b>, open Scout from your Home Screen, then turn this on."}</p>
       ${C.push ? `<div class="setchips" id="pushMi">${[5, 15, 30].map(v => `<button class="chip${(C.pushMi || 15) === v ? " on" : ""}" data-pmi="${v}">${v} mi</button>`).join("")}</div>
         <div class="set" style="padding:10px 0 0;border:0"><div class="lb"><b style="font-size:14px">When a friend starts driving</b><span>One alert per friend each time they start a drive</span></div><button class="tg${C.driveAlerts !== false ? " on" : ""}" id="drvAlerts"></button></div>
-        <div class="fr-in"><button class="btn" id="pushOff" style="flex:1">Turn off</button></div>` : `<div class="fr-in"><button class="btn pri" id="pushOn" style="flex:1">Turn on alerts</button></div>`}</div>`;
+        <div class="fr-in"><button class="btn" id="pushTest" style="flex:1">Send test notification</button><button class="btn" id="pushOff" style="flex:1">Turn off</button></div>` : `<div class="fr-in"><button class="btn pri" id="pushOn" style="flex:1">Turn on alerts</button></div>`}</div>`;
   const nb = FR.backup ? FR.board.filter(r => !r.me && FR.backup[r.id] === false && !FR.otWarn?.[r.id]).map(r => r.name) : [];
   const ow = FR.board.filter(r => !r.me && FR.otWarn?.[r.id]).map(r => `<b>${esc(r.name)}</b>: ${esc(FR.otWarn[r.id] === "While Using" ? "OwnTracks location is set to While Using (needs Always)" : FR.otWarn[r.id] === "asleep" ? "OwnTracks hasn't checked in for 2+ days" : "OwnTracks " + FR.otWarn[r.id])}`);
   B.innerHTML = accHTML() + meetHTML() + (locNotAlways() ? `<div class="fr-card warnc"><h4>📍 Set location to Always</h4><p>Scout can't share your drive with friends while your screen is off unless location is set to Always. Right now it's <b>${LOC_NAME[locAuth.status] || locAuth.status}</b>. ${LOC_STEPS}</p><button class="btn pri" data-locset>Open Settings</button></div>` : "") + (myBackup() === false ? `<div class="fr-card warnc"><h4>🛰 Turn on your backup</h4><p>Scout can only share while it's open on screen. OwnTracks keeps sharing when your screen is off or you switch apps. It takes 2 minutes: scroll down to <b>OwnTracks</b>.</p></div>` : "") + `
@@ -6561,7 +6561,7 @@ function renderFriends() {
       : `${LOCK_TAG.replace("Friends tab", "see above")}${store.get("fr.wait", []).length ? `<p style="color:var(--dim);font-size:12px;margin:4px 0">You'll join the group you were invited to once you're approved.</p>` : ""}<div class="fr-in"><button class="btn" data-lock="grp">🔒 Create a group</button><button class="btn" data-lock="grp">🔒 Join with code</button></div>`}</div>
     <div class="group">${TOG("share", "📡", "rgba(34,197,94,.18)", "Share my drives", "Friends see your car + route only while you're driving: Drive mode, or automatically at 7+ mph while Scout is open")}
       <div class="set"><div class="ic" style="background:${FR.me.color}">🙂</div><div class="lb"><b>${esc(FR.me.name)}</b><span>Your name on friends' maps</span></div><button class="btn" id="frRename" style="height:34px;padding:0 12px">Edit</button></div></div>
-    ${IS_APP && !canPush() ? `<div class="fr-card"><h4>🔔 Alerts with the app closed</h4><p>This build of the Scout app can't turn on phone alerts yet. They come with an app update; everything else in Friends works.</p></div>` : pushCard}${inApp() ? "" : otCard()}${drivesHTML()}
+    ${pushCard}${inApp() ? "" : otCard()}${drivesHTML()}
     ${FR.err ? `<p style="color:#ff8a90;font-size:13px">${esc(FR.err)}</p>` : ""}`;
   renderFriendsLive(); renderBoard(); otPrepare();
   B.dataset.inv = ""; B._inviteFor = inviteFor;
@@ -6603,6 +6603,7 @@ $("#friendsBody").addEventListener("click", async e => {
     setTimeout(() => toast("info", "Opening OwnTracks…", "Tap Import, then set location to “Always”. If nothing opened, install OwnTracks first.", 7000), 400); return; }
   if (t.id === "drvAlerts") { C.driveAlerts = C.driveAlerts === false; saveC(); t.classList.toggle("on", C.driveAlerts !== false); rpc("set_drive_alerts", { p_on: C.driveAlerts !== false }).catch(() => {}); return; }
   if (t.id === "pushOn") return busy(pushOn);
+  if (t.id === "pushTest") { t.disabled = true; t.textContent = "Sending…"; await pushTest(); t.disabled = false; t.textContent = "Send test notification"; return; }
   if (t.id === "pushOff") return busy(pushOff);
   if (t.dataset.pmi) { C.pushMi = +t.dataset.pmi; saveC(); store.set("push.at", null); pushArea(); renderFriends(); return; }
   const dv = t.closest("[data-trip]"); if (dv) { openDrives(); openDrive("l" + dv.dataset.trip); return; }
@@ -6695,7 +6696,7 @@ const IS_APP = (() => { try { if (new URLSearchParams(location.search).get("app"
    when a route starts or ends) the page sends it the route, police reports, cameras, saved places and settings.
    CarPlay sends back what you did there ("go", "end", "stop", "reported"). Only in the app; the website never runs this. */
 const NS = { key: "" };
-function nativeP() { try { return window.LIHEAT_NATIVE?.scout ? window.Capacitor?.Plugins?.LiHeatNative : null; } catch { return null; } }
+function nativeP() { try { return window.LIHEAT_NATIVE?.scout || IS_APP ? window.Capacitor?.Plugins?.LiHeatNative || null : null; } catch { return null; } }   // in the Scout app even if the scout flag is late or missing
 function nativeSync(force) {
   const P = nativeP(); if (!P?.scoutSync) return;
   try {
@@ -6779,6 +6780,17 @@ async function natPushOn() {
       body: JSON.stringify({ type: "test", endpoint: store.get("push.native", "") }) }).then(x => x.json()), 15000, "timeout");
     if (!res?.sent) toast("warn", "Alerts are on, but the test didn't arrive", esc(String(res?.error || "Apple didn't take it. Try again in a minute.")), 6000);
   } catch { toast("warn", "Alerts are on", "Couldn't send the test notification right now.", 4000); }
+}
+async function pushTest() {          // 🔔 Friends → Send test notification: one "Scout ✓" alert to this phone only
+  try {
+    let ep = natPush() ? store.get("push.native", "") : "";
+    if (!ep && pushOK()) { const reg = swReg || await navigator.serviceWorker?.ready, sub = await reg?.pushManager.getSubscription(); ep = sub?.endpoint || ""; }
+    if (!ep) { C.push = false; saveC(); renderFriends(); return toast("warn", "Alerts aren't on on this phone", "Tap Turn on alerts first.", 5000); }
+    const res = await within(fetch(`${SB_URL}/functions/v1/notify`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + await sbAuth(), "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "test", endpoint: ep }) }).then(x => x.json()), 15000, "timeout");
+    if (res?.sent) toast("info", "Test sent", "It should show on this phone in a few seconds.", 3500);
+    else toast("warn", "The test didn't go through", esc(String(res?.error || "Try again in a minute.")), 6000);
+  } catch { toast("warn", "Couldn't send the test", "Check your connection and try again.", 4000); }
 }
 async function pushOn() {
   if (natPush()) return natPushOn();
