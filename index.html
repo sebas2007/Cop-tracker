@@ -1178,6 +1178,9 @@ body.ftnav .fpilot.on{display:block;animation:tin .3s var(--ease)}body.ftnav.fme
 .hchips .ftag.ftp{background:rgba(217,70,239,.18);color:#f5d0fe}.hchips .ftag.fts.s-gps{background:rgba(34,211,238,.15);color:#a5f3fc}.hchips .ftag.fts.s-adsb{background:rgba(245,158,11,.17);color:#fde68a}.hchips .ftag.fts.s-est{background:rgba(148,163,184,.15);color:#cbd5e1}
 .hchips .ftag.ftsug{background:rgba(52,211,153,.16);color:var(--good)}.hchips button.ftag{border:0;font-family:inherit;cursor:pointer}.hchips .ftag.ftrt{background:rgba(255,255,255,.09);color:var(--text)}
 #fmenu{z-index:860}body.fmenu #fmenu{transform:none}
+.fcomp{display:none;position:fixed;z-index:805;right:12px;top:120px;width:50px;height:50px;border-radius:50%;border:0;padding:0;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--text);font-family:inherit;cursor:pointer}
+.fcomp svg{width:24px;height:24px;transition:transform .25s linear}.fcomp span{font-size:8.5px;font-weight:800;letter-spacing:.04em;color:var(--dim)}.fcomp.trk span{color:#a5f3fc}
+.fcomp:active{transform:scale(.9)}body.ftnav .fcomp{display:flex}body.ftnav.fmenu .fcomp{display:none}
 #fmenu .mbtns{display:grid;grid-template-columns:repeat(3,1fr);margin-top:0}
 .ftalt{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;cursor:pointer}
 .ftalt .mi{color:#fff;font-weight:800;font-size:15px}.ftalt .mt{min-width:0}.ftalt .mt b em{font-style:normal;font-size:11px;color:var(--dim);margin-left:6px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
@@ -1402,7 +1405,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v161";
+const APP_VERSION = "v162";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -10293,7 +10296,8 @@ function ftNavEls() {
   <div class="hchips" id="fChips"></div>
 </div>
 <section class="nmenu glass fnav" id="fmenu"></section>
-<div class="fpilot glass fnav" id="fpilot"></div>`);
+<div class="fpilot glass fnav" id="fpilot"></div>
+<button class="fcomp glass fnav" id="fComp" data-ft="northup" aria-label="Switch north up or track up"><svg viewBox="0 0 24 24"><path d="M12 2.5 15.6 12H8.4z" fill="#ff5a64"/><path d="M12 21.5 8.4 12h7.2z" fill="#e5e7eb"/><circle cx="12" cy="12" r="1.6" fill="#111827"/></svg><span>TRK UP</span></button>`);
   $("#fbscroll").addEventListener("scroll", () => { const el = $("#fbscroll"), i = Math.round(el.scrollLeft / (el.clientWidth || 1)); $$("#fbdots i").forEach((d, j) => d.classList.toggle("on", i === j)); }, { passive: true });
 }
 const FT_ICON = {
@@ -10337,7 +10341,7 @@ function ftNavCards(X, pr, ph) {                             // the top banner: 
 function ftNavPaint() {
   const on = !!(FT.on && FT.view !== "sheet" && md() === "fly");
   document.body.classList.toggle("ftnav", on); if (!on) { document.body.classList.remove("fmenu"); return; }
-  ftNavEls();
+  ftNavEls(); requestAnimationFrame(ftCompass);
   const X = FTX.X, R = FT.R, pr = X && R ? ftProject(R, X.p) : null, ph = FTX.ph, ac = ftAc(), P = FT.plan, A = FT.adsb;
   const cards = ftNavCards(X, pr, ph), sc = $("#fbscroll"), key = cards.join("").length + "|" + cards.length;
   if (sc.dataset.k !== key) { const keep = sc.scrollLeft; sc.innerHTML = cards.join(""); sc.dataset.k = key; sc.scrollLeft = keep; $("#fbdots").innerHTML = cards.length > 1 ? cards.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("") : ""; }
@@ -10358,7 +10362,6 @@ function ftNavPaint() {
     chip("fts s-" + (src === "GPS" ? "gps" : src === "ADS-B" ? "adsb" : "est"), src ? esc(src === "estimate" ? "Estimated" : src) : "No position"),
     P?.sug === 0 ? chip("ftsug", `↪ ${esc(P.cands[0].label)} fits better`, "sug") : "",
     c ? chip("ftr", `${c.like === "Predicted" ? "Predicted route" : esc(c.label)} ▾`, "routes") : "",
-    ["taxi", "gate", "park", "hold", "lineup", "roll", "takeoff"].includes(ph?.k) ? chip("", FT.northUp ? "🧭 North up" : "🧭 Heading up", "northup") : "",
     chip("ftpil" + (FT.pilot ? " on" : ""), "🧑‍✈️ Pilot data", "pilot"), chip("", "🗺️ Overview", "fit"), FT.follow === false ? chip("ftsug", "🎯 Follow", "follow") : "",
     A?.sq ? chip("", "Squawk " + esc(A.sq)) : "", A?.em ? chip("hot", "Emergency: " + esc(A.em)) : ""].join("");
   if (document.body.classList.contains("fmenu")) ftMenuPaint();
@@ -10385,14 +10388,22 @@ function ftCam(X) {                                            // keep the airpl
   if (!X || FT.follow === false || Date.now() - FTX.userAt < 25000 || document.hidden || md() !== "fly") return;
   const k = FTX.ph?.k, gnd = ["taxi", "gate", "park", "hold", "lineup", "roll", "takeoff"].includes(k), alt = X.alt ?? 0;
   const z = gnd ? 15.3 : k === "final" ? 11 : alt < 10000 ? 9 : 7.6, nav = document.body.classList.contains("ftnav");
-  // on the ground the map turns with you (heading up), so taxiways read the way you're facing; in the air it stays north up
-  if (gnd && X.trk != null && (X.gs ?? 0) > 3) FTX.gTrk = X.trk;
-  const up = gnd && !FT.northUp, br = up ? (FTX.gTrk ?? map.getBearing()) : 0, cur = map.getBearing();
+  // track up (the map turns with your direction of travel) unless the compass is set to north up
+  if (X.trk != null && (X.gs ?? 0) > (gnd ? 3 : 30)) FTX.gTrk = X.trk;
+  const up = !FT.northUp, br = up ? (FTX.gTrk ?? map.getBearing()) : 0, cur = map.getBearing();
   const bearing = Math.abs((((br - cur) % 360) + 540) % 360 - 180) > 6 ? br : cur;
   map.easeTo({ center: [X.p[1], X.p[0]], zoom: Math.abs(map.getZoom() - z) > .6 || FTX.zk !== k ? z : map.getZoom(), duration: 900, bearing,
     padding: nav ? { top: ($("#fbanner")?.offsetHeight || 100) + 10 + (up ? Math.round(innerHeight * .12) : 0), bottom: ($("#fthud")?.offsetHeight || 140) + 10 + (FT.pilot ? ($("#fpilot")?.offsetHeight || 0) + 8 : 0), left: 0, right: 0 } : { top: 0, bottom: 0, left: 0, right: 0 } });
-  FTX.zk = k; if (!gnd) FTX.gTrk = null;
+  FTX.zk = k;
 }
+function ftCompass() {                                         // the map's compass: needle shows north, tap switches north up / track up
+  const b = $("#fComp"); if (!b) return;
+  b.querySelector("svg").style.transform = `rotate(${-map.getBearing()}deg)`;
+  b.querySelector("span").textContent = FT.northUp ? "N UP" : "TRK UP"; b.classList.toggle("trk", !FT.northUp);
+  b.title = FT.northUp ? "North up. Tap for track up" : "Track up. Tap for north up";
+  const bn = $("#fbanner"); b.style.top = Math.round((bn && bn.offsetHeight ? bn.getBoundingClientRect().bottom : 110) + 10) + "px";
+}
+map.on("rotate", () => { if (document.body.classList.contains("ftnav")) ftCompass(); });
 
 /* ---- the Flight tab: set up a flight, see the predicted route and its alternatives, start ---- */
 function ftWxBtn() {                                         // top of the Weather tab
@@ -10470,7 +10481,10 @@ document.addEventListener("click", e => {
   if (a === "follow") { FT.follow = FT.follow === false; FTX.userAt = 0; FTX.zk = ""; ftSave(); document.body.classList.remove("fmenu"); ftNavPaint(); if (FT.follow) ftTick(); return; }
   if (a === "acpick") return ftAcPick();
   if (a === "pilot") { FT.pilot = !FT.pilot; ftSave(); ftNavPaint(); return; }
-  if (a === "northup") { FT.northUp = !FT.northUp; ftSave(); FTX.userAt = 0; ftNavPaint(); ftCam(FTX.X); return; }
+  if (a === "northup") {
+    FT.northUp = !FT.northUp; ftSave(); const br = FT.northUp ? 0 : (FTX.gTrk ?? FTX.X?.trk);
+    if (br != null) map.easeTo({ bearing: br, duration: 500 }); FTX.userAt = 0; ftCompass(); ftCam(FTX.X);
+    toast("info", FT.northUp ? "🧭 North up" : "🧭 Track up", FT.northUp ? "The map stays with north at the top." : "The map turns with your direction of travel."); return; }
   if (a === "fit" && FT.R) { FT.follow = false; document.body.classList.remove("fmenu"); ftFitRoute(); ftNavPaint(); modeUi(); return; }
   if (a === "dest" && FT.plan) { FT.follow = false; document.body.classList.remove("fmenu"); const B = FT.plan.to; map.easeTo({ center: [B.p[1], B.p[0]], zoom: 14, duration: 800 }); ftAptOsm(B).then(ftAdDraw).catch(() => {}); ftNavPaint(); if (innerWidth < 860 && !FT.on) setOpen(false); return; }
   if (a === "paste" && FT.plan) { const v = ($("#ftPaste")?.value || "").trim().toUpperCase().replace(/\b(N\d{4}[FAM]\d{3,4}|[MK]\d{3,4}[FA]\d{3}|\/[A-Z0-9]+|SPD\S*|ALT\S*)\b/g, " ").replace(/\s+/g, " ").trim();
