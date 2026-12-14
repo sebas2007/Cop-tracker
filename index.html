@@ -9677,7 +9677,7 @@ function ftProject(R, p) {                               // where along the rout
     const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-9, f = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L2));
     const xt = Math.hypot(ax + f * dx, ay + f * dy); if (xt < best.xt) best = { xt, s: R.cum[i - 1] + f * (R.cum[i] - R.cum[i - 1]), i }; }
   const nf = R.fixAt.findIndex((s, j) => j > 0 && s > best.s + .3);
-  return { ...best, togo: Math.max(0, R.len - best.s), next: nf > 0 ? R.pts[nf] : null, nextD: nf > 0 ? R.fixAt[nf] - best.s : null };
+  return { ...best, togo: Math.max(0, R.len - best.s, nmi(p, R.line[R.line.length - 1])), next: nf > 0 ? R.pts[nf] : null, nextD: nf > 0 ? R.fixAt[nf] - best.s : null };
 }
 function ftAlong(R, s) {                                 // the point s nm along the route
   s = Math.max(0, Math.min(R.len, s)); let i = R.cum.findIndex(c => c >= s); if (i <= 0) return R.line[0];
@@ -9998,6 +9998,14 @@ function ftLayers(add, lay, TF) {
   lay({ id: "ft-fix", type: "circle", source: "ft-fix", filter: ["!=", ["get", "k"], "apt"], paint: { "circle-radius": 3.6, "circle-color": "#fff", "circle-stroke-color": "#d946ef", "circle-stroke-width": 2 } }, true);
   lay({ id: "ft-fix-t", type: "symbol", source: "ft-fix", minzoom: 6.5, layout: { ...TF, "text-field": ["get", "id"], "text-size": 11, "text-offset": [0, .8], "text-anchor": "top", "text-optional": true },
     paint: { "text-color": "#f5d0fe", "text-halo-color": "#0b1220", "text-halo-width": 1.6 } }, true);
+  lay({ id: "ft-proc-l", type: "line", source: "ft-proc", filter: ["all", ["==", ["geometry-type"], "LineString"], ["!=", ["get", "k"], "m"]], layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": "#34d399", "line-width": ["match", ["get", "k"], "f", 3.4, 2], "line-opacity": ["match", ["get", "k"], "t", .45, .95] } }, true);
+  lay({ id: "ft-proc-m", type: "line", source: "ft-proc", filter: ["all", ["==", ["geometry-type"], "LineString"], ["==", ["get", "k"], "m"]], layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": "#f87171", "line-width": 2, "line-opacity": .85, "line-dasharray": [2, 2] } }, true);
+  lay({ id: "ft-proc-p", type: "circle", source: "ft-proc", filter: ["==", ["geometry-type"], "Point"], minzoom: 8,
+    paint: { "circle-radius": ["match", ["get", "k"], "FAF", 5, 3.6], "circle-color": ["match", ["get", "k"], "FAF", "#34d399", "#0b1220"], "circle-stroke-color": ["match", ["get", "k"], "m", "#f87171", "#34d399"], "circle-stroke-width": 2 } }, true);
+  lay({ id: "ft-proc-t", type: "symbol", source: "ft-proc", filter: ["==", ["geometry-type"], "Point"], minzoom: 9, layout: { ...TF, "text-field": ["get", "l"], "text-size": 10.5, "text-offset": [0, .9], "text-anchor": "top", "text-optional": true },
+    paint: { "text-color": "#bbf7d0", "text-halo-color": "#0b1220", "text-halo-width": 1.6 } }, true);
   lay({ id: "ft-rp", type: "line", source: "ft-rp", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#fbbf24", "line-width": 3.2, "line-opacity": .95 } }, true);
   lay({ id: "ft-rp-pos", type: "circle", source: "ft-rp-pos", paint: { "circle-radius": 8, "circle-color": "#fbbf24", "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } }, true);
   lay({ id: "ft-pos", type: "circle", source: "ft-pos", paint: { "circle-radius": 8, "circle-color": ["match", ["get", "src"], "GPS", "#22d3ee", "ADS-B", "#f59e0b", "#94a3b8"],
@@ -10006,7 +10014,7 @@ function ftLayers(add, lay, TF) {
     paint: { "text-color": "#fff", "text-halo-color": "#0b1220", "text-halo-width": 1.6 } }, true);
 }
 const FT_LAYERS = ["ft-ad-apron", "ft-ad-term", "ft-ad-rwy", "ft-ad-rwyc", "ft-ad-twy", "ft-ad-hold", "ft-ad-holdp", "ft-ad-gate", "ft-ad-twy-t", "ft-ad-gate-t", "ft-ad-term-t", "ft-rwy-t",
-  "ft-cand", "ft-cand-t", "ft-route-case", "ft-route", "ft-trk", "ft-fix", "ft-fix-t", "ft-rp", "ft-rp-pos", "ft-pos", "ft-pos-t"];
+  "ft-cand", "ft-cand-t", "ft-route-case", "ft-route", "ft-trk", "ft-fix", "ft-fix-t", "ft-proc-l", "ft-proc-m", "ft-proc-p", "ft-proc-t", "ft-rp", "ft-rp-pos", "ft-pos", "ft-pos-t"];
 function ftVis(m, vis) { for (const id of FT_LAYERS) vis(id, m === "fly" && (/^ft-(ad|rwy|rp|proc)/.test(id) || !!FT.plan || FT.on)); }
 
 function ftDraw() {
@@ -10254,8 +10262,10 @@ function ftTick() {
   if (FT.plan && Date.now() - FTX.rankAt > 60000) { FTX.rankAt = Date.now(); ftRank().catch(e => console.warn("ft rank", e)); }
   if (FTX.X && md() === "fly" && Date.now() - (FTX.nearAt || 0) > 30000) { FTX.nearAt = Date.now(); const c = FTX.X.p, B = FT.plan?.to;
     if (B && nmi(c, B.p) < 30 && !FTX.osm[B.id]) ftAptOsm(B).then(ftAdDraw).catch(() => {}); }
+  { const B = FT.plan?.to, k = FTX.ph?.k; ftProcPaint(FT.wasAir && X && B && !FT.landed && (k === "desc" || k === "final" || nmi(X.p, B.p) < 40) ? ftApproach(X) : null); }
   if (FT.wasAir && Date.now() - (FTX.logAt || 0) > (FT.landed ? 30000 : 5 * 6e4)) { FTX.logAt = Date.now(); ftLogSave(); }
   if (Date.now() - FTX.saveAt > 15000) ftSave();
+  ftLive();
   ftNavPaint();
   if (S.pane === "m2" && md() === "fly" && FT.view === "sheet" && !document.activeElement?.matches?.("#ftQ,#ftAcS,#ftPaste") && Date.now() - (FTX.paneAt || 0) > 5000) { FTX.paneAt = Date.now(); renderModePane("m2"); }
 }
@@ -10275,7 +10285,22 @@ async function ftStart(role) {
   wakeOn(); ftLoop(); ftAptMaps(); modeVis(); modeUi(); if (innerWidth < 860) setOpen(false);
   toast("info", "✈️ Tracking your flight", who === "watch" ? "Following it on live ADS-B. It needs internet." : navigator.onLine ? "GPS works in airplane mode. On Wi-Fi it also follows live ADS-B." : "Using GPS. It works in airplane mode, near a window.", 4000);
 }
+/* ---- Lock Screen (Scout's iPhone app only): a Live Activity with the phase, altitude, distance and landing time ---- */
+function ftLive(kind) {
+  const pl = window.Capacitor?.Plugins?.ScoutFlight; if (!pl) return;
+  const call = (fn, o) => { try { const r = pl[fn]?.(o); r?.catch?.(() => {}); } catch {} };
+  if (kind === "end") { if (FTX.liveOn) call("end", {}); FTX.liveOn = false; return; }
+  if (!FT.on || Date.now() - (FTX.liveAt || 0) < (kind === "start" ? 0 : 15000)) return; FTX.liveAt = Date.now();
+  const X = FTX.X, P = FT.plan, R = FT.R, pr = X && R ? ftProject(R, X.p) : null, togo = pr ? pr.togo : R ? R.len : null;
+  const min = togo != null ? ftEtaMin(togo, X) : null, agl = X ? ftAgl(X) : null;
+  const o = { from: P?.from?.i || P?.from?.id || "", to: P?.to?.i || P?.to?.id || "", phase: FTX.ph?.t || "Tracking",
+    alt: X?.alt != null && FT.wasAir ? (X.alt >= 18000 ? "FL" + Math.round(X.alt / 100) : (Math.round(X.alt / 100) * 100).toLocaleString() + " ft") : "",
+    agl: agl && FT.wasAir && agl.h < 5000 ? agl.h.toLocaleString() + " ft AGL" : "", gs: X?.gs != null ? Math.round(X.gs) + " kt" : "",
+    togo: togo != null ? fmtNm(togo) : "", eta: min != null ? Date.now() + min * 6e4 : 0, progress: R?.len && togo != null ? Math.max(0, Math.min(1, 1 - togo / R.len)) : 0 };
+  if (!FTX.liveOn) { FTX.liveOn = true; call("start", o); } else call("update", o);
+}
 function ftStop() {
+  ftLive("end"); ftProcPaint(null);
   FT.on = false; FT.view = ""; clearInterval(FTX.tick); FTX.tick = null; ftEvent("Tracking stopped"); ftLogSave(); ftSave(true); wakeOff(); setSrc("ft-pos", FC());
   document.body.classList.remove("ftnav", "fmenu"); modeVis(); modeUi(); try { if (map.getBearing()) map.easeTo({ bearing: 0, duration: 600 }); } catch {}
   $("#mHud")?.classList.remove("on"); document.body.classList.remove("mhud");
@@ -10303,7 +10328,7 @@ async function ftOffline() {
       add(src, z, A.p[0], A.p[1], Math.min(n, 6)); } }
   const urls = [...set].slice(0, 4500).concat(offExtras(st), ftTerTiles(P, lines));
   try { await ftWinds(true); } catch {}
-  const aero = ["meta.json", "apd.json", `routes/${P.from.id}.json`, ...new Set(lines.flatMap(RL => RL.pts.map(p => p[0])).concat(P.routes.flatMap(r => r.r.split(/[\s.]+/)), (P.paste || "").split(/[\s.]+/)).filter(t => /^[A-Z0-9]{2,7}$/.test(t))
+  const aero = ["meta.json", "apd.json", `routes/${P.from.id}.json`, `iap/${chunkOf(P.to.id)}.json`, `iap/${chunkOf(P.from.id)}.json`, ...new Set(lines.flatMap(RL => RL.pts.map(p => p[0])).concat(P.routes.flatMap(r => r.r.split(/[\s.]+/)), (P.paste || "").split(/[\s.]+/)).filter(t => /^[A-Z0-9]{2,7}$/.test(t))
     .flatMap(t => [`pts/${chunkOf(t)}.json`, ...(AWY_RE.test(t) ? [`awy/${chunkOf(t)}.json`] : []), ...(/\d$/.test(t) ? [`proc/${chunkOf(t)}.json`] : [])]))];
   toast("info", "💾 Saving your flight for offline", `${urls.length.toLocaleString()} map pieces along ${lines.length} route${lines.length > 1 ? "s" : ""}, both airports and the route data. Keep Scout open.`, 4000);
   FTX.off = { n: 0, of: urls.length }; modeUi();
@@ -10712,6 +10737,60 @@ document.addEventListener("click", e => {
 });
 
 
+/* ---- instrument approaches (FAA CIFP): the published path and altitudes, and which one your track fits ---- */
+const rwN = s => String(s || "").toUpperCase().replace(/^0+(?=\d)/, "");
+const IAP_PREF = { imc: ["ILS", "LOC", "RNAV (GPS)", "RNAV (RNP)", "GLS", "LDA", "VOR/DME", "VOR", "NDB", "LOC BC"], mid: ["ILS", "RNAV (GPS)", "LOC", "RNAV (RNP)", "VOR/DME", "VOR", "LDA", "NDB"],
+  vmc: ["RNAV (GPS)", "ILS", "LOC", "VOR/DME", "VOR", "RNAV (RNP)", "LDA", "NDB"] };
+function ftIapRows(L) { return (L || []).filter(r => r[1] != null && r[2] != null).map(r => ({ p: [r[1], r[2]], id: r[0], a1: r[3], a2: r[4], ad: r[5], role: r[6] })); }
+function ftIap(B) {                                          // the approaches at B, loaded once (null while loading or unavailable)
+  if (!B?.id) return null; FTX.iap = FTX.iap || {}; const c = FTX.iap[B.id];
+  if (c && (c.L || Date.now() - c.at < 5 * 6e4)) return c.L || null;
+  FTX.iap[B.id] = { at: Date.now(), L: null };
+  aeroGet(`iap/${chunkOf(B.id)}.json`).then(j => { const all = j?.[B.id] || j?.[B.i] || {};
+    FTX.iap[B.id].L = Object.entries(all).map(([id, a]) => { const F = ftIapRows(a.f);
+      return { id, n: a.n, ty: a.ty, rw: rwN(a.rw), va: a.va || 3, F, M: ftIapRows(a.m), T: Object.entries(a.t || {}).map(([n, L]) => ({ n, P: ftIapRows(L) })).filter(t => t.P.length) }; })
+      .filter(a => a.F.length > 1); }).catch(() => {});
+  return null;
+}
+function ftSegD(p, a, b) { const [ax, ay] = ftLocal(a, p), [bx, by] = ftLocal(b, p), dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-12,
+  f = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L2)); return { d: Math.hypot(ax + f * dx, ay + f * dy), f, len: Math.sqrt(L2) }; }
+function ftPolyD(p, P) { let b = { d: 1e9, i: 1, f: 0 }; for (let i = 1; i < P.length; i++) { const r = ftSegD(p, P[i - 1].p, P[i].p); if (r.d < b.d) b = { d: r.d, i, f: r.f, len: r.len }; } return b; }
+function ftIapPaths(a) {                                     // final alone, and each transition flown into the final
+  return [{ n: "", P: a.F }, ...a.T.map(t => ({ n: t.n, P: t.P.concat(t.P[t.P.length - 1]?.id === a.F[0].id ? a.F.slice(1) : a.F) }))]; }
+function ftIapMatch(B, X) {                                  // the approach your recent track fits (within 25 nm of B), or null
+  const L = ftIap(B); if (!L?.length || !X?.p || nmi(X.p, B.p) > 25) return null;
+  if (FTX.iapM && FTX.iapM.t === X.t) return FTX.iapM.m;
+  const T = (FT.trk || []).filter(p => Date.now() - p[3] < 8 * 6e4 && nmi([p[0], p[1]], B.p) < 25).map(p => [p[0], p[1]]).concat([X.p]);
+  let best = null;
+  if (T.length >= 3) for (const a of L) for (const pa of ftIapPaths(a)) { if (pa.P.length < 2) continue;
+    const ds = T.map(p => ftPolyD(p, pa.P).d), m = ds.reduce((s, d) => s + d, 0) / ds.length, last = ds[ds.length - 1];
+    if (m < .6 && last < 1 && (!best || m < best.m - .05)) best = { a, pa, m }; }
+  FTX.iapM = { t: X.t, m: best }; return best;
+}
+function ftAltTxt(r) {                                       // 3,000+ / 2,500− / 2,000–3,000 / 1,800
+  if (r.a1 == null) return ""; const f = v => v >= 18000 ? "FL" + Math.round(v / 100) : v.toLocaleString();
+  return r.ad === "+" ? f(r.a1) + "+" : r.ad === "-" ? f(r.a1) + "−" : r.ad === "B" && r.a2 != null ? `${f(r.a2)}–${f(r.a1)}` : f(r.a1); }
+function ftIapPick(B, rwy, cat) {                            // the approach to expect on this runway, by the weather
+  const L = ftIap(B); if (!L?.length) return null; const on = L.filter(a => a.rw && a.rw === rwN(rwy)); if (!on.length) return null;
+  const pref = IAP_PREF[cat] || IAP_PREF.mid, rank = a => { const i = pref.indexOf(a.ty); return (i < 0 ? 50 : i) * 10 + (/[YZ]$/.test(a.id) ? (a.id.endsWith("Z") ? 0 : 1) : 0); };
+  return on.slice().sort((x, y) => rank(x) - rank(y))[0];
+}
+function ftIapNext(pa, X) {                                  // the next fix ahead on this path and its altitude
+  if (!pa?.P?.length || !X?.p) return null; const q = ftPolyD(X.p, pa.P); let i = q.f > .85 ? q.i + 1 : q.i; i = Math.min(i, pa.P.length - 1);
+  const r = pa.P[i], d = nmi(X.p, r.p), faf = pa.P.findIndex(x => x.role === "FAF"), rw = pa.P[pa.P.length - 1];
+  let toRw = nmi(X.p, pa.P[Math.min(i, pa.P.length - 1)].p); for (let j = i + 1; j < pa.P.length; j++) toRw += nmi(pa.P[j - 1].p, pa.P[j].p);
+  return { r, d, alt: ftAltTxt(r), faf: faf >= 0 && faf >= i ? pa.P[faf] : null, toRw, rw, off: q.d };
+}
+function ftProcPaint(ap) {                                   // the approach on the map: path green, transitions faint, missed dashed red
+  const a = ap?.iap, key = a ? `${a.id}:${ap.pa?.n || ""}` : "";
+  if (FTX.procKey === key) return; FTX.procKey = key; if (!a) return setSrc("ft-proc", FC());
+  const line = (P, k) => P.length > 1 ? [{ type: "Feature", properties: { k }, geometry: { type: "LineString", coordinates: P.map(r => [r.p[1], r.p[0]]) } }] : [];
+  const used = ap.pa?.n ? ap.pa.P : a.F, F = [...a.T.filter(t => t.n !== ap.pa?.n).flatMap(t => line(t.P.concat(a.F[0]), "t")), ...line(used, "f"),
+    ...line([a.F[a.F.length - 1], ...a.M], "m")];
+  const seen = new Set(); for (const r of [...used, ...a.M]) { if (seen.has(r.id) || !r.id || /^RW/.test(r.id) && r.role !== "MAP") continue; seen.add(r.id);
+    F.push({ type: "Feature", properties: { k: a.M.includes(r) ? "m" : r.role || "x", l: r.id + (ftAltTxt(r) ? "\n" + ftAltTxt(r) : "") }, geometry: { type: "Point", coordinates: [r.p[1], r.p[0]] } }); }
+  setSrc("ft-proc", FC(F));
+}
 /* ---- pilot data: what the airplane reports, the approach Scout expects (inferred), the glidepath ---- */
 async function ftWxNear() {                                  // the METAR at both airports, every 10 minutes (Wi-Fi only)
   const P = FT.plan; if (!P || !navigator.onLine) return; FTX.wx = FTX.wx || {};
@@ -10727,20 +10806,25 @@ function ftRwyWind(A) {                                      // the runway ends 
     return { r, head: calm ? 0 : m.wspd * Math.cos(ang), cross: calm ? 0 : Math.abs(m.wspd * Math.sin(ang)), len: nmi(r.a, r.b) }; });
   out.sort((x, y) => calm ? y.len - x.len : (y.head - x.head) || (y.len - x.len)); return { m, rw: out, calm };
 }
-function ftApproach(X) {                                     // which approach Scout thinks you're flying: runway from your track (on final) or the wind, type from the weather
+function ftApproach(X) {                                     // which approach Scout thinks you're flying: the published path your track fits, else runway from the wind and type from the weather
   const P = FT.plan, B = P?.to; if (!B || !X?.p) return null; const togo = nmi(X.p, B.p); if (togo > 80 && FTX.ph?.k !== "final") return null;
   const { m, rw, calm } = ftRwyWind(B); if (!rw.length) return null;
-  const onFin = FTX.ph?.k === "final" ? rw.find(x => x.r.end === FTX.ph.rwy) : null, pick = onFin || rw[0];
+  const onFin = FTX.ph?.k === "final" ? rw.find(x => x.r.end === FTX.ph.rwy) : null; let pick = onFin || rw[0];
   const cig = m ? ceil(m) : null, vis = m?.visib != null ? parseFloat(String(m.visib).replace("+", "")) : null, cat = m?.fltCat || "";
-  let type = "", why = "";
+  let type = "", why = "", wc = "mid";
   if (!m) { type = "Visual or instrument"; why = "no weather report yet"; }
-  else if (cat === "LIFR" || (cig != null && cig < 300) || (vis != null && vis < .75)) { type = cig != null && cig < 200 || vis != null && vis < .5 ? "ILS, maybe Cat II/III" : "ILS"; why = "low clouds or fog"; }
-  else if (cat === "IFR" || (cig != null && cig < 1000) || (vis != null && vis < 3)) { type = "ILS or RNAV"; why = "clouds below 1,000 ft or low visibility"; }
+  else if (cat === "LIFR" || (cig != null && cig < 300) || (vis != null && vis < .75)) { type = cig != null && cig < 200 || vis != null && vis < .5 ? "ILS, maybe Cat II/III" : "ILS"; why = "low clouds or fog"; wc = "imc"; }
+  else if (cat === "IFR" || (cig != null && cig < 1000) || (vis != null && vis < 3)) { type = "ILS or RNAV"; why = "clouds below 1,000 ft or low visibility"; wc = "imc"; }
   else if (cat === "MVFR") { type = "ILS or RNAV, maybe visual"; why = "clouds 1,000 to 3,000 ft"; }
-  else { type = "Visual approach"; why = "good weather; ATC often clears a visual"; }
+  else { type = "Visual approach"; why = "good weather; ATC often clears a visual"; wc = "vmc"; }
+  let from = onFin ? "track" : calm ? "longest runway (calm)" : "wind", iap = null, pa = null;
+  const mt = ftIapMatch(B, X);
+  if (mt) { iap = mt.a; pa = mt.pa; pick = rw.find(x => rwN(x.r.end) === iap.rw) || pick; from = "track"; why = `your track is on its published path${pa.n ? " from " + pa.n : ""}`; }
+  else { iap = ftIapPick(B, pick.r.end, wc); if (iap) pa = { n: "", P: iap.F }; }
+  const nx = pa ? ftIapNext(pa, X) : null, va = iap?.va || 3, perNm = Math.tan(va * Math.PI / 180) * 6076.1;
   const q = rwyRel(pick.r, X.p), d = Math.max(0, -q.along), elev = pick.r.elev ?? B.e ?? 0;
-  const gp = X.alt != null && q.along < 0 && d < 15 && q.across < 1.5 + d * .1 ? X.alt - (elev + 50 + d * 318.4) : null;   // 3° glidepath, 50 ft over the threshold
-  return { rwy: pick.r.end, from: onFin ? "track" : calm ? "longest runway (calm)" : "wind", head: pick.head, cross: pick.cross, m, cig, vis, type, why, d, gp, elev, aligned: !!onFin };
+  const gp = X.alt != null && q.along < 0 && d < 15 && q.across < 1.5 + d * .1 ? X.alt - (elev + 50 + d * perNm) : null;   // the published glidepath (3° unless CIFP says), 50 ft over the threshold
+  return { rwy: pick.r.end, from, head: pick.head, cross: pick.cross, m, cig, vis, type, why, d, gp, elev, va, aligned: !!onFin || !!(mt && nx && !nx.faf && nx.off < .5), iap, pa, nx, matched: !!mt };
 }
 function ftProcs() {                                         // the departure and arrival procedures in the route in use
   const c = FT.plan?.cands?.[FT.plan.ci], t = String(c?.r || FT.plan?.paste || "").split(/\s+/).filter(Boolean), pr = x => /^[A-Z]{3,6}\d[A-Z]?$/.test(x || "") && !AWY_RE.test(x);
@@ -10755,10 +10839,13 @@ function ftPilotPaint() {
   let head = "";
   if (ap && (FT.wasAir && (k === "desc" || k === "final" || nmi(X.p, P.to.p) < 40))) {
     const w = ap.m, wind = w?.wdir == null ? "" : w.wspd === 0 ? "calm" : `${w.wdir === "VRB" ? "variable" : deg3(w.wdir)} ${w.wspd} kt${w.wgst ? " G" + w.wgst : ""}`;
-    head = `<div class="fph"><b>${ap.aligned ? "On final" : "Expect"} runway ${esc(ap.rwy)} · ${esc(ap.type)}</b><small>Inferred from ${ap.from === "track" ? "your track" : esc(ap.from)} and ${esc(ap.why)}${wind ? ` · wind ${wind}` : ""}${ap.cig != null ? ` · ceiling ${ft(ap.cig)} ft` : ""}</small></div>`;
+    const nm = ap.iap ? esc(ap.iap.n) : `runway ${esc(ap.rwy)} · ${esc(ap.type)}`;
+    head = `<div class="fph"><b>${ap.aligned ? "On final · " : ap.matched ? "Flying the " : "Expect "}${nm}</b><small>${ap.matched ? "Matched to the published FAA path: " + esc(ap.why) : `Inferred from ${ap.from === "track" ? "your track" : esc(ap.from)} and ${esc(ap.why)}`}${wind ? ` · wind ${wind}` : ""}${ap.cig != null ? ` · ceiling ${ft(ap.cig)} ft` : ""}</small></div>`;
+    if (ap.nx && ap.nx.r && !/^RW/.test(ap.nx.r.id)) T("Next fix", `${esc(ap.nx.r.id)}${ap.nx.alt ? " · " + ap.nx.alt : ""}`, X?.alt != null && ap.nx.r.a1 != null && ap.nx.r.ad === "+" && X.alt < ap.nx.r.a1 - 100 ? "warn" : "");
+    if (ap.nx?.faf) T("To final fix", `${esc(ap.nx.faf.id)} · ${nmi(X.p, ap.nx.faf.p).toFixed(1)} nm`);
     if (ap.gp != null) { const g = Math.round(ap.gp / 10) * 10, ok = Math.abs(g) < 100;
-      T("Glidepath (3°)", ok ? "On it" : `${Math.abs(g).toLocaleString()} ft ${g > 0 ? "high" : "low"}`, ok ? "good" : Math.abs(g) > 300 ? "bad" : "warn");
-      T("To runway", ap.d.toFixed(1) + " nm"); if (X.gs > 40) T("3° descent", "−" + (Math.round(X.gs * 5.3 / 10) * 10).toLocaleString() + " fpm"); }
+      T(`Glidepath (${(+ap.va).toFixed(1)}°)`, ok ? "On it" : `${Math.abs(g).toLocaleString()} ft ${g > 0 ? "high" : "low"}`, ok ? "good" : Math.abs(g) > 300 ? "bad" : "warn");
+      T("To runway", ap.d.toFixed(1) + " nm"); if (X.gs > 40) T("Descent rate", "−" + (Math.round(X.gs * 101.27 * Math.tan(ap.va * Math.PI / 180) / 10) * 10).toLocaleString() + " fpm"); }
     T("Headwind", w ? `${Math.round(ap.head)} kt` : null); T("Crosswind", w && ap.cross >= 1 ? `${Math.round(ap.cross)} kt` : null);
   } else if (k === "hold" || k === "lineup" || k === "takeoff" || k === "taxi" && !FT.wasAir) {
     const { m, rw } = ftRwyWind(P?.from); const r = FTX.ph?.s?.match(/runway (\w+)/i)?.[1] || FTX.ph?.t?.match(/runway (\w+)/i)?.[1] || rw[0]?.r.end;
@@ -10788,7 +10875,7 @@ function ftPilotPaint() {
   }
   T("Squawk", A?.sq ? esc(A.sq) : null);
   tiles.splice(9);
-  el.innerHTML = head + `<div class="fpg">${tiles.join("")}</div>` + (tiles.length || head ? `<p class="fpn">Approach and runway are inferred. Airspeeds, wind and autopilot come from the airplane on ADS-B when it sends them. Not for navigation.</p>` : `<p class="fpn">Pilot data shows once you're moving.</p>`);
+  el.innerHTML = head + `<div class="fpg">${tiles.join("")}</div>` + (tiles.length || head ? `<p class="fpn">${ap?.matched ? "The approach matches the FAA published path; ATC can still change it." : "Approach and runway are inferred."} Airspeeds, wind and autopilot come from the airplane on ADS-B when it sends them. Not for navigation.</p>` : `<p class="fpn">Pilot data shows once you're moving.</p>`);
 }
 /* ---- the airplane picker: a popup list of types, grouped, with search ---- */
 function ftAcMatch(q) {
