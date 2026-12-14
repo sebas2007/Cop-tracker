@@ -75,7 +75,7 @@ Deno.serve(async (req) => {
       if (!mine?.length) return json({ error: "no alert sign-up for this phone" }, 404);
       webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT") || "mailto:liheat@example.com", Deno.env.get("VAPID_PUBLIC")!, Deno.env.get("VAPID_PRIVATE")!);
       try {
-        await sendPush(mine[0], { title: "Scout ✓", body: "Alerts work on this phone. You'll get friends' police reports and drive alerts here.", tag: "test-" + u.user.id }, { TTL: 300 });
+        await sendPush(mine[0], { title: "Scout ✓", body: "Alerts work on this phone. You'll get friends' police reports and drive alerts here. Tap this to check that taps open Scout.", tag: "test-" + u.user.id, url: "?tapcheck=1" }, { TTL: 300 });
         return json({ sent: 1 });
       } catch (e) {
         const m = String((e as Error).message || e);
