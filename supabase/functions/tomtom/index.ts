@@ -19,6 +19,18 @@ async function approvedUid(req: Request): Promise<string> {       // the approve
 }
 const NOT_APPROVED = { error: "Waiting for approval. This turns on once you're approved in Friends.", approval: false };
 // ---- end approval gate ----
+// ---- service switches + counting (setup37.sql): a service can be off for everyone or for one person (admin page) ----
+const OFFS = new Map<string, { at: number; k: string[] }>();
+const SW_SB = () => { const SK = Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  return { u: Deno.env.get("SUPABASE_URL")!, h: { apikey: SK, Authorization: `Bearer ${SK}`, "Content-Type": "application/json" } }; };
+async function offFor(uid: string): Promise<string[]> {           // services switched off for this person (re-read every minute)
+  const c = OFFS.get(uid); if (c && Date.now() - c.at < 60000) return c.k;
+  let k: string[] = []; const s = SW_SB();
+  try { const r = await fetch(`${s.u}/rest/v1/rpc/api_off`, { method: "POST", headers: s.h, body: JSON.stringify({ p_uid: uid }), signal: AbortSignal.timeout(4000) });
+    if (r.ok) k = (await r.json()) || []; } catch { /* can't check: leave it on */ }
+  if (OFFS.size > 5000) OFFS.clear(); OFFS.set(uid, { at: Date.now(), k }); return k;
+}
+// ---- end switches ----
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "GET, OPTIONS" };
 const J = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const PATHS = [/^routing\/1\/calculateRoute\/[-0-9.,:]+\/json$/, /^traffic\/services\/5\/incidentDetails$/];
@@ -50,6 +62,7 @@ Deno.serve(async (req) => {
   }
   const C = await cfg(), L = C.limits || {};
   if (C.switches?.tomtom === false) return J({ error: "Live traffic is switched off right now." }, 503);
+  if ((await offFor(uid)).includes("tomtom")) return J({ error: "Live traffic is switched off for this account." }, 503);
   if (op === "tile") {
     const z = +u.searchParams.get("z")!, x = +u.searchParams.get("x")!, y = +u.searchParams.get("y")!;
     if (![z, x, y].every(Number.isInteger) || z < 6 || z > 14) return new Response("bad tile", { status: 400, headers: CORS });

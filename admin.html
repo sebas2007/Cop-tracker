@@ -61,6 +61,18 @@
   .kv span:first-child { color: var(--dim); } .kv span:last-child { text-align: right; }
   .acts { display: flex; gap: 8px; flex-wrap: wrap; }
   .unn { color: var(--dim); font-weight: 500; }
+  .mini { border-top: 1px solid var(--line); padding: 10px 0 4px; } .mini:first-of-type { border-top: 0; }
+  .minih { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; margin-bottom: 4px; } .minih span:first-child { font-weight: 600; }
+  .minih i, .lgd i, i.sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .lgd { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--dim); margin-top: 8px; }
+  .hb { display: grid; grid-template-columns: minmax(110px, 34%) 1fr 48px; gap: 10px; align-items: center; font-size: 13px; padding: 4px 0; }
+  .hbl small { color: var(--dim); margin-left: 6px; } .hb b { text-align: right; font-weight: 600; }
+  .hbt { height: 12px; background: #1b1f2a; border-radius: 4px; overflow: hidden; } .hbt i { display: block; height: 100%; border-radius: 0 4px 4px 0; }
+  .tbl { overflow-x: auto; } table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: var(--dim); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 7px 8px; border-bottom: 1px solid #1d2230; white-space: nowrap; } tr[data-awho] { cursor: pointer; } tr[data-awho]:hover td { background: #1a1e29; } tr.sel td { background: rgba(59,130,246,.12); }
+  .mix { display: flex; gap: 2px; width: 110px; height: 10px; } .mix i { display: block; height: 100%; border-radius: 2px; min-width: 2px; }
+  svg text { font-family: inherit; }
 </style>
 </head>
 <body>
@@ -98,7 +110,7 @@ $("#lf").onsubmit = async e => {
   catch (x) { $("#lerr").textContent = x.message; }
 };
 
-const TABS = { people: "People", groups: "Groups", reports: "Reports", usage: "Usage", controls: "Controls", health: "Health" };   // who's online is a filter in People now
+const TABS = { people: "People", api: "API use", perperson: "API by person", growth: "Growth", reports: "Reports", groups: "Groups", controls: "Controls", health: "Health" };   // who's online is a filter in People now
 function show(t) {
   TAB = t; $("#tabs").innerHTML = Object.entries(TABS).map(([k, l]) => `<button data-tab="${k}" class="${k === t ? "on" : ""}">${l}</button>`).join("");
   load();
@@ -108,15 +120,17 @@ async function load() {
   const M = $("#main"); M.innerHTML = `<p class="dim">Loading…</p>`;
   try {
     if (TAB === "people") D.access = await call("access");
-    if (TAB === "usage") D.usage = await call("usage");
+    if (TAB === "api") D.api = await call("api", { days: AP.days });
+    if (TAB === "perperson") { const [a, p] = await Promise.all([call("api", { days: AP.days }), call("access")]); D.api = a; D.access = p; D.folks = folks(); }
+    if (TAB === "growth") D.growth = await call("growth", { days: GR.days });
     if (TAB === "groups") D.groups = await call("list");
-    if (TAB === "reports") { const [r, u] = await Promise.all([call("reports"), call("ureports")]); D.reports = r; D.ureports = u; }
+    if (TAB === "reports") { const [r, u] = await Promise.all([call("reports", { hours: RP.hours }), call("ureports")]); D.reports = r; D.ureports = u; }
     if (TAB === "controls") D.config = await call("config");
     if (TAB === "health") D.health = await call("health");
     draw(); $("#upd").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   } catch (x) { M.innerHTML = `<div class="card err">${esc(x.message)}</div>`; }
 }
-function draw() { $("#main").innerHTML = ({ people, usage, groups, reports, controls, health })[TAB](); if ($("#psort")) $("#psort").value = PF.sort; }
+function draw() { $("#main").innerHTML = ({ people, api, perperson, growth, groups, reports, controls, health })[TAB](); if ($("#psort")) $("#psort").value = PF.sort; }
 
 /* ---- People: one list of every account, named or not, with a fact card for each ---- */
 const PF = { q: "", f: "all", sort: "active", open: new Set() };
@@ -208,16 +222,167 @@ function details(p) {
   </div><div class="acts">${act.join("")}</div>`;
 }
 
-/* ---- Usage today ---- */
-const KIND = { tomtom: "TomTom (routes + incidents)", tomtom_api: "TomTom calls", tomtom_tiles: "TomTom map tiles", camscan: "Gemini camera checks", yolo: "YOLO scans", route: "Route watch", places: "Google places", fuel: "Gas prices", events: "Events", ny511: "511" };
-function usage() {
-  const U = D.usage.usage || {}, L = D.usage.limits || {};
-  const ks = Object.keys(U).sort((a, b) => U[b].total - U[a].total);
-  return `<div class="stats">${ks.slice(0, 4).map(k => `<div class="stat"><b>${U[k].total.toLocaleString()}</b><span>${esc(KIND[k] || k)}</span></div>`).join("")}</div>
-    <div class="card"><h3>Today (${esc(D.usage.day)}, UTC)</h3>${ks.length ? ks.map(k => `<div class="row"><div class="lb"><b>${esc(KIND[k] || k)} · ${U[k].total.toLocaleString()}</b>
-      <span>Top: ${U[k].top.map(t => `${esc(t.name)} ${t.n}`).join(", ")}</span></div></div>`).join("") : `<p class="dim">Nothing used yet today.</p>`}</div>
-    <div class="card"><h3>Daily limit per person</h3>${Object.entries(L).map(([k, v]) => `<div class="row"><div class="lb"><b>${esc(KIND[k] || k)}</b></div><input type="number" min="0" max="100000" data-lim="${esc(k)}" value="${v}" style="width:110px"></div>`).join("")}
-      <div class="row"><span class="lb"></span><button class="btn pri" id="limSave">Save limits</button></div></div>`;
+/* ---- the keyed services: one color each, always the same (dark-mode chart palette, checked for colorblind separation) ---- */
+const SV = { tomtom: ["TomTom traffic", "#338ced"], ny511: ["511 traffic", "#e76624"], google: ["Google Places", "#00a888"], gemini: ["Gemini AI", "#d28e05"],
+  events: ["Events", "#e24d8b"], yolo: ["YOLO scans", "#0aac23"], route: ["Route watch", "#9887ef"] };
+const SVHELP = { tomtom: "Routes and incidents (map tiles aren't counted)", ny511: "Crashes, closures and police from 511 feeds", google: "Place reviews and gas prices",
+  gemini: "AI camera checks and car tank sizes", events: "Concerts and games near you", yolo: "Manual YOLO camera scans", route: "Route watch camera runs (GitHub)" };
+const SWK = { tomtom: "tomtom", ny511: "ny511", google: "google", gemini: "camscan", events: "events", yolo: "yolo", route: "yolo" };   // the switch for everyone that covers it
+const fmtN = n => Math.round(n || 0).toLocaleString();
+const shortDay = d => new Date(d + "T12:00:00Z").toLocaleDateString([], { month: "short", day: "numeric" });
+const AP = { days: 30, who: "", kind: "all", q: "" };
+
+/* column chart: days across, one or more stacked series up, optional limit line. Hover a column for its numbers. */
+function cols(days, series, { cap = 0, h = 130, unit = "" } = {}) {
+  const W = 600, L = 34, R = 6, T = 10, B = 20, n = days.length || 1, cw = (W - L - R) / n, bw = Math.max(2, Math.min(26, cw - 2));
+  const tot = days.map((_, i) => series.reduce((a, s) => a + (s.vals[i] || 0), 0)), top = Math.max(1, ...tot, cap) * 1.08;
+  const y = v => T + (h - T - B) * (1 - v / top), base = h - B;
+  let g = `<line x1="${L}" x2="${W - R}" y1="${base}" y2="${base}" stroke="#2b3040"/>`
+    + `<text x="${L - 6}" y="${base + 4}" text-anchor="end" font-size="11" fill="#8b8f9a">0</text>`
+    + `<text x="${L - 6}" y="${y(top / 1.08) + 4}" text-anchor="end" font-size="11" fill="#8b8f9a">${fmtN(top / 1.08)}</text>`
+    + `<line x1="${L}" x2="${W - R}" y1="${y(top / 1.08)}" y2="${y(top / 1.08)}" stroke="#202534" stroke-dasharray="2 4"/>`;
+  days.forEach((d, i) => {
+    const x = L + i * cw + (cw - bw) / 2; let acc = 0, segs = "";
+    series.forEach(s => { const v = s.vals[i] || 0; if (!v) return; const y1 = y(acc + v), y0 = y(acc); acc += v;
+      segs += `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, y0 - y1 - (acc > v ? 2 : 0)).toFixed(1)}" rx="2" fill="${s.color}"/>`; });
+    const tip = `${shortDay(d)}: ` + (series.length > 1 ? series.map(s => `${s.name} ${fmtN(s.vals[i])}`).join(", ") + ` (total ${fmtN(tot[i])})` : `${fmtN(tot[i])}${unit}`);
+    g += `<g><title>${esc(tip)}</title><rect x="${(L + i * cw).toFixed(1)}" y="${T}" width="${cw.toFixed(1)}" height="${h - T}" fill="transparent"/>${segs}</g>`;
+  });
+  if (cap > 0) g += `<line x1="${L}" x2="${W - R}" y1="${y(cap)}" y2="${y(cap)}" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5 4"/>`
+    + `<text x="${W - R}" y="${y(cap) - 4}" text-anchor="end" font-size="11" fill="#f59e0b">limit ${fmtN(cap)}</text>`;
+  const lab = [0, Math.floor((n - 1) / 2), n - 1].filter((v, i, a) => a.indexOf(v) === i);
+  for (const i of lab) g += `<text x="${(L + i * cw + cw / 2).toFixed(1)}" y="${h - 4}" text-anchor="middle" font-size="11" fill="#8b8f9a">${shortDay(days[i])}</text>`;
+  return `<svg viewBox="0 0 ${W} ${h}" width="100%" role="img" aria-label="chart" style="display:block;overflow:visible">${g}</svg>`;
+}
+/* line chart for a running total */
+function line(days, vals, color, h = 110) {
+  const W = 600, L = 34, R = 6, T = 10, B = 20, n = days.length, lo = Math.min(...vals), hi = Math.max(lo + 1, ...vals);
+  const x = i => L + (n < 2 ? 0 : i * (W - L - R) / (n - 1)), y = v => T + (h - T - B) * (1 - (v - lo) / (hi - lo));
+  let g = `<line x1="${L}" x2="${W - R}" y1="${h - B}" y2="${h - B}" stroke="#2b3040"/>`
+    + `<text x="${L - 6}" y="${y(hi) + 4}" text-anchor="end" font-size="11" fill="#8b8f9a">${fmtN(hi)}</text><text x="${L - 6}" y="${y(lo) + 4}" text-anchor="end" font-size="11" fill="#8b8f9a">${fmtN(lo)}</text>`
+    + `<path d="${vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("")}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
+  vals.forEach((v, i) => g += `<g><title>${esc(shortDay(days[i]) + ": " + fmtN(v))}</title><rect x="${(x(i) - (W - L) / n / 2).toFixed(1)}" y="${T}" width="${((W - L) / n).toFixed(1)}" height="${h - T}" fill="transparent"/></g>`);
+  g += `<circle cx="${x(n - 1)}" cy="${y(vals[n - 1])}" r="4" fill="${color}" stroke="#151821" stroke-width="2"/>`;
+  for (const i of [0, Math.floor((n - 1) / 2), n - 1]) g += `<text x="${x(i).toFixed(1)}" y="${h - 4}" text-anchor="${i === 0 ? "start" : i === n - 1 ? "end" : "middle"}" font-size="11" fill="#8b8f9a">${shortDay(days[i])}</text>`;
+  return `<svg viewBox="0 0 ${W} ${h}" width="100%" role="img" aria-label="chart" style="display:block;overflow:visible">${g}</svg>`;
+}
+/* horizontal bars (versions, how people open Scout) */
+const hbars = (rows, color) => { const mx = Math.max(1, ...rows.map(r => r[1]));
+  return rows.map(([l, v, sub]) => `<div class="hb"><span class="hbl">${esc(l)}${sub ? `<small>${esc(sub)}</small>` : ""}</span><span class="hbt"><i style="width:${(v / mx * 100).toFixed(1)}%;background:${color}"></i></span><b>${fmtN(v)}</b></div>`).join(""); };
+const legend = ks => `<div class="lgd">${ks.map(k => `<span><i style="background:${SV[k][1]}"></i>${esc(SV[k][0])}</span>`).join("")}</div>`;
+const rangeChips = (cur, list, attr) => `<div class="chips">${list.map(([v, l]) => `<button class="chip${cur === v ? " on" : ""}" data-${attr}="${v}">${l}</button>`).join("")}</div>`;
+
+/* the api answer, shaped: list of days, totals per day per service, per person */
+function apiShape() {
+  const A = D.api, today = A.today, days = [];
+  for (let i = A.days - 1; i >= 0; i--) days.push(new Date(Date.parse(today + "T00:00:00Z") - i * 864e5).toISOString().slice(0, 10));
+  const di = new Map(days.map((d, i) => [d, i])), byK = {}, byP = {};
+  for (const [d, u, k, n] of A.rows || []) { const i = di.get(d); if (i == null) continue;
+    (byK[k] ||= days.map(() => 0))[i] += n;
+    const p = byP[u] ||= { user: u, days: days.map(() => 0), k: {}, kd: {}, total: 0, today: 0 };
+    p.days[i] += n; p.k[k] = (p.k[k] || 0) + n; p.total += n; if (d === today) p.today += n; (p.kd[k] ||= days.map(() => 0))[i] += n; }
+  const off = new Map(); for (const [u, k] of A.off || []) { if (!off.has(u)) off.set(u, new Set()); off.get(u).add(k); }
+  return { days, byK, byP, off, kinds: Object.keys(SV).filter(k => byK[k] || k !== "route") };
+}
+
+/* ---- API use: each service today against its limit, the last days, switches for everyone, alerts ---- */
+function api() {
+  const A = D.api, S = apiShape(), last = S.days.length - 1, caps = A.caps || {}, pct = A.alert?.pct || 80;
+  const todayAll = Object.values(S.byK).reduce((a, v) => a + v[last], 0), weekAll = Object.values(S.byK).reduce((a, v) => a + v.slice(-7).reduce((x, y) => x + y, 0), 0);
+  const usersToday = Object.values(S.byP).filter(p => p.today && p.user !== "00000000-0000-0000-0000-000000000000").length;
+  const worst = S.kinds.filter(k => caps[k] > 0).map(k => [k, (S.byK[k]?.[last] || 0) / caps[k]]).sort((a, b) => b[1] - a[1])[0];
+  const swOn = k => A.switches?.[SWK[k]] !== false;
+  const G = A.google || {};
+  return `<div class="stats"><div class="stat"><b>${fmtN(todayAll)}</b><span>requests today</span></div><div class="stat"><b>${fmtN(weekAll)}</b><span>last 7 days</span></div>
+      <div class="stat"><b>${usersToday}</b><span>people using them today</span></div>
+      ${worst ? `<div class="stat"><b>${Math.round(worst[1] * 100)}%</b><span>${esc(SV[worst[0]][0])}, closest to its limit</span></div>` : ""}</div>
+    <div class="card"><h3>Today against each daily limit</h3>
+      ${S.kinds.map(k => { const n = S.byK[k]?.[last] || 0, c = caps[k] || 0, p = c ? n / c : 0, tone = p >= 1 ? "bad" : p * 100 >= pct ? "warn" : "ok", on = swOn(k);
+        return `<div class="row"><span class="dot" style="background:${SV[k][1]}"></span><div class="lb"><b>${esc(SV[k][0])}${on ? "" : `<span class="pill bad">off for everyone</span>`}</b>
+          <span>${fmtN(n)}${c ? ` of ${fmtN(c)} (${Math.round(p * 100)}%)` : " · no limit set, just counting"} · ${esc(SVHELP[k])}</span>
+          ${c ? `<div class="bar"><i style="width:${Math.min(100, p * 100).toFixed(1)}%;background:var(--${tone})"></i></div>` : ""}</div>
+          ${k === "route" ? `<span class="dim">with YOLO</span>` : `<button class="btn${on ? " bad" : " pri"}" data-sw="${SWK[k]}" data-v="${on ? 0 : 1}">${on ? "Turn off for everyone" : "Turn back on"}</button>`}</div>`; }).join("")}
+      <p class="note">Turning a service off takes up to a minute to reach every phone. Everything else in Scout keeps working. To turn one off for just one person, use API by person.
+        Google this month (the app stops itself at 900): ${fmtN(G.details)} place details, ${fmtN(G.photos)} photos, ${fmtN(G.fuel)} gas price lookups.</p></div>
+    <div class="card"><h3>Requests per day</h3>${rangeChips(AP.days, [[7, "7 days"], [30, "30 days"], [90, "90 days"]], "adays")}
+      ${S.kinds.filter(k => S.byK[k]).map(k => `<div class="mini"><div class="minih"><span><i style="background:${SV[k][1]}"></i>${esc(SV[k][0])}</span><span class="dim">${fmtN(S.byK[k].reduce((a, b) => a + b, 0))} in ${A.days} days</span></div>
+        ${cols(S.days, [{ name: SV[k][0], color: SV[k][1], vals: S.byK[k] }], { cap: caps[k] || 0, h: 110 })}</div>`).join("") || `<p class="dim">Nothing counted yet.</p>`}
+      <p class="note">Days are UTC, so a new day starts at 7 PM your time. 511, Google and Events started being counted on Dec 15; Google's earlier days come from its own counter without names.</p></div>
+    <div class="card"><h3>Alerts and limits</h3>
+      <div class="row"><label style="flex:1"><input type="checkbox" id="alOn" ${A.alert?.on !== false ? "checked" : ""}> Alert my phone when a service reaches</label>
+        <input type="number" id="alPct" min="10" max="99" value="${pct}" style="width:80px"><span>% of its limit</span></div>
+      ${Object.keys(SV).map(k => `<div class="row"><span class="dot" style="background:${SV[k][1]}"></span><div class="lb"><b>${esc(SV[k][0])}</b><span>daily limit for everyone together (0 = no limit)</span></div>
+        <input type="number" min="0" max="10000000" data-cap="${k}" value="${caps[k] || 0}" style="width:120px"></div>`).join("")}
+      <div class="row"><span class="lb dim">Alerts go to the ${A.alertTo || 0} approver phone${A.alertTo === 1 ? "" : "s"} with Scout alerts on, once at your line and once at the limit, each day.</span>
+        <button class="btn" id="alTest">Send a test alert</button><button class="btn pri" id="capSave">Save</button></div>
+      <p class="note">Starting limits: TomTom 2,500 (its free daily amount), Gemini 1,500 (the app's own cap), Google 70 (the app's own daily caps), Events 5,000 (Ticketmaster's free daily amount). The limit only alerts you; the switches above stop a service.</p></div>`;
+}
+
+/* ---- API by person: each person's requests next to everyone's, and switches for one person ---- */
+function perperson() {
+  const A = D.api, S = apiShape(), N = A.days, F = new Map((D.folks || []).map(p => [p.user, p]));
+  const nm = u => F.get(u)?.label || (A.people?.[u]?.name && A.people[u].name !== "(no name)" ? A.people[u].name : "Unnamed #" + u.slice(0, 4));
+  const val = (p, arr) => AP.kind === "all" ? arr : (p.kd[AP.kind] || S.days.map(() => 0));
+  const P = Object.values(S.byP).map(p => { const d = val(p, p.days), t = d.reduce((a, b) => a + b, 0); return { ...p, d, t, td: d[d.length - 1] }; }).filter(p => p.t > 0);
+  const all = S.days.map((_, i) => P.reduce((a, p) => a + p.d[i], 0)), total = all.reduce((a, b) => a + b, 0);
+  const users = P.filter(p => p.user !== "00000000-0000-0000-0000-000000000000"), avg = users.length ? users.reduce((a, p) => a + p.t, 0) / users.length : 0;
+  const sel = AP.who && (P.find(p => p.user === AP.who) || { user: AP.who, d: S.days.map(() => 0), t: 0, td: 0, k: {} });
+  const rest = sel ? all.map((v, i) => v - sel.d[i]) : all;
+  const q = AP.q.trim().toLowerCase();
+  const list = users.filter(p => !q || nm(p.user).toLowerCase().includes(q)).sort((a, b) => b.t - a.t);
+  const pickable = [...new Map([...(D.folks || []).map(p => [p.user, p.label]), ...users.map(p => [p.user, nm(p.user)])]).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const offs = u => S.off.get(u) || new Set();
+  const kindChips = `<div class="chips"><button class="chip${AP.kind === "all" ? " on" : ""}" data-akind="all">All services</button>${Object.keys(SV).filter(k => S.byK[k]).map(k => `<button class="chip${AP.kind === k ? " on" : ""}" data-akind="${k}"><i class="sw" style="background:${SV[k][1]}"></i>${esc(SV[k][0])}</button>`).join("")}</div>`;
+  const switches = u => `<div class="acts" style="margin-top:8px">${(A.kinds || []).map(k => { const off = offs(u).has(k);
+      return `<button class="btn${off ? " bad" : ""}" data-uoff="${k}" data-u="${u}" data-off="${off ? 0 : 1}" title="${off ? "Off for this person. Tap to turn back on." : "On. Tap to turn off for this person only."}"><i class="sw" style="background:${SV[k][1]}"></i>${esc(SV[k][0])}: ${off ? "off" : "on"}</button>`; }).join("")}</div>`;
+  return `<div class="card"><h3>Requests per day${sel ? `: ${esc(nm(sel.user))} next to everyone else` : " from everyone"}</h3>
+      ${rangeChips(AP.days, [[7, "7 days"], [30, "30 days"], [90, "90 days"]], "adays")}${kindChips}
+      <div class="tools"><select id="awho"><option value="">Everyone</option>${pickable.map(([u, l]) => `<option value="${u}"${u === AP.who ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
+      ${cols(S.days, sel ? [{ name: nm(sel.user), color: "#338ced", vals: sel.d }, { name: "Everyone else", color: "#4b5263", vals: rest }] : [{ name: "Everyone", color: "#338ced", vals: all }], { h: 150 })}
+      ${sel ? `<div class="lgd"><span><i style="background:#338ced"></i>${esc(nm(sel.user))}</span><span><i style="background:#4b5263"></i>Everyone else</span></div>` : ""}
+      <div class="stats" style="margin:12px 0 0">${sel ? `<div class="stat"><b>${fmtN(sel.t)}</b><span>${esc(nm(sel.user))}, ${N} days</span></div>
+          <div class="stat"><b>${total ? Math.round(sel.t / total * 100) : 0}%</b><span>of everyone's requests</span></div>
+          <div class="stat"><b>${avg ? (sel.t / avg).toFixed(1) + "×" : "–"}</b><span>the average person (${fmtN(avg)})</span></div>
+          <div class="stat"><b>${fmtN(sel.td)}</b><span>today, of ${fmtN(all[all.length - 1])} for everyone</span></div>`
+        : `<div class="stat"><b>${fmtN(total)}</b><span>everyone, ${N} days</span></div><div class="stat"><b>${fmtN(total / N)}</b><span>per day for everyone</span></div>
+          <div class="stat"><b>${fmtN(avg)}</b><span>per person (${users.length} people)</span></div><div class="stat"><b>${fmtN(avg / N)}</b><span>per person per day</span></div>`}</div>
+      ${sel ? `<h3 style="margin-top:14px">Services for ${esc(nm(sel.user))}</h3><p class="note" style="margin-top:0">Turn one off and only that part stops for them, within a minute. Everything else keeps working.</p>${switches(sel.user)}` : ""}</div>
+    <div class="card"><h3>Everyone's use, ${N} days${AP.kind === "all" ? "" : ": " + esc(SV[AP.kind][0])}</h3>
+      <div class="tools"><input id="aq" type="search" placeholder="Search a name" value="${esc(AP.q)}"></div>
+      <div class="tbl"><table><thead><tr><th>Person</th><th>Today</th><th>${N} days</th><th>Per day</th><th>Share</th><th>vs average</th><th>Mix</th></tr></thead><tbody>
+      ${list.map(p => { const mix = Object.entries(p.k).sort((a, b) => b[1] - a[1]), mt = mix.reduce((a, x) => a + x[1], 0), o = offs(p.user);
+        return `<tr class="${p.user === AP.who ? "sel" : ""}" data-awho="${p.user}"><td><b>${esc(nm(p.user))}</b>${o.size ? `<span class="pill bad">${o.size} off</span>` : ""}</td><td>${fmtN(p.td)}</td><td>${fmtN(p.t)}</td><td>${(p.t / N).toFixed(1)}</td>
+          <td>${total ? Math.round(p.t / total * 100) : 0}%</td><td>${avg ? (p.t / avg).toFixed(1) + "×" : "–"}</td>
+          <td><span class="mix" title="${esc(mix.map(([k, v]) => `${SV[k]?.[0] || k} ${v}`).join(", "))}">${mix.map(([k, v]) => `<i style="width:${(v / mt * 100).toFixed(1)}%;background:${SV[k]?.[1] || "#888"}"></i>`).join("")}</span></td></tr>`; }).join("")
+        || `<tr><td colspan="7" class="dim">No one used ${AP.kind === "all" ? "a keyed service" : esc(SV[AP.kind][0])} in these days.</td></tr>`}
+      </tbody></table></div>${legend(Object.keys(SV).filter(k => S.byK[k]))}
+      <p class="note">Tap a person to see them next to everyone and to switch services for them. People who use nothing aren't listed: pick them in the menu above.${S.byP["00000000-0000-0000-0000-000000000000"] ? " Older Google counts without a name are in everyone's totals only." : ""}</p></div>`;
+}
+
+/* ---- Growth: new accounts, active people, versions ---- */
+const GR = { days: 60 };
+function growth() {
+  const G = D.growth, X = G.days || [], days = X.map(x => x.d), last = X[X.length - 1] || {}, ex = G.exactFrom;
+  const sum = (k, n) => X.slice(-n).reduce((a, x) => a + (x[k] || 0), 0);
+  const HOW = { app: "Scout iOS app", home: "Home Screen icon", web: "Browser", older: "Older version (not reported)" };
+  const vers = (G.versions || []).slice(0, 12), newest = vers.map(v => +String(v[0]).slice(1) || 0).reduce((a, b) => Math.max(a, b), 0);
+  return `<div class="stats"><div class="stat"><b>${fmtN(last.total)}</b><span>accounts</span></div><div class="stat"><b>${fmtN(sum("new", 7))}</b><span>new this week</span></div>
+      <div class="stat"><b>${fmtN(G.week)}</b><span>active this week</span></div><div class="stat"><b>${fmtN(G.month)}</b><span>active in 30 days</span></div>
+      <div class="stat"><b>${fmtN(sum("asked", 7))}</b><span>asked for approval this week</span></div></div>
+    <div class="card"><h3>Active people per day</h3>${rangeChips(GR.days, [[30, "30 days"], [60, "60 days"], [90, "90 days"]], "gdays")}
+      ${cols(days, [{ name: "Active", color: "#338ced", vals: X.map(x => x.active) }], { unit: " people" })}
+      <p class="note">Anyone who opened Scout that day. Exact from ${shortDay(ex)}; before that it's worked out from sign-ins, reports, drives and feature use, so it may be a little low.</p></div>
+    <div class="card"><h3>New accounts per day</h3>${cols(days, [{ name: "New", color: "#00a888", vals: X.map(x => x.new) }], { unit: " new" })}</div>
+    <div class="card"><h3>All accounts</h3>${line(days, X.map(x => x.total), "#9887ef")}</div>
+    <div class="card"><h3>Approval requests and approvals per day</h3>
+      ${cols(days, [{ name: "Approved", color: "#0aac23", vals: X.map(x => x.ok) }, { name: "Asked", color: "#e76624", vals: X.map(x => Math.max(0, x.asked - x.ok)) }])}
+      <div class="lgd"><span><i style="background:#0aac23"></i>Approved that day</span><span><i style="background:#e76624"></i>Asked, not approved that day</span></div>
+      <p class="note">The jump on Dec 14 is everyone who was already on Scout being kept when the approval gate started.</p></div>
+    <div class="card"><h3>Scout versions in use (opened in the last 30 days)</h3>${hbars(vers.map(v => [v[0], v[1], +String(v[0]).slice(1) === newest ? "newest" : ""]), "#338ced") || `<p class="dim">No versions reported yet.</p>`}
+      <p class="note">Older versions update when Scout reloads. Controls → Force update makes them reload now.</p></div>
+    <div class="card"><h3>How people open Scout (last 30 days)</h3>${hbars(Object.entries(G.how || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => [HOW[k] || k, v]), "#00a888")}</div>
+    <details class="card"><summary>Table of every day</summary><div class="tbl"><table><thead><tr><th>Day</th><th>New</th><th>All accounts</th><th>Active</th><th>Asked</th><th>Approved</th></tr></thead><tbody>
+      ${X.slice().reverse().map(x => `<tr><td>${shortDay(x.d)}</td><td>${x.new}</td><td>${x.total}</td><td>${x.active}</td><td>${x.asked}</td><td>${x.ok}</td></tr>`).join("")}</tbody></table></div></details>`;
 }
 
 /* ---- Groups ---- */
@@ -231,26 +396,38 @@ function groups() {
     || `<div class="card dim">No groups.</div>`;
 }
 
-/* ---- Reports ---- */
+/* ---- Reports: cop reports in a window, delete one or all of a person's, block the sender ---- */
+const RP = { hours: 48 };
 function reports() {
-  const R = D.reports.reports || [], U = D.ureports.reports || [];
-  return `<div class="card"><h3>Cop reports, last 48 h (${R.length})</h3>${R.map(r => `<div class="row"><div class="lb"><b>${esc(r.street || "Report")}${r.blocked ? `<span class="pill bad">blocked</span>` : ""}</b>
-      <span>${esc(r.name)} · ${ago(r.created_at)} · 👍 ${r.confirms || 0} · gone ${r.gones || 0}</span></div><button class="btn bad" data-delrep="${r.id}">Delete</button></div>`).join("") || `<p class="dim">None.</p>`}</div>
+  const R = D.reports.reports || [], U = D.ureports.reports || [], H = D.reports.hours || RP.hours, win = { 48: "48 hours", 168: "7 days", 720: "30 days" }[H];
+  const by = new Map(); for (const r of R) { const x = by.get(r.user_id) || { user: r.user_id, name: r.name, n: 0, blocked: r.blocked, gone: 0 }; x.n++; x.gone += r.gones || 0; by.set(r.user_id, x); }
+  const top = [...by.values()].sort((a, b) => b.n - a.n).slice(0, 6);
+  const many = u => (by.get(u)?.n || 0) > 1;
+  return `<div class="card"><h3>Cop reports, last ${win} (${R.length})</h3>${rangeChips(H, [[48, "48 hours"], [168, "7 days"], [720, "30 days"]], "rhours")}
+      ${top.length ? `<p class="note" style="margin:4px 0 8px">Most reports: ${top.map(t => `${esc(t.name)} ${t.n}${t.blocked ? " (blocked)" : ""}`).join(" · ")}</p>` : ""}
+      ${R.map(r => `<div class="row"><div class="lb"><b>${esc(r.street || "Report")}${r.blocked ? `<span class="pill bad">blocked</span>` : ""}${(r.gones || 0) > (r.confirms || 0) + 1 ? `<span class="pill warn">more "gone" than 👍</span>` : ""}</b>
+      <span>${esc(r.name)} · ${ago(r.created_at)} · 👍 ${r.confirms || 0} · gone ${r.gones || 0}</span></div>
+      <div class="acts"><button class="btn bad" data-delrep="${r.id}">Delete</button>
+        ${many(r.user_id) ? `<button class="btn bad" data-delall="${r.user_id}" data-n="${by.get(r.user_id).n}" data-nm="${esc(r.name)}">Delete all theirs (${by.get(r.user_id).n})</button>` : ""}
+        <button class="btn" data-block="${r.blocked ? 0 : 1}" data-u="${r.user_id}">${r.blocked ? "Unblock" : "Block"}</button></div></div>`).join("") || `<p class="dim">None.</p>`}
+      <p class="note">Blocking someone hides their reports from everyone and stops new ones showing. You can unblock them here or in People.</p></div>
     <div class="card"><h3>Reports about people (${U.filter(x => !x.handled).length} open)</h3>${U.map(r => `<div class="row"><div class="lb"><b>${esc(r.targetName || "Someone")} · ${esc(r.reason)}${r.handled ? `<span class="pill">handled</span>` : ""}</b>
       <span>from ${esc(r.reporterName)} · ${ago(r.at)}${r.note ? " · " + esc(r.note) : ""}</span></div>
       ${r.target ? `<button class="btn" data-block="${r.blocked ? 0 : 1}" data-u="${r.target}">${r.blocked ? "Unblock" : "Block"}</button>` : ""}<button class="btn" data-udone="${r.id}" data-undo="${r.handled ? 1 : 0}">${r.handled ? "Reopen" : "Mark handled"}</button></div>`).join("") || `<p class="dim">None.</p>`}</div>`;
 }
 
-/* ---- Controls: switches, announcement, force update ---- */
-const SW = { tomtom: "TomTom traffic", camscan: "Gemini camera checks", yolo: "YOLO scans" };
+/* ---- Controls: announcement, per-person daily limits, force update (switches live in API use and API by person) ---- */
+const KIND = { tomtom: "TomTom (routes + incidents)", tomtom_api: "TomTom calls", tomtom_tiles: "TomTom map tiles", camscan: "Gemini camera checks", yolo: "YOLO scans", route: "Route watch", places: "Google places", fuel: "Gas prices", events: "Events", ny511: "511" };
 function controls() {
-  const c = D.config;
-  return `<div class="card"><h3>Feature switches</h3>${Object.entries(c.switches || {}).map(([k, v]) => `<div class="row"><div class="lb"><b>${esc(SW[k] || k)}</b><span>${v ? "On for everyone approved" : "Off for everyone"}</span></div>
-      <button class="btn${v ? " bad" : " pri"}" data-sw="${esc(k)}" data-v="${v ? 0 : 1}">${v ? "Turn off" : "Turn on"}</button></div>`).join("")}</div>
-    <div class="card"><h3>Announcement</h3>${c.announce?.text ? `<p>Showing now: “${esc(c.announce.text)}” <button class="btn" id="unann">Take down</button></p>` : ""}
+  const c = D.config, a = c.announce;
+  return `<div class="card"><h3>Announcement</h3>${a?.text ? `<div class="row"><div class="lb"><b>Showing now</b><span>“${esc(a.text)}”${a.at ? " · posted " + ago(a.at) : ""}</span></div><button class="btn" id="unann">Take down</button></div>` : `<p class="dim" style="margin-top:0">No banner showing.</p>`}
       <textarea id="ann" maxlength="240" placeholder="Message for everyone"></textarea>
       <div class="row"><label><input type="checkbox" id="annBanner" checked> Banner in the app</label><label><input type="checkbox" id="annPush"> Phone notification</label>
-        <input id="annCode" maxlength="6" placeholder="Only group code (optional)" style="width:190px;text-transform:uppercase"><button class="btn pri" id="annSend">Send</button></div></div>
+        <input id="annCode" maxlength="6" placeholder="Only group code (optional)" style="width:190px;text-transform:uppercase"><button class="btn pri" id="annSend">Send</button></div>
+      <p class="note">The banner shows at the top of Scout for everyone, in every mode, until they close it or you take it down. It doesn't change how anything works.</p></div>
+    <div class="card"><h3>Daily limit per person</h3>${Object.entries(c.limits || {}).map(([k, v]) => `<div class="row"><div class="lb"><b>${esc(KIND[k] || k)}</b></div><input type="number" min="0" max="100000" data-lim="${esc(k)}" value="${v}" style="width:110px"></div>`).join("")}
+      <div class="row"><span class="lb dim">When someone reaches one of these in a day, that feature waits until tomorrow for them.</span><button class="btn pri" id="limSave">Save limits</button></div></div>
+    <div class="card"><h3>Turning services off</h3><p class="dim" style="margin:0">Switches for everyone are in API use. Switches for one person are in API by person.</p></div>
     <div class="card"><h3>Force update</h3><p class="dim" style="margin-top:0">Phones on an older version than this reload to the newest. Now: ${c.minVer ? "v" + c.minVer : "off"}.</p>
       <div class="row"><input id="minv" type="number" min="1" placeholder="e.g. 176" style="width:140px"><button class="btn" id="minvSave">Set</button></div></div>`;
 }
@@ -265,13 +442,26 @@ function health() {
 }
 
 /* ---- buttons ---- */
-$("#main").addEventListener("input", e => { if (e.target.id === "pq") { PF.q = e.target.value; $("#plist").innerHTML = plist(); } });
-$("#main").addEventListener("change", e => { if (e.target.id === "psort") { PF.sort = e.target.value; $("#plist").innerHTML = plist(); } });
+$("#main").addEventListener("input", e => { if (e.target.id === "pq") { PF.q = e.target.value; $("#plist").innerHTML = plist(); }
+  if (e.target.id === "aq") { AP.q = e.target.value; const at = e.target.selectionStart; draw(); const q = $("#aq"); q.focus(); q.setSelectionRange(at, at); } });
+$("#main").addEventListener("change", e => { if (e.target.id === "psort") { PF.sort = e.target.value; $("#plist").innerHTML = plist(); }
+  if (e.target.id === "awho") { AP.who = e.target.value; draw(); } });
 $("#main").addEventListener("click", async e => {
   const f = e.target.closest("[data-pf]"); if (f) { PF.f = PF.f === f.dataset.pf && f.classList.contains("stat") ? "all" : f.dataset.pf; draw(); return; }
+  const tr = e.target.closest("tr[data-awho]"); if (tr) { AP.who = AP.who === tr.dataset.awho ? "" : tr.dataset.awho; draw(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
   const t = e.target.closest("button");
   if (!t) { const h = e.target.closest("[data-open]"); if (h) { const u = h.dataset.open; PF.open.has(u) ? PF.open.delete(u) : PF.open.add(u); $("#plist") && (h.closest("#plist") ? $("#plist").innerHTML = plist() : draw()); } return; }
   const d = t.dataset, go = async (op, extra, msg) => { if (msg && !confirm(msg)) return; t.disabled = true; try { await call(op, extra); await load(); } catch (x) { alert(x.message); t.disabled = false; } };
+  if (d.adays) { AP.days = +d.adays; return load(); }
+  if (d.gdays) { GR.days = +d.gdays; return load(); }
+  if (d.rhours) { RP.hours = +d.rhours; return load(); }
+  if (d.akind) { AP.kind = d.akind; return draw(); }
+  if (d.uoff) { const nm = (D.folks || []).find(p => p.user === d.u)?.label || "this person";
+    return go("useroff", { user: d.u, kind: d.uoff, off: d.off === "1" }, d.off === "1" ? `Turn off ${SV[d.uoff][0]} for ${nm}? Everything else keeps working for them.` : ""); }
+  if (d.delall) return go("delreports", { user: d.delall, hours: RP.hours }, `Delete all ${d.n} of ${d.nm}'s cop reports from this window?`);
+  if (t.id === "capSave") { const caps = {}; document.querySelectorAll("[data-cap]").forEach(i => caps[i.dataset.cap] = Number(i.value));
+    return go("setcaps", { caps, alert: { on: $("#alOn").checked, pct: +$("#alPct").value } }); }
+  if (t.id === "alTest") { t.disabled = true; try { const r = await call("testalert"); t.textContent = r.sent ? `Sent to ${r.sent} phone${r.sent === 1 ? "" : "s"}` : "No approver phone has alerts on"; } catch (x) { alert(x.message); t.disabled = false; } return; }
   if (d.copy) { try { await navigator.clipboard.writeText(d.copy); t.textContent = "Copied"; } catch { prompt("Copy this ID", d.copy); } return; }
   if (d.decide) return go("decide", { user: d.u, state: d.decide }, d.confirm || "");
   if (d.apv) return go("approver", { user: d.u, on: d.apv === "1" });
@@ -283,7 +473,7 @@ $("#main").addEventListener("click", async e => {
   if (d.gdelete) return go("gdelete", { code: d.gdelete }, "Delete this group for everyone in it?");
   if (d.delrep) return go("delreport", { id: +d.delrep }, "Delete this report?");
   if (d.udone) return go("ureportdone", { id: +d.udone, undo: d.undo === "1" });
-  if (d.sw) return go("switches", { switches: { [d.sw]: d.v === "1" } });
+  if (d.sw) return go("switches", { switches: { [d.sw]: d.v === "1" } }, d.v === "1" ? "" : "Turn this off for everyone? It stops within a minute; everything else keeps working.");
   if (t.id === "unann") return go("unannounce", {});
   if (t.id === "annSend") { const text = $("#ann").value.trim(); if (!text) return;
     const push = $("#annPush").checked, code = $("#annCode").value.trim().toUpperCase();

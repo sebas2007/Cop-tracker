@@ -20,6 +20,21 @@ async function approvedUid(req: Request): Promise<string> {       // the approve
 }
 const NOT_APPROVED = { error: "Waiting for approval. This turns on once you're approved in Friends.", approval: false };
 // ---- end approval gate ----
+// ---- service switches + counting (setup37.sql): a service can be off for everyone or for one person (admin page) ----
+const OFFS = new Map<string, { at: number; k: string[] }>();
+const SW_SB = () => { const SK = Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  return { u: Deno.env.get("SUPABASE_URL")!, h: { apikey: SK, Authorization: `Bearer ${SK}`, "Content-Type": "application/json" } }; };
+async function offFor(uid: string): Promise<string[]> {           // services switched off for this person (re-read every minute)
+  const c = OFFS.get(uid); if (c && Date.now() - c.at < 60000) return c.k;
+  let k: string[] = []; const s = SW_SB();
+  try { const r = await fetch(`${s.u}/rest/v1/rpc/api_off`, { method: "POST", headers: s.h, body: JSON.stringify({ p_uid: uid }), signal: AbortSignal.timeout(4000) });
+    if (r.ok) k = (await r.json()) || []; } catch { /* can't check: leave it on */ }
+  if (OFFS.size > 5000) OFFS.clear(); OFFS.set(uid, { at: Date.now(), k }); return k;
+}
+async function countUse(kind: string, uid: string) {             // one request, for the admin page's API use
+  const s = SW_SB(); try { await fetch(`${s.u}/rest/v1/rpc/api_hit`, { method: "POST", headers: s.h, body: JSON.stringify({ p_kind: kind, p_uid: uid }), signal: AbortSignal.timeout(3000) }); } catch { /* not counted */ }
+}
+// ---- end switches ----
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const out = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const EPA = "https://www.fueleconomy.gov/ws/rest/vehicle/";
@@ -91,7 +106,12 @@ Deno.serve(async req => {
           ev, phev: x.atvType === "Plug-in Hybrid", range: num(x.range) ?? num(x.rangeA), kwh100: num(x.combE), vclass: x.VClass ?? "" }; });
       return out(v);
     }
-    if ((b.op === "tank" || b.op === "stations") && !(await approvedUid(req))) return out(NOT_APPROVED, 403);
+    if (b.op === "tank" || b.op === "stations") {
+      const uid = await approvedUid(req); if (!uid) return out(NOT_APPROVED, 403);
+      const kind = b.op === "tank" ? "gemini" : "google";                 // tank size asks Gemini; station prices ask Google
+      if ((await offFor(uid)).includes(kind)) return out(b.op === "tank" ? { gallons: null, off: true } : { setup: false, off: true });
+      await countUse(kind, uid);
+    }
     if (b.op === "tank") {                      // fuel tank size in gallons for one exact car
       const key = Deno.env.get("GEMINI_API_KEY"); if (!key) return out({ setup: false });
       const car = [b.year, b.make, b.model, b.opt].map(x => String(x ?? "").replace(/[^\w .,/()+-]/g, "").slice(0, 80)).join(" ").trim();
