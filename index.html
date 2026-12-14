@@ -1209,6 +1209,145 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
 .biteb{display:flex;align-items:center;gap:14px}.biteb .ring{width:64px;height:64px;flex:none;position:relative}.biteb .ring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px}
 .biteb ul{margin:0;padding:0;list-style:none;font-size:12.5px;color:var(--dim);line-height:1.5}
 .spchips{display:flex;flex-wrap:wrap;gap:6px}.spchips button{height:34px;padding:0 11px;border-radius:17px;border:1px solid var(--line);background:#1c1f28;color:var(--text);font-size:13px;font-weight:600;font-family:inherit;cursor:pointer}.spchips button.on{background:rgba(34,211,238,.18);border-color:#22d3ee}
+/* =========================== Fly mode: glass-cockpit look (only in Fly; other modes untouched) =========================== */
+body.m-fly{--fx-cy:#22d3ee;--fx-sky:#38bdf8;--fx-mint:#34d399;--fx-amb:#fbbf24;--fx-red:#fb7185;--fx-mag:#e879f9;--fx-ink:#04070d;
+  --fx-line:rgba(125,211,252,.13);--fx-line2:rgba(125,211,252,.24);--fx-lab:rgba(165,220,255,.62);
+  --fx-panel:linear-gradient(180deg,rgba(15,24,41,.94),rgba(6,10,19,.96));--fx-tile:rgba(125,211,252,.055);--fx-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+/* sheet panes */
+body.m-fly .mpane.fx{padding:2px 2px 34px}
+body.m-fly .mpane.fx .mcard{position:relative;background:var(--fx-panel);border:1px solid var(--fx-line);border-radius:20px;padding:14px 15px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 10px 30px rgba(0,0,0,.25);overflow:hidden}
+body.m-fly .mpane.fx .mcard::before{content:"";position:absolute;left:14px;right:14px;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(34,211,238,.55),transparent)}
+body.m-fly .mpane.fx .mcard h4{color:var(--fx-lab);font-size:10.5px;letter-spacing:.14em;font-weight:800;margin-bottom:10px}
+body.m-fly .mpane.fx .mcard h4 .r{color:var(--dim);font-size:11.5px;letter-spacing:0;font-weight:600}
+body.m-fly .mpane.fx .mnote{color:#8a96ab}
+body.m-fly .mpane.fx .mchips button,body.m-fly #mBox .mchips button,body.m-fly #fmenu .mchips button{background:rgba(125,211,252,.05);border-color:var(--fx-line);color:#d6e6f5;border-radius:12px;height:34px}
+body.m-fly .mpane.fx .mchips button.on,body.m-fly #mBox .mchips button.on,body.m-fly #fmenu .mchips button.on{background:rgba(34,211,238,.16);border-color:rgba(34,211,238,.7);color:#cffafe;box-shadow:0 0 0 3px rgba(34,211,238,.08)}
+body.m-fly .mpane.fx .mbtn,body.m-fly #mBox .mbtn,body.m-fly #fmenu .mbtn{background:rgba(125,211,252,.07);border:1px solid var(--fx-line2);color:#e6f2ff;border-radius:13px}
+body.m-fly .mpane.fx .mbtn.pri,body.m-fly #mBox .mbtn.pri,body.m-fly #fmenu .mbtn.pri{background:linear-gradient(180deg,#38d6ef,#0ea5c6);border-color:transparent;color:#03141c;box-shadow:0 6px 18px rgba(34,211,238,.28)}
+body.m-fly .mpane.fx .mrow{border-bottom-color:var(--fx-line);padding:11px 2px}
+body.m-fly .mpane.fx .mrow b{font-weight:700}
+body.m-fly .mpane.fx .mrow em{color:#a5f3fc;font-variant-numeric:tabular-nums}
+body.m-fly .mpane.fx .mrow .mi{border-radius:9px;font-family:var(--fx-mono);font-size:10.5px;letter-spacing:.02em;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+body.m-fly .mpane.fx .mgrid div,body.m-fly #mBox .mgrid div{background:var(--fx-tile);border:1px solid var(--fx-line);border-radius:12px;padding:8px 9px}
+body.m-fly .mpane.fx .mgrid b,body.m-fly #mBox .mgrid b{font-variant-numeric:tabular-nums;color:#f0f9ff;font-size:17px}
+body.m-fly .mpane.fx .mgrid span,body.m-fly #mBox .mgrid span{color:var(--fx-lab);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;font-weight:700;margin-top:2px}
+body.m-fly .mpane.fx .mwarn,body.m-fly .mpane.fx .mgood,body.m-fly #mBox .mwarn,body.m-fly #mBox .mgood{border-radius:14px}
+body.m-fly .mpane.fx input,body.m-fly #mBox input{background:rgba(2,6,14,.7)!important;border:1px solid var(--fx-line2)!important;color:#f0f9ff;border-radius:12px}
+body.m-fly .mpane.fx input:focus,body.m-fly #mBox input:focus{outline:none;border-color:rgba(34,211,238,.75)!important;box-shadow:0 0 0 3px rgba(34,211,238,.15)}
+body.m-fly .mpane.fx .vrow{background:var(--fx-tile);border:1px solid var(--fx-line);border-radius:14px}
+/* flight categories (Weather tab) */
+body.m-fly .mpane.fx .mi.fc-VFR{background:#065f46!important;color:#a7f3d0}body.m-fly .mpane.fx .mi.fc-MVFR{background:#1e40af!important;color:#bfdbfe}
+body.m-fly .mpane.fx .mi.fc-IFR{background:#9f1239!important;color:#fecdd3}body.m-fly .mpane.fx .mi.fc-LIFR{background:#86198f!important;color:#f5d0fe}
+body.m-fly .mpane.fx .mi.fc-NA{background:#1f2937!important;color:#9ca3af}
+/* the flight card: boarding-pass header */
+.fx-hero{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;margin:4px 0 6px}
+.fx-ap{display:flex;flex-direction:column;min-width:0}.fx-ap.r{text-align:right}
+.fx-ap b{font-family:var(--fx-mono);font-size:30px;font-weight:800;letter-spacing:.02em;line-height:1;color:#f0f9ff}
+.fx-ap small{font-size:11.5px;color:#8a96ab;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fx-arc{display:flex;flex-direction:column;align-items:center;width:110px}.fx-arc svg{width:110px;height:34px}
+.fx-arc span{font-size:11px;color:var(--fx-lab);font-weight:700;font-variant-numeric:tabular-nums;margin-top:-2px}
+.fx-sub{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 4px}
+.fx-pill{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:12px;background:rgba(125,211,252,.08);border:1px solid var(--fx-line);font-size:11.5px;font-weight:700;color:#cfe6f7}
+.fx-pill.cy{background:rgba(34,211,238,.14);color:#a5f3fc;border-color:rgba(34,211,238,.35)}
+.fx-pill.live{background:rgba(52,211,153,.13);color:#86efac;border-color:rgba(52,211,153,.35)}
+.fx-pill.live::before{content:"";width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399;animation:fxpulse 1.6s infinite}
+@keyframes fxpulse{50%{opacity:.35}}
+.fx-live{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 10px}
+.fx-live div{background:rgba(2,6,14,.55);border:1px solid var(--fx-line);border-radius:12px;padding:7px 8px;min-width:0}
+.fx-live span{display:block;font-size:9.5px;font-weight:800;letter-spacing:.1em;color:var(--fx-lab);text-transform:uppercase}
+.fx-live b{display:block;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f0f9ff}
+.fx-live b.m{color:#6ee7b7}.fx-live b.c{color:#67e8f9}
+.fx-phase{font-size:16px;font-weight:800;color:#e0f2fe;margin:8px 0 0}.fx-phase small{display:block;font-size:12.5px;color:#8a96ab;font-weight:600;margin-top:2px}
+body.m-fly .ftcard .ftpred{background:linear-gradient(180deg,rgba(232,121,249,.10),rgba(232,121,249,.04));border-color:rgba(232,121,249,.35);border-radius:16px}
+body.m-fly .ftcard .ftpl i{color:#f5b4fb;letter-spacing:.12em;font-size:10.5px}
+body.m-fly .ftcard .ftrs{color:#f5d0fe;font-family:var(--fx-mono)}
+body.m-fly .ftcard .ftacbtn{background:rgba(2,6,14,.55);border-color:var(--fx-line2);border-radius:16px}
+body.m-fly .ftcard .ftacbtn .ftacc{color:#67e8f9}
+body.m-fly .ftcard .ftfac{border-radius:14px;border:1px solid rgba(251,191,36,.3)}
+body.m-fly .ftcard .ftr.on{outline-color:var(--fx-cy)}body.m-fly .ftcard .ftr em{color:#67e8f9}
+body.m-fly .ftcard .h3 span{color:var(--fx-lab);font-size:10.5px;letter-spacing:.14em;font-weight:800;text-transform:uppercase}
+body.m-fly .ftcard .ftrole button{flex:1}
+body.m-fly .ftgo{background:linear-gradient(180deg,#38d6ef,#0ea5c6)!important;color:#03141c!important}
+/* logbook and replay */
+.fx-note{font-size:12.5px;color:#8a96ab;margin:0}
+.fx-log{display:flex;align-items:center;gap:12px;width:100%;padding:11px 2px;border:0;border-bottom:1px solid var(--fx-line,rgba(255,255,255,.08));background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.fx-log:last-child{border-bottom:0}.fx-log:active{background:rgba(125,211,252,.05)}
+.fx-logr{display:flex;align-items:center;gap:6px;flex:none;width:118px}.fx-logr b{font-family:var(--fx-mono,monospace);font-size:13.5px;font-weight:800;color:#f0f9ff}
+.fx-logr i{flex:1;height:1px;background:linear-gradient(90deg,rgba(34,211,238,.2),rgba(34,211,238,.8),rgba(34,211,238,.2));position:relative}
+.fx-logr i::after{content:"✈";position:absolute;left:50%;top:-8px;transform:translateX(-50%);font-size:10px;font-style:normal;color:#67e8f9}
+.fx-logm{flex:1;min-width:0;display:flex;flex-direction:column}.fx-logm b{font-size:13.5px}.fx-logm small{font-size:12px;color:#8a96ab;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fx-rpread{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 10px}
+.fx-rpread div{background:rgba(125,211,252,.055);border:1px solid rgba(125,211,252,.13);border-radius:12px;padding:7px 8px;min-width:0}
+.fx-rpread span{display:block;font-size:9.5px;font-weight:800;letter-spacing:.1em;color:rgba(165,220,255,.62);text-transform:uppercase}
+.fx-rpread b{display:block;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fx-rng{width:100%;margin:4px 0 10px;accent-color:#fbbf24;height:28px}
+.fx-rpbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.fx-btn{height:38px;padding:0 14px;border-radius:12px;border:1px solid rgba(125,211,252,.24);background:rgba(125,211,252,.07);color:#e6f2ff;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
+.fx-btn.pri{background:linear-gradient(180deg,#fcd34d,#f59e0b);border-color:transparent;color:#1c1300}
+.fx-seg{display:inline-flex;border-radius:12px;border:1px solid rgba(125,211,252,.24);overflow:hidden}
+.fx-seg button{height:36px;padding:0 10px;border:0;background:none;color:#cfe6f7;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}.fx-seg button.on{background:rgba(251,191,36,.2);color:#fde68a}
+.fx-rpev{margin-top:10px;max-height:24vh;overflow:auto;border-top:1px solid rgba(125,211,252,.13);padding-top:6px}
+.fx-rpev button{display:flex;gap:10px;width:100%;padding:6px 2px;border:0;background:none;color:inherit;font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
+.fx-rpev time{color:#fbbf24;font-variant-numeric:tabular-nums;font-weight:700;flex:none}
+body.m-fly #mBox .facard{background:linear-gradient(180deg,#0e1729,#070b14);border:1px solid var(--fx-line2);box-shadow:0 20px 50px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.05)}
+body.m-fly #mBox .mbh b{font-family:var(--fx-mono);letter-spacing:.01em}
+body.m-fly #mBox .mbh .x{background:rgba(125,211,252,.1);border:1px solid var(--fx-line)}
+/* top meter */
+body.m-fly #meter{background:linear-gradient(180deg,rgba(15,24,41,.9),rgba(6,10,19,.92));border:1px solid var(--fx-line2);box-shadow:0 8px 24px rgba(0,0,0,.35)}
+body.m-fly #meter #ringN{font-variant-numeric:tabular-nums}body.m-fly #meter #mT{font-weight:800;letter-spacing:.01em}
+/* the flight view: banner */
+.banner.fnav .bcard{background:linear-gradient(155deg,#0b5f78 0%,#083b55 55%,#06243a 100%);border:1px solid rgba(103,232,249,.35);
+  box-shadow:0 16px 44px rgba(8,145,178,.35),inset 0 1px 0 rgba(255,255,255,.12)}
+.banner.fnav .bcard::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px);pointer-events:none}
+.banner.fnav .bcard.later{background:linear-gradient(155deg,#121a2b,#080c16);border-color:rgba(125,211,252,.16);box-shadow:0 14px 40px rgba(0,0,0,.5)}
+.banner.fnav .bcard .bi{background:rgba(4,7,13,.35);border:1px solid rgba(103,232,249,.35);border-radius:14px}
+.banner.fnav .bcard .bd{font-variant-numeric:tabular-nums}.banner.fnav .bcard .bx b{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-weight:800;color:#cffafe}
+/* the flight view: HUD */
+#fthud{background:linear-gradient(180deg,rgba(13,21,37,.92),rgba(4,7,13,.95));border:1px solid rgba(125,211,252,.22);box-shadow:0 18px 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06);row-gap:8px}
+#fthud .fxprog{grid-column:1/-1}
+.fxprog{display:flex;align-items:center;gap:8px;padding:0 2px}
+.fxprog b{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12.5px;font-weight:800;color:#e0f2fe;letter-spacing:.03em}
+.fxbar{flex:1;height:4px;border-radius:2px;background:rgba(125,211,252,.14);position:relative}
+.fxbar i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:linear-gradient(90deg,#e879f9,#22d3ee);box-shadow:0 0 10px rgba(34,211,238,.6);transition:width .8s}
+.fxbar em{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;font-style:normal;display:grid;place-items:center;transition:left .8s}
+.fxbar em svg{width:16px;height:16px;transform:rotate(90deg);filter:drop-shadow(0 0 4px rgba(34,211,238,.9))}
+.fxprog small{font-size:11px;color:rgba(165,220,255,.62);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+#fthud .hspd svg circle:first-child{stroke:rgba(125,211,252,.12)}
+#fthud .hspd .v b{color:#f0f9ff;font-variant-numeric:tabular-nums}#fthud .hspd .v span{color:rgba(165,220,255,.62)}
+#fthud .halt{background:rgba(2,6,14,.7);border:1px solid rgba(52,211,153,.35);border-radius:14px;box-shadow:inset 0 0 18px rgba(52,211,153,.06)}
+#fthud .halt b{color:#6ee7b7;font-variant-numeric:tabular-nums}#fthud .halt span{color:rgba(165,220,255,.62)}
+#fthud .halt i{font-style:normal;color:#fde68a}
+#fthud .halt.low{border-color:rgba(251,191,36,.6)}#fthud .halt.low b{color:#fde68a}
+#fthud .hmid .h1{color:#67e8f9;font-variant-numeric:tabular-nums}#fthud .hmid .h1 small{color:rgba(165,220,255,.62)}
+#fthud .hmid .h2 b{color:#e0f2fe}
+#fthud .hb{background:rgba(125,211,252,.09);border:1px solid rgba(125,211,252,.2)}
+#fthud .hb.x{background:rgba(251,113,133,.14);border-color:rgba(251,113,133,.35);color:#fecdd3}
+#fthud .hchips .ftag{border:1px solid rgba(125,211,252,.12)}
+.hchips .ftag.ftp{background:rgba(34,211,238,.14);color:#cffafe}
+.hchips .ftag.ftpil.on{background:rgba(52,211,153,.16);color:#a7f3d0}
+/* pilot data */
+#fpilot{background:linear-gradient(180deg,rgba(13,21,37,.93),rgba(4,7,13,.96));border:1px solid rgba(125,211,252,.22);box-shadow:0 18px 50px rgba(0,0,0,.5)}
+#fpilot .fph b{color:#cffafe;font-size:15px}#fpilot .fph small{color:#8a96ab}
+#fpilot .fpg{gap:5px}
+#fpilot .fpt{background:rgba(2,6,14,.65);border:1px solid rgba(125,211,252,.12);border-radius:10px;padding:6px 8px}
+#fpilot .fpt span{color:rgba(165,220,255,.62);letter-spacing:.09em;font-size:9.5px;font-weight:800}
+#fpilot .fpt b{font-variant-numeric:tabular-nums;color:#f0f9ff}
+#fpilot .fpt.good{border-color:rgba(52,211,153,.4)}#fpilot .fpt.good b{color:#6ee7b7}
+#fpilot .fpt.warn{border-color:rgba(251,191,36,.5)}#fpilot .fpt.warn b{color:#fde68a}
+#fpilot .fpt.bad{border-color:rgba(251,113,133,.55);background:rgba(76,5,25,.5)}#fpilot .fpt.bad b{color:#fecdd3}
+#fpilot .fpn{color:#64748b}
+/* compass */
+.fcomp{background:radial-gradient(circle at 50% 40%,rgba(18,30,52,.95),rgba(4,7,13,.95))!important;border:1px solid rgba(125,211,252,.3)!important;box-shadow:0 8px 24px rgba(0,0,0,.45),inset 0 0 0 3px rgba(125,211,252,.06)}
+.fcomp.trk{border-color:rgba(34,211,238,.7)!important;box-shadow:0 0 0 3px rgba(34,211,238,.12),0 8px 24px rgba(0,0,0,.45)}
+/* the flight menu */
+#fmenu{background:linear-gradient(180deg,rgba(13,21,37,.97),rgba(4,7,13,.98));border-color:rgba(125,211,252,.22)}
+#fmenu h3,#fmenu h4{color:#e0f2fe}
+#fmenu .ftalt{border-bottom-color:rgba(125,211,252,.13)}#fmenu .ftalt.on .mt b{color:#67e8f9}
+/* the airplane picker (opens from Fly) */
+body.m-fly .ftacsh{background:linear-gradient(180deg,#0e1729,#05080f);border:1px solid rgba(125,211,252,.2)}
+body.m-fly .ftacrow{border-bottom-color:rgba(125,211,252,.1)}body.m-fly .ftacrow i{color:#67e8f9}body.m-fly .ftacrow.on{background:rgba(34,211,238,.1)}
+body.m-fly .ftacg{color:rgba(165,220,255,.62);letter-spacing:.12em}
 </style>
 </head>
 <body class="booting">
@@ -1405,7 +1544,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v162";
+const APP_VERSION = "v170";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -8703,7 +8842,7 @@ function renderModePaneIn(p, m, el) {
     el.dataset.tm = p === "m2" ? "plan" : "dep"; el.innerHTML = `<div class="mpane">${trPane(p)}</div>`; return; }
   if (m === "fly" && p === "m2" && document.activeElement?.matches?.("#ftQ,#ftAcS,#ftPaste")) return;   // typing a flight or route: don't redraw under your thumb
   el.dataset.tm = "";
-  el.innerHTML = `<div class="mpane">${(m === "boat" ? (p === "m1" ? boatPane : boatTrip) : m === "fly" ? (p === "m1" ? flyPane : flyFlight) : (p === "m1" ? fishPane : fishLog))()}</div>`;
+  el.innerHTML = `<div class="mpane${m === "fly" ? " fx" : ""}">${(m === "boat" ? (p === "m1" ? boatPane : boatTrip) : m === "fly" ? (p === "m1" ? flyPane : flyFlight) : (p === "m1" ? fishPane : fishLog))()}</div>`;
 }
 function modeUi() { modeMeter(); if (S.pane === "m1" || S.pane === "m2") renderModePane(S.pane); }
 function boatPane() {
@@ -8750,7 +8889,7 @@ function flyPane() {
       : `<p class="mnote">Zoom the map to an area to load airport weather.</p>`}</div>
     <p class="mnote">Weather: aviationweather.gov. Charts: FAA. For planning only, not an official briefing.</p>`;
 }
-function flyFlight() { return ftCard() + flyPlane(); }
+function flyFlight() { return ftCard() + `<div class="mcard"><h4>📒 Logbook <span class="r">${FTLOG.length ? FTLOG.length + " flight" + (FTLOG.length > 1 ? "s" : "") + " · tap to replay" : ""}</span></h4>${ftLogHTML()}</div>` + flyPlane(); }
 function flyPlane() {
   const p = planeCur(); if (!p) return `<div class="mcard"><h4>Your airplane</h4><p class="mnote" style="margin-top:0">Flying it yourself? Pick your airplane to get weight & balance, fuel and trip times.</p><button class="mbtn pri full" data-mx="vset">+ Add an airplane</button></div>`;
   const fuel = p.fuelGal ?? p.usable, r = wb(p, fuel, MS.leg ? MS.leg.dist / (p.kts || 110) * p.gph : p.gph);
@@ -10377,7 +10516,7 @@ function ftLogHTML() {
   return FTLOG.slice(0, 12).map(e => `<button class="fx-log" data-rp="${esc(e.id)}"><span class="fx-logr"><b>${esc(e.from)}</b><i></i><b>${esc(e.to)}</b></span>
     <span class="fx-logm"><b>${esc(e.cs || e.ac)}</b><small>${new Date(e.at).toLocaleDateString([], { month: "short", day: "numeric" })} · ${hm((e.end - e.at) / 36e5)} · ${fmtNm(e.dist)} · top ${fl3(e.maxAlt)}</small></span><em>▶</em></button>`).join("");
 }
-const RP = { e: null, t: 0, play: false, timer: null, spd: 60 };
+const RP = { e: null, t: 0, play: false, timer: null, spd: 120 };
 function rpAt(t) {                                           // the replayed airplane at time t: position, altitude, speed and track
   const T = RP.e.trk; let lo = 0, hi = T.length - 1;
   if (t <= T[0][3]) return { p: [T[0][0], T[0][1]], alt: T[0][2], gs: 0, trk: null, i: 0 };
@@ -10395,7 +10534,7 @@ function rpOpen(id) {
   boxOpen(`<div class="mbh"><div class="t"><b>${esc(e.from)} → ${esc(e.to)}${e.cs ? " · " + esc(e.cs) : ""}</b><span>${new Date(e.at).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · ${esc(e.ac)}</span></div><button class="x" data-rpx>✕</button></div>
     <div class="fx-rpread" id="rpRead"></div>
     <input type="range" class="fx-rng" id="rpRng" min="0" max="1000" value="0">
-    <div class="fx-rpbar"><button class="fx-btn pri" data-rpgo id="rpGo">▶ Play</button>${[30, 120, 600].map(v => `<button class="fx-seg${RP.spd === v ? " on" : ""}" data-rpspd="${v}">${v}×</button>`).join("")}<button class="fx-btn" data-rpgpx>⤓ GPX</button></div>
+    <div class="fx-rpbar"><button class="fx-btn pri" data-rpgo id="rpGo">▶ Play</button><span class="fx-seg">${[30, 120, 600].map(v => `<button class="${RP.spd === v ? "on" : ""}" data-rpspd="${v}">${v}×</button>`).join("")}</span><button class="fx-btn" data-rpgpx>⤓ GPX</button></div>
     <div class="fx-rpev" id="rpEv">${(e.log || []).filter(x => x.t >= e.at - 6e4 && x.t <= e.end + 6e4).map(x => `<button data-rpt="${x.t}"><time>${fmtClock(x.t)}</time>${esc(x.s)}</button>`).join("")}</div>`);
   $("#rpRng")?.addEventListener("input", ev => { RP.t = RP.e.at + (RP.e.end - RP.e.at) * ev.target.value / 1000; rpPaint(true); });
   rpPaint();
@@ -10525,6 +10664,7 @@ function ftNavEls() {
   if ($("#fbanner")) return;
   document.body.insertAdjacentHTML("beforeend", `<div class="banner fnav" id="fbanner"><div class="bscroll" id="fbscroll"></div><div class="bdots" id="fbdots"></div></div>
 <div class="hud glass fnav" id="fthud">
+  <div class="fxprog" id="fxProg"></div>
   <div class="hspd"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="25" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="5" stroke-dasharray="132 200" transform="rotate(135 30 30)" stroke-linecap="round"/>
     <circle id="fspArc" cx="30" cy="30" r="25" fill="none" stroke="#d946ef" stroke-width="5" stroke-dasharray="0 200" transform="rotate(135 30 30)" stroke-linecap="round" style="transition:stroke-dasharray .6s var(--ease)"/></svg>
     <div class="v"><b class="g num" id="fspV">–</b><span>kt</span></div></div>
@@ -10599,7 +10739,10 @@ function ftNavPaint() {
   $("#fAlt").classList.toggle("off", !air); $("#fAlt").classList.toggle("low", !!agl && agl.h < 1000);
   $("#fAltV").textContent = air ? (X.alt >= 18000 ? "FL" + String(Math.round(X.alt / 100)).padStart(3, "0") : (Math.round(X.alt / 100) * 100).toLocaleString()) : "–";
   $("#fAltU").textContent = air && X.alt >= 18000 ? "flight level" : "ft MSL";
-  $("#fAgl").textContent = agl ? `${agl.h.toLocaleString()} ft AGL` : "";
+  $("#fAgl").textContent = agl ? `${agl.h.toLocaleString()} ft AGL${agl.src === "terrain" ? " · terrain" : agl.src === "runway" ? " · runway" : ""}` : "";
+  if (P && R) { const f = Math.max(0, Math.min(1, 1 - (togo ?? R.len) / R.len)), pc = (f * 100).toFixed(1), el = $("#fxProg");
+    el.innerHTML = `<b>${esc(P.from.i || P.from.id)}</b><div class="fxbar"><i style="width:${pc}%"></i><em style="left:${pc}%">${FT_ICON.plane}</em></div><b>${esc(P.to.i || P.to.id)}</b><small>${Math.round(f * 100)}%</small>`; }
+  else $("#fxProg").innerHTML = "";
   const chip = (cls, html, act) => act ? `<button class="ftag ${cls}" data-ft="${act}">${html}</button>` : `<span class="ftag ${cls}">${html}</span>`;
   const src = X ? X.src : "", c = P?.cands?.[P.ci];
   $("#fChips").innerHTML = [
@@ -10655,16 +10798,37 @@ function ftWxBtn() {                                         // top of the Weath
   if (FT.on) return `<button class="mbtn pri full ftgo" data-ft="view">✈️ Back to your flight · ${esc(FTX.ph?.t || "tracking")}</button>`;
   return `<button class="mbtn pri full ftgo" data-ft="setup">✈️ Track a flight</button>`;
 }
+function ftHero(P) {                                         // the boarding-pass header: both airports, the arc between them, the flight
+  const R = FT.R, X = FTX.X, pr = X && R ? ftProject(R, X.p) : null, f = R && pr ? Math.max(0, Math.min(1, 1 - pr.togo / R.len)) : 0;
+  const t = .08 + f * .84, bx = (1 - t) * (1 - t) * 6 + 2 * (1 - t) * t * 55 + t * t * 104, by = (1 - t) * (1 - t) * 28 + 2 * (1 - t) * t * 2 + t * t * 28;
+  const dx = 2 * (1 - t) * (55 - 6) + 2 * t * (104 - 55), dy = 2 * (1 - t) * (2 - 28) + 2 * t * (28 - 2), ang = Math.atan2(dy, dx) * 180 / Math.PI;
+  const ac = ftAc();
+  return `<div class="fx-hero"><div class="fx-ap"><b>${esc(P.from.i || P.from.id)}</b><small>${esc(P.from.n || "")}</small></div>
+    <div class="fx-arc"><svg viewBox="0 0 110 34"><path d="M6 28 Q55 2 104 28" fill="none" stroke="rgba(125,211,252,.35)" stroke-width="1.5" stroke-dasharray="3 4"/>
+      ${FT.on ? `<path d="M6 28 Q55 2 104 28" fill="none" stroke="#22d3ee" stroke-width="2" stroke-dasharray="${(f * 118).toFixed(1)} 200" stroke-linecap="round"/>` : ""}
+      <circle cx="6" cy="28" r="3" fill="#22d3ee"/><circle cx="104" cy="28" r="3" fill="#34d399"/>
+      <g transform="translate(${bx.toFixed(1)} ${by.toFixed(1)}) rotate(${(ang + 90).toFixed(0)})"><path d="M0-7 1.6-2 7 1v1.6L1.6 1v3.6L3.2 6v1.2L0 6.3-3.2 7.2V6l1.6-1.4V1L-7 2.6V1l5.4-3z" fill="#f0f9ff"/></g></svg>
+      <span>${R ? fmtNm(R.len) : ""}</span></div>
+    <div class="fx-ap r"><b>${esc(P.to.i || P.to.id)}</b><small>${esc(P.to.n || "")}</small></div></div>
+    <div class="fx-sub">${P.cs ? `<span class="fx-pill cy">${esc(P.cs)}</span>` : ""}${FT.ac || !ac.guess ? `<span class="fx-pill">${esc(ac.n)}</span>` : ""}${R ? `<span class="fx-pill">about ${hm(ftBlockMin(R.len) / 60)}</span>` : ""}</div>`;
+}
+function ftLiveTiles() {                                     // what's happening now, in the Flight tab while tracking
+  const X = FTX.X, R = FT.R, pr = X && R ? ftProject(R, X.p) : null, togo = pr ? pr.togo : R ? R.len : null, min = togo != null ? ftEtaMin(togo, X) : null;
+  const air = X?.alt != null && FT.wasAir, agl = air ? ftAgl(X) : null;
+  return `<div class="fx-phase">${esc(FTX.ph?.t || "Starting…")}<small>${esc(FTX.ph?.s || "")}</small></div>
+    <div class="fx-live"><div><span>Altitude</span><b class="m">${air ? fl3(X.alt).replace(" MSL", "") : "–"}</b></div><div><span>${agl && agl.h < 5000 ? "Above ground" : "Speed"}</span><b>${agl && agl.h < 5000 ? agl.h.toLocaleString() + " ft" : X?.gs != null ? Math.round(X.gs) + " kt" : "–"}</b></div>
+      <div><span>To go</span><b>${togo != null ? fmtNm(togo) : "–"}</b></div><div><span>Lands</span><b class="c">${min != null ? fmtClock(Date.now() + min * 6e4) : "–"}</b></div></div>`;
+}
 function ftCard() {
   const P = FT.plan, f = FT.form || {}, ac = ftAc(), role = FT.role || "board";
-  let h = `<div class="mcard ftcard"><h4>✈️ Track a flight <span class="r">${FT.on ? "tracking" : ""}</span></h4>`;
-  if (FT.on) h += `<div class="ftnow"><b>${esc(FTX.ph?.t || "Starting…")}</b><span>${esc(FTX.ph?.s || "")}</span></div><div class="mbtns"><button class="mbtn pri" data-ft="view">✈️ Open the flight view</button><button class="mbtn" data-ft="stop" style="color:#fca5a5">■ Stop</button></div>`;
+  let h = `<div class="mcard ftcard"><h4>✈️ Track a flight <span class="r">${FT.on ? `<span class="fx-pill live">Tracking</span>` : ""}</span></h4>`;
+  if (P) h += ftHero(P);
+  if (FT.on) h += ftLiveTiles() + `<div class="mbtns"><button class="mbtn pri" data-ft="view">✈️ Open the flight view</button><button class="mbtn" data-ft="stop" style="color:#fca5a5">■ Stop</button></div>`;
   h += `<div class="ftsearch"><input id="ftQ" value="${esc(f.q || "")}" placeholder="Flight number, or two airports: B6 1234 · JFK BOS" autocapitalize="characters" autocomplete="off" enterkeyhint="search"><button class="mbtn pri" data-ft="find">${FTX.finding ? "…" : "Find"}</button></div>
     <div class="mchips ftrole">${[["board", "🧳 I'm on board"], ["pilot", "🧑‍✈️ I'm flying it"], ["watch", "📡 Following from the ground"]].map(([k, l]) => `<button data-ftrole="${k}" class="${role === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
   if (FTX.findMsg) h += `<p class="mnote" style="color:var(--warn)">${esc(FTX.findMsg)}</p>`;
   if (!P) return h + `<p class="mnote">Type your flight number and Scout finds the airports, the route it will most likely fly and the other routes it could get. On the plane, it follows you with GPS, even in airplane mode.</p></div>`;
   const c = P.cands?.[P.ci], R = FT.R;
-  h += `<div class="fthead"><b>${esc(P.cs ? P.cs + " · " : "")}${esc(P.from.i || P.from.id)} → ${esc(P.to.i || P.to.id)}</b><span>${esc(P.from.n || "")} → ${esc(P.to.n || "")}</span></div>`;
   if (P.legs?.length > 1) h += `<div class="mchips">${P.legs.map((l, i) => `<button data-ftleg="${i}" class="${l[0] === (P.from.i || P.from.id) && l[1] === (P.to.i || P.to.id) ? "on" : ""}">${esc(l[0])} → ${esc(l[1])}</button>`).join("")}</div>`;
   h += `<button class="ftacbtn" data-ft="acpick"><span class="ftaci">✈️</span><span class="ftact"><small>Airplane</small><b>${FT.ac ? esc(ac.n) + (ACP[FT.ac] ? ` <em>${esc(FT.ac)}</em>` : "") : role === "pilot" && planeCur() ? esc(planeCur().n) : "Not set · choose"}</b></span><span class="ftacc">Change ▾</span></button>
     <p class="mnote" style="margin-top:4px">${ac.guess && !FT.ac ? "Not set yet: using typical airliner numbers. " + (P.cs ? "Scout fills it in when the flight shows on ADS-B." : "") : `<b>${esc(ac.n)}</b>${FT.acAuto && FT.ac === FT.acAuto ? " (from live ADS-B)" : ""}: ${esc(ftAcNote(ac))}. Typical numbers, used for the phases and the ETA.`}</p>`;
@@ -10857,9 +11021,12 @@ function ftPilotPaint() {
     T("Indicated", A?.ias != null ? Math.round(A.ias) + " kt" : null);
     if (!appr) T(A?.mach != null && A.mach > .4 ? "Mach" : "True airspeed", A?.mach != null && A.mach > .4 ? A.mach.toFixed(2) : A?.tas != null ? Math.round(A.tas) + " kt" : null);
     T("Vertical speed", X?.vs != null && Math.abs(X.vs) > 100 ? (X.vs > 0 ? "+" : "−") + Math.abs(Math.round(X.vs / 50) * 50).toLocaleString() + " fpm" : X?.vs != null ? "Level" : null);
+    const TA = FTX.terAhead; if (TA && X?.alt != null && Date.now() - TA.t < 30000) { const clr = Math.round((X.alt - TA.e) / 100) * 100;
+      T("Terrain ahead", clr < 3000 || appr ? `${clr.toLocaleString()} ft clear · ${TA.nm} nm` : `${Math.round(TA.e / 100) * 100 > 0 ? (Math.round(TA.e / 100) * 100).toLocaleString() + " ft high" : "flat"}`, clr < 1000 && !appr ? "warn" : ""); }
     T("Autopilot", A?.sel != null ? fl3(A.sel).replace(" MSL", "") + (A.selH != null ? ` · ${deg3(A.selH)}` : "") : null);
     if (!appr) {
-      T("Wind aloft", A?.ws != null && A?.wd != null ? `${deg3(A.wd)} ${Math.round(A.ws)} kt` : null);
+      const fw = A?.ws == null && pr && X?.alt != null ? ftWindAt(pr.s, X.alt) : null;
+      T(fw ? "Forecast wind" : "Wind aloft", A?.ws != null && A?.wd != null ? `${deg3(A.wd)} ${Math.round(A.ws)} kt` : fw ? `${deg3(fw.d)} ${Math.round(fw.s)} kt` : null);
       if (pr && R) { const nx = R.pts.map((p, i) => ({ p, s: R.fixAt[i] })).find(x => x.s > pr.s + .3 && x.p[0] && x.p[3] !== "trk");
         if (nx) T("Next fix", `${esc(nx.p[0])} · ${(nx.s - pr.s).toFixed(nx.s - pr.s < 10 ? 1 : 0)} nm`); }
       if (pr && R && k === "cruise" && X.alt != null) { const tod = (X.alt - (P?.to?.e ?? 0)) / 1000 * 3, dd = pr.togo - tod;
@@ -10875,7 +11042,7 @@ function ftPilotPaint() {
   }
   T("Squawk", A?.sq ? esc(A.sq) : null);
   tiles.splice(9);
-  el.innerHTML = head + `<div class="fpg">${tiles.join("")}</div>` + (tiles.length || head ? `<p class="fpn">${ap?.matched ? "The approach matches the FAA published path; ATC can still change it." : "Approach and runway are inferred."} Airspeeds, wind and autopilot come from the airplane on ADS-B when it sends them. Not for navigation.</p>` : `<p class="fpn">Pilot data shows once you're moving.</p>`);
+  el.innerHTML = head + `<div class="fpg">${tiles.join("")}</div>` + (tiles.length || head ? `<p class="fpn">${ap?.matched ? "The approach matches the FAA published path; ATC can still change it." : "Approach and runway are inferred."} ${FTX.etaMemo?.wind ? " Landing time flies the rest of the route with the forecast winds aloft." : ""} Airspeeds, wind and autopilot come from the airplane on ADS-B when it sends them. Not for navigation.</p>` : `<p class="fpn">Pilot data shows once you're moving.</p>`);
 }
 /* ---- the airplane picker: a popup list of types, grouped, with search ---- */
 function ftAcMatch(q) {
