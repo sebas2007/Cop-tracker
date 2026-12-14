@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Scout admin</title>
+<style>
+  :root { --bg:#0b0d12; --card:#151821; --line:#252a36; --text:#f4f5f7; --dim:#8b8f9a; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444; --pri:#3b82f6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: rgba(11,13,18,.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); padding: 12px 16px 0; }
+  header h1 { margin: 0 0 10px; font-size: 18px; display: flex; align-items: center; gap: 10px; }
+  header h1 span { color: var(--dim); font-weight: 400; font-size: 13px; margin-left: auto; }
+  nav { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  nav button { background: none; border: 0; color: var(--dim); padding: 8px 12px 10px; font: inherit; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
+  nav button.on { color: var(--text); border-color: var(--pri); }
+  main { max-width: 900px; margin: 0 auto; padding: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; }
+  .card h3 { margin: 0 0 10px; font-size: 15px; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .row:first-of-type { border-top: 0; }
+  .row .lb { flex: 1; min-width: 160px; }
+  .row .lb b { display: block; }
+  .row .lb span, .dim { color: var(--dim); font-size: 13px; }
+  .btn { background: #232836; color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 7px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+  .btn.pri { background: var(--pri); border-color: var(--pri); }
+  .btn.bad { color: #ff8a90; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  input, textarea, select { background: #0f1218; color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; font: inherit; }
+  textarea { width: 100%; min-height: 70px; resize: vertical; }
+  .pill { display: inline-block; font-size: 12px; border-radius: 99px; padding: 1px 8px; background: #232836; color: var(--dim); margin-left: 6px; }
+  .pill.ok { background: rgba(34,197,94,.15); color: var(--ok); } .pill.warn { background: rgba(245,158,11,.15); color: var(--warn); } .pill.bad { background: rgba(239,68,68,.15); color: #ff8a90; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .stat b { display: block; font-size: 22px; } .stat span { color: var(--dim); font-size: 13px; }
+  .bar { height: 6px; background: #232836; border-radius: 4px; overflow: hidden; margin-top: 6px; } .bar i { display: block; height: 100%; background: var(--pri); }
+  #login { max-width: 360px; margin: 18vh auto 0; text-align: center; }
+  #login input { width: 100%; margin: 12px 0; }
+  .err { color: #ff8a90; } .note { color: var(--dim); font-size: 13px; margin: 6px 0 0; }
+  details summary { cursor: pointer; color: var(--dim); margin: 8px 0; }
+  .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--dim); }
+</style>
+</head>
+<body>
+<div id="login">
+  <h2>Scout admin</h2>
+  <p class="dim">Same password as Settings → Admin in the app.</p>
+  <form id="lf"><input id="pw" type="password" autocomplete="current-password" placeholder="Admin password" autofocus><button class="btn pri" style="width:100%">Open</button></form>
+  <p id="lerr" class="err"></p>
+</div>
+<div id="app" hidden>
+  <header><h1>Scout admin <span id="upd"></span></h1><nav id="tabs"></nav></header>
+  <main id="main"></main>
+</div>
+<script>
+/* Scout admin page. Everything goes through the "admin" Supabase function, which checks the RUN_PASS password on every call
+   (5 wrong tries = locked for 15 minutes). The password is kept only in this tab's memory: reload and it asks again. */
+const SB_URL = "https://gmzdyqtwllghmoflohyt.supabase.co", SB_KEY = "sb_publishable_2OOY8MwcwwYeWeKVyBCXsQ_jNKGOW4n";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ago = t => { if (!t) return "never"; const m = Math.round((Date.now() - (typeof t === "number" ? t : Date.parse(t))) / 6e4);
+  return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; };
+const day = t => t ? new Date(t).toLocaleDateString([], { month: "short", day: "numeric" }) : "";
+let PASS = "", TAB = "people", D = {};
+
+async function call(op, extra = {}) {
+  const r = await fetch(`${SB_URL}/functions/v1/admin`, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ pass: PASS, op, ...extra }) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 || r.status === 429) { PASS = ""; $("#app").hidden = true; $("#login").hidden = false; $("#lerr").textContent = j.error || "Signed out"; throw new Error(j.error || "Signed out"); }
+  if (!r.ok || !j.ok) throw new Error(j.error || "Server error " + r.status);
+  return j;
+}
+$("#lf").onsubmit = async e => {
+  e.preventDefault(); PASS = $("#pw").value; $("#lerr").textContent = "";
+  try { await call("check"); $("#pw").value = ""; $("#login").hidden = true; $("#app").hidden = false; show("people"); }
+  catch (x) { $("#lerr").textContent = x.message; }
+};
+
+const TABS = { people: "People", usage: "Usage", online: "Online", groups: "Groups", reports: "Reports", controls: "Controls", health: "Health" };
+function show(t) {
+  TAB = t; $("#tabs").innerHTML = Object.entries(TABS).map(([k, l]) => `<button data-tab="${k}" class="${k === t ? "on" : ""}">${l}</button>`).join("");
+  load();
+}
+$("#tabs").onclick = e => { const b = e.target.closest("[data-tab]"); if (b) show(b.dataset.tab); };
+async function load() {
+  const M = $("#main"); M.innerHTML = `<p class="dim">Loading…</p>`;
+  try {
+    if (TAB === "people") { const [a, o] = await Promise.all([call("access"), call("online").catch(() => ({ people: [] }))]); D.access = a; D.online = o; }
+    if (TAB === "usage") D.usage = await call("usage");
+    if (TAB === "online") D.online = await call("online");
+    if (TAB === "groups") D.groups = await call("list");
+    if (TAB === "reports") { const [r, u] = await Promise.all([call("reports"), call("ureports")]); D.reports = r; D.ureports = u; }
+    if (TAB === "controls") D.config = await call("config");
+    if (TAB === "health") D.health = await call("health");
+    draw(); $("#upd").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  } catch (x) { M.innerHTML = `<div class="card err">${esc(x.message)}</div>`; }
+}
+function draw() { $("#main").innerHTML = ({ people, usage, online, groups, reports, controls, health })[TAB](); }
+
+/* ---- People: approvals ---- */
+function people() {
+  const P = D.access.people || [], on = new Map((D.online?.people || []).map(x => [x.user, x]));
+  const pend = P.filter(p => p.state === "pending"), ok = P.filter(p => p.state === "approved"), no = P.filter(p => p.state === "declined");
+  const seen = p => { const o = on.get(p.user); const t = Math.max(o?.last || 0, p.seen ? Date.parse(p.seen) : 0); return t ? "seen " + ago(t) : "not seen this week"; };
+  const row = (p, btns) => `<div class="row"><div class="lb"><b>${esc(p.name)}${p.approver ? `<span class="pill ok">approver</span>` : ""}${p.note === "review" ? `<span class="pill warn">App Review name</span>` : ""}</b>
+    <span>${p.state === "pending" ? "asked " + ago(p.asked) : (p.state === "approved" ? "approved " : "declined ") + day(p.decided)} · ${seen(p)}${p.ver ? " · v" + esc(p.ver) : ""}</span>
+    <div class="mono">${esc(p.user)}</div></div>${btns}</div>`;
+  return `<div class="stats"><div class="stat"><b>${pend.length}</b><span>waiting</span></div><div class="stat"><b>${ok.length}</b><span>approved</span></div>
+      <div class="stat"><b>${no.length}</b><span>declined</span></div><div class="stat"><b>${(D.online?.people || []).length}</b><span>used Scout this week</span></div></div>
+    <div class="card"><h3>Waiting for you</h3>${pend.length ? pend.map(p => row(p, `<button class="btn pri" data-decide="approved" data-u="${p.user}">Accept</button><button class="btn bad" data-decide="declined" data-u="${p.user}">Decline</button>`)).join("") : `<p class="dim">No one is waiting.</p>`}</div>
+    <div class="card"><h3>Approved</h3>${ok.map(p => row(p, (p.approver ? (ok.filter(x => x.approver).length > 1 ? `<button class="btn" data-apv="0" data-u="${p.user}">Stop approving</button>` : "")
+        : `<button class="btn" data-apv="1" data-u="${p.user}">Make approver</button><button class="btn bad" data-decide="declined" data-u="${p.user}">Remove</button>`))).join("") || `<p class="dim">None yet.</p>`}
+      <p class="note">An approver phone sees Friends → Pending in Scout and can accept people there.</p></div>
+    ${no.length ? `<div class="card"><h3>Declined</h3>${no.map(p => row(p, `<button class="btn" data-decide="approved" data-u="${p.user}">Accept</button><button class="btn" data-decide="pending" data-u="${p.user}">Back to waiting</button>`)).join("")}</div>` : ""}
+    <div class="card"><h3>App Review test name</h3><p class="dim" style="margin-top:0">Whoever saves exactly this name in Friends is approved right away. Leave it empty to turn it off.</p>
+      <div class="row"><input id="rv" maxlength="24" value="${esc(D.access.review)}" style="flex:1"><button class="btn pri" id="rvSave">Save</button></div></div>`;
+}
+
+/* ---- Usage today ---- */
+const KIND = { tomtom: "TomTom (routes + incidents)", tomtom_api: "TomTom calls", tomtom_tiles: "TomTom map tiles", camscan: "Gemini camera checks", yolo: "YOLO scans", route: "Route watch", places: "Google places", fuel: "Gas prices", events: "Events", ny511: "511" };
+function usage() {
+  const U = D.usage.usage || {}, L = D.usage.limits || {};
+  const ks = Object.keys(U).sort((a, b) => U[b].total - U[a].total);
+  return `<div class="stats">${ks.slice(0, 4).map(k => `<div class="stat"><b>${U[k].total.toLocaleString()}</b><span>${esc(KIND[k] || k)}</span></div>`).join("")}</div>
+    <div class="card"><h3>Today (${esc(D.usage.day)}, UTC)</h3>${ks.length ? ks.map(k => `<div class="row"><div class="lb"><b>${esc(KIND[k] || k)} · ${U[k].total.toLocaleString()}</b>
+      <span>Top: ${U[k].top.map(t => `${esc(t.name)} ${t.n}`).join(", ")}</span></div></div>`).join("") : `<p class="dim">Nothing used yet today.</p>`}</div>
+    <div class="card"><h3>Daily limit per person</h3>${Object.entries(L).map(([k, v]) => `<div class="row"><div class="lb"><b>${esc(KIND[k] || k)}</b></div><input type="number" min="0" max="100000" data-lim="${esc(k)}" value="${v}" style="width:110px"></div>`).join("")}
+      <div class="row"><span class="lb"></span><button class="btn pri" id="limSave">Save limits</button></div></div>`;
+}
+
+/* ---- Online this week ---- */
+function online() {
+  const P = D.online.people || [];
+  return `<div class="card"><h3>Used Scout in the last 7 days (${P.length})</h3>${P.map(p => `<div class="row"><span class="dot" style="background:${/^#[0-9a-f]{3,8}$/i.test(p.color) ? p.color : "#888"}"></span>
+    <div class="lb"><b>${esc(p.name)}${p.drive ? `<span class="pill ok">driving</span>` : ""}</b><span>${ago(p.last)}${p.ver ? " · v" + esc(p.ver) : ""}${p.ot ? " · OwnTracks " + ago(p.ot) : ""}</span></div></div>`).join("") || `<p class="dim">No one.</p>`}</div>`;
+}
+
+/* ---- Groups ---- */
+function groups() {
+  const G = D.groups.groups || [];
+  return G.map(g => `<div class="card"><h3>${esc(g.name)} <span class="pill">${esc(g.code)}</span> <span class="pill">${g.members.length} members</span></h3>
+    ${g.members.map(m => `<div class="row"><span class="dot" style="background:${/^#[0-9a-f]{3,8}$/i.test(m.color) ? m.color : "#888"}"></span><div class="lb"><b>${esc(m.name)}${m.admin ? `<span class="pill">group admin</span>` : ""}${m.blocked ? `<span class="pill bad">blocked</span>` : ""}</b>
+      <span>${m.seen ? "seen " + ago(m.seen) : "not seen"}${m.ot ? " · OwnTracks on" : ""}</span></div>
+      <button class="btn bad" data-gremove="${esc(g.code)}" data-u="${m.user}">Remove</button><button class="btn" data-block="${m.blocked ? 0 : 1}" data-u="${m.user}">${m.blocked ? "Unblock" : "Block"}</button></div>`).join("")}
+    <div class="row"><input data-gname="${esc(g.code)}" maxlength="32" value="${esc(g.name)}" style="flex:1"><button class="btn" data-grename="${esc(g.code)}">Rename</button><button class="btn bad" data-gdelete="${esc(g.code)}">Delete group</button></div></div>`).join("")
+    || `<div class="card dim">No groups.</div>`;
+}
+
+/* ---- Reports ---- */
+function reports() {
+  const R = D.reports.reports || [], U = D.ureports.reports || [];
+  return `<div class="card"><h3>Cop reports, last 48 h (${R.length})</h3>${R.map(r => `<div class="row"><div class="lb"><b>${esc(r.street || "Report")}${r.blocked ? `<span class="pill bad">blocked</span>` : ""}</b>
+      <span>${esc(r.name)} · ${ago(r.created_at)} · 👍 ${r.confirms || 0} · gone ${r.gones || 0}</span></div><button class="btn bad" data-delrep="${r.id}">Delete</button></div>`).join("") || `<p class="dim">None.</p>`}</div>
+    <div class="card"><h3>Reports about people (${U.filter(x => !x.handled).length} open)</h3>${U.map(r => `<div class="row"><div class="lb"><b>${esc(r.targetName || "Someone")} · ${esc(r.reason)}${r.handled ? `<span class="pill">handled</span>` : ""}</b>
+      <span>from ${esc(r.reporterName)} · ${ago(r.at)}${r.note ? " · " + esc(r.note) : ""}</span></div>
+      ${r.target ? `<button class="btn" data-block="${r.blocked ? 0 : 1}" data-u="${r.target}">${r.blocked ? "Unblock" : "Block"}</button>` : ""}<button class="btn" data-udone="${r.id}" data-undo="${r.handled ? 1 : 0}">${r.handled ? "Reopen" : "Mark handled"}</button></div>`).join("") || `<p class="dim">None.</p>`}</div>`;
+}
+
+/* ---- Controls: switches, announcement, force update ---- */
+const SW = { tomtom: "TomTom traffic", camscan: "Gemini camera checks", yolo: "YOLO scans" };
+function controls() {
+  const c = D.config;
+  return `<div class="card"><h3>Feature switches</h3>${Object.entries(c.switches || {}).map(([k, v]) => `<div class="row"><div class="lb"><b>${esc(SW[k] || k)}</b><span>${v ? "On for everyone approved" : "Off for everyone"}</span></div>
+      <button class="btn${v ? " bad" : " pri"}" data-sw="${esc(k)}" data-v="${v ? 0 : 1}">${v ? "Turn off" : "Turn on"}</button></div>`).join("")}</div>
+    <div class="card"><h3>Announcement</h3>${c.announce?.text ? `<p>Showing now: “${esc(c.announce.text)}” <button class="btn" id="unann">Take down</button></p>` : ""}
+      <textarea id="ann" maxlength="240" placeholder="Message for everyone"></textarea>
+      <div class="row"><label><input type="checkbox" id="annBanner" checked> Banner in the app</label><label><input type="checkbox" id="annPush"> Phone notification</label>
+        <input id="annCode" maxlength="6" placeholder="Only group code (optional)" style="width:190px;text-transform:uppercase"><button class="btn pri" id="annSend">Send</button></div></div>
+    <div class="card"><h3>Force update</h3><p class="dim" style="margin-top:0">Phones on an older version than this reload to the newest. Now: ${c.minVer ? "v" + c.minVer : "off"}.</p>
+      <div class="row"><input id="minv" type="number" min="1" placeholder="e.g. 176" style="width:140px"><button class="btn" id="minvSave">Set</button></div></div>`;
+}
+
+/* ---- Health ---- */
+function health() {
+  const H = D.health, groupsOf = [...new Set(H.checks.map(c => c.group))];
+  return groupsOf.map(g => `<div class="card"><h3>${esc(g)}</h3>${H.checks.filter(c => c.group === g).map(c => `<div class="row"><span class="dot" style="background:var(--${c.state === "ok" ? "ok" : c.state === "warn" ? "warn" : "bad"})"></span>
+      <div class="lb"><b>${esc(c.name)}${c.value ? `<span class="pill">${esc(c.value)}</span>` : ""}</b><span>${esc(c.detail)}</span></div></div>`).join("")}</div>`).join("")
+    + `<div class="card"><h3>GitHub jobs</h3>${(H.runs || []).filter(Boolean).map(r => `<div class="row"><div class="lb"><b>${esc(r.wf)}<span class="pill ${r.result === "success" ? "ok" : r.status === "in_progress" ? "" : "bad"}">${esc(r.result || r.status || r.error)}</span></b>
+      <span>${r.at ? ago(r.at) : ""}${r.doneN ? ` · ${r.okN}/${r.doneN} recent runs OK` : ""}</span></div></div>`).join("") || `<p class="dim">No GitHub token on the server.</p>`}</div>`;
+}
+
+/* ---- buttons ---- */
+$("#main").addEventListener("click", async e => {
+  const t = e.target.closest("button"); if (!t) return;
+  const d = t.dataset, go = async (op, extra, msg) => { if (msg && !confirm(msg)) return; t.disabled = true; try { await call(op, extra); await load(); } catch (x) { alert(x.message); t.disabled = false; } };
+  if (d.decide) return go("decide", { user: d.u, state: d.decide });
+  if (d.apv) return go("approver", { user: d.u, on: d.apv === "1" });
+  if (t.id === "rvSave") return go("review", { name: $("#rv").value });
+  if (t.id === "limSave") { const l = {}; document.querySelectorAll("[data-lim]").forEach(i => l[i.dataset.lim] = Number(i.value)); return go("setlimits", { limits: l }); }
+  if (d.gremove) return go("remove", { code: d.gremove, user: d.u }, "Remove this person from the group?");
+  if (d.block) return go("block", { user: d.u, on: d.block === "1" }, d.block === "1" ? "Block this person? Their reports stop showing." : "");
+  if (d.grename) return go("grename", { code: d.grename, name: document.querySelector(`[data-gname="${d.grename}"]`).value });
+  if (d.gdelete) return go("gdelete", { code: d.gdelete }, "Delete this group for everyone in it?");
+  if (d.delrep) return go("delreport", { id: +d.delrep }, "Delete this report?");
+  if (d.udone) return go("ureportdone", { id: +d.udone, undo: d.undo === "1" });
+  if (d.sw) return go("switches", { switches: { [d.sw]: d.v === "1" } });
+  if (t.id === "unann") return go("unannounce", {});
+  if (t.id === "annSend") { const text = $("#ann").value.trim(); if (!text) return;
+    const push = $("#annPush").checked, code = $("#annCode").value.trim().toUpperCase();
+    return go("announce", { text, banner: $("#annBanner").checked, push, code: code || undefined }, push ? `Send this as a phone notification to ${code ? "group " + code : "everyone with alerts on"}?` : ""); }
+  if (t.id === "minvSave") { const v = +$("#minv").value; if (v > 0) return go("forceupdate", { ver: v }, `Make every phone older than v${v} reload?`); }
+});
+</script>
+</body>
+</html>

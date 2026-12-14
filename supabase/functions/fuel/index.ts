@@ -4,6 +4,22 @@
 // Tank size: the EPA doesn't publish it, so it's looked up with Gemini (GEMINI_API_KEY, the same one the camera AI uses).
 // Results for the same area are reused for 30 minutes. Deploy: Edge Functions → new function  fuel  → paste → Deploy (keep Verify JWT on).
 import { createClient } from "npm:@supabase/supabase-js@2";
+// ---- approval gate (setup33.sql): only phones the app's owner approved (Friends → Pending) can use the services behind his keys ----
+import { createRemoteJWKSet as gateKeys, jwtVerify as gateVerify } from "npm:jose@5.9.6";
+const GATE_JWKS = gateKeys(new URL(`${Deno.env.get("SUPABASE_URL")}/auth/v1/.well-known/jwks.json`));
+const GATE = new Map<string, { at: number; uid: string; ok: boolean }>();
+async function approvedUid(req: Request): Promise<string> {       // the approved person's account id, or "" (not signed in / not approved)
+  const a = req.headers.get("authorization") || ""; if (!/^bearer /i.test(a)) return "";
+  const c = GATE.get(a); if (c && Date.now() - c.at < (c.ok ? 60000 : 15000)) return c.ok ? c.uid : "";
+  let uid = "", ok = false;
+  try { const { payload } = await gateVerify(a.slice(7).trim(), GATE_JWKS); if (payload.role === "authenticated") uid = String(payload.sub || ""); } catch { /* bad or expired sign-in */ }
+  if (uid) { const SBU = Deno.env.get("SUPABASE_URL")!, SK = Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    try { const r = await fetch(`${SBU}/rest/v1/rpc/access_ok`, { method: "POST", headers: { apikey: SK, Authorization: `Bearer ${SK}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_uid: uid }), signal: AbortSignal.timeout(5000) }); ok = r.ok && (await r.json()) === true; } catch { /* can't check: not approved */ } }
+  if (GATE.size > 5000) GATE.clear(); GATE.set(a, { at: Date.now(), uid, ok }); return ok ? uid : "";
+}
+const NOT_APPROVED = { error: "Waiting for approval. This turns on once you're approved in Friends.", approval: false };
+// ---- end approval gate ----
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const out = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const EPA = "https://www.fueleconomy.gov/ws/rest/vehicle/";
@@ -75,6 +91,7 @@ Deno.serve(async req => {
           ev, phev: x.atvType === "Plug-in Hybrid", range: num(x.range) ?? num(x.rangeA), kwh100: num(x.combE), vclass: x.VClass ?? "" }; });
       return out(v);
     }
+    if ((b.op === "tank" || b.op === "stations") && !(await approvedUid(req))) return out(NOT_APPROVED, 403);
     if (b.op === "tank") {                      // fuel tank size in gallons for one exact car
       const key = Deno.env.get("GEMINI_API_KEY"); if (!key) return out({ setup: false });
       const car = [b.year, b.make, b.model, b.opt].map(x => String(x ?? "").replace(/[^\w .,/()+-]/g, "").slice(0, 80)).join(" ").trim();

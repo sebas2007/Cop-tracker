@@ -1584,7 +1584,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v175";
+const APP_VERSION = "v176";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1674,12 +1674,17 @@ function safePad(p) {               // never ask for more padding than the scree
 }
 function setSrc(id, data) { D[id] = data; try { map.getSource(id)?.setData(data); } catch {} }
 /* TomTom: your own key if you added one, otherwise the app's shared key, which lives only on the server ("tomtom" function, TOMTOM_KEY secret) */
+/* Approval (supabase/setup33.sql): a new phone picks a name in Friends and waits until the app's owner approves it there.
+   Until then TomTom, 511, Google (places, gas prices), Gemini, events and the YOLO scan stay off. The servers check it too, so this is only the friendly part. */
+var ACC = Object.assign({ state: "", admin: false, name: "", list: null, at: 0 }, store.get("acc", {}));
+const accOk = () => ACC.state === "approved";
+const ACC_MSG = "This turns on once you're approved (Friends tab).";
 var TTS = { on: false, tok: "" };
 const ttOn = () => !!C.ttKey || TTS.on;
 const ttProxy = () => !C.ttKey && TTS.on;
 async function ttShared() {                                  // is the shared key set up? (+ keep a sign-in token for the map tiles)
   try { const j = await (await fetch(`${SB_URL}/functions/v1/status`, { headers: { apikey: SB_KEY }, signal: AbortSignal.timeout(8000) })).json();
-    const was = TTS.on; TTS.on = !!j.tomtom; if (TTS.on) { try { TTS.tok = await sbAuth(); } catch {} }
+    const was = TTS.on; TTS.on = !!j.tomtom && accOk(); if (TTS.on) { try { TTS.tok = await sbAuth(); } catch {} }
     try { appCfg(j.cfg); } catch {}
     if (was !== TTS.on && !C.ttKey) { ttLayer(); S.tt.t = 0; try { ttIncidents?.(true); } catch {} } } catch {}
 }
@@ -2276,6 +2281,7 @@ const staleHaz = h => { if (!h.pub) return false; const age = Date.now() - h.pub
 const liveHaz = () => [...(S.live?.hazards || []).filter(h => Date.now() - h.pub < 3 * 3600e3), ...(ttFresh() ? S.tt.hazards : []), ...(C.hazards !== false ? NYE.ev : [])].filter(h => !staleHaz(h));
 /* 511NY live incidents (crashes, disabled cars, closures, roadwork) for New York, Long Island first. Needs the "ny511" function. */
 async function loadNy511(force) {
+  if (!accOk()) { if (NYE.ev?.length) { NYE.ev = []; NYE.t = 0; } return; }          // 511 is for approved phones only
   // driving: around you · browsing: wherever you're looking on the map (like the cameras)
   const mc = map.getCenter(), c = S.drive && S.me ? S.me : [mc.lat, mc.lng];
   // states the "ny511" function can read (NY with the hub login; the others once their 511 key is in Supabase secrets)
@@ -2521,7 +2527,7 @@ async function yoloRun(blob) {
 // stopped in traffic = slower checks, never re-check a camera within 8 min; YOLO screens every picture, Gemini only sees YOLO's matches
 async function aiWatch(force) {
   if (C.aiWatch && C.tcam && !TC.index && S.me) AIW.state = "nocams";
-  if (!C.aiWatch || !C.tcam || !frOn() || !S.me || document.hidden || AIW.busy || !TC.index) return;
+  if (!C.aiWatch || !C.tcam || !frOn() || !S.me || document.hidden || AIW.busy || !TC.index || !accOk()) return;
   const moving = S.drive && (S.speed || 0) > 3;
   const every = (moving ? 2 : S.drive ? 6 : 15) * 6e4; if (!force && Date.now() - AIW.t < every) return;
   for (const [u, t] of AIW.seen) if (Date.now() - t > 8 * 6e4) AIW.seen.delete(u);
@@ -3499,7 +3505,7 @@ const EVT = { list: [], t: 0, at: null, M: {} };
 const fmtClock = t => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const evWindow = (e, t) => t > e.t - 100 * 6e4 && t < e.t + 30 * 6e4 || t > e.t + 140 * 6e4 && t < e.t + 270 * 6e4;   // arrivals, then everyone leaving
 async function loadEvents() {
-  if (!C.events || !frOn()) return; const c = S.me || ref();
+  if (!C.events || !frOn() || !accOk()) return; const c = S.me || ref();
   if (EVT.at && miles(EVT.at, c) < 15 && Date.now() - EVT.t < 30 * 6e4) return;
   EVT.at = c; EVT.t = Date.now();
   try { const tok = await sbAuth();
@@ -4382,7 +4388,7 @@ function setPane(p) {
   $$(".pane").forEach(x => x.classList.toggle("on", x.id === "p-" + p));
   if (p !== "predict") stopPlay();
   if (p === "traffic") ttIncidents(true);
-  if (p === "settings") renderSettings(); else if (p === "friends") { renderFriends(); loadMeetups(); pushCheck(); } else if (p === "m1" || p === "m2") { renderModePane(p); modeRefresh(false); } else render();
+  if (p === "settings") renderSettings(); else if (p === "friends") { renderFriends(); loadMeetups(); pushCheck(); accLoad(true); } else if (p === "m1" || p === "m2") { renderModePane(p); modeRefresh(false); } else render();
   if (p === "predict" && frOn()) { const c = S.me || ref(); loadAreaHotspots(c); }
   syncLayers(); if (!sheetOpen) setOpen(true);
 }
@@ -5049,6 +5055,7 @@ const usd = v => "$" + (v < 100 ? v.toFixed(2) : Math.round(v).toLocaleString())
 const GRADE = { regular: "Regular", midgrade: "Midgrade", premium: "Premium", diesel: "Diesel", e85: "E85" };
 const PLUG = { CCS_COMBO_1: "CCS", TESLA: "Tesla/NACS", J1772: "J1772", CHADEMO: "CHAdeMO", TYPE_2: "Type 2", OTHER: "Other", UNSPECIFIED_GB_T: "GB/T", UNSPECIFIED_WALL_OUTLET: "Outlet" };
 async function fuelApi(body, ms = 12000) {
+  if ((body.op === "tank" || body.op === "stations") && !accOk()) throw new Error(ACC_MSG);
   const tok = await sbAuth();
   const r = await fetch(`${SB_URL}/functions/v1/fuel`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) });
   if (r.status === 404) return { setup: false }; return r.json();
@@ -5466,12 +5473,13 @@ function placePeek(on) { const el = $("#placeCard"); if (!el) return; el.classLi
   if (on && el._f) map.easeTo({ center: [el._f.lon, el._f.lat], zoom: Math.max(map.getZoom(), 15.5), duration: 600, padding: safePad({ top: 80, bottom: 200, left: 20, right: 20 }) }); }
 async function placeLoad(f) {
   const key = f.name + "@" + f.lat.toFixed(4) + "," + f.lon.toFixed(4); let j = PLC.get(key);
+  if (!j && !accOk()) j = { wait: true };
   if (!j) { try { const tok = await sbAuth();
       const r = await fetch(`${SB_URL}/functions/v1/places`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ name: f.name, lat: f.lat, lon: f.lon }), signal: AbortSignal.timeout(14000) });
       j = r.status === 404 ? { setup: false } : await r.json(); if (j.found || j.found === false) PLC.set(key, j); } catch { j = { error: "offline" }; } }
   const el = $("#placeCard"); if (!el || el._f !== f) return;          // you already closed it or picked another place
   const B = $("#pBody"), A = f.addr ? `<p class="paddr">${esc(f.addr)}</p>` : "";
-  if (!j.found) { B.innerHTML = A + `<p class="pnote">${j.setup === false ? "Google reviews aren't set up yet." : j.found === false ? "No Google listing found for this place." : j.limit ? "Today's Google reviews limit is used up (it resets tomorrow)." : "Couldn't load reviews (no signal?)."}</p>`; return; }
+  if (!j.found) { B.innerHTML = A + `<p class="pnote">${j.wait ? "Google reviews turn on once you're approved (Friends tab)." : j.setup === false ? "Google reviews aren't set up yet." : j.found === false ? "No Google listing found for this place." : j.limit ? "Today's Google reviews limit is used up (it resets tomorrow)." : "Couldn't load reviews (no signal?)."}</p>`; return; }
   if (!j.fuel?.length && /fuel/.test(f.kind)) { const m = [...FSC.values()].find(s => Object.keys(s.prices || {}).length && meters([s.lat, s.lon], [f.lat, f.lon]) < 120);
     if (m) j = { ...j, fuel: Object.entries(m.prices).map(([g, v]) => ({ type: { regular: "REGULAR_UNLEADED", midgrade: "MIDGRADE", premium: "PREMIUM", diesel: "DIESEL", e85: "E85" }[g], p: v.p, t: v.t })) }; }
   const price = { PRICE_LEVEL_INEXPENSIVE: "$", PRICE_LEVEL_MODERATE: "$$", PRICE_LEVEL_EXPENSIVE: "$$$", PRICE_LEVEL_VERY_EXPENSIVE: "$$$$" }[j.price] || "";
@@ -6214,7 +6222,7 @@ async function restoreAccount(tok) {
   const H = { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" };
   const call = (fn, a) => fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: "POST", headers: H, body: JSON.stringify(a) }).catch(() => null);
   const me = store.get("fr.me", null), codes = store.get("fr.codes", []);
-  if (me?.name) await call("set_profile", { p_name: me.name, p_color: me.color || COLORS[0] });
+  if (me?.name) { await call("set_profile", { p_name: me.name, p_color: me.color || COLORS[0] }); await call("access_request", { p_name: me.name }); setTimeout(() => accLoad(true), 1500); }
   for (const c of codes) await call("join_group", { p_code: c });
   if (codes.length) { try { await loadGroups(); loadBoard(); renderFriends(); } catch {} toast("info", "Signed back in", `Rejoined ${codes.length} group${codes.length > 1 ? "s" : ""} automatically`, 3500); }
 }
@@ -6234,6 +6242,42 @@ async function rpc(fn, args = {}, retry = true) {
   const t = await r.text(), j = t ? JSON.parse(t) : null;
   if (!r.ok) throw new Error(j?.message || "Server error " + r.status);
   return j;
+}
+/* ---- approval: where this phone stands; the owner also gets the list of people to accept or decline ---- */
+function accSet(j) {
+  if (!j || !j.state) return false;
+  const was = ACC.state + "|" + ACC.admin; ACC.state = j.state; ACC.admin = !!j.admin; ACC.name = j.name || "";
+  store.set("acc", { state: ACC.state, admin: ACC.admin, name: ACC.name });
+  if (was === ACC.state + "|" + ACC.admin) return false;
+  try { ttShared(); } catch {} try { loadNy511(true); } catch {}
+  if (accOk() && was.startsWith("pending")) toast("info", "You're approved", "Traffic and Google features are on now", 4000);
+  return true;
+}
+async function accLoad(force) {
+  if (!frOn() || (!force && Date.now() - ACC.at < 20000)) return; ACC.at = Date.now();
+  try {
+    let j = await rpc("access_me");
+    if (j?.state === "none" && FR.me?.name) j = await rpc("access_request", { p_name: FR.me.name });   // a name saved before approvals existed
+    let changed = accSet(j);
+    if (ACC.admin) { const l = await rpc("access_list"); if (JSON.stringify(l) !== JSON.stringify(ACC.list)) { ACC.list = l || []; changed = true; } }
+    if (changed && S.pane === "friends" && FR.me) renderFriends();
+  } catch {}
+}
+setTimeout(accLoad, 1500); setInterval(accLoad, 5 * 6e4);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(accLoad, 800); });
+function accHTML() {
+  if (ACC.admin) {
+    const L = ACC.list || [], when = t => t ? new Date(t).toLocaleDateString([], { month: "short", day: "numeric" }) : "";
+    const row = (a, btns) => `<div class="grp"><div class="lb"><b>${esc(a.name)}</b><span>${a.note === "review" ? "Test name for App Review" : a.state === "pending" ? "Asked " + when(a.asked) : when(a.decided)}</span></div>${btns}</div>`;
+    const pend = L.filter(a => a.state === "pending"), ok = L.filter(a => a.state === "approved"), no = L.filter(a => a.state === "declined");
+    return `<div class="fr-card"><h4>🙋 Pending${pend.length ? " (" + pend.length + ")" : ""}</h4>
+      ${pend.length ? pend.map(a => row(a, `<button class="btn pri" data-accok="${a.user}">Accept</button><button class="btn bad" data-accno="${a.user}">Decline</button>`)).join("") : `<p style="color:var(--dim)">No one is waiting. New people show up here after they pick a name.</p>`}
+      ${ok.length ? `<details><summary style="cursor:pointer;color:var(--dim);margin-top:8px">Approved (${ok.length})</summary>${ok.map(a => row(a, a.approver ? `<span style="color:var(--dim);font-size:12px">You</span>` : `<button class="btn bad" data-accno="${a.user}">Remove</button>`)).join("")}</details>` : ""}
+      ${no.length ? `<details><summary style="cursor:pointer;color:var(--dim);margin-top:8px">Declined (${no.length})</summary>${no.map(a => row(a, `<button class="btn" data-accok="${a.user}">Accept</button>`)).join("")}</details>` : ""}</div>`;
+  }
+  if (ACC.state === "pending") return `<div class="fr-card warnc"><h4>⏳ Waiting for approval</h4><p>You're on the list. Live traffic, 511, Google places and gas prices, and the AI camera checks turn on once you're approved. Everything else works now, including friends' cop reports.</p></div>`;
+  if (ACC.state === "declined") return `<div class="fr-card"><h4>Not approved</h4><p>Live traffic and Google features stay off on this phone. Everything else still works, including friends' cop reports.</p></div>`;
+  return "";
 }
 const weekKey = (d = new Date()) => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), dn = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - dn);
   const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return t.getUTCFullYear() + "-W" + String(Math.ceil(((t - y0) / 864e5 + 1) / 7)).padStart(2, "0"); };
@@ -6464,7 +6508,7 @@ function renderFriends() {
   if (!frOn()) { B.innerHTML = `<div class="fr-card"><h4>👥 Friends isn't set up yet</h4><p>Live friends map + weekly leaderboards need a free Supabase database. It's a one-time, 10-minute setup: see <b>Friends setup</b> in the README.</p></div>` + drivesHTML(); return; }
   if (!FR.me) {
     const col = FR.pick || COLORS[0];
-    B.innerHTML = `<div class="fr-card"><h4>Pick a name</h4><p>This is what friends see next to your car.</p>
+    B.innerHTML = `<div class="fr-card"><h4>Pick a name</h4><p>This is what friends see next to your car.${accOk() ? "" : " New people are approved by hand; live traffic and Google features turn on after that."}</p>
       <div class="fr-in"><input id="frName" maxlength="24" placeholder="Your name" value="${esc(FR.draft || "")}"><button class="btn pri" id="frSave">Save</button></div>
       <div class="swatches">${COLORS.map(c => `<button data-col="${c}" class="${c === col ? "on" : ""}" style="background:${c}"></button>`).join("")}</div></div>
       ${FR.err ? `<p style="color:#ff8a90">${esc(FR.err)}</p>` : ""}`; return; }
@@ -6476,7 +6520,7 @@ function renderFriends() {
         <div class="fr-in"><button class="btn" id="pushOff" style="flex:1">Turn off</button></div>` : `<div class="fr-in"><button class="btn pri" id="pushOn" style="flex:1">Turn on alerts</button></div>`}</div>`;
   const nb = FR.backup ? FR.board.filter(r => !r.me && FR.backup[r.id] === false && !FR.otWarn?.[r.id]).map(r => r.name) : [];
   const ow = FR.board.filter(r => !r.me && FR.otWarn?.[r.id]).map(r => `<b>${esc(r.name)}</b>: ${esc(FR.otWarn[r.id] === "While Using" ? "OwnTracks location is set to While Using (needs Always)" : FR.otWarn[r.id] === "asleep" ? "OwnTracks hasn't checked in for 2+ days" : "OwnTracks " + FR.otWarn[r.id])}`);
-  B.innerHTML = meetHTML() + (locNotAlways() ? `<div class="fr-card warnc"><h4>📍 Set location to Always</h4><p>Scout can't share your drive with friends while your screen is off unless location is set to Always. Right now it's <b>${LOC_NAME[locAuth.status] || locAuth.status}</b>. ${LOC_STEPS}</p><button class="btn pri" data-locset>Open Settings</button></div>` : "") + (myBackup() === false ? `<div class="fr-card warnc"><h4>🛰 Turn on your backup</h4><p>Scout can only share while it's open on screen. OwnTracks keeps sharing when your screen is off or you switch apps. It takes 2 minutes: scroll down to <b>OwnTracks</b>.</p></div>` : "") + `
+  B.innerHTML = accHTML() + meetHTML() + (locNotAlways() ? `<div class="fr-card warnc"><h4>📍 Set location to Always</h4><p>Scout can't share your drive with friends while your screen is off unless location is set to Always. Right now it's <b>${LOC_NAME[locAuth.status] || locAuth.status}</b>. ${LOC_STEPS}</p><button class="btn pri" data-locset>Open Settings</button></div>` : "") + (myBackup() === false ? `<div class="fr-card warnc"><h4>🛰 Turn on your backup</h4><p>Scout can only share while it's open on screen. OwnTracks keeps sharing when your screen is off or you switch apps. It takes 2 minutes: scroll down to <b>OwnTracks</b>.</p></div>` : "") + `
     <div class="fr-card"><h4>Driving now</h4><div id="frLive"></div></div>
     <div class="fr-card"><h4>This week</h4>${ow.length ? `<div class="otwarn">⚠️ Won't show when Scout is closed:<br>${ow.join("<br>")}</div>` : ""}${nb.length ? `<p style="margin:2px 0 6px;font-size:12px">🛰 = OwnTracks backup on. ${esc(nb.join(", "))} ${nb.length > 1 ? "have" : "has"} no backup yet, so they disappear when Scout is paused.</p>` : ""}
       <div class="setchips" id="frMet" style="margin:8px 0 6px">${Object.entries(METRICS).map(([k, [l]]) => `<button class="chip${FR.metric === k ? " on" : ""}" data-m="${k}" style="font-size:12px">${l}</button>`).join("")}</div>
@@ -6498,9 +6542,12 @@ $("#friendsBody").addEventListener("click", async e => {
   if (t.closest("[data-locset]")) { openAppSettings(); return; }
   const busy = async fn => { if (FR.busy && Date.now() - FR.busyT < 20000) return; FR.busy = true; FR.busyT = Date.now(); FR.err = "";
     try { await fn(); } catch (x) { FR.err = x.message; toast("warn", "Didn't work", esc(x.message), 7000); } FR.busy = false; renderFriends(); };
+  if (t.dataset.accok || t.dataset.accno) { const u = t.dataset.accok || t.dataset.accno, st = t.dataset.accok ? "approved" : "declined";
+    return busy(async () => { await rpc("access_decide", { p_user: u, p_state: st }); ACC.list = await rpc("access_list"); }); }
   if (t.dataset.col) { FR.pick = t.dataset.col; FR.draft = $("#frName")?.value || ""; renderFriends(); return; }
   if (t.id === "frSave") { const name = $("#frName").value.trim(); if (!name) return;
     return busy(async () => { const me = { name, color: FR.pick || COLORS[0] }; await rpc("set_profile", { p_name: me.name, p_color: me.color }); FR.me = me; store.set("fr.me", me);
+      try { accSet(await rpc("access_request", { p_name: me.name })); } catch {}
       if (FR.pendingJoin) { const g = await rpc("join_group", { p_code: FR.pendingJoin }); toast("info", "Joined " + esc(g), "Your friends will see you when you drive", 3500); FR.pendingJoin = null; }
       await loadGroups(); loadBoard(); }); }
   if (t.id === "frRename") { FR.me = null; FR.draft = store.get("fr.me", {}).name; FR.pick = store.get("fr.me", {}).color; store.set("fr.me", null); renderFriends(); return; }
@@ -8230,6 +8277,7 @@ function routeCorridor() {
   return { pts: pts.map(p => [+p[0].toFixed(4), +p[1].toFixed(4)]), mi: Math.round(mi) };
 }
 async function yoloStart(auto) {
+  if (!accOk()) { if (!auto) toast("info", "Not yet", ACC_MSG, 4000); return; }
   if (!auto) boxClose(); const b = $("#yoloBtn"); if (b && !auto) { b.disabled = true; b.textContent = "Starting…"; }
   const rc = routeCorridor();
   try { const tok = await sbAuth(); const me = S.me || center(), r = await fetch(`${SB_URL}/functions/v1/yoloscan`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" },
@@ -8283,7 +8331,7 @@ function yoloShow(rows) {
 /* navigating: every 5 min the GitHub camera watch checks every camera along the rest of the route:
    YOLO screens them, Gemini confirms → confirmed police show up as normal AI police (marker, alert, push). Silent otherwise. */
 async function routeWatch() {
-  const rc = routeCorridor(); if (!rc || rc.mi < 3) return; YS.autoAt = Date.now();
+  const rc = routeCorridor(); if (!rc || rc.mi < 3 || !accOk()) return; YS.autoAt = Date.now();
   try { const tok = await sbAuth(); const r = await fetch(`${SB_URL}/functions/v1/yoloscan`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" },
       body: JSON.stringify({ route: rc.pts, mi: .35, mode: "gemini" }) });
     if (r.ok) { YS.routeMi = rc.mi; for (const m of [3, 4.5, 6, 8]) setTimeout(() => loadAiCops().catch(() => {}), m * 6e4); }
