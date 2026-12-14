@@ -7,7 +7,8 @@
   aero/pts/<C>.json         fixes, navaids and airports by the first character of their name: {ID: [[lat, lon, kind], ...]}
                             (kind F = fix, V = navaid, A = airport). Same name in two places: both are kept, the app picks the nearer.
   aero/awy/<C>.json         airways in order: {"J6": [[id, lat, lon], ...]}
-  aero/proc/<C>.json        SIDs and STARs: {"ALDAN4": {"k": "STAR", "b": [[id, lat, lon], ...], "t": {"FIX": [[id, lat, lon], ...]}}}
+  aero/proc/<C>.json        SIDs and STARs: {"ALDAN4": {"k": "STAR", "b": [[[id, lat, lon], ...], ...] (one list per runway branch),
+                            "t": {"FIX": [[id, lat, lon], ...]}} (transitions, by their named end)
   aero/apt/<C>.json         airports with runway ends: {"JFK": {"i": "KJFK", "n": name, "p": [lat, lon], "e": elev ft,
                             "r": [[end, lat, lon, true heading, elev], ...]}}
   aero/apd.json             FAA airport diagram PDF for each airport that has one: {"JFK": url}
@@ -19,7 +20,7 @@ import csv, io, json, os, re, sys, time, urllib.request, zipfile, datetime as dt
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 
-OUT = os.path.join(sys.argv[1] if len(sys.argv) > 1 else "pub", "aero")
+OUT = sys.argv[1] if len(sys.argv) > 1 else "pub"          # the branch root: files go to <OUT>/routes/..., <OUT>/pts/...
 UA = {"User-Agent": "Mozilla/5.0 (Scout personal flight tracker; GitHub Actions)"}
 META = {"built": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "counts": {}, "problems": [], "headers": {}}
 
@@ -75,7 +76,7 @@ def rows(blob, member_re):
                 try: return rows(z.read(n), member_re)
                 except FileNotFoundError: pass
         raise FileNotFoundError(f"{member_re} not in {z.namelist()[:12]}")
-    txt = z.read(names[0]).decode("latin-1")
+    txt = z.read(names[0]).decode("latin-1").lstrip("\ufeff").replace("\u00ef\u00bb\u00bf", "", 1)
     r = list(csv.DictReader(io.StringIO(txt)))
     META["headers"][names[0].split("/")[-1]] = list(r[0].keys()) if r else []
     return r
@@ -221,8 +222,8 @@ def load_procs(stamp):
             problem(f"{kind}: {e}"); continue
         s = R[0]
         ccode = col(s, f"{kind}_COMPUTER_CODE", "COMPUTER_CODE")
-        cpart, ctr, cseq, cpt, cbseq = (col(s, "ROUTE_PORTION_TYPE"), col(s, "TRANSITION_COMPUTER_CODE"), col(s, "POINT_SEQ"),
-                                        col(s, "POINT"), col(s, "BODY_SEQ"))
+        cpart, ctr, cseq, cpt, cbseq, croute = (col(s, "ROUTE_PORTION_TYPE"), col(s, "TRANSITION_COMPUTER_CODE"), col(s, "POINT_SEQ"),
+                                                col(s, "POINT"), col(s, "BODY_SEQ"), col(s, "ROUTE_NAME"))
         if not (ccode and cpt):
             problem(f"{kind}_RTE: unknown columns"); continue
         groups = defaultdict(list)
@@ -234,15 +235,18 @@ def load_procs(stamp):
             part = (r.get(cpart) or "").upper() if cpart else ""
             tcode = (r.get(ctr) or "").strip().upper() if ctr else ""
             tfix = next((x for x in re.split(r"[.\s]", tcode) if x and x != name and not re.fullmatch(r"[A-Z]{2,6}\d", x)), "")
-            key = (name, "b" if "BODY" in part or not tfix else "t:" + tfix, (r.get(cbseq) or "") if cbseq else "")
+            body = "BODY" in part or not tfix
+            key = (name, "b" if body else "t:" + tfix, ((r.get(cbseq) or "") if cbseq else "") + "|" + ((r.get(croute) or "") if croute and body else ""))
             groups[key].append((num(r.get(cseq)) if cseq else 0, r[cpt].strip().upper()))
         for (name, g, _), L in groups.items():
             P = procs.setdefault(name, {"k": kind if kind == "STAR" else "SID", "b": [], "t": {}})
-            ids = [p for _, p in sorted(L, key=lambda x: x[0] or 0) if p and not p.startswith("RW")]
+            ids, seen = [], set()
+            for _, p in sorted(L, key=lambda x: x[0] or 0):           # flight order; a point listed twice is kept once
+                if p and not p.startswith("RW") and p not in seen: seen.add(p); ids.append(p)
             c = chain(ids)
-            if g == "b":
-                have = {x[0] for x in P["b"]}
-                P["b"] += [x for x in c if x[0] not in have]
+            if not c: continue
+            if g == "b":                                         # each runway's branch of the body kept apart; the app picks the one that fits
+                if [x[0] for x in c] not in [[y[0] for y in b] for b in P["b"]]: P["b"].append(c)
             else:
                 P["t"][g[2:]] = c
         META["counts"][kind.lower()] = sum(1 for v in procs.values() if v["k"] == ("STAR" if kind == "STAR" else "SID"))
@@ -269,7 +273,7 @@ def load_routes():
         routes[o][d].append(e)
 
     try:
-        P = list(csv.DictReader(io.StringIO(get("https://www.fly.faa.gov/rmt/data_file/prefroutes_db.csv").decode("latin-1"))))
+        P = list(csv.DictReader(io.StringIO(get("https://www.fly.faa.gov/rmt/data_file/prefroutes_db.csv").decode("utf-8-sig", "replace"))))
         META["headers"]["prefroutes_db.csv"] = list(P[0].keys()) if P else []
         for r in P:
             n = " · ".join(x for x in [(r.get("Area") or "").strip(), ("alt " + r["Altitude"].strip()) if (r.get("Altitude") or "").strip() else "",
@@ -279,7 +283,7 @@ def load_routes():
         META["counts"]["preferred"] = len(P)
     except Exception as e: problem(f"preferred routes: {e}")
     try:
-        C = list(csv.DictReader(io.StringIO(get("https://www.fly.faa.gov/rmt/data_file/codedswap_db.csv").decode("latin-1"))))
+        C = list(csv.DictReader(io.StringIO(get("https://www.fly.faa.gov/rmt/data_file/codedswap_db.csv").decode("utf-8-sig", "replace"))))
         META["headers"]["codedswap_db.csv"] = list(C[0].keys()) if C else []
         for r in C:
             n = " · ".join(x for x in [("play " + r["Play"].strip()) if (r.get("Play") or "").strip() else "",
