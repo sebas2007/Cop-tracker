@@ -1128,7 +1128,35 @@ details.dset>summary::-webkit-details-marker{display:none}details.dset>summary::
 .ftgo{margin:0 0 12px;height:46px;font-size:15px;background:#a21caf!important;color:#fff!important}
 .ftnow{display:flex;flex-direction:column;gap:2px;margin:0 0 10px}.ftnow b{font-size:17px;color:#f5d0fe}.ftnow span{font-size:13px;color:var(--dim)}.ftnow small{font-size:11px;color:var(--dim);opacity:.8}
 .ftlog{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:5px;font-size:12.5px}.ftlog time{color:var(--dim);font-variant-numeric:tabular-nums;margin-right:7px}.ftlog .red{color:#fca5a5}
-.ftroutes:not(.all) .ftr:nth-child(n+5):not(.on){display:none}.ftr b{font-size:12.5px;font-weight:650;word-break:break-word;white-space:normal}.ftr.on{outline:1.5px solid #d946ef;border-radius:12px}
+.ftroutes:not(.all) .ftr:nth-child(n+4):not(.on){display:none}.ftr b{font-size:12.5px;font-weight:650;word-break:break-word;white-space:normal}.ftr.on{outline:1.5px solid #d946ef;border-radius:12px}
+/* flight tracker: setup card */
+.ftsearch{display:flex;gap:8px;margin:0 0 10px}.ftsearch input{flex:1;min-width:0;height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:var(--text);padding:0 12px;font:inherit;font-size:15px}
+.ftrole{margin-bottom:8px}.fthead{display:flex;flex-direction:column;margin:6px 0 2px}.fthead b{font-size:18px;letter-spacing:-.01em}.fthead span{font-size:12.5px;color:var(--dim)}
+.ftform #ftAc{width:140px}
+.ftfac{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:rgba(251,191,36,.1);color:#fde68a;font-size:13px;display:flex;flex-direction:column;gap:4px}.ftfac small{color:var(--dim);font-size:11px}
+.ftpred{margin-top:10px;padding:12px;border-radius:14px;background:rgba(217,70,239,.1);border:1px solid rgba(217,70,239,.35)}
+.ftpl{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-size:12.5px;color:var(--dim)}.ftpl i{font-style:normal;font-weight:800;color:#f0abfc;text-transform:uppercase;letter-spacing:.05em;font-size:11.5px}
+.ftrs{display:block;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;word-break:break-word;margin:6px 0;color:var(--text);font-weight:600}
+.ftpred ul{margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--dim);line-height:1.4}.ftpred li.w{color:var(--warn)}
+.ftr>span{flex:1;min-width:0}.ftr small{display:block;font-size:12px;color:var(--dim);line-height:1.35}.ftr small.ftrs{font-size:11px;margin:2px 0 0;color:var(--faint);font-weight:500}
+.ftr em{font-style:normal;color:#f0abfc;font-weight:700;font-size:13px}
+.mi.ftlk-p,.ftlk-p{background:#a21caf!important}.mi.ftlk-m,.ftlk-m{background:#6d28d9!important}.mi.ftlk-l,.ftlk-l{background:#374151!important}.mi[class*="ftlk-"]{font-size:10px;color:#fff}
+/* flight tracker: the flight view (Drive's navigation screen, for flying) */
+body.ftnav .top,body.ftnav #sheet,body.ftnav #meter,body.ftnav #driveBtn,body.ftnav #mHud,body.ftnav .fishfab,body.ftnav #recenter{display:none!important}
+body.ftnav .banner.fnav{display:block;animation:tin .45s var(--ease)}
+body.ftnav .hud.fnav{display:grid;animation:tin .45s var(--ease)}
+body.ftnav .toasts{top:calc(150px + var(--st))}
+.banner.fnav .bcard{background:linear-gradient(160deg,#a21caf,#6b21a8);box-shadow:0 14px 40px rgba(162,28,175,.4)}
+.banner.fnav .bcard.later{background:linear-gradient(160deg,#252a36,#1a1d26);box-shadow:0 14px 40px rgba(0,0,0,.45)}
+.banner.fnav .bcard .bx b{font-weight:800}
+#fhud .hmid .h1{color:#f0abfc}#fhud .hb.x{transition:width .2s}
+.hchips .ftag.ftp{background:rgba(217,70,239,.18);color:#f5d0fe}.hchips .ftag.fts.s-gps{background:rgba(34,211,238,.15);color:#a5f3fc}.hchips .ftag.fts.s-adsb{background:rgba(245,158,11,.17);color:#fde68a}.hchips .ftag.fts.s-est{background:rgba(148,163,184,.15);color:#cbd5e1}
+.hchips .ftag.ftsug{background:rgba(52,211,153,.16);color:var(--good)}.hchips button.ftag{border:0;font-family:inherit;cursor:pointer}.hchips .ftag.ftrt{background:rgba(255,255,255,.09);color:var(--text)}
+#fmenu{z-index:860}body.fmenu #fmenu{transform:none}
+#fmenu .mbtns{display:grid;grid-template-columns:repeat(3,1fr);margin-top:0}
+.ftalt{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;cursor:pointer}
+.ftalt .mi{color:#fff;font-weight:800;font-size:15px}.ftalt .mt{min-width:0}.ftalt .mt b em{font-style:normal;font-size:11px;color:var(--dim);margin-left:6px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.ftalt.on .mt b{color:#f0abfc}
 .mi.ft-H,.mi.ft-HSD{background:#7e22ce}.mi.ft-L,.mi.ft-LSD,.mi.ft-SLD{background:#1d4ed8}.mi.ft-TEC{background:#0f766e}.mi.ft-CDR{background:#9a3412}.mi.ft-DCT,.mi.ft-PREF{background:#475569}.mi[class*="ft-"]{font-size:10px;font-weight:800}
 .ftform input{text-transform:uppercase}
 #mHud .x{width:30px;height:30px;align-self:center;border-radius:50%;border:0;background:#262a35;color:#fff;cursor:pointer;margin-left:2px}
@@ -1349,7 +1377,7 @@ body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.pla
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v158";
+const APP_VERSION = "v159";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -7464,6 +7492,8 @@ function applyMode(m, quiet) {
   legEnd(true); boxClose();
   const paneOk = m === "drive" ? !/^m[12]$/.test(S.pane) : !["live", "predict", "traffic"].includes(S.pane);
   if (m !== was || !quiet || !paneOk) { const wasOpen = typeof open !== "undefined" ? open : true; setPane(m === "drive" ? "live" : "m1"); if (quiet && !wasOpen) setOpen(false); }
+  try { map.setMinZoom(m === "fly" ? 2 : 4); } catch {}
+  if (m !== "fly") document.body.classList.remove("ftnav", "fmenu"); else if (typeof FT !== "undefined" && FT.on) setTimeout(() => { try { ftNavPaint(); } catch {} }, 0);
   syncLayers(); modeLayers(); modeRefresh(true); render(); try { applyCar(); } catch {}
   if (m !== "drive" && store.get("loc.ok", 0) && S.watch === null) { try { startLocate(true); } catch {} }
   if (!quiet) toast("info", `${MODES[m][0]} ${MODES[m][1]} mode`, { drive: "Cops, cameras, traffic and navigation", boat: "Nautical charts, marine weather, tides and boats nearby",
@@ -8407,7 +8437,7 @@ function mHud() {
   if (!moving && !MS.legOn && !ftOn) { el?.classList.remove("on"); return; }
   if (!el) { el = document.createElement("div"); el.id = "mHud"; document.body.appendChild(el); el.addEventListener("click", e => { if (e.target.closest(".x") && !e.target.closest("[data-mob]")) legEnd(); }); }
   el.classList.toggle("ft", ftOn);
-  if (ftOn) { el.innerHTML = ftHudHTML(); el.classList.add("on"); document.body.classList.add("mhud"); return; }
+  if (ftOn) { el.classList.remove("on"); el.innerHTML = ""; return; }
   const kt = (S.speed || 0) * 1.94384, L = MS.legOn ? MS.leg : null, d = L && S.me ? nmi(S.me, L.to) : null;
   el.innerHTML = `<div><b>${kt.toFixed(kt < 10 ? 1 : 0)}</b><span>${m === "fly" ? "GS KT" : "SOG KT"}</span></div><div><b>${S.heading != null && kt > 1 ? deg3(S.heading) : "–"}</b><span>${m === "fly" ? "TRK" : "COG"}</span></div>`
     + (m === "fly" ? `<div><b>${S.alt != null ? Math.round(S.alt * 3.28084 / 10) * 10 : "–"}</b><span>GPS ALT FT</span></div>` : "")
@@ -8636,7 +8666,7 @@ function renderModePaneIn(p, m, el) {
   if (m === "transit") {                                   // the Plan tab keeps what you typed: only its results redraw
     if (p === "m2" && el.dataset.tm === "plan" && $("#tRes") && document.activeElement?.matches?.("#tFrom,#tTo,#tTime")) { $("#tRes").innerHTML = trResHTML(); return; }
     el.dataset.tm = p === "m2" ? "plan" : "dep"; el.innerHTML = `<div class="mpane">${trPane(p)}</div>`; return; }
-  if (m === "fly" && p === "m2" && document.activeElement?.matches?.("#ftFrom,#ftTo,#ftCs,#ftAtc")) return;   // typing a route: don't redraw under your thumb
+  if (m === "fly" && p === "m2" && document.activeElement?.matches?.("#ftQ,#ftAc,#ftPaste")) return;   // typing a flight or route: don't redraw under your thumb
   el.dataset.tm = "";
   el.innerHTML = `<div class="mpane">${(m === "boat" ? (p === "m1" ? boatPane : boatTrip) : m === "fly" ? (p === "m1" ? flyPane : flyFlight) : (p === "m1" ? fishPane : fishLog))()}</div>`;
 }
@@ -9620,32 +9650,227 @@ function ftAlong(R, s) {                                 // the point s nm along
 }
 
 /* ---- the plan: airports, candidate routes, the one you're on ---- */
-async function ftFind() {
-  const f = FT.form || {}, from = (f.from || "").trim(), to = (f.to || "").trim();
-  if (!to) return toast("info", "Where are you flying to?", "Type the destination airport, e.g. BOS or KBOS", 2500);
-  FTX.finding = true; modeUi();
+/* ---- the airplane: typical numbers by ICAO type (for phase, rotation, landing and ETA estimates; every flight differs) ---- */
+// vr rotate kt, vref landing kt, crz cruise TAS kt, fl usual cruise ft, roc / rod climb / descent ft/min, clb / des average speed over the ground in climb / descent
+const ACP = {};
+for (const [codes, n, c, vr, vref, crz, fl, roc, rod] of [
+  ["A318 A319 A19N", "Airbus A319", "jet", 140, 130, 450, 36000, 2200, 2000], ["A320 A20N", "Airbus A320", "jet", 145, 135, 450, 36000, 2000, 2000],
+  ["A321 A21N", "Airbus A321", "jet", 155, 140, 450, 35000, 1800, 2000], ["BCS1 BCS3", "Airbus A220", "jet", 135, 125, 450, 38000, 2200, 2000],
+  ["A332 A333 A338 A339", "Airbus A330", "jet", 155, 140, 470, 38000, 1800, 2000], ["A359 A35K", "Airbus A350", "jet", 155, 140, 488, 39000, 1800, 2000],
+  ["A388", "Airbus A380", "jet", 160, 140, 490, 38000, 1500, 2000], ["B712", "Boeing 717", "jet", 140, 130, 440, 34000, 2200, 2000],
+  ["B737 B736", "Boeing 737-700", "jet", 145, 135, 450, 37000, 2200, 2000], ["B738 B38M", "Boeing 737-800 / MAX 8", "jet", 150, 145, 453, 37000, 2000, 2000],
+  ["B739 B39M B3XM", "Boeing 737-900 / MAX 9", "jet", 155, 150, 453, 37000, 1900, 2000], ["B752 B753", "Boeing 757", "jet", 150, 135, 460, 38000, 2200, 2000],
+  ["B762 B763 B764", "Boeing 767", "jet", 155, 140, 470, 37000, 1900, 2000], ["B772 B77L B77W B778 B779", "Boeing 777", "jet", 165, 145, 490, 37000, 1700, 2000],
+  ["B788 B789 B78X", "Boeing 787", "jet", 160, 145, 490, 39000, 1800, 2000], ["B744 B748", "Boeing 747", "jet", 165, 155, 490, 36000, 1600, 2000],
+  ["MD11", "McDonnell Douglas MD-11", "jet", 165, 155, 480, 35000, 1600, 2000], ["E170 E75L E75S", "Embraer E170 / E175", "jet", 135, 125, 430, 35000, 2200, 2000],
+  ["E190 E195 E290 E295", "Embraer E190 / E195", "jet", 140, 130, 440, 37000, 2200, 2000], ["CRJ2", "Bombardier CRJ200", "jet", 140, 135, 430, 35000, 2500, 2000],
+  ["CRJ7 CRJ9 CRJX", "Bombardier CRJ700 / 900", "jet", 145, 135, 440, 36000, 2500, 2000], ["E145 E135", "Embraer ERJ-145", "jet", 135, 130, 420, 35000, 2500, 2000],
+  ["DH8D", "Dash 8 Q400", "tprop", 115, 115, 300, 25000, 1800, 1800], ["AT72 AT76 AT75", "ATR 72", "tprop", 110, 110, 275, 23000, 1300, 1500],
+  ["C208", "Cessna Caravan", "tprop", 65, 75, 170, 10000, 900, 800], ["PC12", "Pilatus PC-12", "tprop", 85, 90, 260, 25000, 1500, 1500],
+  ["BE20 B350 BE9L", "Beechcraft King Air", "tprop", 100, 105, 290, 27000, 1800, 1500], ["CL30 C68A C700 GLF4 GLF5 GLF6 GLEX G280 LJ45 C56X E55P", "Business jet", "jet", 125, 120, 470, 43000, 3000, 2500],
+  ["C172 C152 C150", "Cessna 172 / 152", "piston", 55, 65, 115, 7500, 650, 500], ["P28A P28B P28R PA28", "Piper PA-28", "piston", 60, 66, 125, 6500, 650, 500],
+  ["C182 C82R", "Cessna 182", "piston", 60, 70, 140, 8500, 800, 500], ["SR20 SR22 S22T", "Cirrus SR20 / SR22", "piston", 70, 80, 175, 9500, 1000, 700],
+  ["DA40 DA42", "Diamond DA40 / DA42", "piston", 60, 70, 140, 8500, 800, 500], ["BE36 BE35 BE58", "Beechcraft Bonanza / Baron", "piston", 70, 85, 175, 9500, 1000, 700]])
+  for (const code of codes.split(" ")) ACP[code] = { code, n, c, vr, vref, crz, fl, roc, rod, clb: c === "piston" ? vr + 15 : c === "tprop" ? 210 : 330, des: c === "piston" ? crz : c === "tprop" ? 240 : 300 };
+function ftAc() {                                          // the airplane in use: the type you set, the one ADS-B reported, your own airplane if you fly it, else a typical airliner
+  const code = String(FT.ac || "").toUpperCase(), k = ACP[code];
+  let a = k ? { ...k } : null;
+  if (!a && FT.role === "pilot") { const p = planeCur(); if (p) a = { code: "", n: p.n, c: "piston", vr: 60, vref: 66, crz: p.kts || 120, fl: 6500, roc: 650, rod: 500, clb: 75, des: p.kts || 120 }; }
+  if (!a) a = { ...ACP.A320, code: code || "", n: code ? code + " (typical airliner numbers)" : "Typical airliner", guess: true };
+  a.lift = Math.max(35, Math.round(a.vr * .8));            // faster than this on the ground = taking off
+  return a;
+}
+const ftAcNote = a => `rotates at about ${a.vr} kt · cruises about ${a.crz} kt at ${a.fl >= 18000 ? "FL" + Math.round(a.fl / 100) : ft(a.fl) + " ft"} · lands at about ${a.vref} kt`;
+function ftBlockMin(d) {                                   // minutes in the air for d nm: climb, cruise, descent, plus the approach
+  const a = ftAc(), tc = a.fl / a.roc, td = a.fl / a.rod, dc = tc * a.clb / 60, dd = td * a.des / 60;
+  if (dc + dd > d) { const f = d / (dc + dd); return f * (tc + td) + 4; }
+  return tc + td + (d - dc - dd) / a.crz * 60 + 4;
+}
+function ftEtaMin(togo, X) {                               // minutes until landing
+  const a = ftAc(), gs = X?.gs ?? 0;
+  if (FT.wasAir && gs > a.lift) { const v = Math.max(gs, a.crz * .55); return togo / v * 60 + ((X.alt ?? 0) > 10000 ? 6 : 2); }
+  return ftBlockMin(togo) + (FT.on && !FT.wasAir ? (FTX.ph?.k === "takeoff" || FTX.ph?.k === "lineup" ? 1 : a.c === "piston" ? 6 : 14) : 0);
+}
+
+/* ---- the plan: a flight number (or two airports) → a predicted route plus the likely alternatives ---- */
+const NASU = AERO.replace(/aero\/$/, "nas/");
+async function ftNas(force) {                              // delays, ground stops and thunderstorm areas: refreshed every 15 min on GitHub
+  if (!force && FTX.nas && Date.now() - (FTX.nasAt || 0) < 8 * 6e4) return FTX.nas;
+  if (navigator.onLine) try { const r = await fetch(NASU + "nas.json?v=" + Math.floor(Date.now() / 3e5), { signal: AbortSignal.timeout(12000) });
+    if (r.ok) { FTX.nas = await r.json(); FTX.nasAt = Date.now(); } } catch {}
+  return FTX.nas || null;
+}
+async function ftFlightAirports(cs) {                      // which airports a flight number usually flies between (Virtual Radar Server's open route list)
+  const al = (cs.match(/^[A-Z]{3}(?=\d)/) || [])[0]; if (!al) return null;
+  const u = `https://raw.githubusercontent.com/vradarserver/standing-data/main/routes/schema-01/${al[0]}/${al}-all.csv`;
+  FTX.vrs = FTX.vrs || {}; let txt = FTX.vrs[al];
+  if (txt == null) { let c = null; try { c = await caches.open("scout-aero"); } catch {}
+    const old = c ? await c.match(u).catch(() => null) : null;
+    if (old && (!navigator.onLine || Date.now() - Date.parse(old.headers.get("date") || 0) < 7 * 864e5)) txt = await old.text();
+    else { try { const r = await fetch(u, { signal: AbortSignal.timeout(15000) }); if (r.ok) { c?.put(u, r.clone()).catch(() => {}); txt = await r.text(); } else if (r.status === 404) txt = ""; } catch {}
+      if (txt == null && old) txt = await old.text(); }
+    FTX.vrs[al] = txt || ""; }
+  const row = (txt || "").split(/\r?\n/).find(l => l.slice(0, l.indexOf(",")) === cs); if (!row) return null;
+  const L = (row.split(",")[4] || "").trim().split("-").filter(Boolean); return L.length >= 2 ? L : null;
+}
+function ftParse(q) {                                      // "B6 1234", "jbu1234", "JFK BOS", "JFK to BOS", "B6 1234 JFK BOS", "N123AB"
+  const toks = String(q || "").toUpperCase().replace(/\b(TO|FROM|FLIGHT)\b/g, " ").replace(/[→>,/–-]+/g, " ").trim().split(/\s+/).filter(Boolean);
+  let cs = ""; const apts = [];
+  for (let i = 0; i < toks.length; i++) { const t = toks[i], n = toks[i + 1];
+    if (!cs && n && (IATA[t] && /^\d{1,4}[A-Z]?$/.test(n) || /^[A-Z]{3}$/.test(t) && /^\d{1,4}$/.test(n))) { cs = ftCallsign(t + n); i++; continue; }
+    if (!cs && /\d/.test(t) && (/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(t) && IATA[t.slice(0, 2)] || /^[A-Z]{3}\d{1,4}[A-Z]?$/.test(t))) { cs = ftCallsign(t); continue; }
+    if (!cs && /^N\d[0-9A-Z]{0,4}$/.test(t)) { cs = t; continue; }
+    if (/^[A-Z0-9]{3,4}$/.test(t)) apts.push(t); }
+  return { cs, apts };
+}
+async function ftPlan(q) {
+  const { cs, apts } = ftParse(q);
+  if (!cs && !apts.length) return toast("info", "Type a flight number or two airports", "For example B6 1234, or JFK BOS", 2600);
+  FTX.finding = true; FTX.findMsg = ""; modeUi();
   try {
-    let A = from ? await ftAptFind(from) : null;
-    if (!A && !from) { const me = S.me || center(), near = MS.apts.filter(a => a.lat != null).map(a => ({ a, d: nmi(me, [a.lat, a.lon]) })).sort((x, y) => x.d - y.d)[0];
-      if (near && near.d < 10) A = await ftAptFind(near.a.icaoId); }
-    const B = await ftAptFind(to);
-    if (!A || !B) { toast("info", "Airport not found", `Couldn't find ${esc(!A ? from || "where you are" : to)}. Use the airport code, e.g. JFK or KJFK.`, 3500); return; }
-    let R = []; try { const rt = await aeroGet(`routes/${A.id}.json`); R = (rt[B.id] || rt[B.i] || []).slice(); } catch { toast("warn", "Couldn't load FAA routes", "No signal? You can still type the route or go direct", 3000); }
-    const ord = { H: 0, PREF: 0, TEC: 1, L: 2, LSD: 2, HSD: 0, CDR: 3, SLD: 2 };
-    R.sort((x, y) => (ord[x.t] ?? 2) - (ord[y.t] ?? 2));
-    FT.plan = { from: A, to: B, cs: ftCallsign(f.cs), routes: R.slice(0, 30), ri: R.length ? 0 : -1, atc: "", auto: true, picked: false };
-    FT.form = { ...f, from: A.i || A.id, to: B.i || B.id };
-    await ftUseRoute(FT.plan.ri, true); ftAptMaps(); ftSave(true);
-    const b = new maplibregl.LngLatBounds(); FT.R.line.forEach(p => b.extend([p[1], p[0]]));
-    map.fitBounds(b, { padding: safePad({ top: 110, bottom: Math.min(innerHeight * .5, 380), left: 40, right: 40 }), maxZoom: 10, duration: 900 });
+    let codes = apts.slice(0, 2), legs = null;
+    if (cs && codes.length < 2) { const L = await ftFlightAirports(cs);
+      if (L) { legs = L.slice(1).map((b, i) => [L[i], b]); let leg = legs[0];
+        if (codes.length === 1) leg = legs.find(l => l.some(c => c === codes[0] || c.slice(1) === codes[0])) || leg;
+        else if (legs.length > 1 && S.me) { const d = []; for (const l of legs) { const A = await ftAptFind(l[0]); d.push(A ? nmi(S.me, A.p) : 1e9); } leg = legs[d.indexOf(Math.min(...d))]; }
+        codes = leg; } }
+    if (codes.length === 1) { const me = S.me || center(), near = MS.apts.filter(a => a.lat != null).map(a => ({ a, d: nmi(me, [a.lat, a.lon]) })).sort((x, y) => x.d - y.d)[0];
+      if (near && near.d < 10) codes = [near.a.icaoId, codes[0]]; }
+    if (codes.length < 2) { FTX.findMsg = cs ? `I couldn't find which airports ${cs} flies between. Add them after the flight number, like “${q.trim()} JFK BOS”.` : "Add the second airport, like “JFK BOS”."; return; }
+    const [A, B] = await Promise.all([ftAptFind(codes[0]), ftAptFind(codes[1])]);
+    if (!A || !B) { FTX.findMsg = `I couldn't find the airport ${!A ? codes[0] : codes[1]}. Try its code, like JFK or KJFK.`; return; }
+    let R = []; try { const rt = await aeroGet(`routes/${A.id}.json`); R = (rt[B.id] || rt[B.i] || []).slice(); } catch { FTX.findMsg = "No signal: I couldn't load the FAA routes. You can still paste a route."; }
+    const old = FT.plan, same = old && old.from.id === A.id && old.to.id === B.id;
+    FT.plan = { from: A, to: B, cs, legs, routes: R.slice(0, 40), paste: same ? old.paste || "" : "", hist: same && old.cs === cs ? old.hist : null, cands: [], ci: 0, picked: false };
+    FT.form = { ...(FT.form || {}), q: String(q || "").trim() };
+    if (!same) { FT.acAuto = ""; if (!FT.acUser) FT.ac = ""; }
+    await ftCands(); await ftUse(0, true); ftAptMaps(); ftSave(true); ftFitRoute();
+    if (cs) { ftHistory(); ftPeek(); }
   } finally { FTX.finding = false; modeUi(); }
 }
-function ftRouteStr(P, ri) { return ri === -2 ? P.atc : ri >= 0 && P.routes[ri] ? P.routes[ri].r : ""; }
-async function ftUseRoute(ri, quiet) {
-  const P = FT.plan; if (!P) return; P.ri = ri;
-  FT.R = await ftDecode(ftRouteStr(P, ri), P.from, P.to);
-  ftDraw(); if (!quiet) { ftSave(true); modeUi(); }
-  if (FT.R.miss.length && !quiet) toast("info", "Some of the route couldn't be placed", esc(FT.R.miss.join(", ")) + " · the line goes straight past them", 3500);
+async function ftPeek() {                                  // is the flight on ADS-B already? (its airplane type, and whether it's in the air)
+  const cs = FT.plan?.cs; if (!cs || !navigator.onLine) return;
+  for (const h of ["https://api.adsb.lol/v2/callsign/", "https://api.airplanes.live/v2/callsign/"]) {
+    try { const j = await mFetch(h + cs, {}, 8000), a = (j.ac || [])[0]; if (!a) return;
+      if (a.t && !FT.acUser) { FT.ac = FT.acAuto = String(a.t).toUpperCase(); ftSave(); }
+      FTX.peek = { gnd: a.alt_baro === "ground", alt: typeof a.alt_baro === "number" ? a.alt_baro : null, reg: a.r || "", t: Date.now() }; modeUi(); return; } catch {} }
+}
+async function ftHistory() {                               // how this flight number actually flew yesterday (OpenSky, free)
+  const P = FT.plan; if (!P?.cs || !navigator.onLine || P.hist?.at > Date.now() - 6 * 36e5) return;
+  FTX.histBusy = true; modeUi(); let res = null;
+  try {
+    const dep = P.from.i || P.from.id, arr = P.to.i || P.to.id, day0 = Math.floor(Date.now() / 864e5) * 86400, os = "https://opensky-network.org/api";
+    try { for (const d of [1, 2]) {                        // straight from OpenSky (its free allowance is per phone)
+        const fl = await mFetch(`${os}/flights/departure?airport=${dep}&begin=${day0 - d * 86400}&end=${day0 - (d - 1) * 86400}`, {}, 15000);
+        const f = (Array.isArray(fl) ? fl : []).find(x => (x.callsign || "").trim() === P.cs && (!x.estArrivalAirport || x.estArrivalAirport === arr)); if (!f) continue;
+        const t = await mFetch(`${os}/tracks/all?icao24=${f.icao24}&time=${f.firstSeen + 60}`, {}, 15000);
+        const pts = (t?.path || []).filter(p => p[1] != null).map(p => [+p[1].toFixed(4), +p[2].toFixed(4), p[3] != null ? Math.round(p[3] * FTM) : null]);
+        res = { tracks: pts.length > 5 ? [{ day: new Date((day0 - d * 86400) * 1000).toISOString().slice(0, 10), pts }] : [] }; break; }
+      if (!res) res = { tracks: [] }; }
+    catch { try { res = await fnApi("flighthist", `cs=${P.cs}&dep=${dep}&arr=${arr}`, 30000); } catch { res = null; } }
+  } finally { FTX.histBusy = false; }
+  if (FT.plan !== P) return;
+  P.hist = res ? { at: Date.now(), tracks: (res.tracks || []).map(t => ({ day: t.day, pts: ftThin(t.pts) })), err: res.error || "" } : { at: Date.now() - 5.5 * 36e5, tracks: [], err: "unreachable" };
+  await ftCands(); ftSave(true); modeUi();
+}
+function ftThin(pts) {                                     // keep a point every ~6 nm, and every turn
+  const out = []; for (const p of pts) { const L = out[out.length - 1], K = out[out.length - 2];
+    if (!L) { out.push(p); continue; } const d = nmi(L, p);
+    if (d > 6 || (K && d > 1.5 && angDiff(brg(K, L), brg(L, p)) > 12)) out.push(p); }
+  if (pts.length && out[out.length - 1] !== pts[pts.length - 1]) out.push(pts[pts.length - 1]); return out.slice(0, 600);
+}
+function brg(a, b) { const r = Math.PI / 180, y = Math.sin((b[1] - a[1]) * r) * Math.cos(b[0] * r), x = Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos((b[1] - a[1]) * r);
+  return (Math.atan2(y, x) / r + 360) % 360; }
+function ftInHours(a, b, t) { const d = new Date(t || Date.now()), m = d.getUTCHours() * 60 + d.getUTCMinutes(), s = +a.slice(0, 2) * 60 + +a.slice(2), e = +b.slice(0, 2) * 60 + +b.slice(2);
+  return s <= e ? m >= s && m <= e : m >= s || m <= e; }
+function ptInPoly(p, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j];
+    if ((a[0] > p[0]) !== (b[0] > p[0]) && p[1] < (b[1] - a[1]) * (p[0] - a[0]) / (b[0] - a[0]) + a[1]) c = !c; } return c; }
+function ftFitR(R, R2) { const L = R2.line, n = Math.max(1, Math.floor(L.length / 50)); let s = 0, k = 0;     // how far apart two routes run, on average (nm)
+  for (let i = 0; i < L.length; i += n) { s += Math.min(25, ftProject(R, L[i]).xt); k++; } return k ? s / k : 99; }
+const fmtDay = iso => { try { return new Date(iso + "T12:00:00Z").toLocaleDateString([], { month: "short", day: "numeric" }); } catch { return iso; } };
+function ftNasNear(P) {                                     // delays and closures at the two airports that matter to this flight
+  const N = FTX.nas; if (!N) return [];
+  const ids = new Set([P.from, P.to].flatMap(A => [A.id, A.i, (A.i || "").replace(/^K/, "")]).filter(Boolean));
+  return (N.prog || []).filter(p => ids.has(p.a) && !(p.k === "CLSD" && FT.role !== "pilot" && /TRANSIENT|GA ACFT|VTOL|PPR/.test(p.r)));
+}
+async function ftCands() {
+  const P = FT.plan; if (!P) return;
+  const ac = ftAc(), jet = ac.c === "jet", nas = await ftNas(), now = Date.now();
+  const sig = (nas?.sig || []).filter(s => !s.to || s.to * 1000 > now), prog = ftNasNear(P), list = [];
+  const add = async c => { try { c.R = c.path ? ftLine([[P.from.i || P.from.id, P.from.p[0], P.from.p[1], "apt"], ...c.path.map(p => ["", p[0], p[1], "trk"]), [P.to.i || P.to.id, P.to.p[0], P.to.p[1], "apt"]])
+      : await ftDecode(c.r, P.from, P.to); } catch { return; } c.why = c.why || []; c.warn = c.warn || []; list.push(c); };
+  if (P.paste) await add({ k: "paste", label: "The route you entered", r: P.paste, score: 30, why: ["You entered it, so Scout follows it"] });
+  for (const h of P.hist?.tracks || []) await add({ k: "hist", label: `How ${P.cs} flew ${fmtDay(h.day)}`, path: h.pts, score: 5, why: [`The path ${P.cs} actually flew on ${fmtDay(h.day)} (OpenSky)`] });
+  for (const [i, r] of P.routes.entries()) {
+    const n = (r.n || "").toUpperCase(), why = [], warn = []; let s = -i * .05;
+    if (r.t === "CDR") { s -= 2.5; why.push(`ATC's ready-made reroute${r.c ? " " + r.c : ""}: used when the usual route is blocked by storms or traffic`); }
+    else if (/^H/.test(r.t)) { s += jet ? 3 : -2; why.push("The FAA's preferred route at high altitude"); }
+    else if (r.t === "TEC") { s += jet ? -1 : 2.5; why.push("Tower en route: a low route that stays with approach controllers"); }
+    else if (/^(L|SLD|LSD)/.test(r.t)) { s += jet ? -1 : 2; why.push("The FAA's preferred route at low altitude"); }
+    else why.push("An FAA preferred route");
+    if (/JETS ONLY|TURBOJET/.test(n)) s += jet ? 1.5 : -6;
+    if (/PROPS ONLY|TURBOPROP|PISTON/.test(n)) s += jet ? -6 : 1.5;
+    const hr = n.match(/HOURS (\d{4})-(\d{4})/); if (hr && !ftInHours(hr[1], hr[2])) { s -= 3; warn.push(`Only used ${hr[1].slice(0, 2)}:${hr[1].slice(2)}–${hr[2].slice(0, 2)}:${hr[2].slice(2)} UTC`); }
+    const ld = n.match(/\b([A-Z]{3,4}) LANDING (NORTH|SOUTH|EAST|WEST)/); if (ld) why.push(`Used when ${ld[1]} is landing to the ${ld[2].toLowerCase()}`);
+    if (/DEEP OCEAN|\bWATER\b|OCEANIC/.test(n)) why.push("Goes out over the ocean, which needs an airplane equipped for it");
+    const al = n.match(/FL(\d{3})\s*-\s*FL(\d{3})/); if (al && jet && ac.fl > +al[2] * 100 + 3000) why.push(`Keeps the flight at or below FL${al[2]}`);
+    await add({ k: r.t === "CDR" ? "cdr" : "faa", label: r.t === "CDR" ? `Reroute ${r.c || ""}`.trim() : /^H/.test(r.t) ? "High-altitude preferred" : r.t === "TEC" ? "Tower en route" : "Low-altitude preferred",
+      r: r.r, t: r.t, c: r.c, n: r.n, score: s, why, warn });
+  }
+  await add({ k: "dct", label: "Straight line", r: "", score: list.length ? -9 : 0, why: ["Direct from airport to airport: a fallback when nothing else fits"] });
+  const H = list.find(c => c.k === "hist");                // the FAA route closest to how it really flew gets the credit
+  if (H) { let best = 99; for (const c of list) if (c !== H && c.k !== "dct") { c.hx = ftFitR(c.R, H.R); best = Math.min(best, c.hx);
+      if (c.hx < 7) { c.score += 9 - c.hx; c.why.unshift(`Matches how ${P.cs} flew ${fmtDay(P.hist.tracks[0].day)}, ${c.hx < 1 ? "almost exactly" : c.hx.toFixed(1) + " nm apart on average"}`); } }
+    if (best < 7) H.score -= 4; else { H.score += 4; H.why.push("None of the FAA routes match it, so this is the best guess"); } }
+  for (const c of list) { const hit = sig.filter(s => c.R.line.some((p, j) => j % 2 === 0 && ptInPoly(p, s.poly)));
+    if (hit.length) { c.storm = hit; c.score -= 4; c.warn.push(`Crosses an active thunderstorm area (convective SIGMET ${hit.map(s => s.id).join(", ")}${hit[0].top ? ", tops FL" + Math.round(hit[0].top / 100) : ""})`); } }
+  const calm = c => c.score + (c.storm ? 4 : 0), usual = list.slice().sort((a, b) => calm(b) - calm(a))[0];   // the winner if there were no storms
+  if (usual?.storm) for (const c of list) if (!c.storm && c.k !== "dct") { c.score += 2.5; c.why.unshift("Goes around the thunderstorm area the usual route crosses"); }
+  const swap = prog.some(p => /SWAP|WX|THUNDER|WEATHER/i.test(p.r));
+  if (swap) for (const c of list) if (c.k === "cdr") { c.score += 1.5; c.why.unshift("Weather programs are running at your airports, and ATC uses these reroutes then"); }
+  if (P.fit) for (const c of list) { const f = P.fit[c.k === "dct" ? "dct" : c.r || "hist"]; if (f != null) { c.tx = f; c.score += Math.max(0, 8 - f) * 1.6; if (f < 4) c.why.unshift(`Your track follows it (${f.toFixed(1)} nm off on average)`); } }
+  list.sort((a, b) => b.score - a.score);
+  const out = [];                                          // same line twice (an H route and a reroute with the same fixes): keep one, say it's both
+  for (const c of list) { const twin = out.find(o => c.k !== "dct" && o.k !== "dct" && Math.abs(o.R.len - c.R.len) < 8 && ftFitR(o.R, c.R) < 1.2);
+    if (twin) { if (c.k === "cdr" && c.c) twin.also = [...(twin.also || []), c.c]; continue; } out.push(c); }
+  const tk = c => [...new Set((c.r || "").split(/\s+/).slice(1, -1).filter(Boolean))], fq = {}, same = {};      // two routes with the same name: say which way each goes
+  for (const c of out) { same[c.label] = (same[c.label] || 0) + 1; for (const t of tk(c)) fq[t] = (fq[t] || 0) + 1; }
+  for (const c of out) if (c.r && c.k === "faa" && same[c.label] > 1) { const T = tk(c), pick = T.slice().sort((a, b) => fq[a] - fq[b] || (AWY_RE.test(b) - AWY_RE.test(a)) || T.indexOf(a) - T.indexOf(b)).slice(0, 2);
+    if (pick.length) c.label += " via " + pick.sort((a, b) => T.indexOf(a) - T.indexOf(b)).join(" "); }
+  const top = out[0]?.score ?? 0;
+  out.forEach((c, i) => { c.like = i === 0 ? "Predicted" : top - c.score < 3.5 ? "Possible" : "Less likely"; });
+  const keep = P.cands?.[P.ci], key = c => c ? c.k + "|" + (c.r || c.label) : "";
+  FTX.Rc = out.map(c => c.R); P.cands = out.map(({ R, storm, ...c }) => ({ ...c, len: Math.round(R.len), storm: !!storm }));
+  P.ci = P.picked && keep ? Math.max(0, P.cands.findIndex(c => key(c) === key(keep))) : 0;
+  P.factors = [...prog.map(p => ({ k: p.k, s: `${{ GS: "Ground stop", GDP: "Ground delay program", DLY: "Delays", CLSD: "Closure", AFP: "Airspace flow program" }[p.k] || "Program"} at ${p.a}${p.r ? ": " + ftReason(p.r) : ""}${p.d ? " · " + p.d : ""}` })),
+    ...(sig.some(s => out[0] && FTX.Rc[0].line.some(p => ptInPoly(p, s.poly))) ? [{ k: "TS", s: "Thunderstorms on the predicted route" }] : [])];
+  P.nasAt = nas?.t || null;
+  if (FT.R && FTX.Rc[P.ci]) { FT.R = FTX.Rc[P.ci]; ftDraw(); }
+}
+const ftReason = r => String(r).replace(/^WX:/i, "weather: ").replace(/TM Initiatives:?/i, "traffic programs ").replace(/\bSWAP\b/, "severe-weather reroutes (SWAP)").replace(/:/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+function ftLine(pts) {                                      // a dense line (every ~5 nm along the great circle) with distance along it
+  const line = [], cum = [], fixAt = []; let s = 0;
+  for (let i = 0; i < pts.length; i++) { const p = [pts[i][1], pts[i][2]];
+    if (i) { const q = [pts[i - 1][1], pts[i - 1][2]], d = nmi(q, p), n = Math.max(1, Math.ceil(d / 5));
+      for (let k = 1; k <= n; k++) { const g = k === n ? p : gcInt(q, p, k / n); s += nmi(line[line.length - 1], g); line.push(g); cum.push(s); } }
+    else { line.push(p); cum.push(0); }
+    fixAt.push(s); }
+  return { pts, line, cum, fixAt, len: s, miss: [] };
+}
+async function ftCandR(i) { const P = FT.plan, c = P?.cands?.[i]; if (!c) return null; if (FTX.Rc?.[i]) return FTX.Rc[i];
+  const R = c.path ? ftLine([[P.from.i || P.from.id, P.from.p[0], P.from.p[1], "apt"], ...c.path.map(p => ["", p[0], p[1], "trk"]), [P.to.i || P.to.id, P.to.p[0], P.to.p[1], "apt"]]) : await ftDecode(c.r, P.from, P.to);
+  (FTX.Rc = FTX.Rc || [])[i] = R; return R; }
+async function ftUse(i, quiet) {
+  const P = FT.plan; if (!P) return; if (!P.cands?.length) await ftCands(); P.ci = Math.max(0, Math.min(i, (P.cands?.length || 1) - 1));
+  FT.R = await ftCandR(P.ci); ftDraw(); if (!quiet) { ftSave(true); modeUi(); }
+  if (FT.R?.miss?.length && !quiet) toast("info", "Some of the route couldn't be placed", esc(FT.R.miss.join(", ")) + " · the line goes straight past them", 3500);
+}
+function ftFitRoute(pad) {                                   // the whole route on screen
+  const R = FT.R; if (!R) return; const b = new maplibregl.LngLatBounds(); R.line.forEach(p => b.extend([p[1], p[0]]));
+  for (const c of (FT.plan?.cands || []).slice(0, 4).keys()) FTX.Rc?.[c]?.line.forEach(p => b.extend([p[1], p[0]]));
+  const nav = document.body.classList.contains("ftnav");
+  map.fitBounds(b, { padding: safePad(pad || (nav ? { top: ($("#fbanner")?.offsetHeight || 110) + 30, bottom: ($("#fhud")?.offsetHeight || 150) + 30, left: 30, right: 30 }
+    : { top: 100, bottom: innerWidth < 860 ? Math.min(innerHeight * .45, 360) : 60, left: innerWidth < 860 ? 30 : 460, right: 30 })), maxZoom: 9.5, duration: 900 });
 }
 const IATA = { AA: "AAL", DL: "DAL", UA: "UAL", WN: "SWA", B6: "JBU", AS: "ASA", NK: "NKS", F9: "FFT", G4: "AAY", HA: "HAL", SY: "SCX", MX: "MXY", XP: "CXP",
   QX: "QXE", OO: "SKW", YX: "RPA", "9E": "EDV", MQ: "ENY", OH: "JIA", PT: "PDT", ZW: "AWI", YV: "ASH", C5: "UCA", G7: "GJS", AC: "ACA", WS: "WJA", PD: "POE",
@@ -9682,12 +9907,14 @@ function ftLayers(add, lay, TF) {
     layout: { ...TF, "text-field": ["get", "n"], "text-size": 11.5, "text-max-width": 8 }, paint: { "text-color": "#f1f5f9", "text-halo-color": "#0b1220", "text-halo-width": 1.4 } }, true);
   lay({ id: "ft-rwy-t", type: "symbol", source: "ft-rwy", minzoom: 12, layout: { ...TF, "text-field": ["get", "n"], "text-size": ["interpolate", ["linear"], ["zoom"], 12, 11, 16, 15], "text-rotate": ["get", "r"],
     "text-rotation-alignment": "map", "text-allow-overlap": true }, paint: { "text-color": "#fff", "text-halo-color": "#111827", "text-halo-width": 2 } }, true);
-  lay({ id: "ft-cand", type: "line", source: "ft-cand", maxzoom: 12, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#e879f9", "line-width": 1.6, "line-opacity": .35, "line-dasharray": [2, 2] } }, true);
+  lay({ id: "ft-cand", type: "line", source: "ft-cand", maxzoom: 12, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#e879f9", "line-width": 2, "line-opacity": .5, "line-dasharray": [2, 2] } }, true);
+  lay({ id: "ft-cand-t", type: "symbol", source: "ft-cand", maxzoom: 12, layout: { ...TF, "symbol-placement": "line-center", "text-field": ["get", "l"], "text-size": 11.5, "text-keep-upright": true, "text-optional": true },
+    paint: { "text-color": "#f5d0fe", "text-halo-color": "#0b1220", "text-halo-width": 1.8 } }, true);
   lay({ id: "ft-route-case", type: "line", source: "ft-route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#0b1220", "line-width": 7.5, "line-opacity": .6 } }, true);
   lay({ id: "ft-route", type: "line", source: "ft-route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#d946ef", "line-width": 4 } }, true);
   lay({ id: "ft-trk", type: "line", source: "ft-trk", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#22d3ee", "line-width": 3.2, "line-opacity": .95 } }, true);
   lay({ id: "ft-fix", type: "circle", source: "ft-fix", filter: ["!=", ["get", "k"], "apt"], paint: { "circle-radius": 3.6, "circle-color": "#fff", "circle-stroke-color": "#d946ef", "circle-stroke-width": 2 } }, true);
-  lay({ id: "ft-fix-t", type: "symbol", source: "ft-fix", minzoom: 5.5, layout: { ...TF, "text-field": ["get", "id"], "text-size": 11, "text-offset": [0, .8], "text-anchor": "top", "text-optional": true },
+  lay({ id: "ft-fix-t", type: "symbol", source: "ft-fix", minzoom: 6.5, layout: { ...TF, "text-field": ["get", "id"], "text-size": 11, "text-offset": [0, .8], "text-anchor": "top", "text-optional": true },
     paint: { "text-color": "#f5d0fe", "text-halo-color": "#0b1220", "text-halo-width": 1.6 } }, true);
   lay({ id: "ft-pos", type: "circle", source: "ft-pos", paint: { "circle-radius": 8, "circle-color": ["match", ["get", "src"], "GPS", "#22d3ee", "ADS-B", "#f59e0b", "#94a3b8"],
     "circle-stroke-color": "#fff", "circle-stroke-width": 2.5, "circle-opacity": ["match", ["get", "src"], "estimate", .6, 1] } }, true);
@@ -9695,15 +9922,15 @@ function ftLayers(add, lay, TF) {
     paint: { "text-color": "#fff", "text-halo-color": "#0b1220", "text-halo-width": 1.6 } }, true);
 }
 const FT_LAYERS = ["ft-ad-apron", "ft-ad-term", "ft-ad-rwy", "ft-ad-rwyc", "ft-ad-twy", "ft-ad-hold", "ft-ad-holdp", "ft-ad-gate", "ft-ad-twy-t", "ft-ad-gate-t", "ft-ad-term-t", "ft-rwy-t",
-  "ft-cand", "ft-route-case", "ft-route", "ft-trk", "ft-fix", "ft-fix-t", "ft-pos", "ft-pos-t"];
+  "ft-cand", "ft-cand-t", "ft-route-case", "ft-route", "ft-trk", "ft-fix", "ft-fix-t", "ft-pos", "ft-pos-t"];
 function ftVis(m, vis) { for (const id of FT_LAYERS) vis(id, m === "fly" && (/^ft-(ad|rwy)/.test(id) || !!FT.plan || FT.on)); }
 
 function ftDraw() {
   const P = FT.plan, R = FT.R;
   setSrc("ft-route", R ? FC([{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: R.line.map(p => [p[1], p[0]]) } }]) : FC());
-  setSrc("ft-fix", R ? FC(R.pts.map(p => ({ type: "Feature", properties: { id: p[0], k: p[3] }, geometry: { type: "Point", coordinates: [p[2], p[1]] } }))) : FC());
-  const others = P ? P.routes.map((r, i) => i).filter(i => i !== P.ri).slice(0, 12).map(i => FTX.decoded[P.from.id + ">" + P.to.id + ":" + P.routes[i].r]).filter(Boolean) : [];
-  setSrc("ft-cand", FC(others.map(o => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: o.line.map(p => [p[1], p[0]]) } }))));
+  setSrc("ft-fix", R ? FC(R.pts.filter(p => p[3] !== "trk").map(p => ({ type: "Feature", properties: { id: p[0], k: p[3] }, geometry: { type: "Point", coordinates: [p[2], p[1]] } }))) : FC());
+  const alts = P?.cands ? P.cands.map((c, i) => [c, FTX.Rc?.[i], i]).filter(([c, r, i]) => r && i !== P.ci).slice(0, 3) : [];      // the next three most likely, dashed
+  setSrc("ft-cand", FC(alts.map(([c, r]) => ({ type: "Feature", properties: { l: c.label }, geometry: { type: "LineString", coordinates: r.line.map(p => [p[1], p[0]]) } }))));
   ftTrkDraw(); modeVis();
 }
 function ftTrkDraw() { const T = FT.trk || []; setSrc("ft-trk", T.length > 1 ? FC([{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: T.map(p => [p[1], p[0]]) } }]) : FC()); }
@@ -9757,12 +9984,14 @@ async function ftApd(A) { try { if (!FTX.apdP) FTX.apdP = aeroGet("apd.json"); r
 
 /* ---- position: GPS first, then live ADS-B, then an estimate along the route ---- */
 function ftPos() {
-  const now = Date.now(), A = FT.adsb;
-  if (S.me && S.fixT && now - S.fixT < 20000 && (S.acc ?? 0) < 300)
-    return { p: S.me, src: "GPS", t: S.fixT, gs: (S.speed || 0) / KT, alt: S.alt != null ? S.alt * FTM : null, trk: (S.speed || 0) > 2 ? S.heading : null, vs: ftVs(), gnd: null };
-  if (A && now - A.t < 75000)
-    return { p: [A.lat, A.lon], src: "ADS-B", t: A.t, gs: A.gs, alt: A.alt, trk: A.track, vs: A.vs ?? ftVs(), gnd: A.gnd };
-  const L = FT.last; if (L && now - L.t < 45 * 6e4 && FT.R && L.gs > 60) {        // no GPS, no Wi-Fi: keep moving along the route at the last speed
+  const now = Date.now(), A = FT.adsb, role = FT.role || "board";
+  const ad = A && now - A.t < 75000 ? { p: [A.lat, A.lon], src: "ADS-B", t: A.t, gs: A.gs, alt: A.alt, trk: A.track, vs: A.vs ?? ftVs(), gnd: A.gnd } : null;
+  const gps = role !== "watch" && S.me && S.fixT && now - S.fixT < 20000 && (S.acc ?? 0) < 300
+    ? { p: S.me, src: "GPS", t: S.fixT, gs: (S.speed || 0) / KT, alt: S.alt != null ? S.alt * FTM : null, trk: (S.speed || 0) > 2 ? S.heading : null, vs: ftVs(), gnd: null } : null;
+  FTX.gpsOff = !!(gps && ad && nmi(gps.p, ad.p) > 20);       // your phone is far from the airplane: follow the airplane, not you
+  if (gps && !FTX.gpsOff) return gps;
+  if (ad) return ad;
+  const L = FT.last; if (L && now - L.t < 45 * 6e4 && FT.R && FT.wasAir && L.gs > ftAc().lift) {        // no GPS, no Wi-Fi: keep moving along the route at the last speed
     const pr = ftProject(FT.R, L.p), s = pr.s + L.gs * (now - L.t) / 36e5; return { p: ftAlong(FT.R, s), src: "estimate", t: now, gs: L.gs, alt: L.alt, trk: null, vs: 0, gnd: false }; }
   if (L) return { ...L, src: "last known", stale: true };
   return null;
@@ -9793,16 +10022,19 @@ function ftOsmNear(p, kinds, maxM) {                      // nearest OSM thing o
 }
 function ftPhase(X) {
   if (!X) return { t: "Waiting for a position", s: "Turn on location, or connect to the plane's Wi-Fi", k: "none" };
-  const P = FT.plan, A = P?.from, B = P?.to, kt = X.gs ?? 0, alt = X.alt, here = X.p;
+  const P = FT.plan, A = P?.from, B = P?.to, kt = X.gs ?? 0, alt = X.alt, here = X.p, ac = ftAc();
+  if (X.src === "GPS" && !FT.wasAir && A && B) { const dA = nmi(here, A.p);              // still on the way to the airport: don't track your drive as the flight
+    if (dA > 8 && nmi(here, B.p) > 8 && (alt == null || alt - (A.e || 0) < 1500))
+      return { t: `Not at ${A.i || A.id} yet`, s: `${fmtNm(dA)} away. Tracking picks up at the airport${P.cs ? `, or from ${P.cs} on ADS-B when you have internet` : ""}`, k: "away" }; }
   const apts = [A, B, FTX.nearApt].filter(Boolean), near = apts.map(a => ({ a, d: nmi(here, a.p) })).sort((x, y) => x.d - y.d)[0];
   const agl = alt != null && near ? alt - (near.a.e || 0) : null;
-  const gnd = X.gnd != null ? X.gnd : near && near.d < 3 && kt < 50 && (agl == null || agl < 250);
+  const gnd = X.gnd != null ? X.gnd : near && near.d < 3 && kt < ac.lift && (agl == null || agl < 250);
   const fl = a => a == null ? "" : a >= 18000 ? "FL" + String(Math.round(a / 100)).padStart(3, "0") : Math.round(a / 100) * 100 + " ft";
   const isDest = !!(near && B && near.a.id === B.id && FT.wasAir);
   if (gnd && near && near.d < 4) {
     const Ap = near.a, rw = rwyPairs(Ap), trk = X.trk;
     const on = rw.map(r => ({ r, q: rwyRel(r, here) })).find(x => x.q.across < .03 && x.q.along > -.05 && x.q.along < x.q.len + .05);
-    if (on && kt > 40) return FT.wasAir ? { t: `Landing rollout, runway ${on.r.end}`, s: `${Math.round(kt)} kt`, k: "roll" }
+    if (on && kt > 30) return FT.wasAir ? { t: `Landing rollout, runway ${on.r.end}`, s: `${Math.round(kt)} kt`, k: "roll" }
       : { t: `Takeoff roll, runway ${trk != null ? (rw.find(r => angDiff(r.hdg, trk) < 25 && rwyRel(r, here).across < .03)?.end || on.r.end) : on.r.end}`, s: `${Math.round(kt)} kt`, k: "takeoff" };
     if (on) { const al = trk != null ? rw.find(r => angDiff(r.hdg, trk) < 20 && rwyRel(r, here).across < .03) : null;
       if (!al && kt > 2) return { t: `Crossing runway ${on.r.end}`, s: `${Math.round(kt)} kt`, k: "taxi" };
@@ -9842,7 +10074,7 @@ async function ftAdsb() {
         catch { if (FTX.direct !== true) FTX.direct = false; } }
       if (!ac) { let j = {}; try { j = await fnApi("aircraft", FT.hex ? "hex=" + FT.hex : "callsign=" + cs, 12000); } catch (e) { if (/lat\/lon/.test(e.message)) FTX.noFn = true; } if (j.setup === false) FTX.noFn = true;
         ac = (j.ac || []).find(a => a.lat != null); if (ac) { ac = { ...ac, ...(ac.x || {}), r: ac.reg, t: ac.type }; via = j.src; } }
-    } else if (S.me && S.fixT && Date.now() - S.fixT < 60000) {          // no flight number: find the airplane you're in by where you are
+    } else if (FT.role !== "watch" && S.me && S.fixT && Date.now() - S.fixT < 60000) {          // no flight number: find the airplane you're in by where you are
       const j = await fnApi("aircraft", `lat=${S.me[0].toFixed(3)}&lon=${S.me[1].toFixed(3)}&nm=5&all=1`, 12000);
       const myAlt = S.alt != null ? S.alt * FTM : null, kt = (S.speed || 0) / KT;
       const c = (j.ac || []).filter(a => a.lat != null).map(a => ({ a, d: nmi(S.me, [a.lat, a.lon]) + (myAlt != null && a.alt != null ? Math.abs(a.alt - myAlt) / 2000 : 0) + (a.gs != null && kt > 60 ? Math.abs(a.gs - kt) / 60 : 0) }))
@@ -9856,6 +10088,7 @@ async function ftAdsb() {
     FT.adsb = { lat: ac.lat, lon: ac.lon, alt, gs: ac.gs ?? null, track: ac.track ?? null, vs: ac.baro_rate ?? ac.geom_rate ?? null, gnd: ac.alt_baro === "ground" ? true : null,
       sel: ac.nav_altitude_mcp ?? null, selH: ac.nav_heading ?? null, sq: ac.squawk || "", em: ac.emergency && ac.emergency !== "none" ? ac.emergency : "", t, via,
       fl: (ac.flight || "").trim(), reg: ac.r || ac.reg || "", type: ac.t || ac.type || "", hex: ac.hex || "" };
+    if (FT.adsb.type && !FT.acUser && FT.ac !== FT.adsb.type.toUpperCase()) { FT.ac = FT.acAuto = FT.adsb.type.toUpperCase(); ftEvent(`Airplane: ${ACP[FT.ac]?.n || FT.ac} (from ADS-B)`); }
     const A = FT.adsb, fl = a => a >= 18000 ? "FL" + String(Math.round(a / 100)).padStart(3, "0") : Math.round(a).toLocaleString() + " ft";
     if (!prev.t) ftEvent(`Live ADS-B: ${A.fl || cs}${A.reg ? " · " + A.reg : ""}${A.type ? " · " + A.type : ""} (via ${via})`);
     if (A.sel != null && prev.sel != null && Math.abs(A.sel - prev.sel) >= 400) ftEvent(`Autopilot altitude set to ${fl(A.sel)}: likely a new altitude from ATC (inferred)`);
@@ -9868,67 +10101,65 @@ async function ftAdsb() {
 
 /* ---- the loop: every 2 s while tracking ---- */
 function ftTick() {
-  if (!FT.on) return; const X = ftPos(); FTX.X = X;
+  if (!FT.on) return; const X = ftPos(); FTX.X = X; const ac = ftAc(), away = FTX.ph?.k === "away";
   if (X && !X.stale) {
-    const T = FT.trk = FT.trk || [], L = T[T.length - 1], gnd = (X.gs ?? 0) < 60;
-    if (X.src !== "estimate" && (!L || X.t - L[3] > (gnd ? 5000 : 20000) || meters(L, X.p) > (gnd ? 25 : 1500))) {
+    const T = FT.trk = FT.trk || [], L = T[T.length - 1], gnd = (X.gs ?? 0) < ac.lift;
+    if (X.src !== "estimate" && !away && (!L || X.t - L[3] > (gnd ? 5000 : 20000) || meters(L, X.p) > (gnd ? 25 : 1500))) {
       T.push([+X.p[0].toFixed(5), +X.p[1].toFixed(5), X.alt != null ? Math.round(X.alt) : null, X.t]);
       if (T.length > 4000) FT.trk = T.filter((p, i) => i > 2000 || i % 2 === 0);
       ftTrkDraw(); }
     if (X.src !== "estimate") FT.last = { p: X.p, t: X.t, gs: X.gs, alt: X.alt };
-    if ((X.gs ?? 0) > 80 && (X.alt == null || X.alt > (FT.plan?.from?.e ?? 0) + 300)) FT.wasAir = true;
+    if (!away && (X.gs ?? 0) > Math.max(ac.vr, 45) && (X.alt == null || X.alt > (FT.plan?.from?.e ?? 0) + 300)) {
+      if (!FT.wasAir) ftEvent(`Wheels up at ${Math.round(X.gs)} kt over the ground`); FT.wasAir = true; }
     if ((X.alt ?? 0) > 15000) FT.wasCruise = true;
-    FT.air = FT.wasAir && !((X.gs ?? 0) < 50);
-    setSrc("ft-pos", FC([{ type: "Feature", properties: { src: X.src, l: X.src === "GPS" ? "" : X.src === "ADS-B" ? "ADS-B" : "estimated" }, geometry: { type: "Point", coordinates: [X.p[1], X.p[0]] } }]));
-    if (FT.follow !== false && Date.now() - FTX.userAt > 25000 && !document.hidden && md() === "fly") {
-      const ph = FTX.ph?.k, z = ["taxi", "gate", "park", "hold", "lineup"].includes(ph) ? Math.max(map.getZoom(), 15.3) : map.getZoom();
-      map.easeTo({ center: [X.p[1], X.p[0]], zoom: z, duration: 900 }); }
+    FT.air = FT.wasAir && !((X.gs ?? 0) < ac.lift);
+    setSrc("ft-pos", FC([{ type: "Feature", properties: { src: X.src, l: X.src === "GPS" ? "" : X.src === "ADS-B" ? (FT.adsb?.fl || "ADS-B") : "estimated" }, geometry: { type: "Point", coordinates: [X.p[1], X.p[0]] } }]));
+    ftCam(X);
   }
-  const ph = FTX.ph = ftPhase(X);
+  const ph = FTX.ph = ftPhase(X), kt = X?.gs ?? 0;
   if (ph.k !== FTX.lastPh && ph.k !== "none") { if (FTX.lastPh || FT.log?.length) ftEvent(ph.t + (ph.k === "gate" || ph.k === "final" ? " (inferred)" : "")); FTX.lastPh = ph.k; }
+  if (ph.k === "takeoff" && kt >= ac.vr && !FT.rotated) { FT.rotated = true; ftEvent(`Rotation speed: ${Math.round(kt)} kt (a ${ac.n} rotates at about ${ac.vr} kt)`); }
+  if (ph.k === "roll" && !FT.landed) { FT.landed = true; ftEvent(`Touchdown at about ${Math.round(kt)} kt (a ${ac.n} lands at about ${ac.vref} kt)`); }
+  if (FTX.gpsOff && !FTX.gpsOffSaid) { FTX.gpsOffSaid = true; ftEvent("Your phone is far from the airplane, so Scout follows the airplane on ADS-B"); }
   if (Date.now() - (FTX.adsbT || 0) > 15000) ftAdsb();
-  if (FT.plan && Date.now() - FTX.rankAt > 60000) { FTX.rankAt = Date.now(); ftRank(); }
+  if (FT.plan && Date.now() - FTX.rankAt > 60000) { FTX.rankAt = Date.now(); ftRank().catch(e => console.warn("ft rank", e)); }
   if (FTX.X && md() === "fly" && Date.now() - (FTX.nearAt || 0) > 30000) { FTX.nearAt = Date.now(); const c = FTX.X.p, B = FT.plan?.to;
     if (B && nmi(c, B.p) < 30 && !FTX.osm[B.id]) ftAptOsm(B).then(ftAdDraw).catch(() => {}); }
   if (Date.now() - FTX.saveAt > 15000) ftSave();
-  if (S.pane === "m2" && md() === "fly" && !document.activeElement?.matches?.("#ftFrom,#ftTo,#ftCs,#ftAtc") && Date.now() - (FTX.paneAt || 0) > 5000) { FTX.paneAt = Date.now(); renderModePane("m2"); }
-}
-async function ftRank() {                                 // which of the FAA routes does your actual track follow best?
-  const P = FT.plan, T = (FT.trk || []).filter(p => nmi([p[0], p[1]], P.from.p) > 15 && nmi([p[0], p[1]], P.to.p) > 15); if (T.length < 6) return;
-  const S2 = T.filter((p, i) => i % Math.ceil(T.length / 60) === 0).map(p => [p[0], p[1]]);
-  const sc = []; for (let i = 0; i < P.routes.length; i++) { const R = await ftDecode(P.routes[i].r, P.from, P.to); sc.push({ i, x: S2.reduce((s, p) => s + Math.min(25, ftProject(R, p).xt), 0) / S2.length }); }
-  if (P.ri === -2 && P.atc) { const R = await ftDecode(P.atc, P.from, P.to); sc.push({ i: -2, x: S2.reduce((s, p) => s + Math.min(25, ftProject(R, p).xt), 0) / S2.length }); }
-  sc.sort((a, b) => a.x - b.x); const cur = sc.find(s => s.i === P.ri), best = sc[0]; P.fit = sc.slice(0, 5);
-  if (!best || best.i === P.ri || (cur && cur.x - best.x < 3) || best.x > 6) return;
-  const name = best.i === -2 ? "the route you typed" : `${P.routes[best.i].t} route #${best.i + 1}`;
-  if (!P.picked) { await ftUseRoute(best.i, true); ftEvent(`Switched to ${name}: your track follows it best (${best.x.toFixed(1)} nm off on average)`); }
-  else if (P.sug !== best.i) { P.sug = best.i; ftEvent(`Your track follows ${name} better than the one you picked (${best.x.toFixed(1)} vs ${cur ? cur.x.toFixed(1) : "?"} nm off)`); }
-  modeUi();
+  ftNavPaint();
+  if (S.pane === "m2" && md() === "fly" && FT.view === "sheet" && !document.activeElement?.matches?.("#ftQ,#ftAc,#ftPaste") && Date.now() - (FTX.paneAt || 0) > 5000) { FTX.paneAt = Date.now(); renderModePane("m2"); }
 }
 function ftSave(now) { FTX.saveAt = Date.now(); const { R, ...keep } = FT; try { store.set("ft", keep); } catch { FT.trk = (FT.trk || []).slice(-1500); try { store.set("ft", { ...keep, trk: FT.trk }); } catch {} } }
 
 /* ---- start / stop ---- */
-async function ftStart() {
+async function ftStart(role) {
+  if (role) FT.role = role; const who = FT.role || "board";
+  if (!FT.plan) return toast("info", "Find your flight first", "Type the flight number, or the two airports", 2600);
+  if (who === "watch" && !FT.plan.cs) return toast("info", "Add the flight number", "Following from the ground uses live ADS-B, so Scout needs the flight number, like B6 1234", 3400);
   if (md() !== "fly") applyMode("fly", true);
-  FT.on = true; FT.t0 = Date.now(); FT.trk = []; FT.log = []; FT.wasAir = FT.wasCruise = FT.air = false; FT.adsb = null; FT.hex = ""; FT.last = null; FTX.lastPh = "";
-  if (FT.form?.cs && FT.plan) FT.plan.cs = ftCallsign(FT.form.cs);
-  ftEvent(`Tracking started${FT.plan ? ` · ${FT.plan.from.i || FT.plan.from.id} → ${FT.plan.to.i || FT.plan.to.id}` : ""}`);
+  FT.on = true; FT.t0 = Date.now(); FT.trk = []; FT.log = []; FT.wasAir = FT.wasCruise = FT.air = FT.rotated = FT.landed = false; FT.adsb = null; FT.hex = ""; FT.last = null;
+  FTX.lastPh = ""; FTX.ph = null; FTX.gpsOffSaid = false; FT.view = "nav";
+  ftEvent(`Tracking ${FT.plan.cs ? FT.plan.cs + " · " : ""}${FT.plan.from.i || FT.plan.from.id} → ${FT.plan.to.i || FT.plan.to.id} · ${who === "watch" ? "following from the ground" : who === "pilot" ? "you're flying it" : "you're on board"}`);
   FT.follow = true; FTX.userAt = 0; ftSave(true);
-  store.set("loc.ok", 1); if (S.watch !== null) { navigator.geolocation.clearWatch(S.watch); S.watch = null; } startLocate(true);   // precise GPS while tracking
-  wakeOn(); ftLoop(); ftAptMaps(); modeVis(); modeUi(); setPane("m2"); if (innerWidth < 860) setOpen(false);
-  toast("info", "✈️ Tracking your flight", navigator.onLine ? "GPS works in airplane mode. On Wi-Fi it also follows live ADS-B." : "Using GPS. It works in airplane mode, near a window.", 4000);
+  if (who !== "watch") { store.set("loc.ok", 1); if (S.watch !== null) { navigator.geolocation.clearWatch(S.watch); S.watch = null; } startLocate(true); }   // precise GPS while tracking
+  wakeOn(); ftLoop(); ftAptMaps(); modeVis(); modeUi(); if (innerWidth < 860) setOpen(false);
+  toast("info", "✈️ Tracking your flight", who === "watch" ? "Following it on live ADS-B. It needs internet." : navigator.onLine ? "GPS works in airplane mode. On Wi-Fi it also follows live ADS-B." : "Using GPS. It works in airplane mode, near a window.", 4000);
 }
 function ftStop() {
-  FT.on = false; clearInterval(FTX.tick); FTX.tick = null; ftEvent("Tracking stopped"); ftSave(true); wakeOff(); setSrc("ft-pos", FC()); modeVis(); modeUi();
+  FT.on = false; FT.view = ""; clearInterval(FTX.tick); FTX.tick = null; ftEvent("Tracking stopped"); ftSave(true); wakeOff(); setSrc("ft-pos", FC());
+  document.body.classList.remove("ftnav", "fmenu"); modeVis(); modeUi();
   $("#mHud")?.classList.remove("on"); document.body.classList.remove("mhud");
 }
 function ftLoop() { clearInterval(FTX.tick); FTX.tick = setInterval(() => { try { ftTick(); } catch (e) { console.warn("ft", e); } }, 2000); ftTick(); }
-function ftClear() { FT = { on: false, form: FT.form }; FTX.decoded = {}; ftSave(true); for (const id of ["ft-route", "ft-fix", "ft-cand", "ft-trk", "ft-pos"]) setSrc(id, FC()); modeVis(); modeUi(); }
+function ftClear() { FT = { on: false, form: FT.form, role: FT.role, ac: FT.acUser ? FT.ac : "", acUser: FT.acUser }; FTX.decoded = {}; FTX.Rc = null; FTX.findMsg = ""; ftSave(true);
+  for (const id of ["ft-route", "ft-fix", "ft-cand", "ft-trk", "ft-pos"]) setSrc(id, FC()); document.body.classList.remove("ftnav", "fmenu"); modeVis(); modeUi(); }
 
 /* ---- save the whole flight for no signal: route map tiles, both airports' ground maps, the flight data ---- */
 async function ftOffline() {
-  const P = FT.plan; if (!P || !FT.R) return toast("info", "Pick your route first", "", 2000);
+  const P = FT.plan; if (!P || !FT.R) return toast("info", "Find your flight first", "", 2000);
   if (!("caches" in window) || !navigator.onLine) return toast("warn", "Can't save now", "Saving needs internet. Do it before you board.", 3000);
+  const keep = Math.min(4, P.cands?.length || 1), lines = [];
+  for (let i = 0; i < keep; i++) { const r = await ftCandR(i); if (r) lines.push(r); } if (!lines.length) lines.push(FT.R);
   const st = map.getStyle(), set = new Set(), fc = (C.mChart || {}).fly || "sec", srcs = [];
   const base = st.layers.find(l => l.source && !/^(m-|ft-|t-)/.test(l.source))?.source; if (base) srcs.push(base);
   for (const id of fc === "ifr" ? ["m-ifr"] : fc === "tac" ? ["m-sec", "m-tac"] : fc === "sec" ? ["m-sec"] : []) srcs.push(id);
@@ -9936,16 +10167,17 @@ async function ftOffline() {
   for (const id of srcs) { const src = map.getSource(id); if (!src?.tiles?.length || !/^https?:/.test(src.tiles[0])) continue;
     const zmin = src.minzoom ?? 0, zmax = Math.min(src.maxzoom ?? 14, src.type === "raster" ? 12 : 14);
     for (let z = Math.max(zmin, 5); z <= Math.min(zmax, 9); z++) { const step = 360 / 2 ** z * 60 * .5; let acc = 1e9;      // en route: low zooms, every half tile
-      for (let i = 0; i < FT.R.line.length; i++) { if (i) acc += nmi(FT.R.line[i - 1], FT.R.line[i]); if (acc >= step) { add(src, z, FT.R.line[i][0], FT.R.line[i][1], 1); acc = 0; } } }
+      for (const RL of lines) { acc = 1e9; for (let i = 0; i < RL.line.length; i++) { if (i) acc += nmi(RL.line[i - 1], RL.line[i]); if (acc >= step) { add(src, z, RL.line[i][0], RL.line[i][1], 1); acc = 0; } } } }
     for (const A of [P.from, P.to]) for (let z = Math.max(zmin, 10); z <= zmax; z++) {         // near the airports: closer zooms
       const nm = z <= 11 ? 20 : z <= 12 ? 8 : 3, n = Math.ceil(nm / (360 / 2 ** z * 60 * Math.cos(A.p[0] * Math.PI / 180)));
       add(src, z, A.p[0], A.p[1], Math.min(n, 6)); } }
   const urls = [...set].slice(0, 4500).concat(offExtras(st));
-  const aero = ["meta.json", "apd.json", `routes/${P.from.id}.json`, ...new Set(FT.R.pts.map(p => p[0]).concat(P.routes.flatMap(r => r.r.split(/[\s.]+/))).filter(t => /^[A-Z0-9]{2,7}$/.test(t))
+  const aero = ["meta.json", "apd.json", `routes/${P.from.id}.json`, ...new Set(lines.flatMap(RL => RL.pts.map(p => p[0])).concat(P.routes.flatMap(r => r.r.split(/[\s.]+/)), (P.paste || "").split(/[\s.]+/)).filter(t => /^[A-Z0-9]{2,7}$/.test(t))
     .flatMap(t => [`pts/${chunkOf(t)}.json`, ...(AWY_RE.test(t) ? [`awy/${chunkOf(t)}.json`] : []), ...(/\d$/.test(t) ? [`proc/${chunkOf(t)}.json`] : [])]))];
-  toast("info", "💾 Saving your flight for offline", `${urls.length.toLocaleString()} map pieces, both airports and the route data. Keep Scout open.`, 4000);
+  toast("info", "💾 Saving your flight for offline", `${urls.length.toLocaleString()} map pieces along ${lines.length} route${lines.length > 1 ? "s" : ""}, both airports and the route data. Keep Scout open.`, 4000);
   FTX.off = { n: 0, of: urls.length }; modeUi();
   for (const p of aero) { try { await aeroGet(p); } catch {} }
+  try { await ftNas(true); } catch {}
   for (const A of [P.from, P.to]) { try { await ftAptOsm(A); } catch {} } ftAdDraw();
   const cache = await caches.open("scout-flight"); let i = 0, got = 0;
   const work = async () => { while (i < urls.length) { const u = urls[i++];
@@ -9957,56 +10189,148 @@ async function ftOffline() {
 }
 
 /* ---- what you see ---- */
-function ftHudHTML() {
-  const X = FTX.X, R = FT.R, pr = X && R ? ftProject(R, X.p) : null, gs = X?.gs ?? 0, alt = X?.alt;
-  const eta = pr && gs > 60 ? Date.now() + pr.togo / gs * 36e5 : null, vs = X?.vs;
-  return `<div><b>${X ? Math.round(gs) : "–"}</b><span>GS KT</span></div><div><b>${alt == null ? "–" : alt >= 18000 ? "FL" + String(Math.round(alt / 100)).padStart(3, "0") : (Math.round(alt / 10) * 10).toLocaleString()}</b><span>${alt != null && alt >= 18000 ? "LEVEL" : X?.src === "GPS" ? "GPS ALT FT" : "ALT FT"}</span></div>`
-    + `<div><b>${vs == null || Math.abs(vs) < 150 ? "–" : (vs > 0 ? "↑" : "↓") + Math.abs(Math.round(vs / 100) * 100)}</b><span>FT/MIN</span></div>`
-    + (pr ? `<div><b>${fmtNm(pr.togo)}</b><span>TO GO</span></div><div><b>${eta ? fmtClock(eta) : "–"}</b><span>ETA</span></div>` : "")
-    + `<button class="ftmenu" data-ft="hudmenu" title="Flight">✈︎</button>`
-    + `<p class="ftph"><b>${esc(FTX.ph?.t || "")}</b>${FTX.ph?.s ? " · " + esc(FTX.ph.s) : ""}${X ? ` <i class="ftsrc s-${X.src === "GPS" ? "gps" : X.src === "ADS-B" ? "adsb" : "est"}">${esc(X.src)}</i>` : ""}</p>`;
+async function ftRank() {                                  // re-rank the routes by how well your actual track follows each one
+  const P = FT.plan; if (!P?.cands?.length) return;
+  const T = (FT.trk || []).filter(p => nmi([p[0], p[1]], P.from.p) > 12 && nmi([p[0], p[1]], P.to.p) > 12); if (T.length < 6) return;
+  const S2 = T.filter((p, i) => i % Math.ceil(T.length / 60) === 0).map(p => [p[0], p[1]]), fit = {};
+  for (let i = 0; i < P.cands.length; i++) { const c = P.cands[i], R = await ftCandR(i); if (R) fit[c.k === "dct" ? "dct" : c.r || "hist"] = S2.reduce((s, p) => s + Math.min(25, ftProject(R, p).xt), 0) / S2.length; }
+  const fx = c => c ? fit[c.k === "dct" ? "dct" : c.r || "hist"] ?? 99 : 99, before = P.cands[P.ci];
+  P.fit = fit; await ftCands();
+  const now = P.cands[P.ci], best = P.cands[0];
+  if (!P.picked && now && before && now.label + now.r !== before.label + before.r) { await ftUse(P.ci, true); ftEvent(`Switched to ${now.label}: your track follows it best (${fx(now).toFixed(1)} nm off on average)`); }
+  P.sug = P.picked && best && best !== now && fx(best) < 5 && fx(now) - fx(best) > 2.5 ? 0 : null;
+  if (P.sug === 0 && FTX.sugSaid !== best.label) { FTX.sugSaid = best.label; ftEvent(`Your track follows ${best.label} better than the route you picked (${fx(best).toFixed(1)} vs ${fx(now).toFixed(1)} nm off)`); }
+  modeUi(); ftNavPaint();
 }
-function ftWxBtn() {                                       // top of the Weather tab
-  if (FT.on) return `<button class="mbtn pri full ftgo" data-ft="open">✈️ Tracking · ${esc(FTX.ph?.t || "your flight")}</button>`;
-  return `<button class="mbtn pri full ftgo" data-ft="go">✈️ I'm flying now</button>`;
+
+/* ---- the flight view: Drive mode's navigation screen, made for flying ---- */
+function ftNavEls() {
+  if ($("#fbanner")) return;
+  document.body.insertAdjacentHTML("beforeend", `<div class="banner fnav" id="fbanner"><div class="bscroll" id="fbscroll"></div><div class="bdots" id="fbdots"></div></div>
+<div class="hud glass fnav" id="fhud">
+  <div class="hspd"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="25" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="5" stroke-dasharray="132 200" transform="rotate(135 30 30)" stroke-linecap="round"/>
+    <circle id="fspArc" cx="30" cy="30" r="25" fill="none" stroke="#d946ef" stroke-width="5" stroke-dasharray="0 200" transform="rotate(135 30 30)" stroke-linecap="round" style="transition:stroke-dasharray .6s var(--ease)"/></svg>
+    <div class="v"><b class="g num" id="fspV">–</b><span>kt</span></div></div>
+  <div class="hmid"><div class="h1 g num" id="fTop">–</div><div class="h2" id="fSub"></div></div>
+  <button class="hb" data-ft="menu" title="Flight"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+  <button class="hb x" data-ft="exit" title="Stop tracking" id="fExit">✕</button>
+  <div class="hchips" id="fChips"></div>
+</div>
+<section class="nmenu glass fnav" id="fmenu"></section>`);
+  $("#fbscroll").addEventListener("scroll", () => { const el = $("#fbscroll"), i = Math.round(el.scrollLeft / (el.clientWidth || 1)); $$("#fbdots i").forEach((d, j) => d.classList.toggle("on", i === j)); }, { passive: true });
+}
+const FT_ICON = {
+  plane: `<svg viewBox="0 0 24 24" fill="#fff"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>`,
+  fix: `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"><path d="M12 3l9 9-9 9-9-9z"/></svg>`,
+  up: `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19l7-7 4 4 7-9"/><path d="M15 7h6v6"/></svg>`,
+  down: `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5l7 7 4-4 7 9"/><path d="M15 17h6v-6"/></svg>`,
+  rwy: `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M8 2l-3 20M16 2l3 20"/><path d="M12 4v3M12 10v3M12 16v3"/></svg>`,
+  gate: `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V8l8-5 8 5v13"/><path d="M9 21v-7h6v7"/></svg>`,
+  wait: `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>` };
+const fl3 = a => a == null ? "–" : a >= 18000 ? "FL" + String(Math.round(a / 100)).padStart(3, "0") : (Math.round(a / 100) * 100).toLocaleString() + " ft";
+function ftNavCards(X, pr, ph) {                             // the top banner: what's next, like a turn arrow
+  const P = FT.plan, R = FT.R, cards = [], k = ph?.k || "none", B = P?.to;
+  const card = (icon, big, small, line, later) => `<div class="bcard${later ? " later" : ""}"><div class="bi">${FT_ICON[icon]}</div><div class="bt"><div class="bd">${big}${small ? `<small>${small}</small>` : ""}</div><div class="bx">${line}</div></div></div>`;
+  if (k === "none" || k === "away") cards.push(card("wait", esc(ph?.t || "Waiting"), "", esc(ph?.s || "")));
+  else if (["gate", "park", "taxi", "hold", "lineup", "roll"].includes(k)) cards.push(card(k === "gate" || k === "park" ? "gate" : "rwy", esc(ph.t), "", esc(ph.s || (P ? `${FT.wasAir ? "Arrived at" : "Departing"} ${P[FT.wasAir ? "to" : "from"].i}` : ""))));
+  else if (k === "takeoff") cards.push(card("up", esc(ph.t.replace(/, runway.*/, "")), "", esc(ph.t.replace(/^.*?, /, "") + " · " + ph.s)));
+  else if (k === "final" && B) cards.push(card("down", (pr ? Math.max(0, pr.togo).toFixed(pr.togo < 10 ? 1 : 0) : "–"), "nm", `to runway ${esc(ph.rwy || "")} at ${esc(B.i || B.id)} · ${esc(ph.s)}`));
+  if (R && pr && (FT.wasAir || ["climb", "cruise", "desc"].includes(k)) && !["final", "roll", "gate", "park", "taxi", "hold", "lineup", "takeoff"].includes(k)) {
+    const nxt = R.pts.map((p, i) => ({ p, s: R.fixAt[i] })).filter(x => x.s > pr.s + .3 && x.p[3] !== "trk" && x.p[0]);
+    nxt.slice(0, 6).forEach((x, i) => { const d = x.s - pr.s, then = nxt[i + 1]?.p[0], gs = FTX.X?.gs ?? 0, at = FT.wasAir && gs > 60 ? " · " + fmtClock(Date.now() + d / gs * 36e5) : "";
+      cards.push(card(x.p[3] === "apt" ? "down" : i === 0 && k === "climb" ? "up" : i === 0 && k === "desc" ? "down" : "fix", d < 10 ? d.toFixed(1) : Math.round(d), "nm",
+        `${x.p[3] === "apt" ? "to " : ""}<b>${esc(x.p[0])}</b>${then ? ` · then ${esc(then)}` : ""}${at}`, cards.length > 0)); });
+  }
+  if (!cards.length) cards.push(card("plane", esc(ph?.t || "Tracking"), "", esc(ph?.s || "")));
+  return cards;
+}
+function ftNavPaint() {
+  const on = !!(FT.on && FT.view !== "sheet" && md() === "fly");
+  document.body.classList.toggle("ftnav", on); if (!on) { document.body.classList.remove("fmenu"); return; }
+  ftNavEls();
+  const X = FTX.X, R = FT.R, pr = X && R ? ftProject(R, X.p) : null, ph = FTX.ph, ac = ftAc(), P = FT.plan, A = FT.adsb;
+  const cards = ftNavCards(X, pr, ph), sc = $("#fbscroll"), key = cards.join("").length + "|" + cards.length;
+  if (sc.dataset.k !== key) { const keep = sc.scrollLeft; sc.innerHTML = cards.join(""); sc.dataset.k = key; sc.scrollLeft = keep; $("#fbdots").innerHTML = cards.length > 1 ? cards.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("") : ""; }
+  const gs = X ? Math.round(X.gs ?? 0) : null; $("#fspV").textContent = gs ?? "–";
+  $("#fspArc").setAttribute("stroke-dasharray", `${Math.min(132, (gs || 0) / Math.max(150, ac.crz * 1.15) * 132)} 200`);
+  const togo = pr ? pr.togo : R ? R.len : null, min = togo != null ? ftEtaMin(togo, X) : null;
+  $("#fTop").innerHTML = min != null ? `${fmtClock(Date.now() + min * 6e4)}<small>${FT.wasAir ? "landing" : "est. landing"}</small>` : "–";
+  $("#fSub").innerHTML = [min != null ? hm(min / 60) : "", togo != null ? fmtNm(togo) : "", X?.alt != null && (FT.wasAir || X.alt > (P?.from?.e ?? 0) + 500) ? `<b>${fl3(X.alt)}</b>${X.vs != null && Math.abs(X.vs) > 300 ? (X.vs > 0 ? " ↑" : " ↓") + Math.abs(Math.round(X.vs / 100) * 100).toLocaleString() : ""}` : ""].filter(Boolean).join(" · ");
+  const chip = (cls, html, act) => act ? `<button class="ftag ${cls}" data-ft="${act}">${html}</button>` : `<span class="ftag ${cls}">${html}</span>`;
+  const src = X ? X.src : "", c = P?.cands?.[P.ci];
+  $("#fChips").innerHTML = [
+    chip("ftp", esc(ph?.t || "Starting…")),
+    chip("fts s-" + (src === "GPS" ? "gps" : src === "ADS-B" ? "adsb" : "est"), src ? esc(src === "estimate" ? "Estimated" : src) : "No position"),
+    P?.sug === 0 ? chip("ftsug", `↪ ${esc(P.cands[0].label)} fits better`, "sug") : "",
+    c ? chip("ftr", `${c.like === "Predicted" ? "Predicted route" : esc(c.label)} ▾`, "routes") : "",
+    chip("", "🗺️ Overview", "fit"), FT.follow === false ? chip("ftsug", "🎯 Follow", "follow") : "",
+    A?.sq ? chip("", "Squawk " + esc(A.sq)) : "", A?.em ? chip("hot", "Emergency: " + esc(A.em)) : ""].join("");
+  if (document.body.classList.contains("fmenu")) ftMenuPaint();
+}
+function ftMenuPaint(force) {
+  const el = $("#fmenu"); if (!el) return; if (!force && Date.now() - (FTX.menuAt || 0) < 4000 && el.dataset.v === FTX.menuView) return; FTX.menuAt = Date.now(); el.dataset.v = FTX.menuView || "";
+  const P = FT.plan, R = FT.R, X = FTX.X, pr = X && R ? ftProject(R, X.p) : null, ac = ftAc(), gs = X?.gs ?? 0;
+  const rows = (P?.cands || []).slice(0, 6).map((c, i) => `<button class="mstep ftalt${i === P.ci ? " on" : ""}" data-ftc="${i}"><div class="mi ftlk-${c.like === "Predicted" ? "p" : c.like === "Possible" ? "m" : "l"}">${i === P.ci ? "✓" : i + 1}</div>
+      <div class="mt"><b>${esc(c.label)} <em>${esc(c.like)}</em></b><span>${esc(c.why[0] || "")}${c.warn?.length ? ` · <i style="color:var(--warn)">${esc(c.warn[0])}</i>` : ""}</span></div></button>`).join("");
+  const ahead = R && pr ? R.pts.map((p, i) => ({ p, s: R.fixAt[i] })).filter(x => x.s > pr.s + .3 && x.p[0] && x.p[3] !== "trk").slice(0, 25).map(x => { const d = x.s - pr.s;
+      return `<div class="mstep"><div class="mi" style="background:#701a75">${x.p[3] === "apt" ? "🛬" : "◆"}</div><div class="mt"><b>${esc(x.p[0])}</b><span>${fmtNm(d)}${FT.wasAir && gs > 60 ? " · " + fmtClock(Date.now() + d / gs * 36e5) : ""}${x.p[3] === "sid" ? " · departure" : x.p[3] === "star" ? " · arrival" : x.p[3] === "awy" ? " · airway" : ""}</span></div></div>`; }).join("") : "";
+  const log = (FT.log || []).slice(-30).reverse().map(e => `<div class="mstep"><div class="mt"><b style="font-weight:600${e.lvl === "red" ? ";color:#ff8a90" : ""}">${esc(e.s)}</b><span>${fmtClock(e.t)}</span></div></div>`).join("");
+  el.innerHTML = `<div class="phead"><div style="min-width:0"><h2 class="g" style="font-size:24px">${P ? esc((P.from.i || P.from.id) + " → " + (P.to.i || P.to.id)) : "Your flight"}</h2>
+      <div style="color:var(--dim);font-size:14px;margin-top:2px">${[P?.cs, ac.code ? ac.n + (FT.acAuto && FT.ac === FT.acAuto ? " (from ADS-B)" : "") : ac.guess ? "airplane not set" : ac.n].filter(Boolean).map(esc).join(" · ")}</div></div><button class="xbtn" data-ft="menux">✕</button></div>
+    <div class="mbtns"><button data-ft="fit"><span>🗺️</span>Overview</button><button data-ft="details"><span>📋</span>Flight details</button><button data-ft="off"><span>💾</span>${FTX.off ? Math.round(FTX.off.n / FTX.off.of * 100) + "%" : FT.offAt ? "Saved ✓" : "Save offline"}</button>
+      <button data-ft="dest"><span>🛬</span>${esc(P?.to?.i || "Arrival")} map</button><button data-ft="follow"><span>🎯</span>${FT.follow === false ? "Follow" : "Following"}</button><button class="red" data-ft="stop"><span>⏹</span>Stop</button></div>
+    <div class="msteps">${rows ? `<div class="h3"><span>Routes</span><span>${P.nasAt ? "checked " + fmtClock(P.nasAt * 1000) : ""}</span></div>${rows}` : ""}
+      ${P?.factors?.length ? P.factors.map(f => `<p class="mnote" style="color:var(--warn)">⚠️ ${esc(f.s)}</p>`).join("") : ""}
+      ${ahead ? `<div class="h3"><span>Ahead</span></div>${ahead}` : ""}${log ? `<div class="h3"><span>Flight log</span></div>${log}` : ""}
+      <p class="mnote">Phases are worked out from speed, altitude and position: inferred, not from ATC. Not for navigation.</p></div>`;
+}
+function ftCam(X) {                                            // keep the airplane on screen at a zoom that fits the phase
+  if (!X || FT.follow === false || Date.now() - FTX.userAt < 25000 || document.hidden || md() !== "fly") return;
+  const k = FTX.ph?.k, gnd = ["taxi", "gate", "park", "hold", "lineup", "roll", "takeoff"].includes(k), alt = X.alt ?? 0;
+  const z = gnd ? 15.3 : k === "final" ? 11 : alt < 10000 ? 9 : 7.2, nav = document.body.classList.contains("ftnav");
+  map.easeTo({ center: [X.p[1], X.p[0]], zoom: Math.abs(map.getZoom() - z) > .6 || FTX.zk !== k ? z : map.getZoom(), duration: 900,
+    padding: nav ? { top: ($("#fbanner")?.offsetHeight || 100) + 10, bottom: ($("#fhud")?.offsetHeight || 140) + 10, left: 0, right: 0 } : { top: 0, bottom: 0, left: 0, right: 0 } });
+  FTX.zk = k;
+}
+
+/* ---- the Flight tab: set up a flight, see the predicted route and its alternatives, start ---- */
+function ftWxBtn() {                                         // top of the Weather tab
+  if (FT.on) return `<button class="mbtn pri full ftgo" data-ft="view">✈️ Back to your flight · ${esc(FTX.ph?.t || "tracking")}</button>`;
+  return `<button class="mbtn pri full ftgo" data-ft="setup">✈️ Track a flight</button>`;
 }
 function ftCard() {
-  const P = FT.plan, f = FT.form || {}, X = FTX.X;
-  const routeRows = P ? [...P.routes.map((r, i) => [i, r]), [-1, { t: "DCT", r: `${P.from.i || P.from.id} direct ${P.to.i || P.to.id}`, n: "straight line" }]].map(([i, r]) => {
-      const fit = P.fit?.find(x => x.i === i);
-      return `<button class="mrow ftr${P.ri === i ? " on" : ""}" data-ftr="${i}"><i class="mi ft-${esc(r.t)}">${esc(r.t === "PREF" ? "PRF" : r.t)}</i><span><b>${esc(r.r)}</b><small>${esc(r.n || "")}${r.c ? " · " + esc(r.c) : ""}${fit ? ` · <span style="color:${fit.x < 4 ? "var(--good)" : "var(--dim)"}">${fit.x.toFixed(1)} nm off your track</span>` : ""}</small></span>${P.ri === i ? "<em>✓</em>" : ""}</button>`; }).join("") : "";
-  let h = `<div class="mcard ftcard"><h4>✈️ Flight tracker <span class="r">${FT.on ? "tracking" : P ? "planned" : ""}</span></h4>`;
-  if (FT.on) {
-    const R = FT.R, pr = X && R ? ftProject(R, X.p) : null, gs = X?.gs ?? 0, A = FT.adsb;
-    h += `<div class="ftnow"><b>${esc(FTX.ph?.t || "Starting…")}</b><span>${esc(FTX.ph?.s || "")}</span><small>Worked out from speed, altitude and position: inferred, not from ATC</small></div>
-      <div class="mgrid g4"><div><b>${X ? Math.round(gs) : "–"}</b><span>kt GS</span></div><div><b>${X?.alt != null ? (X.alt >= 18000 ? "FL" + Math.round(X.alt / 100) : ft(Math.round(X.alt / 10) * 10)) : "–"}</b><span>${X?.alt >= 18000 ? "level" : "ft"}</span></div>
-        <div><b>${pr ? fmtNm(pr.togo) : "–"}</b><span>to go</span></div><div><b>${pr && gs > 60 ? fmtClock(Date.now() + pr.togo / gs * 36e5) : "–"}</b><span>ETA</span></div></div>
-      ${pr ? `<p class="mnote">${pr.next ? `Next fix <b>${esc(pr.next[0])}</b> in ${fmtNm(pr.nextD)}${gs > 60 ? " (" + hm(pr.nextD / gs) + ")" : ""} · ` : ""}${pr.xt < 1 ? "on the route" : fmtNm(pr.xt) + " off the route"}</p>` : ""}
-      <p class="mnote">Position: <b>${X ? esc(X.src) : "none yet"}</b>${X?.src === "GPS" ? ` (±${Math.round(S.acc || 0)} m)` : X?.src === "ADS-B" ? ` · ${A.fl || ""}${A.reg ? " · " + esc(A.reg) : ""}${A.type ? " · " + esc(A.type) : ""} · ${Math.round((Date.now() - A.t) / 1000)} s ago` : X?.src === "estimate" ? " along the route at your last speed" : ""}
-        ${A?.sq ? ` · squawk ${esc(A.sq)}` : ""}${A?.sel != null ? ` · autopilot set to ${A.sel >= 18000 ? "FL" + Math.round(A.sel / 100) : ft(A.sel) + " ft"}` : ""}
-        ${!navigator.onLine ? "<br>No internet: GPS only. Connect to the plane's Wi-Fi for live ADS-B." : !P?.cs && !FT.hex ? "<br>Add your flight number for live ADS-B on Wi-Fi." : FTX.noFn ? "<br>Deploy the updated <b>aircraft</b> edge function for live ADS-B by flight number." : ""}</p>
-      <div class="mchips" style="margin:8px 0 0"><button data-ft="follow" class="${FT.follow !== false ? "on" : ""}">🎯 Follow me</button>${P ? `<button data-ft="fit">🗺️ Whole route</button>` : ""}${P?.to ? `<button data-ft="dest">🛬 ${esc(P.to.i || P.to.id)} map</button>` : ""}</div>`;
-    const L = (FT.log || []).slice(-8).reverse();
-    if (L.length) h += `<div class="ftlog">${L.map(e => `<div class="${e.lvl === "red" ? "red" : ""}"><time>${fmtClock(e.t)}</time>${esc(e.s)}</div>`).join("")}</div>`;
-  } else {
-    h += `<div class="mform ftform"><label><span>From</span><input id="ftFrom" value="${esc(f.from || "")}" placeholder="JFK (or blank: where you are)" autocapitalize="characters" autocomplete="off"></label>
-      <label><span>To</span><input id="ftTo" value="${esc(f.to || "")}" placeholder="BOS" autocapitalize="characters" autocomplete="off"></label>
-      <label><span>Flight</span><input id="ftCs" value="${esc(f.cs || "")}" placeholder="B6 1234 (for live ADS-B)" autocapitalize="characters" autocomplete="off"></label></div>
-      <div class="mbtns"><button class="mbtn" data-ft="find">${FTX.finding ? "Finding…" : "🔍 Find routes"}</button><button class="mbtn pri" data-ft="go">✈️ I'm flying now</button></div>`;
+  const P = FT.plan, f = FT.form || {}, ac = ftAc(), role = FT.role || "board";
+  let h = `<div class="mcard ftcard"><h4>✈️ Track a flight <span class="r">${FT.on ? "tracking" : ""}</span></h4>`;
+  if (FT.on) h += `<div class="ftnow"><b>${esc(FTX.ph?.t || "Starting…")}</b><span>${esc(FTX.ph?.s || "")}</span></div><div class="mbtns"><button class="mbtn pri" data-ft="view">✈️ Open the flight view</button><button class="mbtn" data-ft="stop" style="color:#fca5a5">■ Stop</button></div>`;
+  h += `<div class="ftsearch"><input id="ftQ" value="${esc(f.q || "")}" placeholder="Flight number, or two airports: B6 1234 · JFK BOS" autocapitalize="characters" autocomplete="off" enterkeyhint="search"><button class="mbtn pri" data-ft="find">${FTX.finding ? "…" : "Find"}</button></div>
+    <div class="mchips ftrole">${[["board", "🧳 I'm on board"], ["pilot", "🧑‍✈️ I'm flying it"], ["watch", "📡 Following from the ground"]].map(([k, l]) => `<button data-ftrole="${k}" class="${role === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
+  if (FTX.findMsg) h += `<p class="mnote" style="color:var(--warn)">${esc(FTX.findMsg)}</p>`;
+  if (!P) return h + `<p class="mnote">Type your flight number and Scout finds the airports, the route it will most likely fly and the other routes it could get. On the plane, it follows you with GPS, even in airplane mode.</p></div>`;
+  const c = P.cands?.[P.ci], R = FT.R;
+  h += `<div class="fthead"><b>${esc(P.cs ? P.cs + " · " : "")}${esc(P.from.i || P.from.id)} → ${esc(P.to.i || P.to.id)}</b><span>${esc(P.from.n || "")} → ${esc(P.to.n || "")}</span></div>`;
+  if (P.legs?.length > 1) h += `<div class="mchips">${P.legs.map((l, i) => `<button data-ftleg="${i}" class="${l[0] === (P.from.i || P.from.id) && l[1] === (P.to.i || P.to.id) ? "on" : ""}">${esc(l[0])} → ${esc(l[1])}</button>`).join("")}</div>`;
+  h += `<div class="mform ftform"><label><span>Airplane</span><input id="ftAc" list="ftAcL" value="${esc(FT.ac || "")}" placeholder="${role === "pilot" ? esc(planeCur()?.n || "type, e.g. P28A") : "A320, B738, E75L…"}" autocapitalize="characters" autocomplete="off"></label></div>
+    <datalist id="ftAcL">${Object.values(ACP).map(a => `<option value="${a.code}">${esc(a.n)}</option>`).join("")}</datalist>
+    <p class="mnote" style="margin-top:4px">${ac.guess && !FT.ac ? "Not set yet: using typical airliner numbers. " + (P.cs ? "Scout fills it in when the flight shows on ADS-B." : "") : `<b>${esc(ac.n)}</b>${FT.acAuto && FT.ac === FT.acAuto ? " (from live ADS-B)" : ""}: ${esc(ftAcNote(ac))}. Typical numbers, used for the phases and the ETA.`}</p>`;
+  const fac = P.factors || [];
+  h += fac.length ? `<div class="ftfac">${fac.map(x => `<div>⚠️ ${esc(x.s)}</div>`).join("")}<small>FAA NAS status and aviationweather.gov${P.nasAt ? ", checked " + fmtClock(P.nasAt * 1000) : ""}</small></div>`
+    : FTX.nas ? `<p class="mnote" style="color:var(--good)">✓ No delays, ground stops or storm areas on this flight right now${P.nasAt ? ` (checked ${fmtClock(P.nasAt * 1000)})` : ""}.</p>` : "";
+  if (c && R) {
+    const mins = ftBlockMin(R.len);
+    h += `<div class="ftpred"><div class="ftpl"><i>Predicted route</i><span>${fmtNm(R.len)} · about ${hm(mins / 60)} in the air</span></div><b class="ftrs">${esc(c.r || (c.k === "hist" ? "the path it flew " + fmtDay(P.hist?.tracks?.[0]?.day || "") : `${P.from.i} direct ${P.to.i}`))}</b>
+      <ul>${c.why.slice(0, 3).map(w => `<li>${esc(w)}</li>`).join("")}${c.also?.length ? `<li>Also ATC's reroute ${esc(c.also.join(", "))}</li>` : ""}${(c.warn || []).map(w => `<li class="w">${esc(w)}</li>`).join("")}</ul></div>`;
   }
-  if (P) {
-    h += `<h4 style="margin-top:14px">Route <span class="r">${esc(P.from.i || P.from.id)} → ${esc(P.to.i || P.to.id)} · ${FT.R ? fmtNm(FT.R.len) : ""}</span></h4>`;
-    h += P.routes.length ? `<p class="mnote" style="margin-top:0">FAA routes for this pair. Pick the likely one${FT.on ? "" : ", or start tracking and Scout picks the one your track follows"}. H = high-altitude preferred, L = low, TEC = tower enroute, CDR = coded departure route.</p>`
-      : `<p class="mnote" style="margin-top:0">The FAA lists no preferred routes for this pair. Type the route ATC gave, or go direct.</p>`;
-    h += `<div class="ftroutes${FTX.showAll ? " all" : ""}">${routeRows}</div>${P.routes.length > 4 ? `<button class="mbtn full" data-ft="more" style="margin-top:6px">${FTX.showAll ? "Fewer" : `All ${P.routes.length + 1} routes`}</button>` : ""}
-      <div class="mform" style="margin-top:8px"><label><span>ATC's route</span><input id="ftAtc" value="${esc(P.atc || "")}" placeholder="e.g. MERIT ROBUC3" autocapitalize="characters" autocomplete="off"></label></div>
-      <div class="mbtns"><button class="mbtn" data-ft="atc">Use this route</button><button class="mbtn" data-ft="off">${FTX.off ? `Saving ${Math.round(FTX.off.n / FTX.off.of * 100)}%…` : FT.offAt ? "✓ Saved · save again" : "💾 Save for offline"}</button></div>
-      ${FT.R?.miss?.length ? `<p class="mnote">Couldn't place ${esc(FT.R.miss.join(", "))}: the line goes straight past ${FT.R.miss.length > 1 ? "them" : "it"}.</p>` : ""}
-      <p class="mnote" data-ftapd>${esc(P.from.n || "")} → ${esc(P.to.n || "")}</p>`;
-  }
-  if (FT.on) h += `<div class="mbtns"><button class="mbtn" data-ft="stop" style="color:#fca5a5">■ Stop tracking</button></div>`;
-  else if (P || FT.trk?.length) h += `<div class="mbtns"><button class="mbtn" data-ft="clear">Clear flight</button></div>`;
-  h += `<p class="mnote">Routes, fixes and runways: FAA (updated weekly). Ground maps: © OpenStreetMap. Live positions: adsb.lol / airplanes.live. Not for navigation.${FT.on ? " Keep Scout open on screen: tracking pauses if you leave the app." : ""}</p></div>`;
+  const alts = (P.cands || []).map((x, i) => [x, i]).filter(([, i]) => i !== P.ci);
+  if (alts.length) h += `<div class="h3" style="margin-top:12px"><span>It could also be</span></div><div class="ftroutes${FTX.showAll ? " all" : ""}">${alts.map(([x, i]) => `<button class="mrow ftr" data-ftc="${i}"><i class="mi ftlk-${x.like === "Predicted" ? "p" : x.like === "Possible" ? "m" : "l"}">${esc(x.like === "Less likely" ? "less" : x.like === "Possible" ? "maybe" : "top")}</i>
+      <span><b>${esc(x.label)} · ${x.len} nm</b><small>${esc(x.why[0] || "")}${x.warn?.length ? " · " + esc(x.warn[0]) : ""}</small><small class="ftrs">${esc(x.r || "")}</small></span><em>Use</em></button>`).join("")}</div>
+      ${alts.length > 3 ? `<button class="mbtn full" data-ft="more" style="margin-top:6px">${FTX.showAll ? "Fewer" : `All ${alts.length} other routes`}</button>` : ""}`;
+  h += `<p class="mnote">${FTX.histBusy ? `Checking how ${esc(P.cs)} flew yesterday…` : P.hist ? (P.hist.tracks.length ? `Compared with how ${esc(P.cs)} flew ${fmtDay(P.hist.tracks[0].day)} (OpenSky).` : P.cs ? `OpenSky had no track for ${esc(P.cs)} yesterday${P.hist.err ? " (" + esc(P.hist.err) + ")" : ""}, so the ranking uses FAA routes, the airplane and today's delays.` : "") : P.cs ? "" : "Add a flight number to compare with how the flight really flew yesterday."}</p>
+    <div class="ftsearch"><input id="ftPaste" value="${esc(P.paste || "")}" placeholder="Paste a route (ForeFlight, the airline): KJFK MERIT ROBUC3 KBOS" autocapitalize="characters" autocomplete="off"><button class="mbtn" data-ft="paste">Use</button></div>
+    ${R?.miss?.length ? `<p class="mnote">Couldn't place ${esc(R.miss.join(", "))}: the line goes straight past ${R.miss.length > 1 ? "them" : "it"}.</p>` : ""}
+    <div class="mbtns"><button class="mbtn" data-ft="off">${FTX.off ? `Saving ${Math.round(FTX.off.n / FTX.off.of * 100)}%…` : FT.offAt ? "✓ Saved · save again" : `💾 Save ${Math.min(4, P.cands?.length || 1)} routes offline`}</button>${FT.on ? "" : `<button class="mbtn pri" data-ft="start">▶ Start tracking</button>`}</div>
+    <p class="mnote" data-ftapd></p>`;
+  if (!FT.on) h += `<div class="mbtns"><button class="mbtn" data-ft="clear">Clear flight</button></div>`;
+  h += `<p class="mnote">Routes, fixes and runways: FAA. Delays: FAA NAS status. Storms: aviationweather.gov. Flight airports: Virtual Radar Server. Past tracks: OpenSky Network. Ground maps: © OpenStreetMap. Live positions: adsb.lol / airplanes.live. Not for navigation.</p></div>`;
   setTimeout(ftApdLinks, 0);
   return h;
 }
@@ -10019,38 +10343,56 @@ function ftMeter() {                                       // the small meter at
   const X = FTX.X, R = FT.R, pr = X && R ? ftProject(R, X.p) : null;
   $("#ringN").textContent = X ? Math.round(X.gs ?? 0) : "–"; $("#ringC").style.strokeDashoffset = 94.2 * (1 - Math.min(1, (X?.gs ?? 0) / 500)); $("#ringC").style.stroke = "#d946ef";
   $("#mT").textContent = FTX.ph?.t || "Tracking your flight";
-  $("#mS").textContent = pr ? `${fmtNm(pr.togo)} to go${(X.gs ?? 0) > 60 ? " · ETA " + fmtClock(Date.now() + pr.togo / X.gs * 36e5) : ""}` : X ? X.src : "waiting for GPS";
+  $("#mS").textContent = pr ? `${fmtNm(pr.togo)} to go · lands ${fmtClock(Date.now() + ftEtaMin(pr.togo, X) * 6e4)}` : X ? X.src : "waiting for GPS";
 }
 
 /* taps */
 document.addEventListener("click", e => {
-  const t = e.target, b = t.closest("[data-ft],[data-ftr]"); if (!b) return;
+  const b = e.target.closest("[data-ft],[data-ftc],[data-ftrole],[data-ftleg]"); if (!b) return;
   const a = b.dataset.ft;
-  if (b.dataset.ftr != null) { const i = +b.dataset.ftr; if (FT.plan) { FT.plan.picked = true; ftUseRoute(i); } return; }
-  if (a === "go") { const f = FT.form || {}; if (!FT.plan && f.to) ftFind().then(ftStart); else ftStart(); return; }
-  if (a === "find") return ftFind();
-  if (a === "stop") return ftStop();
+  if (b.dataset.ftc != null) { const i = +b.dataset.ftc; if (FT.plan) { FT.plan.picked = true; FT.plan.sug = null; ftUse(i).then(() => { ftNavPaint(); ftMenuPaint(true); if (!FT.on) ftFitRoute(); }); } return; }
+  if (b.dataset.ftrole) { FT.role = b.dataset.ftrole; ftSave(); if (FT.plan) ftCands().then(() => ftUse(FT.plan.ci, true)).then(modeUi); else modeUi(); return; }
+  if (b.dataset.ftleg != null && FT.plan?.legs) { const l = FT.plan.legs[+b.dataset.ftleg]; ftPlan(`${FT.plan.cs} ${l[0]} ${l[1]}`); return; }
+  if (a === "find") return ftPlan($("#ftQ")?.value || FT.form?.q || "");
+  if (a === "setup") { setPane("m2"); setOpen?.(true); setTimeout(() => $("#ftQ")?.focus(), 350); return; }
+  if (a === "start") return ftStart();
+  if (a === "stop") { document.body.classList.remove("fmenu"); return ftStop(); }
+  if (a === "exit") { if (b.dataset.sure) { delete b.dataset.sure; return ftStop(); } b.dataset.sure = 1; b.textContent = "Stop?"; b.style.width = "auto"; b.style.padding = "0 12px"; b.style.borderRadius = "22px";
+    setTimeout(() => { delete b.dataset.sure; b.textContent = "✕"; b.style.cssText = ""; }, 3500); return; }
   if (a === "clear") return ftClear();
-  if (a === "open" || a === "hudmenu") { setPane("m2"); setOpen?.(true); return; }
+  if (a === "view") { FT.view = "nav"; ftSave(); ftNavPaint(); if (innerWidth < 860) setOpen(false); return; }
+  if (a === "details") { FT.view = "sheet"; document.body.classList.remove("fmenu"); ftSave(); ftNavPaint(); setPane("m2"); setOpen?.(true); return; }
+  if (a === "menu" || a === "routes") { FTX.menuView = a; document.body.classList.add("fmenu"); ftMenuPaint(true); return; }
+  if (a === "menux") { document.body.classList.remove("fmenu"); return; }
+  if (a === "sug" && FT.plan) { FT.plan.picked = false; FT.plan.sug = null; ftUse(0).then(ftNavPaint); return; }
   if (a === "more") { FTX.showAll = !FTX.showAll; modeUi(); return; }
   if (a === "off") return ftOffline();
-  if (a === "follow") { FT.follow = FT.follow === false; FTX.userAt = 0; ftSave(); modeUi(); if (FT.follow) ftTick(); return; }
-  if (a === "fit" && FT.R) { FT.follow = false; const bb = new maplibregl.LngLatBounds(); FT.R.line.forEach(p => bb.extend([p[1], p[0]])); map.fitBounds(bb, { padding: 60, maxZoom: 10, duration: 800 }); modeUi(); return; }
-  if (a === "dest" && FT.plan) { FT.follow = false; const B = FT.plan.to; map.easeTo({ center: [B.p[1], B.p[0]], zoom: 14, duration: 800 }); ftAptOsm(B).then(ftAdDraw).catch(() => {}); modeUi(); if (innerWidth < 860) setOpen(false); return; }
-  if (a === "atc" && FT.plan) { const v = ($("#ftAtc")?.value || "").trim().toUpperCase(); if (!v) return; FT.plan.atc = v; FT.plan.picked = true; ftUseRoute(-2); return; }
+  if (a === "follow") { FT.follow = FT.follow === false; FTX.userAt = 0; FTX.zk = ""; ftSave(); document.body.classList.remove("fmenu"); ftNavPaint(); if (FT.follow) ftTick(); return; }
+  if (a === "fit" && FT.R) { FT.follow = false; document.body.classList.remove("fmenu"); ftFitRoute(); ftNavPaint(); modeUi(); return; }
+  if (a === "dest" && FT.plan) { FT.follow = false; document.body.classList.remove("fmenu"); const B = FT.plan.to; map.easeTo({ center: [B.p[1], B.p[0]], zoom: 14, duration: 800 }); ftAptOsm(B).then(ftAdDraw).catch(() => {}); ftNavPaint(); if (innerWidth < 860 && !FT.on) setOpen(false); return; }
+  if (a === "paste" && FT.plan) { const v = ($("#ftPaste")?.value || "").trim().toUpperCase().replace(/\b(N\d{4}[FAM]\d{3,4}|[MK]\d{3,4}[FA]\d{3}|\/[A-Z0-9]+|SPD\S*|ALT\S*)\b/g, " ").replace(/\s+/g, " ").trim();
+    FT.plan.paste = v; FT.plan.picked = !!v; ftCands().then(() => ftUse(0)).then(() => { if (!FT.on) ftFitRoute(); }); return; }
 });
 document.addEventListener("input", e => {                  // keep what you typed when the tab redraws
-  const x = e.target; if (!x.matches?.("#ftFrom,#ftTo,#ftCs")) return;
-  FT.form = { ...(FT.form || {}), [x.id === "ftFrom" ? "from" : x.id === "ftTo" ? "to" : "cs"]: x.value }; if (x.id === "ftCs" && FT.plan) FT.plan.cs = ftCallsign(x.value); ftSave();
+  const x = e.target;
+  if (x.id === "ftQ") { FT.form = { ...(FT.form || {}), q: x.value }; ftSave(); }
+  if (x.id === "ftAc") { const v = x.value.toUpperCase().trim(); FT.ac = v; FT.acUser = !!v; ftSave();
+    if (!v || ACP[v]) { clearTimeout(FTX.acT); FTX.acT = setTimeout(() => { if (FT.plan) ftCands().then(() => ftUse(FT.plan.ci, true)).then(modeUi); else modeUi(); }, 300); } }
 });
-document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches?.("#ftFrom,#ftTo,#ftCs")) { e.preventDefault(); e.target.blur(); ftFind(); } });
-map.on("dragstart", () => { if (FT.on) FTX.userAt = Date.now(); });
+document.addEventListener("keydown", e => {
+  if (e.key !== "Enter") return;
+  if (e.target.id === "ftQ") { e.preventDefault(); e.target.blur(); ftPlan(e.target.value); }
+  if (e.target.id === "ftPaste") { e.preventDefault(); e.target.blur(); $("[data-ft=paste]")?.click(); }
+  if (e.target.id === "ftAc") { e.preventDefault(); e.target.blur(); modeUi(); }
+});
+map.on("dragstart", () => { if (FT.on) { FTX.userAt = Date.now(); ftNavPaint(); } });
 map.on("moveend", () => { clearTimeout(FTX.nearT); FTX.nearT = setTimeout(() => ftNearAptMap().catch(() => {}), 600); });
 map.on("click", "ft-fix", e => { const p = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>${esc(p.id)}</b><br>${esc({ fix: "Fix", awy: "Fix on an airway", sid: "Departure procedure (SID)", star: "Arrival (STAR)", apt: "Airport", VOR: "VOR", "VOR/DME": "VOR/DME", VORTAC: "VORTAC", NDB: "NDB" }[p.k] || p.k)}`).addTo(map); });
 map.on("click", "ft-ad-gate", e => { const p = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>${p.k === "gate" ? "Gate" : "Stand"} ${esc(p.ref || "")}</b>${p.n ? "<br>" + esc(p.n) : ""}<br><small style="color:var(--dim)">© OpenStreetMap</small>`).addTo(map); });
 // tracking survives a reload (the phone locking the screen, Scout updating)
-if (FT.on) { setTimeout(() => { try { FT.R = null; if (FT.plan) ftUseRoute(FT.plan.ri, true).then(() => ftAptMaps()); ftLoop(); wakeOn(); if (store.get("loc.ok", 0) && S.watch === null) startLocate(true); } catch (e) { console.warn("ft resume", e); } }, 1500); }
-else if (FT.plan) setTimeout(() => { try { ftUseRoute(FT.plan.ri, true); } catch {} }, 1500);
+if (FT.plan && !Array.isArray(FT.plan.cands)) { FT.plan.paste = FT.plan.atc || ""; FT.plan.cands = []; FT.plan.ci = 0; delete FT.plan.ri; delete FT.plan.atc; }   // a flight saved by the older tracker
+if (FT.on) { setTimeout(() => { try { FT.R = null; if (FT.plan) ftUse(FT.plan.ci, true).then(() => ftAptMaps()); ftLoop(); wakeOn(); if (FT.role !== "watch" && store.get("loc.ok", 0) && S.watch === null) startLocate(true); } catch (e) { console.warn("ft resume", e); } }, 1500); }
+else if (FT.plan) setTimeout(() => { ftUse(FT.plan.ci, true).catch(() => {}); }, 1500);
 
 /* the fish button */
 (() => { const b = document.createElement("button"); b.className = "fishfab"; b.innerHTML = "🎣 Log a catch"; b.onclick = () => fishReport(); document.body.appendChild(b); })();
