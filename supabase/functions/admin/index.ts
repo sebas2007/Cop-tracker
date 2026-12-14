@@ -99,10 +99,10 @@ Deno.serve(async (req) => {
 
     // ---- the approval gate (setup33.sql): who may use the services behind your keys ----
     if (op === "access") {
-      const [rows, apv, seen, rv] = await Promise.all([db("access?select=user_id,name,state,note,asked_at,decided_at&order=asked_at.desc"), db("approvers?select=user_id,at"),
+      const [rows, apv, seen, rv] = await Promise.all([db("access?select=user_id,name,state,note,reason,resends,asked_at,decided_at&order=asked_at.desc"), db("approvers?select=user_id,at"),
         opt("app_seen?select=user_id,ver,at"), opt("access_cfg?select=v&k=eq.review_name")]);
       const S = new Map((seen || []).map((x: any) => [x.user_id, x])), A = new Set(apv.map((x: any) => x.user_id)), P = await names();
-      const people = rows.map((r: any) => ({ user: r.user_id, name: r.name, state: A.has(r.user_id) ? "approved" : r.state, note: r.note, asked: r.asked_at, decided: r.decided_at,
+      const people = rows.map((r: any) => ({ user: r.user_id, name: r.name, state: A.has(r.user_id) ? "approved" : r.state, note: r.note, reason: r.reason || "", resends: r.resends || 0, asked: r.asked_at, decided: r.decided_at,
         approver: A.has(r.user_id), seen: (S.get(r.user_id) as any)?.at || null, ver: (S.get(r.user_id) as any)?.ver || null }));
       for (const a of apv) if (!rows.some((r: any) => r.user_id === a.user_id))
         people.push({ user: a.user_id, name: (P.get(a.user_id) as any)?.name || "(no name)", state: "approved", note: "", asked: a.at, decided: a.at, approver: true,
