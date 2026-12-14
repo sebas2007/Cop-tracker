@@ -1587,7 +1587,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v182";
+const APP_VERSION = "v183";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -3926,6 +3926,18 @@ setInterval(() => { if (S.autoDrive && !S.sim && Date.now() - (S.fixT || 0) > 30
 document.addEventListener("visibilitychange", () => { if (!document.hidden && inApp()) { const was = locNotAlways(); loadLocAuth().then(() => { if (was !== locNotAlways() && S.pane === "friends" && FR.me) renderFriends(); }); } });   // back from iPhone Settings: recheck Always
 document.addEventListener("visibilitychange", () => { if (S.drive || S.autoDrive) { FR.lastPush = 0; try { frTick(); } catch {} } });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S.watch === null && !S.sim && store.get("loc.ok", 0) && (S.drive || FR.groups?.length)) startLocate(true); });
+/* battery: with Scout in the background (open but not on screen), keep GPS only while it's doing a job: a drive (Drive mode
+   or a detected drive), directions, a demo, a boat trip log, the anchor alarm, a boat/fish trip, or in-flight tracking.
+   Otherwise the GPS stops 20 s after you leave Scout and starts again the moment you come back. */
+function needBgGps() { try { return !!(S.drive || N.nav || S.autoDrive || S.sim || BL || ANC || MS?.legOn || (typeof FT !== "undefined" && FT?.on && FT.role !== "watch")); } catch { return true; } }
+let gpsParked = false, gpsParkT = 0;
+function bgGpsCheck() {
+  if (document.hidden) {
+    if (S.watch !== null && !S.sim && !needBgGps() && Date.now() - gpsParkT >= 19000) { navigator.geolocation.clearWatch(S.watch); S.watch = null; gpsParked = true; }
+  } else if (gpsParked) { gpsParked = false; if (S.watch === null && !S.sim) startLocate(true); }
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) { gpsParkT = Date.now(); setTimeout(bgGpsCheck, 20000); } else bgGpsCheck(); });
+setInterval(() => { if (document.hidden) bgGpsCheck(); }, 30000);    // a drive or directions that end while Scout is hidden: stop then
 function stopLocate() { if (S.watch !== null) navigator.geolocation.clearWatch(S.watch); S.watch = null; S.me = S.heading = S.speed = null;
   $("#locBtn").classList.remove("on"); meM && meM.remove(); meM = null; render(); }
 $("#locBtn").onclick = () => { unlockAudio(); stopSim(); S.watch !== null ? (S.drive || stopLocate()) : startLocate(); };
@@ -6728,7 +6740,7 @@ function nativeSync(force) {
   try {
     const me = S.me, nav = N.nav, near = (lat, lon, km) => !me || meters(me, [lat, lon]) < km * 1000;
     const r6 = x => Math.round(x * 1e6) / 1e6, PL0 = PL();
-    const o = { visible: !document.hidden, limit: (C.speedLimit && S.limit) || null,
+    const o = { visible: !document.hidden, track: needBgGps(), limit: (C.speedLimit && S.limit) || null,
       settings: { navVoice: C.navVoice !== false, voice: !!C.voice, alertCops: C.alertCops !== false, alertCams: C.alertCams !== false && C.cams !== false,
         radius: +C.radius || 2, camDist: +C.camDist || .3, liveActivity: C.liveAct !== false },
       cops: livePolice().filter(p => p.lat != null && near(p.lat, p.lon, 80)).slice(0, 200)
