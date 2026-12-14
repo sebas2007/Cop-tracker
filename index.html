@@ -1348,6 +1348,46 @@ body.m-fly #meter #ringN{font-variant-numeric:tabular-nums}body.m-fly #meter #mT
 body.m-fly .ftacsh{background:linear-gradient(180deg,#0e1729,#05080f);border:1px solid rgba(125,211,252,.2)}
 body.m-fly .ftacrow{border-bottom-color:rgba(125,211,252,.1)}body.m-fly .ftacrow i{color:#67e8f9}body.m-fly .ftacrow.on{background:rgba(34,211,238,.1)}
 body.m-fly .ftacg{color:rgba(165,220,255,.62);letter-spacing:.12em}
+/* cockpit views (Fly only) */
+.ckbtn{display:none;position:fixed;z-index:805;right:12px;width:50px;height:50px;border-radius:50%;border:1px solid rgba(125,211,252,.3);padding:0;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#e6f2ff;font-family:inherit;cursor:pointer;background:radial-gradient(circle at 50% 40%,rgba(18,30,52,.95),rgba(4,7,13,.95));box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.ckbtn svg{width:22px;height:22px}.ckbtn span{font-size:8px;font-weight:800;letter-spacing:.03em;color:#8a96ab;max-width:46px;text-align:center;line-height:1.05}
+.ckbtn:active{transform:scale(.9)}body.ftnav .ckbtn{display:flex}body.ftnav.fmenu .ckbtn{display:none}.ckbtn[hidden]{display:none!important}
+#fCk .sw{width:30px;height:17px;border-radius:9px;background:#273244;position:relative;transition:background .2s}#fCk .sw::after{content:"";position:absolute;left:2px;top:2px;width:13px;height:13px;border-radius:50%;background:#94a3b8;transition:transform .2s,background .2s}
+#fCk.on .sw{background:#0ea5c6}#fCk.on .sw::after{transform:translateX(13px);background:#fff}#fCk.on span{color:#a5f3fc}
+#fCam span{color:#a5f3fc}
+body.ck3d .fcomp{display:none!important}body.ck3d #map{transition:transform .25s linear}
+.fck{display:none;position:fixed;z-index:790;left:8px;right:8px;border-radius:18px;padding:8px;color:#e6f2ff;font-family:var(--fx-mono,ui-monospace,monospace);
+  background:linear-gradient(180deg,rgba(6,10,18,.94),rgba(3,6,12,.94));border:1px solid rgba(125,211,252,.22);box-shadow:0 14px 40px rgba(0,0,0,.5)}
+body.ftnav.ckon .fck{display:block}body.ftnav.ck3d .fck{background:rgba(3,6,12,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.cktop,.ckbot,.ckstrip{display:flex;justify-content:space-between;gap:4px}.cktop span,.ckbot span,.ckstrip span{display:flex;flex-direction:column;align-items:center;flex:1;min-width:0}
+.cktop small,.ckbot small,.ckstrip small{font-size:8.5px;color:#7dd3fc;letter-spacing:.08em;font-weight:700}.cktop b,.ckbot b,.ckstrip b{font-size:14px;font-weight:800;color:#f0f9ff;white-space:nowrap}
+.cktop b i,.ckstrip b i{font-style:normal;font-size:9px;color:#8a96ab;margin-left:2px}.ckstrip{margin-top:6px;border-top:1px solid rgba(125,211,252,.15);padding-top:6px}.ckstrip b{color:#a5f3fc}
+.ckmsg{margin:6px 2px 0;font-family:inherit;font-size:11.5px;color:#fde68a;text-align:center}
+.ckpfd{position:relative;height:min(46vh,330px);margin-top:6px;border-radius:12px;overflow:hidden;background:#000}
+.ckatt{position:absolute;inset:0;overflow:hidden}.ckhor{position:absolute;left:-60%;right:-60%;top:-100%;bottom:-100%;transition:transform .2s linear}
+.cksky{position:absolute;left:0;right:0;top:0;height:50%;background:linear-gradient(180deg,#0b4fb3,#3f8fe8)}.ckgnd{position:absolute;left:0;right:0;bottom:0;height:50%;background:linear-gradient(180deg,#7a4a1c,#4b2c0f);border-top:2px solid #fff}
+.ckhor .ckl{position:absolute;left:0;right:0;height:0;display:flex;justify-content:center;align-items:center;gap:6px}.ckhor .ckl i{display:block;width:16%;height:2px;background:#fff}.ckhor .ckl.s i{width:8%}
+.ckhor .ckl b{position:absolute;font-size:10px;color:#fff;font-weight:800}.ckhor .ckl b:first-of-type{right:calc(50% + 9%)}.ckhor .ckl b:last-of-type{left:calc(50% + 9%)}
+.ckhor .ckl{top:auto}.ckhor{display:block}
+.ckwing{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:22px}.ckwing i{width:54px;height:6px;background:#fbbf24;border:1px solid #000;border-radius:2px}.ckwing b{width:10px;height:10px;border-radius:50%;background:#fbbf24;border:1px solid #000}
+.ckbank{position:absolute;left:50%;top:8%;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:11px solid #fff;margin-left:-7px;transform-origin:7px 140px}
+.ckattn{position:absolute;left:0;right:0;bottom:4px;text-align:center;font-size:9px;color:rgba(255,255,255,.75);font-family:inherit}
+.cktape{position:absolute;top:8%;bottom:8%;width:64px;background:rgba(15,23,42,.55);border:1px solid rgba(255,255,255,.18);border-radius:6px;overflow:hidden}.cktape.l{left:6px}.cktape.r{right:30px;width:70px}
+.cktape .cksc{position:absolute;inset:0}.cktape .cksc i{position:absolute;left:0;right:6px;transform:translateY(-50%);text-align:right;font-style:normal;font-size:11px;color:#e5e7eb;font-weight:700}
+.cktape.l .cksc i{right:8px}.cktape .cksc em{position:absolute;left:0;width:8px;height:14px;transform:translateY(-50%);background:#22d3ee;clip-path:polygon(0 0,100% 50%,0 100%)}
+.cktape .ckbox{position:absolute;left:2px;right:2px;top:50%;transform:translateY(-50%);background:#000;border:1.5px solid #fff;border-radius:4px;text-align:center;font-size:16px;font-weight:800;padding:3px 0;color:#fff}
+.cktape .ckbox.off{color:#64748b}.cktape small{position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:8px;color:#7dd3fc;font-weight:800}
+.ckvs{position:absolute;right:4px;top:12%;bottom:12%;width:22px;background:rgba(15,23,42,.55);border:1px solid rgba(255,255,255,.18);border-radius:4px}
+.ckvs b{position:absolute;left:5px;right:5px;background:#34d399}.ckvs span{position:absolute;left:-6px;right:-6px;bottom:-15px;text-align:center;font-size:9px;font-weight:800;color:#e5e7eb}
+.ckhsi{position:relative;margin-top:16px;height:46px;border-radius:10px;background:#05080e;border:1px solid rgba(125,211,252,.18);overflow:hidden}
+.ckarc{position:absolute;inset:0}.ckarc i{position:absolute;bottom:6px;transform:translateX(-50%);font-style:normal;font-size:11px;font-weight:800;color:#cbd5e1}
+.ckarc em{position:absolute;top:0;width:0;height:0;transform:translateX(-50%);border-left:6px solid transparent;border-right:6px solid transparent}
+.ckarc em.crs{border-top:12px solid #d946ef}.ckarc em.sel{border-top:12px solid #22d3ee}
+.ckhb{position:absolute;left:50%;top:3px;transform:translateX(-50%);background:#000;border:1.5px solid #fff;border-radius:5px;padding:1px 8px;font-weight:800;font-size:15px;display:flex;align-items:baseline;gap:4px}.ckhb small{font-size:8px;color:#7dd3fc}
+.ckbot{margin-top:6px}
+.fckpit{display:none;position:fixed;inset:0;z-index:780;pointer-events:none}.fckpit svg{width:100%;height:100%}
+.fckpit .ckglare{position:absolute;left:0;right:0;bottom:0;height:22vh;background:linear-gradient(180deg,#111723,#05070b);border-top:3px solid #1f2937;box-shadow:0 -10px 30px rgba(0,0,0,.6)}
+body.ftnav.ckcock .fckpit{display:block}
 </style>
 </head>
 <body class="booting">
@@ -1544,7 +1584,7 @@ body.m-fly .ftacg{color:rgba(165,220,255,.62);letter-spacing:.12em}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v171";
+const APP_VERSION = "v172";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -7660,7 +7700,7 @@ function applyMode(m, quiet) {
   const paneOk = m === "drive" ? !/^m[12]$/.test(S.pane) : !["live", "predict", "traffic"].includes(S.pane);
   if (m !== was || !quiet || !paneOk) { const wasOpen = typeof open !== "undefined" ? open : true; setPane(m === "drive" ? "live" : "m1"); if (quiet && !wasOpen) setOpen(false); }
   try { map.setMinZoom(m === "fly" ? 2.5 : 4); } catch {}
-  if (m !== "fly") document.body.classList.remove("ftnav", "fmenu"); else if (typeof FT !== "undefined" && FT.on) setTimeout(() => { try { ftNavPaint(); } catch {} }, 0);
+  if (m !== "fly") { document.body.classList.remove("ftnav", "fmenu"); if (typeof CKM !== "undefined" && CKM && CKM.on) ckSync(false); } else if (typeof FT !== "undefined" && FT.on) setTimeout(() => { try { ftNavPaint(); } catch {} }, 0);
   syncLayers(); modeLayers(); modeRefresh(true); render(); try { applyCar(); } catch {}
   if (m !== "drive" && store.get("loc.ok", 0) && S.watch === null) { try { startLocate(true); } catch {} }
   if (!quiet) toast("info", `${MODES[m][0]} ${MODES[m][1]} mode`, { drive: "Cops, cameras, traffic and navigation", boat: "Nautical charts, marine weather, tides and boats nearby",
@@ -10439,7 +10479,7 @@ function ftLive(kind) {
   if (!FTX.liveOn) { FTX.liveOn = true; call("start", o); } else call("update", o);
 }
 function ftStop() {
-  ftLive("end"); ftProcPaint(null);
+  ftLive("end"); ftProcPaint(null); ckSync(false);
   FT.on = false; FT.view = ""; clearInterval(FTX.tick); FTX.tick = null; ftEvent("Tracking stopped"); ftLogSave(); ftSave(true); wakeOff(); setSrc("ft-pos", FC());
   document.body.classList.remove("ftnav", "fmenu"); modeVis(); modeUi(); try { if (map.getBearing()) map.easeTo({ bearing: 0, duration: 600 }); } catch {}
   $("#mHud")?.classList.remove("on"); document.body.classList.remove("mhud");
@@ -10676,7 +10716,9 @@ function ftNavEls() {
 </div>
 <section class="nmenu glass fnav" id="fmenu"></section>
 <div class="fpilot glass fnav" id="fpilot"></div>
-<button class="fcomp glass fnav" id="fComp" data-ft="northup" aria-label="Switch north up or track up"><svg viewBox="0 0 24 24"><path d="M12 2.5 15.6 12H8.4z" fill="#ff5a64"/><path d="M12 21.5 8.4 12h7.2z" fill="#e5e7eb"/><circle cx="12" cy="12" r="1.6" fill="#111827"/></svg><span>TRK UP</span></button>`);
+<button class="fcomp glass fnav" id="fComp" data-ft="northup" aria-label="Switch north up or track up"><svg viewBox="0 0 24 24"><path d="M12 2.5 15.6 12H8.4z" fill="#ff5a64"/><path d="M12 21.5 8.4 12h7.2z" fill="#e5e7eb"/><circle cx="12" cy="12" r="1.6" fill="#111827"/></svg><span>TRK UP</span></button>
+<button class="ckbtn fnav" id="fCk" data-ft="ck" aria-label="Cockpit views on or off" aria-pressed="false"><i class="sw"></i><span>3D VIEW</span></button>
+<button class="ckbtn fnav" id="fCam" data-ft="cam" aria-label="Switch camera" hidden><svg viewBox="0 0 24 24" fill="none" stroke="#a5f3fc" stroke-width="2" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg><span>3D chase</span></button>`);
   $("#fbscroll").addEventListener("scroll", () => { const el = $("#fbscroll"), i = Math.round(el.scrollLeft / (el.clientWidth || 1)); $$("#fbdots i").forEach((d, j) => d.classList.toggle("on", i === j)); }, { passive: true });
 }
 const FT_ICON = {
@@ -10725,8 +10767,8 @@ function ftNavCards(X, pr, ph) {                             // the top banner: 
 }
 function ftNavPaint() {
   const on = !!(FT.on && FT.view !== "sheet" && md() === "fly");
-  document.body.classList.toggle("ftnav", on); if (!on) { document.body.classList.remove("fmenu"); return; }
-  ftNavEls(); requestAnimationFrame(ftCompass);
+  document.body.classList.toggle("ftnav", on); if (!on) { document.body.classList.remove("fmenu"); ckSync(false); return; }
+  ftNavEls(); ckSync(true); requestAnimationFrame(ftCompass);
   const X = FTX.X, R = FT.R, pr = X && R ? ftProject(R, X.p) : null, ph = FTX.ph, ac = ftAc(), P = FT.plan, A = FT.adsb;
   const cards = ftNavCards(X, pr, ph), sc = $("#fbscroll"), key = cards.join("").length + "|" + cards.length;
   if (sc.dataset.k !== key) { const keep = sc.scrollLeft; sc.innerHTML = cards.join(""); sc.dataset.k = key; sc.scrollLeft = keep; $("#fbdots").innerHTML = cards.length > 1 ? cards.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("") : ""; }
@@ -10774,6 +10816,7 @@ function ftMenuPaint(force) {
 }
 function ftCam(X) {                                            // keep the airplane on screen at a zoom that fits the phase
   if (!X || FT.follow === false || Date.now() - FTX.userAt < 25000 || document.hidden || md() !== "fly") return;
+  if (ck3d()) return;                                              // the 3D views fly their own camera
   const k = FTX.ph?.k, gnd = ["taxi", "gate", "park", "hold", "lineup", "roll", "takeoff"].includes(k), alt = X.alt ?? 0;
   const z = gnd ? 15.3 : k === "final" ? 11 : alt < 10000 ? 9 : 7.6, nav = document.body.classList.contains("ftnav");
   // track up (the map turns with your direction of travel) unless the compass is set to north up
@@ -10781,7 +10824,7 @@ function ftCam(X) {                                            // keep the airpl
   const up = !FT.northUp, br = up ? (FTX.gTrk ?? map.getBearing()) : 0, cur = map.getBearing();
   const bearing = Math.abs((((br - cur) % 360) + 540) % 360 - 180) > 6 ? br : cur;
   map.easeTo({ center: [X.p[1], X.p[0]], zoom: Math.abs(map.getZoom() - z) > .6 || FTX.zk !== k ? z : map.getZoom(), duration: 900, bearing,
-    padding: nav ? { top: ($("#fbanner")?.offsetHeight || 100) + 10 + (up ? Math.round(innerHeight * .12) : 0), bottom: ($("#fthud")?.offsetHeight || 140) + 10 + (FT.pilot ? ($("#fpilot")?.offsetHeight || 0) + 8 : 0), left: 0, right: 0 } : { top: 0, bottom: 0, left: 0, right: 0 } });
+    padding: nav ? { top: (CKM.on && $("#fck") ? $("#fck").getBoundingClientRect().bottom : ($("#fbanner")?.offsetHeight || 100)) + 10 + (up && !CKM.on ? Math.round(innerHeight * .12) : 0), bottom: ($("#fthud")?.offsetHeight || 140) + 10 + (FT.pilot ? ($("#fpilot")?.offsetHeight || 0) + 8 : 0), left: 0, right: 0 } : { top: 0, bottom: 0, left: 0, right: 0 } });
   FTX.zk = k;
 }
 function ftCompass() {                                         // the map's compass: needle shows north, tap switches north up / track up
@@ -10789,9 +10832,191 @@ function ftCompass() {                                         // the map's comp
   b.querySelector("svg").style.transform = `rotate(${-map.getBearing()}deg)`;
   b.querySelector("span").textContent = FT.northUp ? "N UP" : "TRK UP"; b.classList.toggle("trk", !FT.northUp);
   b.title = FT.northUp ? "North up. Tap for track up" : "Track up. Tap for north up";
-  const bn = $("#fbanner"); b.style.top = Math.round((bn && bn.offsetHeight ? bn.getBoundingClientRect().bottom : 110) + 10) + "px";
+  const bn = $("#fbanner"), y = Math.round((bn && bn.offsetHeight ? bn.getBoundingClientRect().bottom : 110) + 10); b.style.top = y + "px";
+  const k = $("#fCk"), c = $("#fCam"), p = $("#fck"), up = document.body.classList.contains("ck3d") ? 0 : 58;
+  if (k) k.style.top = y + up + "px"; if (c) c.style.top = y + up + 58 + "px";
+  if (p) { p.style.top = y - 4 + "px"; p.style.right = "70px"; }
 }
 map.on("rotate", () => { if (document.body.classList.contains("ftnav")) ftCompass(); });
+
+/* ---- cockpit views: one switch turns them on, the camera button moves between a glass panel, a 3D chase view and a 3D cockpit ----
+   Every number comes from your GPS or the airplane's own ADS-B. Pitch is drawn from the flight path (climb or descent angle) because
+   no free source sends pitch; bank comes from ADS-B "roll" when the airplane sends it, else the horizon stays level and says so.
+   3D models (both CC0, see models/LICENSE.md): Twin-Jet Airliner from tevy.dev, Small Plane by Quaternius. */
+const CK_VIEWS = [["chase", "3D chase"], ["cock", "3D cockpit"], ["glass", "Glass panel"]];
+const CK_BASE = `https://raw.githubusercontent.com/${YOLO_REPO}/main/models/`;
+const CK_MODELS = { jet: { url: CK_BASE + "airliner.glb", nose: -1, span: 0 }, prop: { url: CK_BASE + "smallplane.glb", nose: 1, span: 11 } };
+const CK_THREE = "https://cdn.jsdelivr.net/npm/three@0.160.0";
+var CKM = { on: false, view: "", raf: 0, lay: null, T: null, kind: "", obj: null, loading: false, err: "", prevSky: undefined, frame: 0 };
+const ckView = () => CK_VIEWS.some(v => v[0] === FT.ckv) ? FT.ckv : "chase";
+const ck3d = () => CKM.on && ckView() !== "glass";
+function ckNow() {                                            // where the airplane is right now: the last fix carried forward by its speed, track and climb
+  const X = FTX.X; if (!X?.p) return null; const dt = Math.max(0, Math.min(8, (Date.now() - (X.t || Date.now())) / 1000));
+  const p = X.trk != null && (X.gs ?? 0) > 2 ? ftMove(X.p, X.trk, (X.gs ?? 0) * dt / 3600) : X.p;
+  const A = FT.adsb && Date.now() - (FT.adsb.t || 0) < 60000 ? FT.adsb : null;
+  return { p, alt: X.alt != null ? X.alt + (X.vs ?? 0) * dt / 60 : null, gs: X.gs, trk: X.trk ?? FTX.gTrk ?? 0, vs: X.vs, hdg: A?.hdg ?? null, roll: A?.roll ?? null, A, X };
+}
+const ckFpa = N => N?.vs != null && (N.gs ?? 0) > 40 ? Math.atan2(N.vs, N.gs * 101.27) * 180 / Math.PI : null;   // flight path angle, degrees
+function ckSync(navOn) {                                      // turn the cockpit views on or off with the flight view and the switch
+  const want = !!(navOn && FT.ck && md() === "fly");
+  document.body.classList.toggle("ckon", want); document.body.classList.toggle("ck3d", want && ckView() !== "glass");
+  document.body.classList.toggle("ckcock", want && ckView() === "cock");
+  if (want && !CKM.on) ckEnter(); else if (!want && CKM.on) ckLeave(); else if (want && CKM.view !== ckView()) ckEnter();
+  ckButtons();
+}
+function ckButtons() {
+  const t = $("#fCk"), c = $("#fCam"); if (!t || !c) return;
+  t.classList.toggle("on", !!FT.ck); t.setAttribute("aria-pressed", FT.ck ? "true" : "false");
+  c.querySelector("span").textContent = (CK_VIEWS.find(v => v[0] === ckView()) || CK_VIEWS[0])[1]; c.hidden = !FT.ck;
+}
+function ckEnter() {
+  CKM.on = true; CKM.view = ckView(); ckEls();
+  const is3 = CKM.view !== "glass";
+  try { map.setMaxPitch(85); } catch {}
+  if (is3) { ckTerrain(true); ckModel(); } else { ckTerrain(false); ckModelOff(); map.easeTo({ pitch: 0, duration: 500 }); }
+  ckMeLayers(!is3);
+  if (!CKM.raf) CKM.raf = requestAnimationFrame(ckLoop);
+  FTX.zk = ""; FTX.userAt = 0; if (!is3) ftCam(FTX.X);
+}
+function ckLeave() {
+  CKM.on = false; CKM.view = ""; cancelAnimationFrame(CKM.raf); CKM.raf = 0;
+  ckTerrain(false); ckModelOff(); ckMeLayers(true);
+  const m = $("#map"); if (m) m.style.transform = "";
+  try { map.setMaxPitch(72); map.easeTo({ pitch: 0, duration: 500 }); } catch {}
+  FTX.zk = ""; FTX.userAt = 0; ftCam(FTX.X);
+}
+function ckMeLayers(show) {                                   // the round "you are here" marker hides when the 3D airplane stands in for it
+  try { for (const l of map.getStyle().layers) if (l.source === "ft-pos") map.setLayoutProperty(l.id, "visibility", show ? "visible" : "none"); } catch {}
+}
+function ckTerrain(on) {                                       // real 3D ground (the same free elevation tiles as the AGL readout), no exaggeration
+  try {
+    if (on) {
+      if (!map.getSource("ft-dem")) map.addSource("ft-dem", { type: "raster-dem", tiles: [terUrl("{z}", "{x}", "{y}")], encoding: "terrarium", tileSize: 256, maxzoom: 13 });
+      map.setTerrain({ source: "ft-dem", exaggeration: 1 });
+      if (CKM.prevSky === undefined) CKM.prevSky = map.getSky?.() ?? null;
+      map.setSky?.({ "sky-color": "#1d5fc9", "horizon-color": "#a9cdf5", "fog-color": "#cfe3f7", "sky-horizon-blend": .55, "horizon-fog-blend": .6, "fog-ground-blend": .75, "atmosphere-blend": .8 });
+    } else if (map.getTerrain?.()?.source === "ft-dem") {
+      map.setTerrain(null); if (CKM.prevSky !== undefined) { map.setSky?.(CKM.prevSky || {}); CKM.prevSky = undefined; }
+    }
+  } catch (e) { console.warn("ck terrain", e); }
+}
+map.on("styledata", () => { if (CKM.on && ck3d()) setTimeout(() => { ckTerrain(true); ckModelLayer(); ckMeLayers(false); }, 0); });
+
+async function ckThree() {                                     // three.js loads only the first time a 3D view opens
+  if (CKM.T) return CKM.T;
+  const T = await import(CK_THREE + "/+esm"), { GLTFLoader } = await import(CK_THREE + "/examples/jsm/loaders/GLTFLoader.js/+esm");
+  return CKM.T = { T, GLTFLoader };
+}
+const ckKind = () => ["piston", "turboprop"].includes(ftAc().c) ? "prop" : "jet";
+async function ckModel() {
+  const kind = ckKind(); if (CKM.obj && CKM.kind === kind) return ckModelLayer(); if (CKM.loading) return;
+  CKM.loading = true; CKM.err = "";
+  try {
+    const { T, GLTFLoader } = await ckThree(), M = CK_MODELS[kind];
+    const g = await new GLTFLoader().loadAsync(M.url), inner = g.scene;
+    const box = new T.Box3().setFromObject(inner), size = box.getSize(new T.Vector3()), c = box.getCenter(new T.Vector3());
+    if (M.span) inner.scale.setScalar(M.span / Math.max(size.x, .01));
+    const box2 = new T.Box3().setFromObject(inner), c2 = box2.getCenter(new T.Vector3());
+    inner.position.set(-c2.x, -c2.y, -c2.z);                 // turn around the middle of the airplane
+    const nose = new T.Group(); nose.add(inner); if (M.nose > 0) nose.rotation.y = Math.PI;   // nose to -Z
+    const obj = new T.Group(); obj.add(nose); obj.rotation.order = "YXZ";
+    CKM.obj = obj; CKM.kind = kind; ckModelLayer();
+  } catch (e) { CKM.err = "The 3D airplane couldn't load (it needs internet the first time)."; console.warn("ck model", e); toast("warn", "3D airplane", CKM.err); }
+  finally { CKM.loading = false; }
+}
+function ckModelLayer() {                                      // the airplane, drawn by three.js inside the map with the map's own camera
+  if (!CKM.obj || !CKM.T || map.getLayer("ft-3d")) return;
+  const { T } = CKM.T, scene = new T.Scene(), cam = new T.Camera();
+  scene.add(new T.HemisphereLight(0xdbeafe, 0x334155, 2.2)); const sun = new T.DirectionalLight(0xffffff, 2.4); sun.position.set(30, 80, 40); scene.add(sun);
+  scene.add(CKM.obj);
+  const lay = { id: "ft-3d", type: "custom", renderingMode: "3d",
+    onAdd(m, gl) { this.r = new T.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true }); this.r.autoClear = false; },
+    render(gl, matrix) {
+      const N = ckNow(); if (!N || !CKM.obj || ckView() === "cock") return;
+      const mc = maplibregl.MercatorCoordinate.fromLngLat([N.p[1], N.p[0]], (N.alt ?? 0) * .3048), s = mc.meterInMercatorCoordinateUnits();
+      const fpa = ckFpa(N) ?? 0, hdg = N.hdg ?? N.trk ?? 0;
+      CKM.obj.rotation.set(fpa * Math.PI / 180, -hdg * Math.PI / 180, -(N.roll ?? 0) * Math.PI / 180);
+      const l = new T.Matrix4().makeTranslation(mc.x, mc.y, mc.z).scale(new T.Vector3(s, -s, s)).multiply(new T.Matrix4().makeRotationX(Math.PI / 2));
+      cam.projectionMatrix = new T.Matrix4().fromArray(matrix).multiply(l);
+      this.r.resetState(); this.r.render(scene, cam);
+    } };
+  try { map.addLayer(lay); } catch (e) { console.warn("ck layer", e); }
+}
+function ckModelOff() { try { if (map.getLayer("ft-3d")) map.removeLayer("ft-3d"); } catch {} }
+
+function ckCamera(N) {                                         // put the map's camera where a chase plane or the pilot would be
+  const v = ckView(), ac = CKM.kind === "prop" ? 1 : 3.4, H = map.getCanvas().clientHeight || innerHeight, Dpx = 1.5 * H;
+  const fpa = ckFpa(N) ?? 0, hdg = v === "cock" ? (N.hdg ?? N.trk) : N.trk;
+  let back, up, dep;
+  if (v === "chase") { back = 120 * ac; up = 26 * ac; dep = Math.atan2(up, back) * 180 / Math.PI; }
+  else { back = -3 * ac; up = 1.5 * ac; dep = Math.max(5, Math.min(25, 7 - fpa)); }
+  dep = Math.max(5, dep);
+  const camP = ftMove(N.p, hdg, -back / 1852), gAt = p => { let g = null; try { g = map.queryTerrainElevation?.({ lng: p[1], lat: p[0] }); } catch {} return isFinite(g) && g != null ? g : FTX.ter ? FTX.ter.e * .3048 : 0; };
+  let ground = gAt(camP), h, ahead, ctr;                     // the map measures the camera from the ground under the center, so solve twice
+  for (let k = 0; k < 2; k++) { h = Math.max(4, (N.alt ?? 0) * .3048 + up - ground); ahead = h / Math.tan(dep * Math.PI / 180); ctr = ftMove(camP, hdg, ahead / 1852); ground = gAt(ctr); }
+  const D = Math.hypot(h, ahead), mpp = D / Dpx, zoom = Math.log2(40075016.7 * Math.cos(camP[0] * Math.PI / 180) / (512 * mpp));
+  map.jumpTo({ center: [ctr[1], ctr[0]], zoom: Math.max(3, Math.min(19.5, zoom)), pitch: Math.min(85, 90 - dep), bearing: hdg, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
+}
+function ckLoop(t) {                                           // about 30 frames a second while a cockpit view is on
+  CKM.raf = 0; if (!CKM.on) return; CKM.raf = requestAnimationFrame(ckLoop);
+  if (t - CKM.frame < 33 || document.hidden) return; CKM.frame = t;
+  const N = ckNow(); if (t - (CKM.pt || 0) > 150) { CKM.pt = t; ckPanel(N); }
+  if (!N || !ck3d()) return;
+  const m = $("#map"); if (m) m.style.transform = ckView() === "cock" && N.roll != null ? `rotate(${(-N.roll).toFixed(1)}deg) scale(1.3)` : "";
+  if (FT.follow === false || Date.now() - FTX.userAt < 25000) return;
+  try { ckCamera(N); } catch (e) { console.warn("ck cam", e); }
+}
+
+/* the glass panel: attitude, speed and altitude tapes, vertical speed and a heading arc with the course to the next fix */
+function ckEls() {
+  if ($("#fck")) return;
+  document.body.insertAdjacentHTML("beforeend", `<div class="fck fnav" id="fck"></div><div class="fckpit fnav" id="fckpit" aria-hidden="true">
+<svg viewBox="0 0 400 800" preserveAspectRatio="none"><path d="M0 0H400V70H0z" fill="#0b0f16"/><path d="M0 70L60 70 20 640H0z" fill="#0d121b"/><path d="M400 70L340 70 380 640H400z" fill="#0d121b"/>
+<path d="M60 70Q200 52 340 70L346 92Q200 76 54 92z" fill="#151b26"/><path d="M196 74h8v560h-8z" fill="#0d121b"/></svg><div class="ckglare"></div></div>`);
+}
+function ckTape(v, step, lab, unit, bug, side) {               // a vertical tape: numbers scroll past a fixed pointer
+  if (v == null) return `<div class="cktape ${side}"><div class="ckbox off">---</div><small>${lab}</small></div>`;
+  const px = 3.2, rows = [], base = Math.round(v / step) * step;
+  for (let k = -6; k <= 6; k++) { const n = base + k * step; if (n < 0 && unit !== "fpm") continue; rows.push(`<i style="top:${(50 - (n - v) * px * 10 / step).toFixed(1)}%">${n.toLocaleString()}</i>`); }
+  const b = bug != null ? `<em style="top:${Math.max(2, Math.min(98, 50 - (bug - v) * px * 10 / step)).toFixed(1)}%"></em>` : "";
+  return `<div class="cktape ${side}"><div class="cksc">${rows.join("")}${b}</div><div class="ckbox">${Math.round(v).toLocaleString()}</div><small>${lab}</small></div>`;
+}
+function ckPanel(N) {
+  const el = $("#fck"); if (!el || !CKM.on) return;
+  const v = ckView(), A = N?.A, X = N?.X, R = FT.R, pr = X && R ? ftProject(R, X.p) : null;
+  const fpa = ckFpa(N), roll = N?.roll, hdg = N ? (N.hdg ?? N.trk) : null;
+  const ias = A?.ias ?? null, spd = ias ?? N?.gs ?? null, spdLab = ias != null ? "IAS kt" : "GS kt";
+  let nx = null; if (pr && R) { const f = R.pts.map((p, i) => ({ p, s: R.fixAt[i] })).find(x => x.s > pr.s + .3 && x.p[0] && x.p[3] !== "trk"); if (f) nx = { id: f.p[0], d: f.s - pr.s, brg: brg(N.p, [f.p[1], f.p[2]]) }; }
+  const togo = pr ? pr.togo : null, min = togo != null ? ftEtaMin(togo, X) : null;
+  const wind = A?.ws != null && A?.wd != null ? { d: A.wd, s: A.ws, f: false } : pr && N?.alt != null ? (w => w ? { d: w.d, s: w.s, f: true } : null)(ftWindAt(pr.s, N.alt)) : null;
+  const top = `<div class="cktop"><span><small>NEXT</small><b>${nx ? esc(nx.id) : "---"}</b></span><span><small>DIST</small><b>${nx ? nx.d.toFixed(nx.d < 10 ? 1 : 0) : "---"}<i>nm</i></b></span>
+    <span><small>GS</small><b>${N?.gs != null ? Math.round(N.gs) : "---"}<i>kt</i></b></span><span><small>TAS</small><b>${A?.tas != null ? Math.round(A.tas) : "---"}<i>kt</i></b></span>
+    <span><small>ETA</small><b>${min != null ? fmtClock(Date.now() + min * 6e4) : "---"}</b></span></div>`;
+  if (v !== "glass") {                                       // the 3D views keep a slim strip of the same numbers
+    el.innerHTML = top + `<div class="ckstrip"><span><small>ALT</small><b>${N?.alt != null ? Math.round(N.alt / 10) * 10 : "---"}</b></span><span><small>${spdLab}</small><b>${spd != null ? Math.round(spd) : "---"}</b></span>
+      <span><small>V/S</small><b>${N?.vs != null ? (N.vs > 0 ? "+" : "") + Math.round(N.vs / 50) * 50 : "---"}</b></span><span><small>HDG</small><b>${hdg != null ? deg3(hdg) : "---"}</b></span></div>
+      ${CKM.err ? `<p class="ckmsg">${esc(CKM.err)}</p>` : CKM.loading ? `<p class="ckmsg">Loading the 3D airplane…</p>` : ""}`;
+    return;
+  }
+  const pitch = fpa ?? 0, ppd = 4.2 / 3;                      // % of the (3x tall) horizon layer per degree: 4.2% of the attitude box
+  const ladder = [-20, -15, -10, -5, 5, 10, 15, 20].map(d => `<div class="ckl${d % 10 ? " s" : ""}" style="top:${50 - d * ppd}%"><i></i>${d % 10 ? "" : `<b>${Math.abs(d)}</b><b>${Math.abs(d)}</b>`}</div>`).join("");
+  const arc = hdg == null ? "" : [-40, -30, -20, -10, 0, 10, 20, 30, 40].map(o => { const h = Math.round(hdg / 10) * 10 + o, x = 50 + (h - hdg) * 1.15;
+    return `<i style="left:${x}%">${(n => ({ 0: "N", 90: "E", 180: "S", 270: "W" })[n] || String(n / 10).padStart(2, "0"))(((h % 360) + 360) % 360)}</i>`; }).join("");
+  const rel = b => b == null || hdg == null ? null : ((b - hdg) % 360 + 540) % 360 - 180;
+  const crs = rel(nx?.brg), sel = rel(A?.selH);
+  el.innerHTML = top + `<div class="ckpfd">
+    <div class="ckatt"><div class="ckhor" style="transform:rotate(${-(roll ?? 0)}deg) translateY(${(pitch * ppd).toFixed(2)}%)"><div class="cksky"></div><div class="ckgnd"></div>${ladder}</div>
+      <div class="ckwing"><i></i><b></b><i></i></div>      <div class="ckattn">${fpa != null ? "Pitch from flight path" : "No climb data"}${roll == null ? " · no bank data" : ""}</div></div>
+    ${ckTape(spd, 10, spdLab, "kt", null, "l")}
+    ${ckTape(N?.alt ?? null, 100, "ALT ft", "ft", A?.sel ?? null, "r")}
+    <div class="ckvs"><b style="height:${N?.vs != null ? Math.min(46, Math.abs(N.vs) / 4000 * 46) : 0}%;${(N?.vs ?? 0) >= 0 ? "bottom:50%" : "top:50%"}"></b><span>${N?.vs != null ? (N.vs > 0 ? "+" : "") + Math.round(N.vs / 50) * 50 : "---"}</span></div>
+  </div>
+  <div class="ckhsi"><div class="ckarc">${arc}${crs != null && Math.abs(crs) < 45 ? `<em class="crs" style="left:${50 + crs * 1.15}%"></em>` : ""}${sel != null && Math.abs(sel) < 45 ? `<em class="sel" style="left:${50 + sel * 1.15}%"></em>` : ""}</div>
+    <div class="ckhb">${hdg != null ? deg3(hdg) : "---"}<small>${N?.hdg != null ? "HDG" : "TRK"}</small></div></div>
+  <div class="ckbot"><span><small>SEL ALT</small><b>${A?.sel != null ? fl3(A.sel).replace(" ft MSL", "") : "---"}</b></span><span><small>BARO</small><b>${A?.qnh != null ? (A.qnh * .02953).toFixed(2) : "---"}</b></span>
+    <span><small>OAT</small><b>${A?.oat != null ? Math.round(A.oat) + "°C" : "---"}</b></span><span><small>${wind?.f ? "WIND fcst" : "WIND"}</small><b>${wind ? deg3(wind.d) + "/" + Math.round(wind.s) : "---"}</b></span>
+    <span><small>CRS</small><b>${nx ? deg3(nx.brg) : "---"}</b></span></div>`;
+}
 
 /* ---- the Flight tab: set up a flight, see the predicted route and its alternatives, start ---- */
 function ftWxBtn() {                                         // top of the Weather tab
@@ -10890,6 +11115,8 @@ document.addEventListener("click", e => {
   if (a === "follow") { FT.follow = FT.follow === false; FTX.userAt = 0; FTX.zk = ""; ftSave(); document.body.classList.remove("fmenu"); ftNavPaint(); if (FT.follow) ftTick(); return; }
   if (a === "acpick") return ftAcPick();
   if (a === "pilot") { FT.pilot = !FT.pilot; ftSave(); ftNavPaint(); return; }
+  if (a === "ck") { FT.ck = !FT.ck; ftSave(); ckSync(true); ftCompass(); if (FT.ck) toast("info", "🛩️ 3D view on", "Tap the camera to switch between the chase view, the cockpit and the glass panel."); return; }
+  if (a === "cam") { const i = CK_VIEWS.findIndex(v => v[0] === ckView()); FT.ckv = CK_VIEWS[(i + 1) % CK_VIEWS.length][0]; ftSave(); FTX.userAt = 0; ckSync(true); ftCompass(); return; }
   if (a === "northup") {
     FT.northUp = !FT.northUp; ftSave(); const br = FT.northUp ? 0 : (FTX.gTrk ?? FTX.X?.trk);
     if (br != null) map.easeTo({ bearing: br, duration: 500 }); FTX.userAt = 0; ftCompass(); ftCam(FTX.X);
