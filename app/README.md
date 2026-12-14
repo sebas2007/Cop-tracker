@@ -34,6 +34,28 @@ With a free Apple ID the app stops opening after **7 days**. Plug in and press â
 - No TestFlight, so friends can't install it.
 - At most 3 apps at a time, and each expires after 7 days.
 
+## Lock Screen flight card (Live Activity)
+
+When you track a flight in Fly mode, Scout puts a card on the Lock Screen and in the Dynamic Island: both airports, the
+phase of flight, altitude (and height above the ground when low), speed, distance to go and the landing time with a
+countdown. The web app sends the numbers through the `ScoutFlight` plugin (`App/ScoutFlightPlugin.swift`), which is
+already in the app target. The card itself is a widget extension, which Xcode has to add once (needs the paid account):
+
+1. In Xcode, open `App.xcodeproj`, then choose File > New > Target, pick **Widget Extension** and press Next.
+2. Name it `ScoutFlightWidget`, tick **Include Live Activity**, untick Include Configuration App Intent, press Finish,
+   then press Activate if Xcode asks.
+3. In the new `ScoutFlightWidget` folder in Xcode, delete the Swift files Xcode made (Move to Trash).
+4. Drag `ios/App/ScoutFlightWidget/ScoutFlightLiveActivity.swift` from Finder into that folder, with only the
+   ScoutFlightWidget target ticked.
+5. Click `App/ScoutFlightAttributes.swift`, open the File inspector on the right, and under Target Membership tick
+   **ScoutFlightWidget** as well as App.
+6. Select the ScoutFlightWidget target, General tab, and set Minimum Deployments to iOS 16.2 and the same Team as the app.
+7. Build and run on your iPhone, start tracking a flight, and lock the phone.
+
+The card refreshes while Scout is open or running in the background with location on. If it can't refresh for 20
+minutes it says "Open Scout to refresh"; the landing countdown keeps running on its own. On the website (not the app)
+nothing changes.
+
 ## Roadmap (what to add, in order)
 
 1. **Shell polish:** splash screen, status bar, safe areas, links to other sites open in Safari, an offline screen.
