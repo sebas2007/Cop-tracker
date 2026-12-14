@@ -9755,6 +9755,13 @@ function ftBlockMin(d) {                                   // minutes in the air
   return tc + td + (d - dc - dd) / a.crz * 60 + 4;
 }
 function ftEtaMin(togo, X) {                               // minutes until landing
+  const m = FTX.etaMemo, key = Math.round(togo) + "|" + Math.round((X?.gs ?? 0) / 5) + "|" + Math.round((X?.alt ?? 0) / 500) + "|" + (FT.winds?.at || 0) + "|" + FT.wasAir;
+  if (m && m.k === key && Date.now() - m.t < 20000) return m.v;
+  let v = null; try { v = ftEtaWind(togo, X); } catch (e) { console.warn("eta wind", e); }
+  if (v != null && isFinite(v)) { FTX.etaMemo = { k: key, v: v + (FT.on && !FT.wasAir ? (FTX.ph?.k === "takeoff" || FTX.ph?.k === "lineup" ? 1 : ftAc().c === "piston" ? 6 : 14) : 0), t: Date.now(), wind: true }; return FTX.etaMemo.v; }
+  FTX.etaMemo = null; return ftEtaOld(togo, X);
+}
+function ftEtaOld(togo, X) {
   const a = ftAc(), gs = X?.gs ?? 0;
   if (FT.wasAir && gs > a.lift) { const v = Math.max(gs, a.crz * .55); return togo / v * 60 + ((X.alt ?? 0) > 10000 ? 6 : 2); }
   return ftBlockMin(togo) + (FT.on && !FT.wasAir ? (FTX.ph?.k === "takeoff" || FTX.ph?.k === "lineup" ? 1 : a.c === "piston" ? 6 : 14) : 0);
@@ -9961,7 +9968,7 @@ function ftCallsign(v) {                                   // "B6 1234" / "jbu12
 
 /* ---- map layers (added from modeLayers) ---- */
 function ftLayers(add, lay, TF) {
-  for (const id of ["ft-route", "ft-fix", "ft-cand", "ft-trk", "ft-pos", "ft-ad", "ft-rwy"]) add(id, { type: "geojson", data: D[id] || FC(), tolerance: .2 });
+  for (const id of ["ft-route", "ft-fix", "ft-cand", "ft-trk", "ft-pos", "ft-ad", "ft-rwy", "ft-rp", "ft-rp-pos", "ft-proc"]) add(id, { type: "geojson", data: D[id] || FC(), tolerance: .2 });
   const zl = (a, b) => ["interpolate", ["exponential", 2], ["zoom"], 12, a, 18, b];
   lay({ id: "ft-ad-apron", type: "fill", source: "ft-ad", minzoom: 11.5, filter: ["==", ["get", "k"], "apron"], paint: { "fill-color": "#3b4252", "fill-opacity": .78 } }, true);
   lay({ id: "ft-ad-term", type: "fill", source: "ft-ad", minzoom: 11.5, filter: ["==", ["get", "k"], "terminal"], paint: { "fill-color": "#64748b", "fill-opacity": .9, "fill-outline-color": "#cbd5e1" } }, true);
@@ -9991,14 +9998,16 @@ function ftLayers(add, lay, TF) {
   lay({ id: "ft-fix", type: "circle", source: "ft-fix", filter: ["!=", ["get", "k"], "apt"], paint: { "circle-radius": 3.6, "circle-color": "#fff", "circle-stroke-color": "#d946ef", "circle-stroke-width": 2 } }, true);
   lay({ id: "ft-fix-t", type: "symbol", source: "ft-fix", minzoom: 6.5, layout: { ...TF, "text-field": ["get", "id"], "text-size": 11, "text-offset": [0, .8], "text-anchor": "top", "text-optional": true },
     paint: { "text-color": "#f5d0fe", "text-halo-color": "#0b1220", "text-halo-width": 1.6 } }, true);
+  lay({ id: "ft-rp", type: "line", source: "ft-rp", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#fbbf24", "line-width": 3.2, "line-opacity": .95 } }, true);
+  lay({ id: "ft-rp-pos", type: "circle", source: "ft-rp-pos", paint: { "circle-radius": 8, "circle-color": "#fbbf24", "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } }, true);
   lay({ id: "ft-pos", type: "circle", source: "ft-pos", paint: { "circle-radius": 8, "circle-color": ["match", ["get", "src"], "GPS", "#22d3ee", "ADS-B", "#f59e0b", "#94a3b8"],
-    "circle-stroke-color": "#fff", "circle-stroke-width": 2.5, "circle-opacity": ["match", ["get", "src"], "estimate", .6, 1] } }, true);
+    "circle-stroke-color": "#fff", "circle-stroke-width": 2.5, "circle-opacity": ["match", ["get", "src"], ["estimate", "dead reckoning"], .6, 1] } }, true);
   lay({ id: "ft-pos-t", type: "symbol", source: "ft-pos", layout: { ...TF, "text-field": ["get", "l"], "text-size": 11, "text-offset": [0, 1.3], "text-anchor": "top", "text-allow-overlap": true },
     paint: { "text-color": "#fff", "text-halo-color": "#0b1220", "text-halo-width": 1.6 } }, true);
 }
 const FT_LAYERS = ["ft-ad-apron", "ft-ad-term", "ft-ad-rwy", "ft-ad-rwyc", "ft-ad-twy", "ft-ad-hold", "ft-ad-holdp", "ft-ad-gate", "ft-ad-twy-t", "ft-ad-gate-t", "ft-ad-term-t", "ft-rwy-t",
-  "ft-cand", "ft-cand-t", "ft-route-case", "ft-route", "ft-trk", "ft-fix", "ft-fix-t", "ft-pos", "ft-pos-t"];
-function ftVis(m, vis) { for (const id of FT_LAYERS) vis(id, m === "fly" && (/^ft-(ad|rwy)/.test(id) || !!FT.plan || FT.on)); }
+  "ft-cand", "ft-cand-t", "ft-route-case", "ft-route", "ft-trk", "ft-fix", "ft-fix-t", "ft-rp", "ft-rp-pos", "ft-pos", "ft-pos-t"];
+function ftVis(m, vis) { for (const id of FT_LAYERS) vis(id, m === "fly" && (/^ft-(ad|rwy|rp|proc)/.test(id) || !!FT.plan || FT.on)); }
 
 function ftDraw() {
   const P = FT.plan, R = FT.R;
@@ -10058,14 +10067,53 @@ async function ftNearAptMap() {                           // zoomed in on an air
 async function ftApd(A) { try { if (!FTX.apdP) FTX.apdP = aeroGet("apd.json"); return (await FTX.apdP)[A.id] || ""; } catch { return ""; } }
 
 /* ---- position: GPS first, then live ADS-B, then an estimate along the route ---- */
+function ftMove(p, trk, nm) {                              // the point nm nautical miles from p along true track trk
+  const r = Math.PI / 180, d = nm / 3440.065, la = p[0] * r, lo = p[1] * r, t = trk * r;
+  const la2 = Math.asin(Math.sin(la) * Math.cos(d) + Math.cos(la) * Math.sin(d) * Math.cos(t));
+  const lo2 = lo + Math.atan2(Math.sin(t) * Math.sin(d) * Math.cos(la), Math.cos(d) - Math.sin(la) * Math.sin(la2));
+  return [la2 / r, ((lo2 / r + 540) % 360) - 180];
+}
+function ftGps() {                                         // phone GPS, checked: jumps that can't be real are dropped, and speed and
+  if (!S.me || !S.fixT) return null;                       // track are worked out from the fixes when the phone leaves them out
+  const G = FTX.gf = FTX.gf || { buf: [], bad: 0 };
+  if (S.fixT !== G.lastT) {
+    G.lastT = S.fixT;
+    const f = { p: [S.me[0], S.me[1]], t: S.fixT, acc: S.acc ?? 50, alt: S.alt != null ? S.alt * FTM : null,
+      gs: S.speed != null && S.speed >= 0 ? S.speed / KT : null, trk: S.heading != null && S.heading >= 0 && (S.speed || 0) > 2 ? S.heading : null };
+    const L = G.buf[G.buf.length - 1];
+    if (f.acc >= 1000) f.drop = true;
+    else if (L) { const h = (f.t - L.t) / 36e5, d = nmi(L.p, f.p);
+      if (h > 0 && h < .05 && d / h > Math.max(L.gs ?? 0, 60) * 1.6 + 150 && d > Math.max(f.acc / 1852 * 2, .3) && G.bad < 3) { G.bad++; f.drop = true; } }
+    if (!f.drop) {
+      G.bad = 0; let j = G.buf.length - 1; while (j > 0 && f.t - G.buf[j].t < 4000) j--;
+      const B = G.buf[j];
+      if (B && f.t - B.t >= 3000 && f.t - B.t < 60000) { const d = nmi(B.p, f.p); f.gsC = d / ((f.t - B.t) / 36e5); f.trkC = d > .01 ? brg(B.p, f.p) : null; }
+      if (f.gs == null) f.gs = f.gsC ?? null;
+      if (f.trk == null && (f.gs ?? 0) > 3) f.trk = f.trkC ?? null;
+      G.buf.push(f); if (G.buf.length > 30) G.buf.shift();
+    }
+  }
+  return G.buf[G.buf.length - 1] || null;
+}
 function ftPos() {
   const now = Date.now(), A = FT.adsb, role = FT.role || "board";
-  const ad = A && now - A.t < 75000 ? { p: [A.lat, A.lon], src: "ADS-B", t: A.t, gs: A.gs, alt: A.alt, trk: A.track, vs: A.vs ?? ftVs(), gnd: A.gnd } : null;
-  const gps = role !== "watch" && S.me && S.fixT && now - S.fixT < 20000 && (S.acc ?? 0) < 300
-    ? { p: S.me, src: "GPS", t: S.fixT, gs: (S.speed || 0) / KT, alt: S.alt != null ? S.alt * FTM : null, trk: (S.speed || 0) > 2 ? S.heading : null, vs: ftVs(), gnd: null } : null;
+  let ad = null;
+  if (A && now - A.t < 75000) {                            // ADS-B positions arrive every ~15 s: move it forward to now at its speed and track
+    const age = Math.min(60, (now - A.t) / 1000), p = A.gs > 30 && A.track != null && !A.gnd ? ftMove([A.lat, A.lon], A.track, A.gs * age / 3600) : [A.lat, A.lon];
+    const vs = A.vs ?? ftVs(); ad = { p, src: "ADS-B", t: now, gs: A.gs, alt: A.alt != null && vs != null && !A.gnd ? A.alt + vs * age / 60 : A.alt, trk: A.track, vs, gnd: A.gnd }; }
+  const g = role !== "watch" ? ftGps() : null;
+  const gps = g && now - g.t < 12000 ? { p: g.p, src: "GPS", t: g.t, gs: g.gs ?? 0, alt: g.alt, trk: g.trk, vs: ftVs(), gnd: null, acc: g.acc } : null;
   FTX.gpsOff = !!(gps && ad && nmi(gps.p, ad.p) > 20);       // your phone is far from the airplane: follow the airplane, not you
-  if (gps && !FTX.gpsOff) return gps;
+  if (gps && !FTX.gpsOff) {
+    if (ad && nmi(gps.p, ad.p) < 3 && ad.alt != null) { gps.alt = ad.alt; gps.vs = ad.vs ?? gps.vs; gps.altSrc = "ADS-B"; if (gps.trk == null) gps.trk = ad.trk; }   // the airplane's own altimeter beats the phone's
+    return gps; }
   if (ad) return ad;
+  // GPS dropped out (phone away from the window) and no Wi-Fi: carry on from the last fix at its speed and track (dead reckoning),
+  // then, after a few minutes, along the route, which is the better guess over a longer time
+  if (g && !g.drop && g.trk != null && (g.gs ?? 0) > 30 && now - g.t < 4 * 6e4 && role !== "watch") {
+    const h = (now - g.t) / 36e5, vs = ftVs(), last = FT.last;
+    const alt = g.alt != null ? Math.max(0, g.alt + (vs != null && Math.abs(vs) > 300 ? Math.max(-2500, Math.min(2500, vs)) * h * 60 : 0)) : last?.alt ?? null;
+    return { p: ftMove(g.p, g.trk, g.gs * h), src: "dead reckoning", t: now, gs: g.gs, alt, trk: g.trk, vs, gnd: false, dr: true }; }
   const L = FT.last; if (L && now - L.t < 45 * 6e4 && FT.R && FT.wasAir && L.gs > ftAc().lift) {        // no GPS, no Wi-Fi: keep moving along the route at the last speed
     const pr = ftProject(FT.R, L.p), s = pr.s + L.gs * (now - L.t) / 36e5; return { p: ftAlong(FT.R, s), src: "estimate", t: now, gs: L.gs, alt: L.alt, trk: null, vs: 0, gnd: false }; }
   if (L) return { ...L, src: "last known", stale: true };
@@ -10181,16 +10229,16 @@ function ftTick() {
   if (!FT.on) return; const X = ftPos(); FTX.X = X; const ac = ftAc(), away = FTX.ph?.k === "away";
   if (X && !X.stale) {
     const T = FT.trk = FT.trk || [], L = T[T.length - 1], gnd = (X.gs ?? 0) < ac.lift;
-    if (X.src !== "estimate" && !away && (!L || X.t - L[3] > (gnd ? 5000 : 20000) || meters(L, X.p) > (gnd ? 25 : 1500))) {
+    if (X.src !== "estimate" && !X.dr && !away && (!L || X.t - L[3] > (gnd ? 5000 : 20000) || meters(L, X.p) > (gnd ? 25 : 1500))) {
       T.push([+X.p[0].toFixed(5), +X.p[1].toFixed(5), X.alt != null ? Math.round(X.alt) : null, X.t]);
       if (T.length > 4000) FT.trk = T.filter((p, i) => i > 2000 || i % 2 === 0);
       ftTrkDraw(); }
-    if (X.src !== "estimate") FT.last = { p: X.p, t: X.t, gs: X.gs, alt: X.alt };
+    if (X.src !== "estimate" && !X.dr) FT.last = { p: X.p, t: X.t, gs: X.gs, alt: X.alt };
     if (!away && (X.gs ?? 0) > Math.max(ac.vr, 45) && (X.alt == null || X.alt > (FT.plan?.from?.e ?? 0) + 300)) {
       if (!FT.wasAir) ftEvent(`Wheels up at ${Math.round(X.gs)} kt over the ground`); FT.wasAir = true; }
     if ((X.alt ?? 0) > 15000) FT.wasCruise = true;
     FT.air = FT.wasAir && !((X.gs ?? 0) < ac.lift);
-    setSrc("ft-pos", FC([{ type: "Feature", properties: { src: X.src, l: X.src === "GPS" ? "" : X.src === "ADS-B" ? (FT.adsb?.fl || "ADS-B") : "estimated" }, geometry: { type: "Point", coordinates: [X.p[1], X.p[0]] } }]));
+    setSrc("ft-pos", FC([{ type: "Feature", properties: { src: X.src, l: X.src === "GPS" ? "" : X.src === "ADS-B" ? (FT.adsb?.fl || "ADS-B") : X.dr ? "dead reckoning" : "estimated" }, geometry: { type: "Point", coordinates: [X.p[1], X.p[0]] } }]));
     ftCam(X);
   }
   const ph = FTX.ph = ftPhase(X), kt = X?.gs ?? 0;
@@ -10198,11 +10246,15 @@ function ftTick() {
   if (ph.k === "takeoff" && kt >= ac.vr && !FT.rotated) { FT.rotated = true; ftEvent(`Rotation speed: ${Math.round(kt)} kt (a ${ac.n} rotates at about ${ac.vr} kt)`); }
   if (ph.k === "roll" && !FT.landed) { FT.landed = true; ftEvent(`Touchdown at about ${Math.round(kt)} kt (a ${ac.n} lands at about ${ac.vref} kt)`); }
   ftWxNear().catch(() => {});
+  if (X && !X.stale && FT.wasAir) ftTerrain(X);
+  if (FT.R && navigator.onLine && Date.now() - (FTX.windTry || 0) > 10 * 6e4) { FTX.windTry = Date.now(); ftWinds(); }
+  if (X && (X.alt ?? 0) > (FTX.crzAlt || 0) && FTX.ph?.k === "cruise") FTX.crzAlt = X.alt;
   if (FTX.gpsOff && !FTX.gpsOffSaid) { FTX.gpsOffSaid = true; ftEvent("Your phone is far from the airplane, so Scout follows the airplane on ADS-B"); }
   if (Date.now() - (FTX.adsbT || 0) > 15000) ftAdsb();
   if (FT.plan && Date.now() - FTX.rankAt > 60000) { FTX.rankAt = Date.now(); ftRank().catch(e => console.warn("ft rank", e)); }
   if (FTX.X && md() === "fly" && Date.now() - (FTX.nearAt || 0) > 30000) { FTX.nearAt = Date.now(); const c = FTX.X.p, B = FT.plan?.to;
     if (B && nmi(c, B.p) < 30 && !FTX.osm[B.id]) ftAptOsm(B).then(ftAdDraw).catch(() => {}); }
+  if (FT.wasAir && Date.now() - (FTX.logAt || 0) > (FT.landed ? 30000 : 5 * 6e4)) { FTX.logAt = Date.now(); ftLogSave(); }
   if (Date.now() - FTX.saveAt > 15000) ftSave();
   ftNavPaint();
   if (S.pane === "m2" && md() === "fly" && FT.view === "sheet" && !document.activeElement?.matches?.("#ftQ,#ftAcS,#ftPaste") && Date.now() - (FTX.paneAt || 0) > 5000) { FTX.paneAt = Date.now(); renderModePane("m2"); }
@@ -10216,7 +10268,7 @@ async function ftStart(role) {
   if (who === "watch" && !FT.plan.cs) return toast("info", "Add the flight number", "Following from the ground uses live ADS-B, so Scout needs the flight number, like B6 1234", 3400);
   if (md() !== "fly") applyMode("fly", true);
   FT.on = true; FT.t0 = Date.now(); FT.trk = []; FT.log = []; FT.wasAir = FT.wasCruise = FT.air = FT.rotated = FT.landed = false; FT.adsb = null; FT.hex = ""; FT.last = null;
-  FTX.lastPh = ""; FTX.ph = null; FTX.gpsOffSaid = false; FT.view = "nav";
+  FTX.lastPh = ""; FTX.ph = null; FTX.gpsOffSaid = false; FT.view = "nav"; FT.logId = null; FTX.gf = null; FTX.crzAlt = 0; FTX.ter = FTX.terAhead = null;
   ftEvent(`Tracking ${FT.plan.cs ? FT.plan.cs + " · " : ""}${FT.plan.from.i || FT.plan.from.id} → ${FT.plan.to.i || FT.plan.to.id} · ${who === "watch" ? "following from the ground" : who === "pilot" ? "you're flying it" : "you're on board"}`);
   FT.follow = true; FTX.userAt = 0; ftSave(true);
   if (who !== "watch") { store.set("loc.ok", 1); if (S.watch !== null) { navigator.geolocation.clearWatch(S.watch); S.watch = null; } startLocate(true); }   // precise GPS while tracking
@@ -10224,7 +10276,7 @@ async function ftStart(role) {
   toast("info", "✈️ Tracking your flight", who === "watch" ? "Following it on live ADS-B. It needs internet." : navigator.onLine ? "GPS works in airplane mode. On Wi-Fi it also follows live ADS-B." : "Using GPS. It works in airplane mode, near a window.", 4000);
 }
 function ftStop() {
-  FT.on = false; FT.view = ""; clearInterval(FTX.tick); FTX.tick = null; ftEvent("Tracking stopped"); ftSave(true); wakeOff(); setSrc("ft-pos", FC());
+  FT.on = false; FT.view = ""; clearInterval(FTX.tick); FTX.tick = null; ftEvent("Tracking stopped"); ftLogSave(); ftSave(true); wakeOff(); setSrc("ft-pos", FC());
   document.body.classList.remove("ftnav", "fmenu"); modeVis(); modeUi(); try { if (map.getBearing()) map.easeTo({ bearing: 0, duration: 600 }); } catch {}
   $("#mHud")?.classList.remove("on"); document.body.classList.remove("mhud");
 }
@@ -10249,7 +10301,8 @@ async function ftOffline() {
     for (const A of [P.from, P.to]) for (let z = Math.max(zmin, 10); z <= zmax; z++) {         // near the airports: closer zooms
       const nm = z <= 11 ? 20 : z <= 12 ? 8 : 3, n = Math.ceil(nm / (360 / 2 ** z * 60 * Math.cos(A.p[0] * Math.PI / 180)));
       add(src, z, A.p[0], A.p[1], Math.min(n, 6)); } }
-  const urls = [...set].slice(0, 4500).concat(offExtras(st));
+  const urls = [...set].slice(0, 4500).concat(offExtras(st), ftTerTiles(P, lines));
+  try { await ftWinds(true); } catch {}
   const aero = ["meta.json", "apd.json", `routes/${P.from.id}.json`, ...new Set(lines.flatMap(RL => RL.pts.map(p => p[0])).concat(P.routes.flatMap(r => r.r.split(/[\s.]+/)), (P.paste || "").split(/[\s.]+/)).filter(t => /^[A-Z0-9]{2,7}$/.test(t))
     .flatMap(t => [`pts/${chunkOf(t)}.json`, ...(AWY_RE.test(t) ? [`awy/${chunkOf(t)}.json`] : []), ...(/\d$/.test(t) ? [`proc/${chunkOf(t)}.json`] : [])]))];
   toast("info", "💾 Saving your flight for offline", `${urls.length.toLocaleString()} map pieces along ${lines.length} route${lines.length > 1 ? "s" : ""}, both airports and the route data. Keep Scout open.`, 4000);
@@ -10281,6 +10334,167 @@ async function ftRank() {                                  // re-rank the routes
   modeUi(); ftNavPaint();
 }
 
+/* ---- flight log: every flight you track is kept on the phone, with its track and events, and can be replayed ---- */
+var FTLOG = store.get("ftLogs", []) || [];
+function ftLogSave() {
+  const T = FT.trk || []; if (T.length < 8 || !FT.wasAir) return;
+  const id = FT.logId || (FT.logId = Date.now().toString(36)), n = Math.ceil(T.length / 1500);
+  const thin = n > 1 ? T.filter((p, i) => i % n === 0 || i === T.length - 1) : T.slice();
+  let dist = 0, maxAlt = 0; for (let i = 1; i < T.length; i++) dist += nmi(T[i - 1], T[i]); for (const p of T) if ((p[2] ?? 0) > maxAlt) maxAlt = p[2];
+  const P = FT.plan, e = { id, at: T[0][3], end: T[T.length - 1][3], cs: P?.cs || "", from: P?.from?.i || P?.from?.id || "", to: P?.to?.i || P?.to?.id || "",
+    fromN: P?.from?.n || "", toN: P?.to?.n || "", ac: ftAc().n, code: FT.ac || "", trk: thin, log: (FT.log || []).slice(-80), dist: Math.round(dist), maxAlt: Math.round(maxAlt),
+    route: P?.cands?.[P.ci]?.r || "", role: FT.role || "board" };
+  FTLOG = [e, ...FTLOG.filter(x => x.id !== id)].slice(0, 25);
+  try { store.set("ftLogs", FTLOG); } catch { FTLOG = FTLOG.slice(0, 8); try { store.set("ftLogs", FTLOG); } catch {} }
+}
+function ftLogHTML() {
+  if (!FTLOG.length) return `<p class="fx-note">Flights you track land here: the path, altitudes and every event, ready to replay.</p>`;
+  return FTLOG.slice(0, 12).map(e => `<button class="fx-log" data-rp="${esc(e.id)}"><span class="fx-logr"><b>${esc(e.from)}</b><i></i><b>${esc(e.to)}</b></span>
+    <span class="fx-logm"><b>${esc(e.cs || e.ac)}</b><small>${new Date(e.at).toLocaleDateString([], { month: "short", day: "numeric" })} · ${hm((e.end - e.at) / 36e5)} · ${fmtNm(e.dist)} · top ${fl3(e.maxAlt)}</small></span><em>▶</em></button>`).join("");
+}
+const RP = { e: null, t: 0, play: false, timer: null, spd: 60 };
+function rpAt(t) {                                           // the replayed airplane at time t: position, altitude, speed and track
+  const T = RP.e.trk; let lo = 0, hi = T.length - 1;
+  if (t <= T[0][3]) return { p: [T[0][0], T[0][1]], alt: T[0][2], gs: 0, trk: null, i: 0 };
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (T[m][3] <= t) lo = m; else hi = m; }
+  const a = T[lo], b = T[Math.min(hi, T.length - 1)], f = b[3] > a[3] ? Math.max(0, Math.min(1, (t - a[3]) / (b[3] - a[3]))) : 0;
+  const d = nmi(a, b), h = (b[3] - a[3]) / 36e5;
+  return { p: [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], alt: a[2] != null && b[2] != null ? a[2] + (b[2] - a[2]) * f : a[2] ?? b[2], gs: h > 0 ? d / h : 0, trk: d > .01 ? brg(a, b) : null, i: lo };
+}
+function rpOpen(id) {
+  const e = FTLOG.find(x => x.id === id); if (!e?.trk?.length) return; rpStop(); RP.e = e; RP.t = e.at; RP.play = false;
+  setSrc("ft-rp", FC([{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: e.trk.map(p => [p[1], p[0]]) } }]));
+  const b = new maplibregl.LngLatBounds(); e.trk.forEach(p => b.extend([p[1], p[0]]));
+  try { map.fitBounds(b, { bearing: 0, padding: safePad({ top: 80, bottom: Math.min(innerHeight * .55, 420), left: 40, right: 40 }), maxZoom: 12, duration: 900 }); } catch {}
+  if (innerWidth < 860) setOpen(false);
+  boxOpen(`<div class="mbh"><div class="t"><b>${esc(e.from)} → ${esc(e.to)}${e.cs ? " · " + esc(e.cs) : ""}</b><span>${new Date(e.at).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · ${esc(e.ac)}</span></div><button class="x" data-rpx>✕</button></div>
+    <div class="fx-rpread" id="rpRead"></div>
+    <input type="range" class="fx-rng" id="rpRng" min="0" max="1000" value="0">
+    <div class="fx-rpbar"><button class="fx-btn pri" data-rpgo id="rpGo">▶ Play</button>${[30, 120, 600].map(v => `<button class="fx-seg${RP.spd === v ? " on" : ""}" data-rpspd="${v}">${v}×</button>`).join("")}<button class="fx-btn" data-rpgpx>⤓ GPX</button></div>
+    <div class="fx-rpev" id="rpEv">${(e.log || []).filter(x => x.t >= e.at - 6e4 && x.t <= e.end + 6e4).map(x => `<button data-rpt="${x.t}"><time>${fmtClock(x.t)}</time>${esc(x.s)}</button>`).join("")}</div>`);
+  $("#rpRng")?.addEventListener("input", ev => { RP.t = RP.e.at + (RP.e.end - RP.e.at) * ev.target.value / 1000; rpPaint(true); });
+  rpPaint();
+}
+function rpPaint(fromRng) {
+  const e = RP.e; if (!e) return; const X = rpAt(RP.t);
+  setSrc("ft-rp-pos", FC([{ type: "Feature", properties: { r: X.trk ?? 0 }, geometry: { type: "Point", coordinates: [X.p[1], X.p[0]] } }]));
+  const el = $("#rpRead"); if (el) el.innerHTML = `<div><b class="num">${fmtClock(RP.t)}</b><span>${hm((RP.t - e.at) / 36e5)} in</span></div><div><b class="num">${X.alt != null ? fl3(X.alt) : "–"}</b><span>altitude</span></div><div><b class="num">${Math.round(X.gs)} kt</b><span>ground speed</span></div><div><b class="num">${X.trk != null ? deg3(X.trk) : "–"}</b><span>track</span></div>`;
+  if (!fromRng) { const r = $("#rpRng"); if (r) r.value = Math.round((RP.t - e.at) / Math.max(1, e.end - e.at) * 1000); }
+  if (RP.play && map.getZoom() > 9) try { map.easeTo({ center: [X.p[1], X.p[0]], duration: 300 }); } catch {}
+}
+function rpStop() { clearInterval(RP.timer); RP.timer = null; RP.play = false; const g = $("#rpGo"); if (g) g.textContent = "▶ Play"; }
+function rpClose() { rpStop(); RP.e = null; setSrc("ft-rp", FC()); setSrc("ft-rp-pos", FC()); boxClose(); }
+function rpGpx(e) {
+  const x = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Scout" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${x(e.from + " to " + e.to + (e.cs ? " " + e.cs : ""))}</name><trkseg>\n` +
+    e.trk.map(p => `<trkpt lat="${p[0]}" lon="${p[1]}">${p[2] != null ? `<ele>${(p[2] / FTM).toFixed(0)}</ele>` : ""}<time>${new Date(p[3]).toISOString()}</time></trkpt>`).join("\n") + `\n</trkseg></trk></gpx>`;
+  const name = `${e.from}-${e.to}-${new Date(e.at).toISOString().slice(0, 10)}.gpx`, file = new File([gpx], name, { type: "application/gpx+xml" });
+  if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file], title: name }).catch(() => {});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.parentNode?.removeChild(a); }, 1000);
+}
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-rp],[data-rpx],[data-rpgo],[data-rpspd],[data-rpt],[data-rpgpx]"); if (!b) return;
+  if (b.dataset.rp != null) return rpOpen(b.dataset.rp);
+  if (b.dataset.rpx != null) return rpClose();
+  if (b.dataset.rpgpx != null && RP.e) return rpGpx(RP.e);
+  if (b.dataset.rpspd) { RP.spd = +b.dataset.rpspd; $$("[data-rpspd]").forEach(x => x.classList.toggle("on", x === b)); return; }
+  if (b.dataset.rpt) { RP.t = +b.dataset.rpt; rpPaint(); return; }
+  if (b.dataset.rpgo != null && RP.e) {
+    if (RP.play) return rpStop();
+    if (RP.t >= RP.e.end) RP.t = RP.e.at; RP.play = true; b.textContent = "❚❚ Pause";
+    RP.timer = setInterval(() => { RP.t += RP.spd * 200; if (RP.t >= RP.e.end) { RP.t = RP.e.end; rpPaint(); rpStop(); return; } rpPaint(); }, 200); }
+});
+
+/* ---- terrain under the airplane: free elevation tiles (Terrarium, AWS open data), saved along the route for offline ---- */
+const TER = { tiles: new Map(), busy: new Map() };
+const terUrl = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+async function terTile(z, x, y) {                            // the tile's pixels (RGBA), from memory, the saved copy or the internet
+  const k = z + "/" + x + "/" + y; if (TER.tiles.has(k)) return TER.tiles.get(k); if (TER.busy.has(k)) return TER.busy.get(k);
+  const job = (async () => {
+    const u = terUrl(z, x, y); let r = null;
+    try { r = await caches.match(u); } catch {}
+    if (!r) { if (!navigator.onLine) return null; try { r = await fetch(u, { signal: AbortSignal.timeout(10000) }); if (!r.ok) return null; try { (await caches.open("scout-flight")).put(u, r.clone()); } catch {} } catch { return null; } }
+    const bmp = await createImageBitmap(await r.blob()), cv = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(256, 256) : Object.assign(document.createElement("canvas"), { width: 256, height: 256 });
+    const g = cv.getContext("2d", { willReadFrequently: true }); g.drawImage(bmp, 0, 0); const d = g.getImageData(0, 0, 256, 256).data;
+    TER.tiles.set(k, d); if (TER.tiles.size > 48) TER.tiles.delete(TER.tiles.keys().next().value); return d;
+  })();
+  TER.busy.set(k, job); try { return await job; } catch { return null; } finally { TER.busy.delete(k); }
+}
+async function terElev(p, z = 12) {                          // ground height in feet at p (bilinear between the four nearest pixels)
+  const n = 2 ** z, r = p[0] * Math.PI / 180, fx = (p[1] + 180) / 360 * n * 256, fy = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n * 256;
+  const x0 = Math.floor(fx - .5), y0 = Math.floor(fy - .5), ax = fx - .5 - x0, ay = fy - .5 - y0, v = [];
+  for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+    const px = x0 + dx, py = y0 + dy, tx = Math.floor(px / 256), ty = Math.floor(py / 256), d = await terTile(z, ((tx % n) + n) % n, ty); if (!d) return null;
+    const i = (((py - ty * 256) * 256) + (px - tx * 256)) * 4; v.push(d[i] * 256 + d[i + 1] + d[i + 2] / 256 - 32768); }
+  const m = (v[0] * (1 - ax) + v[1] * ax) * (1 - ay) + (v[2] * (1 - ax) + v[3] * ax) * ay;
+  return Math.max(-200, m) * FTM;
+}
+async function ftTerrain(X) {                                // ground under you now, and the highest ground in the next 10 nm along your track
+  if (!X?.p || FTX.terBusy || Date.now() - (FTX.terAt || 0) < 6000) return; FTX.terBusy = true; FTX.terAt = Date.now();
+  try {
+    const low = X.alt == null || X.alt < 8000, e = await terElev(X.p, low ? 12 : 10);
+    if (e != null) FTX.ter = { p: X.p, e, t: Date.now() };
+    if (X.trk != null && (X.gs ?? 0) > 40) { let hi = null;
+      for (const nm of [2, 4, 6, 8, 10]) { const h = await terElev(ftMove(X.p, X.trk, nm), 10); if (h != null && (hi == null || h > hi.e)) hi = { e: h, nm }; }
+      FTX.terAhead = hi ? { ...hi, t: Date.now() } : null; }
+  } catch (e) { console.warn("terrain", e); } finally { FTX.terBusy = false; }
+}
+function ftTerTiles(P, lines) {                              // tiles to save for offline: the route at zoom 9-10, the airports closer
+  const set = new Set(), add = (z, la, lo, pad) => { const [x, y] = tileXY(la, lo, z); for (let dx = -pad; dx <= pad; dx++) for (let dy = -pad; dy <= pad; dy++) set.add(terUrl(z, x + dx, y + dy)); };
+  for (const RL of lines.slice(0, 2)) for (const z of [10]) { let acc = 1e9; const step = 360 / 2 ** z * 60 * .6;
+    for (let i = 0; i < RL.line.length; i++) { if (i) acc += nmi(RL.line[i - 1], RL.line[i]); if (acc >= step) { add(z, RL.line[i][0], RL.line[i][1], 0); acc = 0; } } }
+  for (const A of [P.from, P.to]) { add(12, A.p[0], A.p[1], 2); add(11, A.p[0], A.p[1], 1); }
+  return [...set];
+}
+
+/* ---- winds aloft: the forecast (Open-Meteo, free) at points along the route, used for the arrival time ---- */
+const FT_LV = [850, 700, 500, 400, 300, 250, 200];
+const ftRKey = R => R ? `${FT.plan?.from?.id}-${FT.plan?.to?.id}:${R.len.toFixed(1)}:${R.pts?.length || 0}` : "";
+const ftLvFt = hp => (1 - (hp / 1013.25) ** (1 / 5.2559)) / 6.8756e-6;          // standard atmosphere: pressure level → feet
+async function ftWinds(force) {
+  const R = FT.R; if (!R || FTX.windBusy || !navigator.onLine) return;
+  if (!force && FT.winds?.key === ftRKey(R) && Date.now() - FT.winds.at < 3 * 36e5) return;
+  FTX.windBusy = true;
+  try {
+    const n = Math.max(2, Math.min(12, Math.ceil(R.len / 120) + 1)), S0 = [...Array(n)].map((_, i) => i * R.len / (n - 1)), pts = S0.map(s => ftAlong(R, s));
+    const vars = FT_LV.flatMap(l => [`wind_speed_${l}hPa`, `wind_direction_${l}hPa`, `temperature_${l}hPa`]).join(",");
+    const j = await mFetch(`https://api.open-meteo.com/v1/forecast?latitude=${pts.map(p => p[0].toFixed(2)).join(",")}&longitude=${pts.map(p => p[1].toFixed(2)).join(",")}&hourly=${vars}&wind_speed_unit=kn&forecast_days=2&timezone=GMT`, {}, 15000);
+    const L = Array.isArray(j) ? j : [j];
+    FT.winds = { key: ftRKey(R), at: Date.now(), pts: L.map((x, i) => ({ s: S0[i], p: pts[i], t: (x.hourly?.time || []).map(t => Date.parse(t + "Z")),
+      lv: Object.fromEntries(FT_LV.map(l => [l, { s: x.hourly[`wind_speed_${l}hPa`], d: x.hourly[`wind_direction_${l}hPa`], c: x.hourly[`temperature_${l}hPa`] }])) })) };
+    FTX.etaMemo = null; ftSave();
+  } catch (e) { console.warn("winds aloft", e); } finally { FTX.windBusy = false; }
+}
+function ftWindAt(s, alt, t = Date.now()) {                  // forecast wind {d, s, c} at s nm along the route, alt ft, time t
+  const W = FT.winds; if (!W?.pts?.length || W.key !== ftRKey(FT.R)) return null;
+  const P = W.pts.reduce((a, b) => Math.abs(b.s - s) < Math.abs(a.s - s) ? b : a), ti = P.t.reduce((bi, x, i) => Math.abs(x - t) < Math.abs(P.t[bi] - t) ? i : bi, 0);
+  if (!P.t.length || Math.abs(P.t[ti] - t) > 6 * 36e5) return null;
+  const hs = FT_LV.map(ftLvFt); let i = hs.findIndex(h => h >= alt); if (i < 0) i = hs.length - 1; const j = Math.max(0, i - 1);
+  const f = i === j ? 0 : Math.max(0, Math.min(1, (alt - hs[j]) / (hs[i] - hs[j]))), A = P.lv[FT_LV[j]], B = P.lv[FT_LV[i]];
+  if (A?.s?.[ti] == null || B?.s?.[ti] == null) return null;
+  const r = Math.PI / 180, u = (1 - f) * A.s[ti] * Math.sin(A.d[ti] * r) + f * B.s[ti] * Math.sin(B.d[ti] * r), v = (1 - f) * A.s[ti] * Math.cos(A.d[ti] * r) + f * B.s[ti] * Math.cos(B.d[ti] * r);
+  return { d: (Math.atan2(u, v) / r + 360) % 360, s: Math.hypot(u, v), c: (1 - f) * A.c[ti] + f * B.c[ti] };
+}
+function ftEtaWind(togo, X) {                                 // minutes to landing: fly the rest of the route in 10 nm steps with the forecast wind
+  const R = FT.R, a = ftAc(); if (!R || !FT.winds || FT.winds.key !== ftRKey(R)) return null;
+  const B = FT.plan?.to, elev = B?.e ?? 0, s0 = Math.max(0, R.len - togo), now = Date.now();
+  const alt0 = X?.alt ?? (FT.plan?.from?.e ?? 0), crzAlt = Math.max(a.fl, FT.wasCruise ? (FTX.crzAlt || 0) : 0, alt0 > a.fl * .9 ? alt0 : 0);
+  const todNm = (crzAlt - elev) / 1000 * 3.2;                          // ~3° descent
+  let t = 0, alt = alt0, s = s0, gsNow = X?.gs ?? 0, air = FT.wasAir && gsNow > a.lift;
+  const tas = h => h < crzAlt - 1500 ? a.clb * (1 + h / 1000 * .02) : a.crz;
+  for (let k = 0; k < 400 && s < R.len - .1; k++) {
+    const step = Math.min(10, R.len - s), p1 = ftAlong(R, s), p2 = ftAlong(R, s + step), tc = brg(p1, p2), left = R.len - s;
+    const desc = left <= todNm + 2, v = desc ? Math.max(a.vref + 10, a.des * (alt > 10000 ? 1 : .75)) : tas(alt);
+    const w = ftWindAt(s + step / 2, alt, now + t * 6e4), wt = w ? windTri(tc, v, w.d, w.s) : null;
+    let gs = wt?.gs ?? v;
+    if (air && s - s0 < 60 && gsNow > 60 && !desc) gs = (gs + gsNow) / 2;    // near you: lean on the speed you're actually making
+    gs = Math.max(gs, 60); t += step / gs * 60; s += step;
+    if (desc) alt = Math.max(elev, alt - step / 3.2 * 1000); else if (alt < crzAlt) alt = Math.min(crzAlt, alt + a.roc * step / gs * 60);
+  }
+  return t + (air ? 2 : 4);
+}
+
 /* ---- the flight view: Drive mode's navigation screen, made for flying ---- */
 function ftNavEls() {
   if ($("#fbanner")) return;
@@ -10309,12 +10523,18 @@ const FT_ICON = {
   gate: `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V8l8-5 8 5v13"/><path d="M9 21v-7h6v7"/></svg>`,
   wait: `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>` };
 const fl3 = a => a == null ? "–" : a >= 18000 ? "FL" + String(Math.round(a / 100)).padStart(3, "0") : (Math.round(a / 100) * 100).toLocaleString() + " ft MSL";
-function ftAgl(X) {                                          // height above the ground near an airport: the plan's airports first, then any airport close by
+function ftAgl(X) {                                          // height above the ground: the runway's elevation right by an airport, the terrain tiles everywhere else
   if (X?.alt == null || !X.p) return null; const P = FT.plan, c = [];
   for (const A of [P?.to, P?.from]) if (A?.p && A.e != null) c.push({ d: nmi(X.p, A.p), e: A.e, id: A.i || A.id });
   for (const a of MS.apts || []) if (a.lat != null && a.elev != null) c.push({ d: nmi(X.p, [a.lat, a.lon]), e: a.elev * 3.28084, id: a.icaoId });
-  const n = c.filter(x => x.d < 25).sort((x, y) => x.d - y.d)[0]; if (!n) return null;
-  const h = X.alt - n.e; return h < 5000 ? { h: Math.max(0, Math.round(h / 10) * 10), id: n.id } : null;
+  const n = c.filter(x => x.d < 25).sort((x, y) => x.d - y.d)[0], T = FTX.ter;
+  const terOk = T && Date.now() - T.t < 30000 && nmi(T.p, X.p) < Math.max(1.5, (X.gs ?? 0) / 3600 * 25);
+  let e, id, src;
+  if (n && n.d < 3) { e = n.e; id = n.id; src = "runway"; }
+  else if (terOk) { e = T.e; src = "terrain"; }
+  else if (n) { e = n.e; id = n.id; src = "field"; }
+  else return null;
+  const h = X.alt - e; return h < 5000 || src === "terrain" ? { h: Math.max(0, Math.round(h / 10) * 10), id, src, ground: Math.round(e) } : null;
 }
 function ftQnh(alt, p) {                                     // ADS-B altitude is pressure altitude (29.92): below 18,000 ft correct it with the nearest METAR's altimeter
   if (alt == null || alt >= 18000 || !p) return alt;
@@ -10359,7 +10579,7 @@ function ftNavPaint() {
   const src = X ? X.src : "", c = P?.cands?.[P.ci];
   $("#fChips").innerHTML = [
     chip("ftp", esc(ph?.t || "Starting…")),
-    chip("fts s-" + (src === "GPS" ? "gps" : src === "ADS-B" ? "adsb" : "est"), src ? esc(src === "estimate" ? "Estimated" : src) : "No position"),
+    chip("fts s-" + (src === "GPS" ? "gps" : src === "ADS-B" ? "adsb" : "est"), src ? esc(src === "estimate" ? "Estimated" : src === "dead reckoning" ? "GPS lost · DR" : src) : "No position"),
     P?.sug === 0 ? chip("ftsug", `↪ ${esc(P.cands[0].label)} fits better`, "sug") : "",
     c ? chip("ftr", `${c.like === "Predicted" ? "Predicted route" : esc(c.label)} ▾`, "routes") : "",
     chip("ftpil" + (FT.pilot ? " on" : ""), "🧑‍✈️ Pilot data", "pilot"), chip("", "🗺️ Overview", "fit"), FT.follow === false ? chip("ftsug", "🎯 Follow", "follow") : "",
