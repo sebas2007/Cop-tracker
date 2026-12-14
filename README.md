@@ -10,7 +10,8 @@ gas prices and the cheapest gas on your route, best time to leave, parking, foll
 anchor alarm, man-overboard, trip log. **Fly:** FAA sectional / TAC / IFR charts, METAR/TAF, TFRs, weight & balance, and a flight tracker
 (type a flight number: its airports, a predicted route plus the likely alternatives with the reason for each, from FAA preferred / CDR / TEC routes,
 how the flight flew yesterday, today's delays and thunderstorm areas, and the airplane type; a flight view like Drive's navigation screen,
-GPS in airplane mode, live ADS-B on plane Wi-Fi, OpenStreetMap taxiway and gate maps, inferred phase of flight, every likely route saved for offline).
+GPS in airplane mode, live ADS-B on plane Wi-Fi, OpenStreetMap taxiway and gate maps, inferred phase of flight, every likely route saved for offline, a pilot data panel with the inferred approach, glidepath, airspeeds, wind and autopilot
+from ADS-B, altitude in ft MSL plus AGL near the ground, and an airplane picker with about 90 types).
 **Fish:** bite score, fishing spots (wrecks, reefs, piers, ramps), catch log and predicted spots.
 
 ## How it fits together
