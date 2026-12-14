@@ -1587,7 +1587,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v185";
+const APP_VERSION = "v186";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -4072,7 +4072,10 @@ function renderSettings() { setTimeout(svcLoad, 50); setTimeout(rbLoad, 60);
   <div class="group"><div class="set col"><div class="lb"><b>Moving phones or reinstalling?</b><span>Deleting the Home Screen icon erases the app's settings. Copy a backup code first (paste it in Notes), then paste it here in the new install: settings, cars, places, name, color and groups come back.</span></div>
     <div style="display:flex;gap:8px;margin-top:10px"><button class="btn sec" id="bkCopy" style="flex:1">Copy backup code</button></div>
     <div class="sbox" style="height:44px;margin-top:10px"><input id="bkIn" placeholder="Paste a backup code" autocomplete="off"></div>
-    <button class="btn sec" id="bkRestore" style="margin-top:8px;width:100%">Restore</button></div></div>
+    <button class="btn sec" id="bkRestore" style="margin-top:8px;width:100%">Restore</button></div>
+    <div class="set col"><div class="lb"><b>Got a recovery code?</b><span>Lost your phone or your backup? Ask Scout's admin for a recovery code and type it here: this phone signs back in to your old account (name, groups, approval and drives).</span></div>
+    <div class="sbox" style="height:44px;margin-top:10px"><input id="rcIn" placeholder="ABCDE-FGHJK" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+    <button class="btn sec" id="rcGo" style="margin-top:8px;width:100%">Use recovery code</button></div></div>
   <div class="h3"><span>Account &amp; privacy</span></div>
   <div class="group"><div class="set col"><div class="lb"><b>Your data</b><span>Scout has no ads and never sells your data. Only your groups see your name, reports and shared drives. <a href="privacy.html" target="_blank" style="color:var(--accent)">Privacy policy</a></span></div>
     <button class="btn sec" id="delMe" style="margin-top:10px;width:100%;color:#ff6b6b">Delete my account</button></div></div>
@@ -4715,6 +4718,22 @@ document.addEventListener("click", async e => {
   if (e.target.id === "delMe") { delMe(); return; }
   if (e.target.id === "bkCopy") { const c = bkMake();
     (navigator.clipboard?.writeText(c) || Promise.reject()).then(() => toast("info", "Backup copied", "Paste it in Notes. Restore it here after reinstalling", 4000)).catch(() => prompt("Copy this backup code", c)); }
+  if (e.target.id === "rcGo") {                     // recovery code from the admin page: this phone takes over the old account (setup40.sql)
+    const code = ($("#rcIn")?.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (code.length !== 10) return toast("warn", "That's not a recovery code", "It looks like ABCDE-FGHJK (10 letters and numbers)", 3500);
+    const k = await askCard("Sign in to your old account?", "This phone switches to the account the code is for. Anything on this phone's current Scout account (its name and groups) is replaced.",
+      [["no", "Cancel"], ["yes", "Use the code"]]);
+    if (k !== "yes") return;
+    try {
+      const j = await rpc("recover_account", { p_code: code });
+      if (!j?.ok) throw new Error("Try again");
+      if (j.profile?.name) store.set("fr.me", { name: j.profile.name, color: j.profile.color || COLORS[0] });
+      if (Array.isArray(j.groups)) store.set("fr.codes", j.groups);
+      toast("info", "Welcome back" + (j.profile?.name ? ", " + esc(j.profile.name) : ""), "Your account is back on this phone", 3000);
+      setTimeout(() => location.reload(), 1500);
+    } catch (x) { toast("warn", "Couldn't use that code", esc(String(x.message || x)), 5000); }
+    return;
+  }
   if (e.target.id === "bkRestore") {
     const raw = ($("#bkIn")?.value || "").trim(); let o;
     try { if (!raw.startsWith("SCOUT1:")) throw 0; o = JSON.parse(decodeURIComponent(escape(atob(raw.slice(7))))); } catch { return toast("warn", "That's not a backup code", "Copy it again from Settings → Backup", 3500); }
