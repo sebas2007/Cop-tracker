@@ -30,7 +30,7 @@ self.addEventListener("notificationclick", e => {
    map style (style.json): internet first, saved copy only without signal (so Carto's style/font updates reach the app).
    map tiles: a saved copy if it's under 30 days old (an area you downloaded, or one you looked at recently), otherwise
    the internet; up to ~3000 recently viewed tiles are kept so roads you drove keep working without signal. */
-const SHELL = "lih-shell-v1", RECENT = "lih-tiles-recent", MAPHOST = /(^|\.)(cartocdn\.com|openfreemap\.org)$/, TILE_DAYS = 30;
+const SHELL = "lih-shell-v1", RECENT = "lih-tiles-recent", MAPHOST = /(^|\.)(cartocdn\.com|openfreemap\.org|arcgis\.com)$/, TILE_DAYS = 30;
 let recentPuts = 0;
 async function trimRecent() { const c = await caches.open(RECENT), k = await c.keys(); if (k.length > 3100) await Promise.all(k.slice(0, k.length - 3000).map(r => c.delete(r))); }
 const fresh = r => { const d = Date.parse(r.headers.get("date") || ""); return !isFinite(d) || Date.now() - d < TILE_DAYS * 864e5; };
