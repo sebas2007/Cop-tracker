@@ -1,6 +1,8 @@
-import json, sys, time, collections
+import sys, json
 sys.path.insert(0, "logger")
 import trafficcams as T
-for n in ["kandrive", "illinois", "lawrence"]:
-    r = [c for c in getattr(T, n)() if c]
-    print("CAM", n, len(r), "kcscout", sum(1 for c in r if "kcscout" in c[3]), r[:1])
+print("BUILD", T.build())
+d = json.load(open("logger/data/tc/index.json")); print("ERRORS", d["errors"], "NOKEY", d["no_key"])
+import glob
+kc = [c for f in glob.glob("logger/data/tc/*_*.json") for c in json.load(open(f)) if 38.7 < c[0] < 39.5 and -95.1 < c[1] < -94.2]
+import collections; print("KC", len(kc), collections.Counter(c[5] for c in kc))

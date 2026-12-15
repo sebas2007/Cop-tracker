@@ -6,8 +6,7 @@
 //      → Supabase secrets NY511_USER and NY511_PASS (the same hub login as the GitHub secrets)
 //   2. 511ny.org developer API → Supabase secret NY511_KEY (optional)
 //   3. Free feeds, no key: Kansas KanDrive + KC Scout, Indiana, Minnesota and Mass511 (CARS events), Missouri MoDOT,
-//      Maryland CHART, Alabama ALGO, South Carolina 511 roadwork, and WZDx work zones for IA, KY, OK, Maricopa AZ, MS, ND, SD,
-//      NH/VT/ME, Austin, DE, FL, WI, WA, ID and NJ
+//      Maryland CHART, Alabama ALGO, and WZDx work zones for IA, OK, Maricopa AZ, MS, ND, SD, NH/VT/ME, FL, WI, WA and ID
 // Deploy: Supabase → Edge Functions → ny511 → paste this file → Deploy.
 // Recording (setup20.sql): Supabase Cron job every 5 min → this function, POST, body {"record": 1}.
 // Everyone shares one copy for 60 seconds, so the hub is asked at most once a minute.
@@ -191,8 +190,8 @@ function cars(st: string, label: string) {
       const cat = String(e?.headline?.category ?? ""); if (CARS_SKIP.test(cat) || /ended|inactive|cleared/i.test(String(e?.status ?? ""))) continue;
       const det = (e.details ?? [])[0] ?? {}, loc = (det.locations ?? [])[0] ?? {}, g = loc["primary-location"]?.["geo-location"] ?? {};
       const p: [number, number] | null = num(g.latitude) && num(g.longitude) ? [num(g.latitude)!, num(g.longitude)!] : first(e.geometry); if (!p) continue;
-      const desc = String(e.description ?? "").replace(/\s+/g, " ").trim();
       const codes = (det.descriptions ?? []).map((x: any) => `${x?.kind?.category ?? ""} ${x?.kind?.code ?? ""}`).join(" ");
+      const desc = (String(e.description ?? "").replace(/\s+/g, " ").trim() || `${e?.headline?.code ?? cat}`.replace(/[_-]/g, " ")).replace(/^\w/, c => c.toUpperCase());
       const head = `${cat} ${e?.headline?.code ?? ""} ${codes} ${desc}`.replace(/_/g, " ");
       let [type, sub] = kind(head); if (cat === "incident" && /crash|collision|accident/i.test(head)) [type, sub] = kind("crash " + desc);
       if (cat === "closure" && type === "HAZARD" && !/lane/i.test(`${e?.headline?.code ?? ""}`)) type = "ROAD_CLOSED";
@@ -226,6 +225,7 @@ async function maryland(): Promise<Ev[]> {
   const d = await getj("https://chartexp1.sha.maryland.gov/CHARTExportClientService/getEventMapDataJSON.do");
   return ((d?.data ?? []) as any[]).map(e => { const lat = num(e.lat), lon = num(e.lon); if (!lat || !lon || e.closed === true) return null;
     const head = `${e.incidentType ?? ""} ${e.name ?? ""} ${e.description ?? ""}`; const [type, sub] = kind(head);
+    if (/^action event/i.test(String(e.description || e.name || "")) && !/clos|crash|collision|disabled|debris/i.test(head)) return null;   // routine signal work
     return { id: "md" + e.id, type, sub, lat, lon, road: "", dir: String(e.direction ?? ""), desc: String(e.description || e.name || "").slice(0, 220), lanes: String(e.lanesStatus ?? ""), sev: "",
       planned: PLANNED.test(head) && type !== "ACCIDENT", pub: tm(e.startDateTime ?? e.createTime) ?? Date.now(), src: "Maryland CHART" } as Ev; }).filter(Boolean) as Ev[];
 }
@@ -234,15 +234,9 @@ async function alabama(): Promise<Ev[]> {
   const d = await getj("https://api.algotraffic.com/v4.0/TrafficEvents");
   return ((Array.isArray(d) ? d : []) as any[]).map(e => { const L = e.startLocation ?? {}, lat = num(L.latitude), lon = num(L.longitude); if (!lat || !lon || e.active === false) return null;
     const head = `${e.type ?? ""} ${e.title ?? ""} ${e.subTitle ?? ""} ${e.description ?? ""}`; let [type, sub] = kind(head); if (e.type === "Crash" && type !== "ACCIDENT") [type, sub] = kind("crash " + head);
+    if (type === "HAZARD" && !sub && /abandoned/i.test(head)) sub = "HAZARD_ON_SHOULDER_CAR_STOPPED";
     return { id: "al" + e.id, type, sub, lat, lon, road: String(L.displayRouteDesignator ?? ""), dir: String(L.direction ?? ""), desc: String(e.description || e.title || "").slice(0, 220), lanes: "", sev: String(e.severity ?? ""),
       planned: e.type === "Roadwork" || (PLANNED.test(head) && type !== "ACCIDENT"), pub: tm(e.lastUpdatedAt ?? e.start) ?? Date.now(), src: "Alabama ALGO" } as Ev; }).filter(Boolean) as Ev[];
-}
-// South Carolina 511 roadwork
-async function scWork(): Promise<Ev[]> {
-  const d = await getj("https://sc.cdn.iteris-atis.com/geojson/icons/metadata/icons.construction.geojson");
-  return ((d?.features ?? []) as any[]).map(f => { const p = first(f.geometry), a = f.properties ?? {}; if (!p) return null;
-    const desc = String(a.headline || a.location_description || "Roadwork"); const [type, sub] = kind(desc + " roadwork");
-    return { id: "sc" + (a.event_id ?? `${p[0]},${p[1]}`), type, sub, lat: p[0], lon: p[1], road: "", dir: "", desc: desc.slice(0, 220), lanes: "", sev: "", planned: true, pub: Date.now(), src: "South Carolina 511" } as Ev; }).filter(Boolean) as Ev[];
 }
 // WZDx work-zone feeds (the USDOT standard): only zones active right now
 function wzdx(url: string, label: string) {
@@ -262,8 +256,8 @@ function wzdx(url: string, label: string) {
   };
 }
 // work-zone-only feeds: skipped by the 5-minute crash recorder (they never have crashes)
-const NOREC = new Set(["SC roadwork", "WZ Iowa", "WZ Kentucky", "WZ Oklahoma", "WZ Arizona", "WZ Mississippi", "WZ North Dakota", "WZ South Dakota",
-  "WZ New England", "WZ Austin", "WZ Delaware", "WZ Florida", "WZ Wisconsin", "WZ Washington", "WZ Idaho", "WZ New Jersey"]);
+const NOREC = new Set(["WZ Iowa", "WZ Oklahoma", "WZ Arizona", "WZ Mississippi", "WZ North Dakota", "WZ South Dakota", "WZ New England",
+  "WZ Florida", "WZ Wisconsin", "WZ Washington", "WZ Idaho"]);
 // [name, area it covers (minLon,minLat,maxLon,maxLat), loader]; a source is only asked when the map is looking at its area
 const SRC: [string, number[], () => Promise<Ev[]>][] = [
   ["feu-g", [-80, 38.8, -71.7, 45.1], async () => parseFeu(await hub("data/feu-g.xml"))],          // NY + NJ/CT (TRANSCOM)
@@ -285,22 +279,17 @@ const SRC: [string, number[], () => Promise<Ev[]>][] = [
   ["Massachusetts", [-73.6, 41.2, -69.9, 42.9], cars("ma", "Mass511")],
   ["Maryland", [-79.5, 37.9, -75, 39.8], maryland],
   ["Alabama", [-88.5, 30.1, -84.9, 35.1], alabama],
-  ["SC roadwork", [-83.4, 32, -78.5, 35.3], scWork],
   ["WZ Iowa", [-96.7, 40.3, -90.1, 43.6], wzdx("https://iowa-atms.cloud-q-free.com/api/rest/dataprism/wzdx/wzdxfeed", "Iowa DOT work zones")],
-  ["WZ Kentucky", [-89.6, 36.4, -81.9, 39.2], wzdx("https://storage.googleapis.com/kytc-its-2020-openrecords/public/feeds/WZDx/kytc_wzdx_v4.1.geojson", "Kentucky KYTC work zones")],
   ["WZ Oklahoma", [-103.1, 33.6, -94.4, 37.1], wzdx("https://oktraffic.org/api/Geojsons/workzones?&access_token=feOPynfHRJ5sdx8tf3IN5yOsGz89TAUuzHsN3V0jo1Fg41LcpoLhIRltaTPmDngD", "Oklahoma DOT work zones")],
   ["WZ Arizona", [-113.4, 32.8, -111, 34.1], wzdx("https://wzdxapi.aztech.org/construction", "Maricopa County work zones")],
   ["WZ Mississippi", [-91.7, 30.1, -88.1, 35.1], wzdx("https://api.mdottraffic.com/prod/v3/data/wzdx", "Mississippi DOT work zones")],
   ["WZ North Dakota", [-104.1, 45.9, -96.5, 49.1], wzdx("https://travelfiles.dot.nd.gov/geojson_nc/wzdx_geojson.json", "North Dakota DOT work zones")],
   ["WZ South Dakota", [-104.1, 42.4, -96.4, 46], wzdx("https://sd.cdn.iteris-atis.com/wzdx/sd_wzdx_v1.geojson", "South Dakota DOT work zones")],
   ["WZ New England", [-73.5, 42.7, -66.9, 47.5], wzdx("https://api.dx.ne-compass.com/wzdx-latest/", "NH/VT/ME work zones")],
-  ["WZ Austin", [-98.2, 30, -97.4, 30.6], wzdx("https://data.austintexas.gov/download/d9mm-cjw9", "Austin work zones")],
-  ["WZ Delaware", [-75.8, 38.4, -75, 39.9], wzdx("https://wzdx.e-dot.com/del_dot_feed_wzdx_v4.1.geojson", "DelDOT work zones")],
   ["WZ Florida", [-87.7, 24.4, -79.9, 31.1], wzdx("https://api.depot.fdot.gov/wzdx-latest", "FDOT work zones")],
   ["WZ Wisconsin", [-92.9, 42.4, -86.2, 47.1], wzdx("https://511wi.gov/api/wzdx", "Wisconsin work zones")],
   ["WZ Washington", [-124.9, 45.5, -116.9, 49.1], wzdx("https://wzdx.wsdot.wa.gov/api/v4/WorkZoneFeed", "WSDOT work zones")],
   ["WZ Idaho", [-117.3, 41.9, -111, 49.1], wzdx("https://511.idaho.gov/api/wzdx", "Idaho work zones")],
-  ["WZ New Jersey", [-75.6, 38.9, -73.8, 41.4], wzdx("https://smartworkzones.njit.edu/nj/wzdx", "NJDOT work zones")],
 ];
 const C: Record<string, { t: number; ev: Ev[]; stat: string }> = {};
 const BUSY: Record<string, Promise<{ t: number; ev: Ev[]; stat: string }>> = {};   // requests arriving together share one download + parse

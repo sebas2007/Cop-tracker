@@ -5,12 +5,12 @@ on:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
       - run: python3 .github/probe/probe.py
-      - run: deno check --allow-import supabase/functions/ny511/index.ts || true
+      - run: deno check --allow-import supabase/functions/ny511/index.ts
       - run: SUPABASE_URL=https://example.supabase.co deno run -A .github/probe/test.ts
