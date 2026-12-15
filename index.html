@@ -1587,7 +1587,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v190";
+const APP_VERSION = "v191";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -11212,7 +11212,12 @@ map.on("styledata", () => { if (CKM.on && ck3d()) setTimeout(() => { ckTerrain(t
 
 function ckSat(on) {                                           // real satellite ground under the 3D airplane (the dark street map looked like mud from the air)
   try {
-    if (!on) { if (map.getLayer("ft-sat")) map.removeLayer("ft-sat"); return; }
+    const charts = () => map.getStyle().layers.filter(l => ["m-sec", "m-tac", "m-ifr"].includes(l.source));
+    if (!on) { if (map.getLayer("ft-sat")) map.removeLayer("ft-sat");
+      for (const id of CKM.chartsHid || []) try { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible"); } catch {} CKM.chartsHid = null; return; }
+    // the aeronautical charts look like a smeared poster when draped over hills: hidden while a 3D view is on, back after
+    CKM.chartsHid = CKM.chartsHid || [];
+    for (const l of charts()) if (map.getLayoutProperty(l.id, "visibility") !== "none") { map.setLayoutProperty(l.id, "visibility", "none"); if (!CKM.chartsHid.includes(l.id)) CKM.chartsHid.push(l.id); }
     if (!map.getSource("ft-sat")) map.addSource("ft-sat", { type: "raster", tileSize: 256, maxzoom: 19, attribution: "Imagery &copy; Esri", tiles: [ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}"] });
     if (map.getLayer("ft-sat")) return;
     // above the street map's land and water, below its labels and everything Scout draws (route, runways, the airplane)
@@ -11243,26 +11248,39 @@ async function ckModel() {
   } catch (e) { CKM.err = "The 3D airplane couldn't load (it needs internet the first time)."; console.warn("ck model", e); toast("warn", "3D airplane", CKM.err); }
   finally { CKM.loading = false; }
 }
-function ckModelLayer() {                                      // the airplane, drawn by three.js inside the map with the map's own camera
-  if (!CKM.obj || !CKM.T || map.getLayer("ft-3d")) return;
-  const { T } = CKM.T, scene = new T.Scene(), cam = new T.Camera();
-  scene.add(new T.HemisphereLight(0xdbeafe, 0x334155, 2.2)); const sun = new T.DirectionalLight(0xffffff, 2.4); sun.position.set(30, 80, 40); scene.add(sun);
-  scene.add(CKM.obj);
-  const lay = { id: "ft-3d", type: "custom", renderingMode: "3d",
-    onAdd(m, gl) { this.r = new T.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true }); this.r.autoClear = false; },
-    render(gl, matrix) { try {
-      const N = ckNow(); if (!N || !CKM.obj || ckView() === "cock") return;
-      const Z = ckZ(N), mc = maplibregl.MercatorCoordinate.fromLngLat([N.p[1], N.p[0]], Z.z), s = mc.meterInMercatorCoordinateUnits();
-      const fpa = Z.gnd ? 0 : ckFpa(N) ?? 0, hdg = N.hdg ?? N.trk ?? 0;
-      CKM.obj.rotation.set(fpa * Math.PI / 180, -hdg * Math.PI / 180, -(N.roll ?? 0) * Math.PI / 180);
-      const l = new T.Matrix4().makeTranslation(mc.x, mc.y, mc.z).scale(new T.Vector3(s, -s, s)).multiply(new T.Matrix4().makeRotationX(Math.PI / 2));
-      cam.projectionMatrix = new T.Matrix4().fromArray(matrix).multiply(l);
-      this.r.resetState(); this.r.render(scene, cam);
-    } catch (e) { if (!CKM.rErr) { CKM.rErr = 1; console.warn("ck render", e); } } } };
-  try { map.addLayer(lay); } catch (e) { console.warn("ck layer", e); }
+/* The airplane is drawn by three.js on its own see-through canvas over the map, with a camera that matches the map's
+   (same place, direction and 36.87° field of view). It used to be drawn inside the map with the map's own camera, but the
+   map's near clipping plane grows with altitude (about 1/75 of the distance to the ground it looks at), so above a few
+   thousand feet the airplane, 100 m in front of the camera, was cut away and the 3D view showed no airplane at all. */
+function ckModelLayer() {
+  if (!CKM.obj || !CKM.T) return; const { T } = CKM.T;
+  if (!CKM.ov) {
+    const cv = document.createElement("canvas"); cv.id = "ckov"; cv.setAttribute("aria-hidden", "true");
+    cv.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2";
+    const r = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: true }); r.setClearColor(0, 0);
+    try { r.outputColorSpace = T.SRGBColorSpace; } catch {}
+    const scene = new T.Scene(), cam = new T.PerspectiveCamera(36.87, 1, .5, 20000);
+    scene.add(new T.HemisphereLight(0xdbeafe, 0x5b6470, 2.4)); const sun = new T.DirectionalLight(0xffffff, 2.6); sun.position.set(40, 90, 30); scene.add(sun);
+    CKM.ov = { cv, r, scene, cam };
+  }
+  const O = CKM.ov; if (CKM.obj.parent !== O.scene) O.scene.add(CKM.obj);
+  if (!O.cv.isConnected) map.getContainer().appendChild(O.cv);
+  O.cv.style.display = "";
 }
-function ckModelOff() { try { if (map.getLayer("ft-3d")) map.removeLayer("ft-3d"); } catch {} }
-
+function ckModelOff() { if (CKM.ov) { CKM.ov.cv.style.display = "none"; } try { if (map.getLayer("ft-3d")) map.removeLayer("ft-3d"); } catch {} }
+function ckDraw(N, V) {                                        // the airplane, from where ckCamera put the map's camera (V)
+  const O = CKM.ov; if (!O || !CKM.obj || !V || O.cv.style.display === "none") return;
+  const w = O.cv.clientWidth, h = O.cv.clientHeight; if (!w || !h) return;
+  const dpr = Math.min(2, devicePixelRatio || 1); if (O.w !== w || O.h !== h || O.dpr !== dpr) { O.r.setPixelRatio(dpr); O.r.setSize(w, h, false); O.cam.aspect = w / h; O.cam.updateProjectionMatrix(); O.w = w; O.h = h; O.dpr = dpr; }
+  if (ckView() === "cock") { O.r.clear(); return; }
+  const r = Math.PI / 180, fpa = V.gnd ? 0 : ckFpa(N) ?? 0, hdg = N.hdg ?? N.trk ?? 0;
+  CKM.obj.position.set(0, 0, 0); CKM.obj.rotation.set(fpa * r, -hdg * r, -(V.gnd ? 0 : N.roll ?? 0) * r);
+  // local frame: x east, y up, -z north; the camera sits `back` metres behind along its own heading and `up` metres higher
+  const az = V.hdg * r, dep = V.dep * r;
+  O.cam.position.set(-Math.sin(az) * V.back, V.up, Math.cos(az) * V.back);
+  O.cam.lookAt(O.cam.position.x + Math.sin(az) * Math.cos(dep), O.cam.position.y - Math.sin(dep), O.cam.position.z - Math.cos(az) * Math.cos(dep));
+  O.r.render(O.scene, O.cam);
+}
 function ckCamera(N) {                                         // put the map's camera where a chase plane or the pilot would be
   const v = ckView(), S = CKM.span || (CKM.kind === "prop" ? 11 : 36), H = map.getCanvas().clientHeight || innerHeight, Dpx = 1.5 * H, O = CKM.orb;
   // heading eased toward the airplane's, so the camera swings smoothly through turns instead of snapping
@@ -11271,16 +11289,17 @@ function ckCamera(N) {                                         // put the map's 
   const fpa = ckFpa(N) ?? 0, gnd = ckZ(N).gnd;
   let dist, el, look;
   if (v === "chase") {                                       // behind and a little above, sized to the airplane so it fills about a third of the screen
-    dist = S * (gnd ? 2.3 : 2.7) * O.k; el = O.el ?? (gnd ? 10 : 13); look = el - 4; }
+    dist = S * (gnd ? 2.3 : 2.7) * O.k; el = O.el ?? (gnd ? 10 : 13); look = Math.max(5, el - 4); }
   else { dist = -S * .08; el = 0; look = Math.max(2, Math.min(25, 6 - fpa)) + (O.el ?? 0) * .5; }   // the pilot's seat, looking a little down over the nose
   const az = CKM.hS + (v === "chase" ? O.yaw : O.yaw * .6), hdg = (az + 360) % 360;
   const back = dist * Math.cos(el * Math.PI / 180), up = (v === "chase" ? dist * Math.sin(el * Math.PI / 180) : S * .1);
   const camP = ftMove(N.p, hdg, -back / 1852), gAt = p => { let g = null; try { g = map.queryTerrainElevation?.({ lng: p[1], lat: p[0] }); } catch {} return isFinite(g) && g != null ? g : 0; };
-  const dep = Math.max(3, look), pz = ckZ(N).z;               // the airplane, in the map's frame (heights from the ground under the middle)
+  const dep = Math.max(5, look), pz = ckZ(N).z;               // the airplane, in the map's frame (heights from the ground under the middle)
   let ground = gAt(camP), h, ahead, ctr;                      // the map measures the camera from the ground under the center, so solve twice
   for (let k = 0; k < 2; k++) { h = Math.max(3, pz + up - ground); ahead = h / Math.tan(dep * Math.PI / 180); ctr = ftMove(camP, hdg, ahead / 1852); ground = gAt(ctr); }
   const D = Math.hypot(h, ahead), mpp = D / Dpx, zoom = Math.log2(40075016.7 * Math.cos(camP[0] * Math.PI / 180) / (512 * mpp));
   map.jumpTo({ center: [ctr[1], ctr[0]], zoom: Math.max(3, Math.min(21, zoom)), pitch: Math.min(85, 90 - dep), bearing: hdg, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
+  return { hdg, dep, back, up, gnd };
 }
 /* the 3D views: drag to look around the airplane, pinch (or scroll) to move closer or farther, double-tap to reset.
    The camera keeps following the airplane while you do; it used to stop following for 25 seconds after any touch. */
@@ -11308,8 +11327,8 @@ function ckLoop(t) {                                           // about 30 frame
   const N = ckNow(); if (t - (CKM.pt || 0) > 150) { CKM.pt = t; ckPanel(N); }
   if (!N || !ck3d()) return;
   const m = $("#map"); if (m) m.style.transform = ckView() === "cock" && N.roll != null ? `rotate(${(-N.roll).toFixed(1)}deg) scale(1.3)` : "";
-  if (FT.follow === false) return;                             // Overview / another airport's map: leave the camera alone
-  try { ckCamera(N); } catch (e) { console.warn("ck cam", e); }
+  if (FT.follow === false) { if (CKM.ov) CKM.ov.r.clear(); return; }   // Overview / another airport's map: leave the camera alone
+  try { ckDraw(N, ckCamera(N)); } catch (e) { console.warn("ck cam", e); }
 }
 
 /* the glass panel: attitude, speed and altitude tapes, vertical speed and a heading arc with the course to the next fix */
