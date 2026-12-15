@@ -1587,7 +1587,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v186";
+const APP_VERSION = "v188";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -4072,7 +4072,10 @@ function renderSettings() { setTimeout(svcLoad, 50); setTimeout(rbLoad, 60);
   <div class="group"><div class="set col"><div class="lb"><b>Moving phones or reinstalling?</b><span>Deleting the Home Screen icon erases the app's settings. Copy a backup code first (paste it in Notes), then paste it here in the new install: settings, cars, places, name, color and groups come back.</span></div>
     <div style="display:flex;gap:8px;margin-top:10px"><button class="btn sec" id="bkCopy" style="flex:1">Copy backup code</button></div>
     <div class="sbox" style="height:44px;margin-top:10px"><input id="bkIn" placeholder="Paste a backup code" autocomplete="off"></div>
-    <button class="btn sec" id="bkRestore" style="margin-top:8px;width:100%">Restore</button></div></div>
+    <button class="btn sec" id="bkRestore" style="margin-top:8px;width:100%">Restore</button></div>
+    <div class="set col"><div class="lb"><b>Got a recovery code?</b><span>Lost your phone or your backup? Ask Scout's admin for a recovery code and type it here: this phone signs back in to your old account (name, groups, approval and drives).</span></div>
+    <div class="sbox" style="height:44px;margin-top:10px"><input id="rcIn" placeholder="ABCDE-FGHJK" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+    <button class="btn sec" id="rcGo" style="margin-top:8px;width:100%">Use recovery code</button></div></div>
   <div class="h3"><span>Account &amp; privacy</span></div>
   <div class="group"><div class="set col"><div class="lb"><b>Your data</b><span>Scout has no ads and never sells your data. Only your groups see your name, reports and shared drives. <a href="privacy.html" target="_blank" style="color:var(--accent)">Privacy policy</a></span></div>
     <button class="btn sec" id="delMe" style="margin-top:10px;width:100%;color:#ff6b6b">Delete my account</button></div></div>
@@ -4715,6 +4718,22 @@ document.addEventListener("click", async e => {
   if (e.target.id === "delMe") { delMe(); return; }
   if (e.target.id === "bkCopy") { const c = bkMake();
     (navigator.clipboard?.writeText(c) || Promise.reject()).then(() => toast("info", "Backup copied", "Paste it in Notes. Restore it here after reinstalling", 4000)).catch(() => prompt("Copy this backup code", c)); }
+  if (e.target.id === "rcGo") {                     // recovery code from the admin page: this phone takes over the old account (setup40.sql)
+    const code = ($("#rcIn")?.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (code.length !== 10) return toast("warn", "That's not a recovery code", "It looks like ABCDE-FGHJK (10 letters and numbers)", 3500);
+    const k = await askCard("Sign in to your old account?", "This phone switches to the account the code is for. Anything on this phone's current Scout account (its name and groups) is replaced.",
+      [["no", "Cancel"], ["yes", "Use the code"]]);
+    if (k !== "yes") return;
+    try {
+      const j = await rpc("recover_account", { p_code: code });
+      if (!j?.ok) throw new Error("Try again");
+      if (j.profile?.name) store.set("fr.me", { name: j.profile.name, color: j.profile.color || COLORS[0] });
+      if (Array.isArray(j.groups)) store.set("fr.codes", j.groups);
+      toast("info", "Welcome back" + (j.profile?.name ? ", " + esc(j.profile.name) : ""), "Your account is back on this phone", 3000);
+      setTimeout(() => location.reload(), 1500);
+    } catch (x) { toast("warn", "Couldn't use that code", esc(String(x.message || x)), 5000); }
+    return;
+  }
   if (e.target.id === "bkRestore") {
     const raw = ($("#bkIn")?.value || "").trim(); let o;
     try { if (!raw.startsWith("SCOUT1:")) throw 0; o = JSON.parse(decodeURIComponent(escape(atob(raw.slice(7))))); } catch { return toast("warn", "That's not a backup code", "Copy it again from Settings → Backup", 3500); }
@@ -6759,7 +6778,7 @@ function nativeSync(force) {
         .map(h => ({ id: String(h.id), lat: h.lat, lon: h.lon, type: h.type || "", sub: h.sub || "", street: h.street || "" })),
       wx: nav ? (RWX.bad || []) : [], road: WX.bad || "", wxCode: WX.code ?? null,
       school: [...SCH.values()].flat().filter(x => near(x.lat, x.lon, 3)).slice(0, 40).map(x => ({ lat: x.lat, lon: x.lon, name: x.name || "School" })),
-      schoolNow: schoolTime(), glare: C.glare !== false };
+      schoolNow: schoolTime(), glare: C.glare !== false, fuel: carFuelOut(nav) };
     } catch (e) { o.x = null; }
     if (nav) { const r = nav.r, key = [Math.round(r.dist), Math.round(r.eta), r.geom.length, N.dest?.lat, N.stops.length].join("|");
       o.nav = { trav: nav.trav };
@@ -6772,6 +6791,39 @@ function nativeSync(force) {
     P.scoutSync({ json: JSON.stringify(o) }).catch(() => {});
   } catch (e) { console.warn("native sync", e); }
 }
+/* CarPlay Fuel screen: your car, fuel left and the best gas stops, from the same math as the phone's gas sheet.
+   Lookups run only when the car asks (Fuel button), and are reused for 10 minutes (Google prices are capped per day). */
+const CPF = { t: 0, key: "", busy: false, err: "", list: [], plan: null };
+function carFuelOut(nav) {
+  const c = car(); if (!c) return { cars: [] };
+  const r = nav?.r, tripLeft = r ? Math.max(0, (r.dist - nav.trav) / 1609) : null, rg = carRange(c);
+  const st = s => ({ name: s.name || "", addr: s.addr || "", lat: s.lat, lon: s.lon, pr: s.pr ?? null, toMi: s.toMi ?? null, detMin: s.detMin ?? 0, off: s.off ?? 0,
+    reach: s.reach !== false, leftMi: s.leftMi ?? null, save: s.save || 0, rec: !!s.rec, free: s.free ?? null, kw: s.kw || 0, inMi: s.inMi ?? null, arrivePct: s.arrivePct ?? null });
+  return { cars: CARS.list.map(x => [x.year, x.make, x.model].filter(Boolean).join(" ")), act: CARS.list.indexOf(c), ev: !!c.ev, lvl: lvlTxt(c), range: rg,
+    low: rg < 40, need: tripLeft != null && rg < tripLeft + 15, tripLeft: tripLeft != null ? Math.round(tripLeft) : null, grade: GRADE[carGrade(c)] || "",
+    busy: CPF.busy, err: CPF.err, t: CPF.t, onRoute: CPF.key.startsWith("r"), list: CPF.list.map(st), plan: (CPF.plan?.stops || []).map(st), planErr: CPF.plan?.err || "" };
+}
+async function carFuelLookup(force) {
+  const c = car(), ev = !!c?.ev, r = N.nav ? N.nav.r : null, key = (r ? "r" + Math.round(r.dist) : "n") + (ev ? "e" : "g");
+  if (CPF.busy || (!force && CPF.key === key && Date.now() - CPF.t < 10 * 6e4)) { nativeSync(true); return; }
+  CPF.busy = true; CPF.err = ""; nativeSync(true);
+  try {
+    const me = S.me || ref(); let j;
+    if (r) { const g = r.geom, k = Math.max(1, Math.ceil(g.length / 280)), pts = g.filter((_, i) => i % k === 0 || i === g.length - 1); j = await fuelApi({ op: "stations", kind: ev ? "ev" : "gas", poly: encPoly(pts) }, 15000); }
+    else j = await fuelApi({ op: "stations", kind: ev ? "ev" : "gas", lat: me[0], lon: me[1] }, 15000);
+    if (!j?.list) { CPF.list = []; CPF.plan = null; CPF.err = j?.limit ? "Today's gas-price lookups are used up" : j?.wait ? "Gas prices unlock once you're approved" : j?.setup === false ? "Gas prices aren't set up yet" : "Couldn't load stations"; }
+    else {
+      j.list.forEach(s => FSC.set(s.id, s)); const R = rankFuel(j.list, { r, from: me, ev });
+      const ok = R.list.filter(x => x.reach !== false && (ev || x.total != null));
+      const rec = ev ? ok.slice(0, 1) : [...ok].sort((a, b) => a.total - b.total).slice(0, 2);
+      CPF.list = [...rec.map(x => ({ ...x, rec: true })), ...R.list.filter(x => !rec.includes(x))].slice(0, 8); CPF.key = key; CPF.t = Date.now();
+      CPF.plan = null;
+      if (r && !ev && R.range != null && !R.enough && R.tripLeft > 40) { try { const P = await fuelPlan(r); FPLAN = P; CPF.plan = P; } catch {} }
+    }
+  } catch { CPF.list = []; CPF.err = accOk() ? "Couldn't load stations (no signal?)" : "Gas prices unlock once you're approved"; }
+  finally { CPF.busy = false; nativeSync(true); }
+}
+function carSetFuel(l) { const c = car(); if (!c) return; setLevel(c, l); nativeSync(true); }
 if (IS_APP) { setInterval(() => nativeSync(), 4000); document.addEventListener("visibilitychange", () => nativeSync(true)); setTimeout(() => nativeSync(true), 2500); }
 /* CarPlay → page */
 window.scoutNativeCommand = async d => {
@@ -6784,6 +6836,10 @@ window.scoutNativeCommand = async d => {
       if (N.routes?.[N.sel || 0] && !N.nav) $("#goBtn").click();
     } else if (d.type === "end") { if (N.nav) { stopSim(); endNav(); } }
     else if (d.type === "stop" && d.place) { if (N.nav) { N.stops.unshift(d.place); reroute(true); } }
+    else if (d.type === "fuel") carFuelLookup(!!d.force);
+    else if (d.type === "filled") carSetFuel(1);
+    else if (d.type === "milesLeft" && +d.mi >= 0) { const c = car(); if (c) carSetFuel(c.ev ? +d.mi / (c.range || 250) : +d.mi / ((c.tank || 13) * carMpg(c))); }
+    else if (d.type === "car" && CARS.list[+d.i]) { CARS.act = +d.i; saveCars(); const L = $("#carList"); if (L) L.innerHTML = carsHTML(); CPF.t = 0; nativeSync(true); }
     else if (d.type === "reported") { toast("info", "🚨 Police reported from CarPlay", "Thanks: your friends will see it", 3000); try { loadFriendReports(); } catch {} }
   } catch (e) { console.warn("scout native command", e); }
 };

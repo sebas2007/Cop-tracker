@@ -2,7 +2,7 @@
 // availability (Google Places API (New), same GOOGLE_PLACES_KEY secret as the "places" function).
 // Google lookups are limited to 40 a day / 900 a month (Google's free amount is 1,000), counted in places_usage (setup17.sql).
 // Tank size: the EPA doesn't publish it, so it's looked up with Gemini (GEMINI_API_KEY, the same one the camera AI uses).
-// Car list: read from our own saved copy (table epa_cars, setup40.sql, refreshed every 30 days by .github/workflows/cars.yml),
+// Car list: read from our own saved copy (table epa_cars, setup41.sql, refreshed every 30 days by .github/workflows/cars.yml),
 // so adding a car works even when fueleconomy.gov is down. Only while that table is still empty does it ask the EPA live.
 // Results for the same area are reused for 30 minutes. Deploy: Edge Functions → new function  fuel  → paste → Deploy (keep Verify JWT on).
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -59,7 +59,7 @@ async function eachYear(ys: number[], f: (y: number) => Promise<void>) {   // 6 
   await Promise.all(Array.from({ length: 6 }, async () => { for (let y; (y = q.shift()) !== undefined;) { try { await f(y); } catch { fails++; } } }));
   return fails;
 }
-// ---- saved car list (setup40.sql): null = not filled yet, so ask the EPA live ----
+// ---- saved car list (setup41.sql): null = not filled yet, so ask the EPA live ----
 const CDB = () => createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 async function savedList(what: string, year?: number, make?: string, model?: string): Promise<any[] | null> {
   try { const { data, error } = await CDB().rpc("epa_list", { p_what: what, p_year: year ?? null, p_make: make ?? null, p_model: model ?? null });

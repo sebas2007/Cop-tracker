@@ -1,35 +1,71 @@
--- Scout setup40.sql: the car list (makes, models, versions, MPG) kept on our own server, so adding a car works even when
--- the EPA's fueleconomy.gov is down. Filled from the EPA's full download by .github/workflows/cars.yml (checks daily,
--- refreshes every 30 days; if the EPA site is down the old list simply stays). The fuel function reads it first and
--- only asks fueleconomy.gov live while this table is still empty.
--- Private: only the fuel function and the GitHub job (secret key) use it.
+-- Scout setup40.sql: recovery codes made on the admin page (People → an account → Make recovery code).
+-- Scout accounts have no email or password, so a lost phone (or a deleted app) used to mean a lost account.
+-- The admin page now makes a one-time code for an account; the person types it in Scout → Settings → Backup → "Got a recovery code?"
+-- and that phone signs back in to the old account (name, color, groups, approval, drives all come back).
+-- Only a hash of the code is kept here, so nobody can read codes back out of the database. Each code works once and stops after 2 days.
+-- Private: no policies. Only the admin Edge Function (service key) writes codes, and only recover_account() below reads them.
 -- Run once: Supabase → SQL Editor → New query → paste all of this → Run. Safe to run again.
-create table if not exists epa_cars (
-  id int primary key,                 -- the EPA's vehicle id (same one the live site uses)
-  year int not null, make text not null, model text not null,
-  opt text not null default '',       -- version: "Auto (S8), 6 cyl, 3.6 L, Turbo"
-  city real, hwy real, comb real,
-  fuel text default '', ev boolean default false, phev boolean default false,
-  range real, kwh100 real, vclass text default '');
-create index if not exists epa_cars_ymm on epa_cars (year, make, model);
-create index if not exists epa_cars_mm on epa_cars (make, model);
-alter table epa_cars enable row level security;   -- no policies: only the secret key reads or writes
-
-create table if not exists epa_meta (k text primary key, at timestamptz default now(), n int default 0);
-alter table epa_meta enable row level security;
-
--- one call answers each step of the car picker; null = the list isn't filled yet (the function then asks the EPA live)
-create or replace function epa_list(p_what text, p_year int default null, p_make text default null, p_model text default null) returns jsonb
-language sql stable security definer set search_path = public as $$
-  select case when not exists (select 1 from epa_cars) then null
-  when p_what = 'years' then coalesce((select jsonb_agg(y order by y desc) from (select distinct year y from epa_cars) s), '[]')
-  when p_what = 'makes_year' then coalesce((select jsonb_agg(m order by m) from (select distinct make m from epa_cars where year = p_year) s), '[]')
-  when p_what = 'models_year' then coalesce((select jsonb_agg(m order by m) from (select distinct model m from epa_cars where year = p_year and make = p_make) s), '[]')
-  when p_what = 'options' then coalesce((select jsonb_agg(jsonb_build_object('t', opt, 'v', id::text) order by opt, id) from epa_cars where year = p_year and make = p_make and model = p_model), '[]')
-  when p_what = 'makes' then coalesce((select jsonb_agg(m order by m) from (select distinct make m from epa_cars where year >= 1995) s), '[]')
-  when p_what = 'models' then coalesce((select jsonb_agg(jsonb_build_object('m', model, 'ys', ys) order by model) from
-      (select model, jsonb_agg(distinct year order by year desc) ys from epa_cars where make = p_make and year >= 1995 group by model) s), '[]')
-  end $$;
+create table if not exists recover_codes (
+  user_id uuid primary key references auth.users on delete cascade,
+  code_hash text not null,                       -- SHA-256 of the code, never the code itself
+  made_at timestamptz not null default now(),
+  expires_at timestamptz not null);
+create unique index if not exists recover_codes_hash on recover_codes (code_hash);
+alter table recover_codes enable row level security;
 do $$ begin
-  execute 'revoke all on function epa_list(text, int, text, text) from public, anon, authenticated';
+  execute 'revoke all on table recover_codes from public, anon, authenticated';
+end $$;
+
+-- recover_account(code): the phone that types the code takes over the old account.
+-- Everything of the old account moves onto this phone's account (auth.uid()), then the empty old login is removed:
+-- name and color, approval, approver role, groups (and groups they run), reports, votes, drives, stats, shares, reminders,
+-- OwnTracks link, usage counters, service switches, blocks. The old phone's own push sign-up and live location are dropped.
+-- Anything this phone's account had that clashes with the old one (its own name, approval request, a group both are in) gives way to the old account.
+create or replace function recover_account(p_code text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  me uuid := auth.uid();
+  h text := encode(sha256(convert_to(upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g')), 'UTF8')), 'hex');
+  r record; old uuid; t text; c text;
+  prof jsonb; codes jsonb;
+begin
+  if me is null then raise exception 'Not signed in'; end if;
+  delete from recover_codes where code_hash = h returning * into r;            -- a code works once, right or wrong account
+  if r.user_id is null then raise exception 'That recovery code doesn''t work. Check it, or ask for a new one.'; end if;
+  if r.expires_at < now() then raise exception 'That recovery code ran out. Ask for a new one.'; end if;
+  old := r.user_id;
+  if old = me then raise exception 'This phone is already signed in to that account.'; end if;
+
+  -- things that belong to the lost phone, not the account
+  delete from push_subs where user_id = old;  delete from presence where user_id = old;
+  delete from app_seen where user_id = old;   delete from cop_pushed where user_id = old;
+  -- groups both are in: keep the old membership
+  delete from members n where n.user_id = me and exists (select 1 from members o where o.user_id = old and o.group_code = n.group_code);
+
+  for t, c in select * from (values
+      ('profiles','id'), ('access','user_id'), ('approvers','user_id'), ('members','user_id'), ('groups','created_by'),
+      ('stats','user_id'), ('reports','user_id'), ('report_votes','user_id'), ('fish_reports','user_id'), ('shares','user_id'),
+      ('my_drives','user_id'), ('trip_alerts','user_id'), ('ot_tokens','user_id'), ('ot_watch','user_id'),
+      ('meetups','created_by'), ('meetup_status','user_id'), ('camscan_use','user_id'), ('fn_uses','uid'), ('yolo_scans','uid'),
+      ('yolo_labels','uid'), ('blocked','user_id'), ('api_daily','uid'), ('api_user_off','user_id'), ('app_days','user_id'),
+      ('app_issues','user_id'), ('user_blocks','blocker'), ('user_blocks','blocked'), ('user_reports','reporter'), ('user_reports','target')) v(t, c)
+  loop
+    if to_regclass('public.' || t) is null then continue; end if;
+    begin
+      execute format('update %I set %I = $1 where %I = $2', t, c, c) using me, old;
+    exception when unique_violation then                                      -- this phone's own row clashes: the old account's wins
+      execute format('delete from %I where %I = $1', t, c) using me;
+      execute format('update %I set %I = $1 where %I = $2', t, c, c) using me, old;
+    end;
+  end loop;
+
+  begin delete from auth.users where id = old; exception when others then null; end;   -- the old login, now empty
+
+  select jsonb_build_object('name', name, 'color', color) into prof from profiles where id = me;
+  select coalesce(jsonb_agg(group_code), '[]'::jsonb) into codes from members where user_id = me;
+  return jsonb_build_object('ok', true, 'profile', prof, 'groups', codes);
+end $$;
+do $$ begin
+  execute 'revoke all on function recover_account(text) from public, anon';
+  execute 'grant execute on function recover_account(text) to authenticated';
 end $$;

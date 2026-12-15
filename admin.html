@@ -60,6 +60,7 @@
   .kv { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 2px 0; }
   .kv span:first-child { color: var(--dim); } .kv span:last-child { text-align: right; }
   .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .rcode { font-family: ui-monospace, Menlo, monospace; font-size: 22px; letter-spacing: .08em; font-weight: 700; margin: 4px 0; user-select: all; }
   .unn { color: var(--dim); font-weight: 500; }
   .mini { border-top: 1px solid var(--line); padding: 10px 0 4px; } .mini:first-of-type { border-top: 0; }
   .minih { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; margin-bottom: 4px; } .minih span:first-child { font-weight: 600; }
@@ -135,6 +136,7 @@ function draw() { $("#main").innerHTML = ({ people, api, perperson, growth, grou
 
 /* ---- People: one list of every account, named or not, with a fact card for each ---- */
 const PF = { q: "", f: "all", sort: "active", open: new Set() };
+const REC = {};   // recovery codes made while this page is open: the server keeps only a hash, so this is the one time each can be shown
 const when = t => t ? new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "never";
 const ms = t => t ? (typeof t === "number" ? t : Date.parse(t)) || 0 : 0;
 const okColor = c => /^#[0-9a-f]{3,8}$/i.test(c || "") ? c : "#6b7280";
@@ -198,6 +200,18 @@ function personRow(p) {
       <span>${esc(sub)}</span>${p.reason && p.state !== "approved" ? `<div class="note" style="font-style:italic;white-space:pre-wrap">“${esc(p.reason)}”${p.resends > 1 ? ` · sent ${p.resends} times` : ""}</div>` : ""}</div>
     <span class="chev">›</span></div>${open ? `<div class="pbody">${details(p)}</div>` : ""}</div>`;
 }
+/* recovery code: Scout accounts have no email or password, so this one-time code is how a person gets their account back on a new phone
+   (Scout → Settings → Backup → Use recovery code). Shown once when made; after that only "a code is open until …" */
+function recBox(p) {
+  const fresh = REC[p.user], open = (D.access?.recover || {})[p.user];
+  if (fresh) return `<div class="fbox" style="grid-column:1/-1"><h4>Recovery code</h4><div class="rcode">${esc(fresh.code)}</div>
+    <div class="acts"><button class="btn pri" data-reccopy="${esc(fresh.code)}">Copy code</button><button class="btn" data-recstop="${p.user}">Cancel code</button></div>
+    <p class="note">Works once, until ${when(fresh.expires)}. They open Scout → Settings → Backup → type it under “Got a recovery code?” and that phone signs in to this account. Copy it now: this page won't show it again after you leave.</p></div>`;
+  if (open && Date.parse(open.expires) > Date.now()) return `<div class="fbox" style="grid-column:1/-1"><h4>Recovery code</h4>
+    <p class="note" style="margin:0">A code made ${ago(open.made)} is still unused (works until ${when(open.expires)}). Codes are only shown once; make a new one to see one again (the old one stops working).</p>
+    <div class="acts" style="margin-top:6px"><button class="btn" data-recstop="${p.user}">Cancel code</button></div></div>`;
+  return "";
+}
 function details(p) {
   const kv = (k, v) => v === "" || v == null ? "" : `<div class="kv"><span>${k}</span><span>${v}</span></div>`;
   const box = (h, body) => body.trim() ? `<div class="fbox"><h4>${h}</h4>${body}</div>` : "";
@@ -209,7 +223,10 @@ function details(p) {
   else if (p.approver) { if ((D.folks || []).filter(x => x.approver).length > 1) act.push(`<button class="btn" data-apv="0" data-u="${p.user}">Stop approving</button>`); }
   else act.push(`<button class="btn" data-apv="1" data-u="${p.user}">Make approver</button>`, `<button class="btn bad" data-decide="declined" data-u="${p.user}" data-confirm="Take away this person's access? Their keyed features and groups lock again.">Remove access</button>`);
   act.push(`<button class="btn${p.blocked ? "" : " bad"}" data-block="${p.blocked ? 0 : 1}" data-u="${p.user}">${p.blocked ? "Unblock" : "Block"}</button>`, `<button class="btn" data-copy="${p.user}">Copy ID</button>`);
+  act.push(`<button class="btn" data-rec="${p.user}">${REC[p.user] || (D.access?.recover || {})[p.user] ? "Make a new recovery code" : "Make recovery code"}</button>`);
+  if (!p.approver) act.push(`<button class="btn bad" data-delacc="${p.user}">Delete account</button>`);
   return `<div class="facts">
+    ${recBox(p)}
     ${box("Account", kv("Made", when(p.created)) + kv("Name", p.named ? esc(p.name) : "never picked one") + kv("Last active", p.last ? `${ago(p.last)} (${when(p.last)})` : "never") + kv("ID", `<span class="mono">${esc(p.user)}</span>`))}
     ${box("Device", kv("Device", esc(p.dev.hw || "unknown")) + kv("System", esc(p.dev.os)) + kv("Opens Scout in", esc(p.dev.br)) + kv("Scout version", esc(p.ver || "not reported")) + kv("Last opened app", p.appAt ? ago(p.appAt) : "")
       + kv("Browsers used", p.devices > 1 ? p.devices : "") + `${p.ua ? `<details><summary>Raw browser info</summary><div class="mono" style="word-break:break-all">${esc(p.ua)}</div></details>` : ""}`)}
@@ -488,6 +505,16 @@ $("#main").addEventListener("click", async e => {
   if (t.id === "capSave") { const caps = {}; document.querySelectorAll("[data-cap]").forEach(i => caps[i.dataset.cap] = Number(i.value));
     return go("setcaps", { caps, alert: { on: $("#alOn").checked, pct: +$("#alPct").value } }); }
   if (t.id === "alTest") { t.disabled = true; try { const r = await call("testalert"); t.textContent = r.sent ? `Sent to ${r.sent} phone${r.sent === 1 ? "" : "s"}` : "No approver phone has alerts on"; } catch (x) { alert(x.message); t.disabled = false; } return; }
+  if (d.rec) { const nm = (D.folks || folks()).find(x => x.user === d.rec)?.label || "this account";
+    if ((REC[d.rec] || (D.access?.recover || {})[d.rec]) && !confirm(`Make a new recovery code for ${nm}? The earlier code stops working.`)) return;
+    t.disabled = true; try { const r = await call("recovercode", { user: d.rec }); REC[d.rec] = { code: r.code, expires: r.expires }; PF.open.add(d.rec); await load(); } catch (x) { alert(x.message); t.disabled = false; } return; }
+  if (d.reccopy) { try { await navigator.clipboard.writeText(d.reccopy); t.textContent = "Copied"; } catch { prompt("Copy this recovery code", d.reccopy); } return; }
+  if (d.recstop) { if (!confirm("Cancel this recovery code? It stops working right away.")) return; delete REC[d.recstop]; return go("recoverstop", { user: d.recstop }); }
+  if (d.delacc) { const nm = (D.folks || folks()).find(x => x.user === d.delacc)?.label || "this account";
+    const typed = prompt(`Delete ${nm} for good?\n\nTheir name, approval, group memberships, cop reports, votes, saved drives, stats, shares, reminders, OwnTracks link, phone alerts and usage counters are removed, and the login itself is deleted. Groups they run go to the oldest other member. This can't be undone.\n\nType DELETE to confirm.`);
+    if (typed === null) return; if (typed.trim().toUpperCase() !== "DELETE") return alert("Not deleted: type DELETE to confirm.");
+    t.disabled = true; try { const r = await call("delaccount", { user: d.delacc, confirm: "DELETE" }); PF.open.delete(d.delacc); delete REC[d.delacc];
+      if (r.failed?.length) alert("Deleted, but these couldn't be cleared: " + r.failed.join(", ")); await load(); } catch (x) { alert(x.message); t.disabled = false; } return; }
   if (d.copy) { try { await navigator.clipboard.writeText(d.copy); t.textContent = "Copied"; } catch { prompt("Copy this ID", d.copy); } return; }
   if (d.decide) return go("decide", { user: d.u, state: d.decide }, d.confirm || "");
   if (d.apv) return go("approver", { user: d.u, on: d.apv === "1" });

@@ -1,6 +1,6 @@
 name: Car list
 
-# Keeps Scout's car list (makes, models, versions, MPG) saved in Supabase (table epa_cars, setup40.sql), so adding a car
+# Keeps Scout's car list (makes, models, versions, MPG) saved in Supabase (table epa_cars, setup41.sql), so adding a car
 # works even when the EPA's fueleconomy.gov is down. Checks once a day; refreshes from the EPA every 30 days.
 # If the EPA site is down, the saved list stays and tomorrow's run tries again.
 # "Run workflow" fills it right away (force = 1 refreshes even if the list is new).

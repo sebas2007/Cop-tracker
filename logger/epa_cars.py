@@ -1,4 +1,4 @@
-"""Scout: keep the car list (makes, models, versions, MPG) on our own Supabase server (table epa_cars, setup40.sql).
+"""Scout: keep the car list (makes, models, versions, MPG) on our own Supabase server (table epa_cars, setup41.sql).
 
 Downloads the EPA's full vehicle file from fueleconomy.gov (one zip, every car since 1984) and saves it into epa_cars,
 so adding a car in Scout never depends on fueleconomy.gov being up. Runs daily from .github/workflows/cars.yml but only
