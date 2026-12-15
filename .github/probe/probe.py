@@ -12,32 +12,44 @@ def go(label, url, data=None, headers=None, n=700):
         print(f"### {label} FAIL {e}")
         try: print(e.read()[:300])
         except Exception: pass
-b = go("MoDOT cams", "https://traveler.modot.org/timconfig/feed/desktop/StreamingCams2.json", n=0)
+
+go("streamlock m3u8", "https://6ae15a015eed4.streamlock.net/live/100_@_S._Grand.stream/playlist.m3u8", headers={"Origin": "https://sebas2007.github.io"}, n=300)
+go("modot tisvc", "https://traveler.modot.org/tisvc/api/Tms/CameraStream/M029NBC-07-LQ", headers={"Origin": "https://sebas2007.github.io"}, n=300)
+QQ = lambda extra: 'query MapFeatures($input: MapFeaturesArgs!) { mapFeaturesQuery(input: $input) { mapFeatures { bbox tooltip uri __typename features { id geometry } ' + extra + ' } error { message type } } }'
+for i, extra in enumerate(["... on Camera { views { url } }", "... on Camera { views { uri } }", "... on Camera { active views { title url category } }", "... on Camera { views(limit: 8) { ... on CameraView { url } } }", "... on Camera { views { ... on CameraView { url title category } } }", "... on Camera { views { __typename } }"]):
+    body = json.dumps([{"query": QQ(extra), "variables": {"input": {"north": 39.1, "south": 39.0, "east": -94.6, "west": -94.7, "zoom": 13, "layerSlugs": ["normalCameras"]}}}]).encode()
+    go(f"KD view q{i} {extra}", "https://kandrive.gov/api/graphql", body, {"Content-Type": "application/json", "Referer": "https://kandrive.gov/"}, 900)
+q = 'query Cam($cameraId: ID!) { cameraQuery(cameraId: $cameraId) { camera { uri title views { uri url category title } } error { message } } }'
+go("KD cameraQuery", "https://kandrive.gov/api/graphql", json.dumps([{"query": q, "variables": {"cameraId": "3762"}}]).encode(), {"Content-Type": "application/json", "Referer": "https://kandrive.gov/"}, 900)
+body = json.dumps([{"query": QQ(""), "variables": {"input": {"north": 40.01, "south": 36.99, "east": -94.58, "west": -102.06, "zoom": 6, "layerSlugs": ["normalCameras"]}}}]).encode()
+b = go("KD statewide z6", "https://kandrive.gov/api/graphql", body, {"Content-Type": "application/json", "Referer": "https://kandrive.gov/"}, 0)
 if b:
-    d = json.loads(b); print("total", len(d))
-    hosts = collections.Counter(re.sub(r"^https?://([^/]+).*", r"\1", str(c.get("html"))) for c in d); print(hosts.most_common(20))
-    kc = [c for c in d if -95 < (c.get("x") or 0) < -94.2 and 38.7 < (c.get("y") or 0) < 39.5]
-    print("KC", len(kc)); [print(c) for c in kc[:6]]
-    print([c for c in d if "CameraStream" in str(c.get("html"))][:3])
-    print("err true", sum(1 for c in d if c.get("err")))
-Q = lambda extra: 'query MapFeatures($input: MapFeaturesArgs!) { mapFeaturesQuery(input: $input) { mapFeatures { bbox tooltip uri __typename features { id geometry } ' + extra + ' } error { message type } } }'
-for i, extra in enumerate(["... on Camera { views(limit: 8) { uri url category title } }", "", "... on Camera { views(limit: 5) { url } }"]):
-    for slug in (["normalCameras"], ["cameras"]):
-        body = json.dumps([{"query": Q(extra), "variables": {"input": {"north": 39.15, "south": 38.95, "east": -94.5, "west": -94.75, "zoom": 12, "layerSlugs": slug}}}]).encode()
-        go(f"CARS q{i} {slug}", "https://kandrive.gov/api/graphql", body, {"Content-Type": "application/json", "Referer": "https://kandrive.gov/", "Origin": "https://kandrive.gov"}, 1200)
-body = json.dumps({"query": Q("... on Camera { views(limit: 8) { uri url category title } }"), "variables": {"input": {"north": 39.15, "south": 38.95, "east": -94.5, "west": -94.75, "zoom": 12, "layerSlugs": ["normalCameras"]}}}).encode()
-go("CARS nonbatch", "https://kandrive.gov/api/graphql", body, {"Content-Type": "application/json", "Referer": "https://kandrive.gov/"}, 1200)
-for p in ("carsapi_v1/api/wzdx", "cameras_v1/api/cameras", "carsapi_v1/api/cameras", "carsapi_v1/api/events", "events_v1/api/events", "events_v1/api/eventMapFeatures", "carsapi_v1/api/incidents", "carsapi_v1/api/eventMapFeatures", "carsapi_v1/api/wzdx?type=all", "carsapi_v1/api/rwis", "carsapi_v1/api/signs"):
-    go(f"ks {p}", f"https://ks.carsprogram.org/{p}", n=500)
-for st in ("ia", "ne", "in", "mn", "co"):
-    go(f"{st} cams", f"https://{st}.carsprogram.org/cameras_v1/api/cameras", n=300)
+    mf = json.loads(b)[0]["data"]["mapFeaturesQuery"]["mapFeatures"]; print(len(mf), collections.Counter(x["__typename"] for x in mf))
+for zoom in (8, 10, 13):
+    body = json.dumps([{"query": QQ(""), "variables": {"input": {"north": 40.01, "south": 36.99, "east": -94.58, "west": -102.06, "zoom": zoom, "layerSlugs": ["normalCameras"]}}}]).encode()
+    b = go(f"KD statewide z{zoom}", "https://kandrive.gov/api/graphql", body, {"Content-Type": "application/json", "Referer": "https://kandrive.gov/"}, 0)
+    if b:
+        mf = json.loads(b)[0]["data"]["mapFeaturesQuery"]["mapFeatures"]; print(len(mf), collections.Counter(x["__typename"] for x in mf), [x for x in mf if x["__typename"] != "Camera"][:1])
+for slug in ("incidents", "construction", "closures", "roadReports", "winterDriving", "crashes"):
+    body = json.dumps([{"query": QQ(""), "variables": {"input": {"north": 40.01, "south": 36.99, "east": -94.58, "west": -102.06, "zoom": 10, "layerSlugs": [slug]}}}]).encode()
+    go(f"KD slug {slug}", "https://kandrive.gov/api/graphql", body, {"Content-Type": "application/json", "Referer": "https://kandrive.gov/"}, 300)
+b = go("ks events", "https://ks.carsprogram.org/carsapi_v1/api/events", n=0)
+if b:
+    d = json.loads(b); print("ks events", len(d)); print(json.dumps(d[0])[:3500])
+    print(collections.Counter((e.get("headline") or {}).get("category") for e in d).most_common(20))
+    acc = [e for e in d if (e.get("headline") or {}).get("category") in ("accidentsAndIncidents", "incident", "accident", "obstruction")]
+    if acc: print("ACC", json.dumps(acc[0])[:3500])
+for st in ("ia", "in", "mn", "ne", "co", "nh", "vt", "me", "nd", "ma", "nysdot", "id", "wy", "mt", "sd", "ok", "ar", "ky"):
+    b = go(f"{st} events", f"https://{st}.carsprogram.org/carsapi_v1/api/events", n=0)
+    if b:
+        try: d = json.loads(b); print(st, len(d), collections.Counter((e.get("headline") or {}).get("category") for e in d).most_common(6))
+        except Exception as e: print(st, "parse", e)
 b = go("ks wzdx full", "https://ks.carsprogram.org/carsapi_v1/api/wzdx", n=0)
 if b:
     d = json.loads(b); f = d.get("features", [])
     print("features", len(f)); print(json.dumps(f[:1])[:2000])
     print(collections.Counter((x.get("properties", {}).get("core_details") or {}).get("event_type") for x in f))
-    kc = [x for x in f if any(-95 < p[0] < -94.3 and 38.7 < p[1] < 39.4 for p in (x["geometry"]["coordinates"] if x["geometry"]["type"] == "LineString" else [x["geometry"]["coordinates"]]) if isinstance(p, list))]
-    print("KC features", len(kc))
+    print([x["geometry"]["type"] for x in f[:5]])
 for lid in (0, 5, 9, 13):
     b = go(f"MoDOT L{lid}", f"https://mapping.modot.org/arcgis/rest/services/TravelerInformation/TravelerInformationMod/MapServer/{lid}/query?where=1%3D1&outFields=TYPE_CODE,LEVEL_OF_IMPACT_CODE,DISTRICT_ABBR,ATMS_SOURCE&f=json&returnGeometry=false", n=0)
     if b:
