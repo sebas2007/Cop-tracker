@@ -1587,7 +1587,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v191";
+const APP_VERSION = "v192";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -11060,7 +11060,9 @@ function ftNavPaint() {
   const gs = X ? Math.round(X.gs ?? 0) : null; $("#fspV").textContent = gs ?? "–";
   $("#fspArc").setAttribute("stroke-dasharray", `${Math.min(132, (gs || 0) / Math.max(150, ac.crz * 1.15) * 132)} 200`);
   const togo = pr ? pr.togo : R ? R.len : null, min = togo != null ? ftEtaMin(togo, X) : null;
-  $("#fTop").innerHTML = min != null ? `${fmtClock(Date.now() + min * 6e4)}<small>${FT.wasAir ? "landing" : "est. landing"}</small>` : "–";
+  // the big number is just the time ("9:08"); AM/PM goes with the label underneath, or "9:08 PM" was cut to "9:0…" on phones
+  { const t = min != null ? fmtClock(Date.now() + min * 6e4) : "", m = t.match(/^(.*?)\s*([AaPp]\.?\s?[Mm]\.?)$/);
+    $("#fTop").innerHTML = min != null ? `${m ? m[1] : t}<small>${m ? m[2].toUpperCase() + " · " : ""}${FT.wasAir ? "landing" : "est. landing"}</small>` : "–"; }
   $("#fSub").innerHTML = [min != null ? hm(min / 60) : "", togo != null ? fmtNm(togo) : "", X?.vs != null && Math.abs(X.vs) > 300 && FT.wasAir ? `<b>${X.vs > 0 ? "↑" : "↓"} ${Math.abs(Math.round(X.vs / 100) * 100).toLocaleString()} ft/min</b>` : ""].filter(Boolean).join(" · ");
   const air = X?.alt != null && (FT.wasAir || X.alt > (P?.from?.e ?? 0) + 300), agl = air ? ftAgl(X) : null;
   // on the ground: the field's elevation (the airport you're at), else the GPS or ADS-B altitude rounded to 10 ft
@@ -11289,7 +11291,9 @@ function ckCamera(N) {                                         // put the map's 
   const fpa = ckFpa(N) ?? 0, gnd = ckZ(N).gnd;
   let dist, el, look;
   if (v === "chase") {                                       // behind and a little above, sized to the airplane so it fills about a third of the screen
-    dist = S * (gnd ? 2.3 : 2.7) * O.k; el = O.el ?? (gnd ? 10 : 13); look = Math.max(5, el - 4); }
+    dist = S * (gnd ? 2.3 : 2.7) * O.k; el = O.el ?? (gnd ? 10 : 13); look = Math.max(5, el - 4);
+    const asp = (map.getCanvas().clientWidth || innerWidth) / H; if (asp < .8) dist *= 1 + .7 * Math.abs(Math.sin(O.yaw * Math.PI / 180));   // a side view on a tall phone: back off so the whole airplane fits
+  }
   else { dist = -S * .08; el = 0; look = Math.max(2, Math.min(25, 6 - fpa)) + (O.el ?? 0) * .5; }   // the pilot's seat, looking a little down over the nose
   const az = CKM.hS + (v === "chase" ? O.yaw : O.yaw * .6), hdg = (az + 360) % 360;
   const back = dist * Math.cos(el * Math.PI / 180), up = (v === "chase" ? dist * Math.sin(el * Math.PI / 180) : S * .1);
