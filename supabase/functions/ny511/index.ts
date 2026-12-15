@@ -5,6 +5,8 @@
 //   1. NYSDOT CARS data hub (Castle Rock): data/feu-g.xml (all events) + data/waze/cifs.xml (Waze closure/incident feed)
 //      → Supabase secrets NY511_USER and NY511_PASS (the same hub login as the GitHub secrets)
 //   2. 511ny.org developer API → Supabase secret NY511_KEY (optional)
+//   3. Free feeds, no key: Kansas KanDrive + KC Scout, Indiana, Minnesota and Mass511 (CARS events), Missouri MoDOT,
+//      Maryland CHART, Alabama ALGO, and WZDx work zones for IA, OK, Maricopa AZ, MS, ND, SD, NH/VT/ME, FL, WI, WA and ID
 // Deploy: Supabase → Edge Functions → ny511 → paste this file → Deploy.
 // Recording (setup20.sql): Supabase Cron job every 5 min → this function, POST, body {"record": 1}.
 // Everyone shares one copy for 60 seconds, so the hub is asked at most once a minute.
@@ -168,6 +170,94 @@ async function wsdot(): Promise<Ev[]> {
     return { id: "wa" + e.AlertID, type, sub, lat, lon, road: String(L.RoadName ?? ""), dir: String(L.Direction ?? ""), desc: String(e.HeadlineDescription ?? "").slice(0, 220), lanes: "", sev: String(e.Priority ?? ""),
       planned: PLANNED.test(head) || /maintenance|construction/i.test(String(e.EventCategory ?? "")), pub: tm(e.LastUpdatedTime ?? e.StartTime) ?? Date.now(), src: "Washington WSDOT" } as Ev; }).filter(Boolean) as Ev[];
 }
+// ---- free feeds, no key (Dec 2026): Kansas City and other states ----
+const UAH = { "User-Agent": "LI-Heat/1.0 (personal traffic map)", Accept: "application/json" };
+async function getj(url: string, init: RequestInit = {}, ms = 25000): Promise<any> {
+  const r = await fetch(url, { ...init, headers: { ...UAH, ...(init.headers as Record<string, string> ?? {}) }, signal: AbortSignal.timeout(ms) });
+  if (!r.ok) throw new Error(`${r.status}`); return await r.json();
+}
+// first point of a GeoJSON geometry (Point, LineString, MultiPoint, MultiLineString) as [lat, lon]
+function first(g: any): [number, number] | null {
+  let c = g?.coordinates; while (Array.isArray(c) && Array.isArray(c[0])) c = c[0];
+  const lat = num(c?.[1]), lon = num(c?.[0]); return lat && lon ? [lat, lon] : null;
+}
+// Castle Rock CARS (Kansas incl. KC Scout, Indiana, Minnesota, Massachusetts): public events list
+const CARS_SKIP = /^(restriction|device-status|mdss-conditions|traffic-condition)$/;
+function cars(st: string, label: string) {
+  return async (): Promise<Ev[]> => {
+    const d = await getj(`https://${st}.carsprogram.org/carsapi_v1/api/events`, {}, 30000), out: Ev[] = [];
+    for (const e of Array.isArray(d) ? d : []) {
+      const cat = String(e?.headline?.category ?? ""); if (CARS_SKIP.test(cat) || /ended|inactive|cleared/i.test(String(e?.status ?? ""))) continue;
+      const det = (e.details ?? [])[0] ?? {}, loc = (det.locations ?? [])[0] ?? {}, g = loc["primary-location"]?.["geo-location"] ?? {};
+      const p: [number, number] | null = num(g.latitude) && num(g.longitude) ? [num(g.latitude)!, num(g.longitude)!] : first(e.geometry); if (!p) continue;
+      const codes = (det.descriptions ?? []).map((x: any) => `${x?.kind?.category ?? ""} ${x?.kind?.code ?? ""}`).join(" ");
+      const desc = (String(e.description ?? "").replace(/\s+/g, " ").trim() || `${e?.headline?.code ?? cat}`.replace(/[_-]/g, " ")).replace(/^\w/, c => c.toUpperCase());
+      const head = `${cat} ${e?.headline?.code ?? ""} ${codes} ${desc}`.replace(/_/g, " ");
+      let [type, sub] = kind(head); if (cat === "incident" && /crash|collision|accident/i.test(head)) [type, sub] = kind("crash " + desc);
+      if (cat === "closure" && type === "HAZARD" && !/lane/i.test(`${e?.headline?.code ?? ""}`)) type = "ROAD_CLOSED";
+      const id = String(e["event-id"] ?? `${p[0]},${p[1]}`);
+      out.push({ id: "cars" + st + id, type, sub, lat: p[0], lon: p[1], road: String(loc["route-designator"] ?? ""), dir: String(loc["link-direction"] ?? ""),
+        desc: desc.slice(0, 220), lanes: "", sev: "", planned: /roadwork|special-event/.test(cat) || (PLANNED.test(head) && !/crash|accident|disabled|stalled/i.test(head)),
+        pub: tm(e["update-time"]?.time ?? det["start-time"]?.time) ?? Date.now(), src: /^KCSCOUT/i.test(id) ? "KC Scout" : label });
+    }
+    return out;
+  };
+}
+// Missouri MoDOT traveler map: closures, crashes and delays (one midpoint per event and direction)
+const MO_LAYERS: [number, boolean][] = [[0, true], [1, true], [2, true], [3, true], [4, true], [5, false], [6, false], [7, false], [9, false]];   // [layer, road closed]
+async function modot(): Promise<Ev[]> {
+  const base = "https://mapping.modot.org/arcgis/rest/services/TravelerInformation/TravelerInformationMod/MapServer";
+  const got = await Promise.allSettled(MO_LAYERS.map(([n]) => getj(`${base}/${n}/query?where=1%3D1&outFields=*&f=geojson&outSR=4326`)));
+  if (got.every(g => g.status === "rejected")) throw new Error("modot " + String((got[0] as PromiseRejectedResult).reason).slice(0, 40));
+  const out: Ev[] = [];
+  got.forEach((g, i) => { if (g.status !== "fulfilled") return; const closed = MO_LAYERS[i][1], wz = [2, 3, 7].includes(MO_LAYERS[i][0]);
+    for (const f of g.value?.features ?? []) { const p = first(f.geometry), a = f.properties ?? {}; if (!p) continue;
+      const desc = [a.TYPE_CODE, a.EXT_COMMENT || [a.BEGIN_DESCRIPTION, a.END_DESCRIPTION].filter(Boolean).join(" to ")].filter(Boolean).join(": ");
+      const head = `${a.TYPE_CODE ?? ""} ${a.EXT_COMMENT ?? ""}${wz ? " work zone" : ""}`; let [type, sub] = kind(head);
+      if (closed && type !== "ACCIDENT") { type = "ROAD_CLOSED"; sub = ""; }
+      out.push({ id: "mo" + (a.DATA_ID ?? `${p[0]},${p[1]}`) + (a.DIRECTION ?? ""), type, sub, lat: p[0], lon: p[1], road: String(a.TRAVELWAY_NAME ?? a.ROUTE ?? ""), dir: String(a.DIRECTION ?? ""),
+        desc: (closed && !/clos/i.test(desc) ? "Closed: " + desc : String(desc)).slice(0, 220), lanes: "", sev: String(a.LEVEL_OF_IMPACT_CODE ?? ""), planned: wz || (PLANNED.test(head) && type !== "ACCIDENT"),
+        pub: tm(a.START_DATE) ?? Date.now(), src: a.DISTRICT_ABBR === "KC" ? "MoDOT · Kansas City" : "Missouri MoDOT" }); } });
+  return out;
+}
+// Maryland CHART: incidents and closures
+async function maryland(): Promise<Ev[]> {
+  const d = await getj("https://chartexp1.sha.maryland.gov/CHARTExportClientService/getEventMapDataJSON.do");
+  return ((d?.data ?? []) as any[]).map(e => { const lat = num(e.lat), lon = num(e.lon); if (!lat || !lon || e.closed === true) return null;
+    const head = `${e.incidentType ?? ""} ${e.name ?? ""} ${e.description ?? ""}`; const [type, sub] = kind(head);
+    if (/^action event/i.test(String(e.description || e.name || "")) && !/clos|crash|collision|disabled|debris/i.test(head)) return null;   // routine signal work
+    return { id: "md" + e.id, type, sub, lat, lon, road: "", dir: String(e.direction ?? ""), desc: String(e.description || e.name || "").slice(0, 220), lanes: String(e.lanesStatus ?? ""), sev: "",
+      planned: PLANNED.test(head) && type !== "ACCIDENT", pub: tm(e.startDateTime ?? e.createTime) ?? Date.now(), src: "Maryland CHART" } as Ev; }).filter(Boolean) as Ev[];
+}
+// Alabama ALGO traffic events
+async function alabama(): Promise<Ev[]> {
+  const d = await getj("https://api.algotraffic.com/v4.0/TrafficEvents");
+  return ((Array.isArray(d) ? d : []) as any[]).map(e => { const L = e.startLocation ?? {}, lat = num(L.latitude), lon = num(L.longitude); if (!lat || !lon || e.active === false) return null;
+    const head = `${e.type ?? ""} ${e.title ?? ""} ${e.subTitle ?? ""} ${e.description ?? ""}`; let [type, sub] = kind(head); if (e.type === "Crash" && type !== "ACCIDENT") [type, sub] = kind("crash " + head);
+    if (type === "HAZARD" && !sub && /abandoned/i.test(head)) sub = "HAZARD_ON_SHOULDER_CAR_STOPPED";
+    return { id: "al" + e.id, type, sub, lat, lon, road: String(L.displayRouteDesignator ?? ""), dir: String(L.direction ?? ""), desc: String(e.description || e.title || "").slice(0, 220), lanes: "", sev: String(e.severity ?? ""),
+      planned: e.type === "Roadwork" || (PLANNED.test(head) && type !== "ACCIDENT"), pub: tm(e.lastUpdatedAt ?? e.start) ?? Date.now(), src: "Alabama ALGO" } as Ev; }).filter(Boolean) as Ev[];
+}
+// WZDx work-zone feeds (the USDOT standard): only zones active right now
+function wzdx(url: string, label: string) {
+  return async (): Promise<Ev[]> => {
+    const d = await getj(url, {}, 30000), now = Date.now(), out: Ev[] = [];
+    for (const f of d?.features ?? []) {
+      const a = f.properties ?? {}, cd = a.core_details ?? a; if ((cd.event_type ?? "work-zone") !== "work-zone") continue;
+      const s = tm(a.start_date), e = tm(a.end_date); if ((s && s > now) || (e && e < now)) continue;
+      const p = first(f.geometry); if (!p) continue;
+      const road = (cd.road_names ?? []).join(" / "), vi = String(a.vehicle_impact ?? ""), shut = /all-lanes-closed/i.test(vi);
+      const what = shut ? "Road closed" : /closed/i.test(vi) ? "Lanes closed" : "";      // the app shows planned work only when it closes something
+      out.push({ id: "wz" + label.slice(0, 3) + (f.id ?? a.road_event_id ?? `${p[0]},${p[1]}`), type: shut ? "ROAD_CLOSED" : "HAZARD", sub: shut ? "" : "HAZARD_ON_ROAD_CONSTRUCTION",
+        lat: p[0], lon: p[1], road, dir: String(cd.direction ?? ""), desc: [what, String(cd.description || `Work zone${road ? " on " + road : ""}`).replace(/\s+/g, " ")].filter(Boolean).join(": ").slice(0, 220),
+        lanes: String(a.vehicle_impact ?? "").replace(/-/g, " "), sev: "", planned: true, pub: tm(cd.update_date ?? a.start_date) ?? now, src: label });
+    }
+    return out;
+  };
+}
+// work-zone-only feeds: skipped by the 5-minute crash recorder (they never have crashes)
+const NOREC = new Set(["WZ Iowa", "WZ Oklahoma", "WZ Arizona", "WZ Mississippi", "WZ North Dakota", "WZ South Dakota", "WZ New England",
+  "WZ Florida", "WZ Wisconsin", "WZ Washington", "WZ Idaho"]);
 // [name, area it covers (minLon,minLat,maxLon,maxLat), loader]; a source is only asked when the map is looking at its area
 const SRC: [string, number[], () => Promise<Ev[]>][] = [
   ["feu-g", [-80, 38.8, -71.7, 45.1], async () => parseFeu(await hub("data/feu-g.xml"))],          // NY + NJ/CT (TRANSCOM)
@@ -181,6 +271,25 @@ const SRC: [string, number[], () => Promise<Ev[]>][] = [
   ["Alaska", [-180, 51, -129, 72], ibi("https://511.alaska.gov", "AK511_KEY", "Alaska 511")],
   ["Ohio", [-84.9, 38.4, -80.5, 42.4], ohgo],
   ["Washington", [-124.9, 45.5, -116.9, 49.1], wsdot],
+  // free, no key
+  ["Kansas", [-102.1, 36.9, -94.5, 40.1], cars("ks", "Kansas KanDrive")],          // incl. KC Scout (Kansas City, both sides)
+  ["Missouri", [-95.8, 35.9, -89.1, 40.7], modot],
+  ["Indiana", [-88.1, 37.7, -84.7, 41.8], cars("in", "Indiana 511")],
+  ["Minnesota", [-97.3, 43.4, -89.4, 49.4], cars("mn", "Minnesota 511")],
+  ["Massachusetts", [-73.6, 41.2, -69.9, 42.9], cars("ma", "Mass511")],
+  ["Maryland", [-79.5, 37.9, -75, 39.8], maryland],
+  ["Alabama", [-88.5, 30.1, -84.9, 35.1], alabama],
+  ["WZ Iowa", [-96.7, 40.3, -90.1, 43.6], wzdx("https://iowa-atms.cloud-q-free.com/api/rest/dataprism/wzdx/wzdxfeed", "Iowa DOT work zones")],
+  ["WZ Oklahoma", [-103.1, 33.6, -94.4, 37.1], wzdx("https://oktraffic.org/api/Geojsons/workzones?&access_token=feOPynfHRJ5sdx8tf3IN5yOsGz89TAUuzHsN3V0jo1Fg41LcpoLhIRltaTPmDngD", "Oklahoma DOT work zones")],
+  ["WZ Arizona", [-113.4, 32.8, -111, 34.1], wzdx("https://wzdxapi.aztech.org/construction", "Maricopa County work zones")],
+  ["WZ Mississippi", [-91.7, 30.1, -88.1, 35.1], wzdx("https://api.mdottraffic.com/prod/v3/data/wzdx", "Mississippi DOT work zones")],
+  ["WZ North Dakota", [-104.1, 45.9, -96.5, 49.1], wzdx("https://travelfiles.dot.nd.gov/geojson_nc/wzdx_geojson.json", "North Dakota DOT work zones")],
+  ["WZ South Dakota", [-104.1, 42.4, -96.4, 46], wzdx("https://sd.cdn.iteris-atis.com/wzdx/sd_wzdx_v1.geojson", "South Dakota DOT work zones")],
+  ["WZ New England", [-73.5, 42.7, -66.9, 47.5], wzdx("https://api.dx.ne-compass.com/wzdx-latest/", "NH/VT/ME work zones")],
+  ["WZ Florida", [-87.7, 24.4, -79.9, 31.1], wzdx("https://api.depot.fdot.gov/wzdx-latest", "FDOT work zones")],
+  ["WZ Wisconsin", [-92.9, 42.4, -86.2, 47.1], wzdx("https://511wi.gov/api/wzdx", "Wisconsin work zones")],
+  ["WZ Washington", [-124.9, 45.5, -116.9, 49.1], wzdx("https://wzdx.wsdot.wa.gov/api/v4/WorkZoneFeed", "WSDOT work zones")],
+  ["WZ Idaho", [-117.3, 41.9, -111, 49.1], wzdx("https://511.idaho.gov/api/wzdx", "Idaho work zones")],
 ];
 const C: Record<string, { t: number; ev: Ev[]; stat: string }> = {};
 const BUSY: Record<string, Promise<{ t: number; ev: Ev[]; stat: string }>> = {};   // requests arriving together share one download + parse
@@ -203,7 +312,7 @@ if (typeof Deno !== "undefined" && Deno.serve) Deno.serve(async (req) => {
   let rec = u.searchParams.get("record") === "1";
   if (!rec && req.method === "POST") { try { rec = !!(await req.clone().json())?.record; } catch { /* no body */ } }
   if (rec) {
-    const all = await Promise.all(SRC.map(s => src(s[0], s[2])));
+    const all = await Promise.all(SRC.filter(s => !NOREC.has(s[0])).map(s => src(s[0], s[2])));
     const rows = all.flatMap(g => g.ev).filter(e => (e.type === "ACCIDENT" || e.type === "POLICE") && !e.planned)
       .map(e => ({ id: e.id, type: e.type, lat: e.lat, lon: e.lon, pub: e.pub, road: e.road, src: e.src }));
     const key = Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
