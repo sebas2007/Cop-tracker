@@ -16,6 +16,9 @@ Sources (ported from the OSIRIS camera modules):
     Georgia GA511_KEY, Wisconsin WI511_KEY, Utah UT511_KEY, Louisiana LA511_KEY,
     Idaho ID511_KEY, Alaska AK511_KEY, New York NY511_KEY (adds live video links)
   Ohio OHGO   OHGO_KEY            Washington WSDOT   WSDOT_KEY
+  Kansas KanDrive and Missouri MoDOT (both incl. Kansas City KC Scout), Illinois, Iowa (live video),
+  Florida 511, Michigan MDOT, Maryland CHART (live video), South Carolina (live video), South Dakota,
+  Montana, Austin TX, Arlington TX, Lawrence KS                                    no key
   A missing key just skips that state.
 """
 import base64
@@ -28,6 +31,7 @@ import os
 import pathlib
 import re
 import time
+import urllib.parse
 import urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -276,6 +280,199 @@ def wsdot():
     return out
 
 
+# ---------- free, no-key sources added Dec 2026 (Kansas City and more states) ----------
+def _post(url, body, headers=None, timeout=60):
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
+                                 headers={**UA, "Content-Type": "application/json", **(headers or {})})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8", "replace"))
+
+
+def _text(v):
+    import html as _h
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]*>", " ", _h.unescape(str(v or "")))).strip()
+
+
+def arcgis(base, where="1=1", page=2000):
+    """Every feature of a public ArcGIS layer as GeoJSON (pages through big layers)."""
+    out, off = [], 0
+    while True:
+        d = get(f"{base}/query?where={urllib.parse.quote(where)}&outFields=*&outSR=4326&f=geojson"
+                f"&resultOffset={off}&resultRecordCount={page}", 90)
+        fs = d.get("features") or []
+        out += fs
+        if len(fs) < page or off > 50000:
+            return out
+        off += page
+
+
+def _pt(f):
+    g = f.get("geometry") or {}
+    c = g.get("coordinates") if g.get("type") == "Point" else None
+    return (c[1], c[0]) if c and len(c) >= 2 else (None, None)
+
+
+def kandrive():
+    """Kansas KanDrive (incl. KC Scout on the Kansas side): still pictures; its video links expire in minutes."""
+    q = ("query MapFeatures($input: MapFeaturesArgs!) { mapFeaturesQuery(input: $input) { mapFeatures { tooltip uri __typename "
+         "features { id geometry } ... on Camera { views { ... on CameraView { url title category } } } } error { message type } } }")
+    body = [{"query": q, "variables": {"input": {"north": 40.01, "south": 36.99, "east": -94.58, "west": -102.06, "zoom": 10,
+                                                 "layerSlugs": ["normalCameras"]}}}]
+    d = _post("https://kandrive.gov/api/graphql", body, {"Referer": "https://kandrive.gov/"})
+    d = d[0] if isinstance(d, list) else d
+    out = []
+    for m in ((d.get("data") or {}).get("mapFeaturesQuery") or {}).get("mapFeatures") or []:
+        if m.get("__typename") != "Camera":
+            continue
+        g = ((m.get("features") or [{}])[0].get("geometry")) or {}
+        c = g.get("coordinates") or []
+        if g.get("type") != "Point" or len(c) < 2:
+            continue
+        views = [v for v in m.get("views") or [] if v.get("url") and (v.get("category") or "IMAGE") == "IMAGE"]
+        name = _text(m.get("tooltip")) or "Kansas camera"
+        for v in views:
+            t = _text(v.get("title"))
+            out.append(cam(c[1], c[0], f"{name} · {t}" if t and len(views) > 1 and t != name else name, v["url"], "", "Kansas KanDrive"))
+    return out
+
+
+def modot():
+    """Missouri MoDOT: KC Scout cameras (still pictures) and the rest of the state (live video)."""
+    d = get("https://traveler.modot.org/timconfig/feed/desktop/StreamingCams2.json", 60)
+    out = []
+    for c in d if isinstance(d, list) else []:
+        u = (c.get("html") or "").strip()
+        name = (c.get("location") or "Missouri camera").replace("_", " ")
+        m = re.search(r"/CameraStream/([A-Za-z0-9-]+?)(?:-[LH]Q)?$", u)
+        if m:                                    # KC Scout: the stream needs a login, the picture doesn't
+            out.append(cam(c.get("y"), c.get("x"), name, f"https://www.kcscout.net/TransSuite.VCS.CameraSnapshots/{m.group(1)}.jpg", "", "Missouri KC Scout"))
+        elif u.endswith(".m3u8"):
+            out.append(cam(c.get("y"), c.get("x"), name, "", u, "Missouri MoDOT"))
+    return out
+
+
+def illinois():
+    out = []
+    for f in arcgis("https://services2.arcgis.com/aIrBD8yn1TDTEXoz/arcgis/rest/services/TrafficCamerasTM_Public/FeatureServer/0"):
+        p = f.get("properties") or {}
+        if p.get("TooOld") in (True, "true", "True", 1):
+            continue
+        lat, lon = _pt(f)
+        d = _text(p.get("CameraDirection"))
+        out.append(cam(lat, lon, " · ".join(x for x in (_text(p.get("CameraLocation")), d) if x), p.get("SnapShot"), "", "Illinois DOT"))
+    return out
+
+
+def iowa():
+    out = []
+    for f in arcgis("https://services.arcgis.com/8lRhdTsQyJpO52F1/arcgis/rest/services/Traffic_Cameras_View/FeatureServer/0"):
+        p = f.get("properties") or {}
+        lat, lon = _pt(f)
+        hls = p.get("VideoURL") or ""
+        out.append(cam(lat or p.get("latitude"), lon or p.get("longitude"), _text(p.get("Desc_")), p.get("ImageURL"),
+                       hls if ".m3u8" in hls else "", "Iowa DOT"))
+    return out
+
+
+def florida():
+    out = []
+    for f in arcgis("https://services.arcgis.com/3wFbqsFPLeKqOlIK/arcgis/rest/services/FL511_Traffic_Cameras/FeatureServer/0"):
+        p = f.get("properties") or {}
+        lat, lon = _pt(f)
+        name = _text(p.get("DESCRIPT"))
+        out.append(cam(lat or p.get("LATITUDE"), lon or p.get("LONGITUDE"), "" if name.lower() in ("[not provided]", "n/a") else name,
+                       p.get("IMAGE"), "", "Florida 511"))
+    return out
+
+
+def michigan():
+    d = get("https://mdotjboss.state.mi.us/MiDrive/camera/list", 60)
+    rows = d if isinstance(d, list) else d.get("data") or []
+    out = []
+    for r in rows:
+        ll = re.search(r"lat=(-?\d+(?:\.\d+)?)&(?:amp;)?lon=(-?\d+(?:\.\d+)?)", str(r.get("county") or ""))
+        src = re.search(r"""\bsrc\s*=\s*["']([^"'<>]+)["']""", str(r.get("image") or ""), re.I)
+        if not ll or not src:
+            continue
+        route, loc = _text(r.get("route")), _text(r.get("location"))
+        out.append(cam(ll.group(1), ll.group(2), f"{route} {loc}".strip() if loc.startswith("@") else ", ".join(x for x in (route, loc) if x),
+                       _text(src.group(1)), "", "Michigan MDOT"))
+    return out
+
+
+def maryland():
+    d = get("https://chartexp1.sha.maryland.gov/CHARTExportClientService/getCameraMapDataJSON.do", 60)
+    out = []
+    for c in d.get("data") or []:
+        cid, ip = str(c.get("id") or ""), str(c.get("cctvIp") or "")
+        if c.get("opStatus") != "OK" or c.get("commMode") != "ONLINE" or not re.fullmatch(r"[0-9a-fA-F]{8,64}", cid) \
+                or not re.fullmatch(r"[a-z0-9.-]+\.sha\.maryland\.gov", ip):
+            continue
+        out.append(cam(c.get("lat"), c.get("lon"), _text(c.get("description")), "", f"https://{ip}/rtplive/{cid}/playlist.m3u8", "Maryland CHART"))
+    return out
+
+
+def south_carolina():
+    d = get("https://sc.cdn.iteris-atis.com/geojson/icons/metadata/icons.cameras.geojson", 60)
+    out = []
+    for f in d.get("features") or []:
+        p = f.get("properties") or {}
+        if p.get("active") is False:
+            continue
+        lat, lon = _pt(f)
+        img = re.sub(r"/thumbs/([A-Za-z0-9_-]+)\.flv\.png$", r"/\1.png", p.get("image_url") or "")
+        out.append(cam(lat, lon, _text(p.get("description")) or _text(p.get("name")), img,
+                       "" if p.get("problem_stream") else p.get("https_url") or "", "South Carolina DOT"))
+    return out
+
+
+def atis_sites(st, label):
+    d = get(f"https://{st}.cdn.iteris-atis.com/geojson/icons/metadata/icons.cameras.geojson", 60)
+    out = []
+    for f in d.get("features") or []:
+        p = f.get("properties") or {}
+        lat, lon = _pt(f)
+        name = _text(p.get("name")) or _text(p.get("route"))
+        views = [v for v in p.get("cameras") or [] if isinstance(v, dict) and v.get("image")]
+        for v in views:
+            t = _text(v.get("description"))
+            out.append(cam(lat, lon, f"{name} · {t}" if t and len(views) > 1 else name, v["image"], "", label))
+    return out
+
+
+def austin():
+    d = get("https://data.austintexas.gov/resource/b4k4-adkb.json?camera_status=TURNED_ON&$limit=5000", 60)
+    out = []
+    for c in d:
+        ll = (c.get("location") or {}).get("coordinates") or []
+        if len(ll) >= 2:
+            out.append(cam(ll[1], ll[0], _text(c.get("location_name")), c.get("screenshot_address"), "", "Austin TX"))
+    return out
+
+
+def arlington():
+    out = []
+    for f in arcgis("https://services.arcgis.com/jXi5GuMZwfCYtZP9/arcgis/rest/services/Traffic_Camera_Updates_view/FeatureServer/0"):
+        p = f.get("properties") or {}
+        if str(p.get("Status") or "").lower() in ("inactive", "offline", "down", "out of service"):
+            continue
+        lat, lon = _pt(f)
+        out.append(cam(lat, lon, _text(p.get("Camera_Location")), p.get("Pic_URL"), "", "Arlington TX"))
+    return out
+
+
+def lawrence():
+    out = []
+    for f in arcgis("https://services.arcgis.com/8O9UlSTnqjKptoda/arcgis/rest/services/Traffic_Cameras/FeatureServer/4"):
+        p = f.get("properties") or {}
+        lat, lon = _pt(f)
+        u = p.get("Hyperlink") or ""
+        name = re.sub(r"^GEN_", "", re.sub(r"\.(jpe?g|png)$", "", u.rsplit("/", 1)[-1], flags=re.I)).replace("_", " ")
+        d = _text(p.get("Direction"))
+        out.append(cam(lat, lon, f"{name} · {d}" if d else name, u, "", "Lawrence KS"))
+    return out
+
+
 def drop_dead(cams, src_names=("Indiana DOT",)):
     """Some states answer every broken camera with the same "stream not available" picture.
     Download each picture once (daily) and drop cameras that fail or send a placeholder shared by 5+ cameras."""
@@ -298,7 +495,11 @@ def drop_dead(cams, src_names=("Indiana DOT",)):
 
 SOURCES = [("OpenTrafficCamMap", otcm), ("NYC DOT", nyc), ("511NY", ny511), ("Oregon", oregon), ("Virginia", virginia),
            ("Massachusetts", massachusetts), ("Kentucky", kentucky), ("Minnesota", minnesota), ("Caltrans", caltrans), ("North Carolina", north_carolina),
-           *[(st, (lambda st=st: ibi511(st))) for st in IBI], ("Ohio OHGO", ohgo), ("Washington WSDOT", wsdot)]
+           *[(st, (lambda st=st: ibi511(st))) for st in IBI], ("Ohio OHGO", ohgo), ("Washington WSDOT", wsdot),
+           ("Kansas KanDrive", kandrive), ("Missouri MoDOT", modot), ("Illinois", illinois), ("Iowa", iowa), ("Florida", florida),
+           ("Michigan", michigan), ("Maryland", maryland), ("South Carolina", south_carolina),
+           ("South Dakota", lambda: atis_sites("sd", "South Dakota DOT")), ("Montana", lambda: atis_sites("mt", "Montana DOT")),
+           ("Austin TX", austin), ("Arlington TX", arlington), ("Lawrence KS", lawrence)]
 
 
 def build():
