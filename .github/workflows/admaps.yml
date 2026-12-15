@@ -1,0 +1,42 @@
+name: Update airport ground maps
+
+# Fly mode: taxiways, runways, gates and hold lines for the bigger US airports, from OpenStreetMap
+# (logger/admaps_build.py) → the `admaps` branch, so the app has them instantly instead of waiting on Overpass.
+on:
+  schedule:
+    - cron: "17 6 3 * *"          # the 3rd of every month
+  workflow_dispatch:
+  push:
+    paths:
+      - logger/admaps_build.py
+      - .github/workflows/admaps.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: admaps
+  cancel-in-progress: false
+
+jobs:
+  admaps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build airport maps
+        env:
+          BUDGET_S: "18000"
+        run: python logger/admaps_build.py pub
+      - name: Publish to the admaps branch
+        run: |
+          cd pub
+          git init -q -b admaps
+          git config user.name "li-heat-data"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "airport maps $(date -u +'%Y-%m-%d %H:%M')"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" admaps

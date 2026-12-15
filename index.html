@@ -1587,7 +1587,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v189";
+const APP_VERSION = "v190";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1907,6 +1907,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  190: ["✈️ 3D flight view: satellite ground, a closer camera that keeps the airplane big on screen, smooth turns with banking, and drag to look around it (pinch to zoom, double-tap to reset)", "🛫 Airport taxiway maps load right away for big airports"],
   189: ["🔊 CarPlay: the voice button in the car works, and Scout no longer talks over itself"],
   188: ["🚗 CarPlay: a Demo drive now moves the arrow, the map and the turn card in the car too"],
   157: ["🛣️ No more \"Est. limit 35\" on the interstate: Scout uses your speed to pick the right road and shows nothing when unsure", "🔊 The voice button now goes Voice on, then Alerts only (police and hazards spoken, no turn directions), then off", "🔔 Turning on alerts in the iPhone app sends a test notification to your phone", "🛠️ Alerts reach test builds of the iPhone app too"],
@@ -10056,7 +10057,7 @@ async function aeroGet(p) {
   if (old) return FTX.mem[p] = await old.json();
   throw new Error("Flight data not reachable");
 }
-const chunkOf = id => /^[A-Z]$/.test(id[0]) ? id[0] : "0";
+const chunkOf = id => /^[A-Z0-9]$/.test(id[0]) ? id[0] : "_";   // the same file names aero_build.py writes (digits used to go to "0", so 1N2, 3M5… were never found)
 async function ftAptFind(code) {                        // "KJFK", "JFK", "FRG", "1N2" → {id, i, n, p:[lat,lon], e, r:[[end,lat,lon,hdg,elev]]}
   const v = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); if (v.length < 2) return null;
   const tries = [[v, false]]; if (v.length === 4) tries.push([v.slice(1), true]);
@@ -10477,6 +10478,7 @@ function ftDraw() {
 function ftTrkDraw() { const T = FT.trk || []; setSrc("ft-trk", T.length > 1 ? FC([{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: T.map(p => [p[1], p[0]]) } }]) : FC()); }
 
 /* ---- airport maps from OpenStreetMap (taxiways, gates, hold lines), cached for offline ---- */
+const ADMAPS = `https://raw.githubusercontent.com/${YOLO_REPO}/admaps/`;
 async function ftAptOsm(A) {
   if (!A?.p) return null; const id = A.id; if (FTX.osm[id]) return FTX.osm[id];
   const ck = location.pathname.replace(/[^/]*$/, "") + "__ftosm/" + id; let c = null; try { c = await caches.open("scout-aero"); } catch {}
@@ -10487,9 +10489,13 @@ async function ftAptOsm(A) {
     const ends = (A.r || []).map(r => [r[1], r[2]]).concat([A.p]), la = ends.map(p => p[0]), lo = ends.map(p => p[1]), pad = .012;
     const bb = [Math.min(...la) - pad, Math.min(...lo) - pad / Math.cos(A.p[0] * Math.PI / 180), Math.max(...la) + pad, Math.max(...lo) + pad / Math.cos(A.p[0] * Math.PI / 180)].map(v => v.toFixed(4)).join(",");
     const q = `[out:json][timeout:40];(way["aeroway"~"^(runway|taxiway|taxilane|apron|terminal|holding_position|parking_position)$"](${bb});node["aeroway"~"^(gate|parking_position|holding_position)$"](${bb}););out geom qt;`;
+    // 1) saved ahead of time on GitHub for the bigger airports (admaps.yml): instant, and no busy Overpass server
+    try { const r = await fetch(ADMAPS + "ad/" + id + ".json", { signal: AbortSignal.timeout(12000) });
+      if (r.ok) { const pre = await r.json(); if (pre?.f?.length) { c?.put(ck, new Response(JSON.stringify(pre), { headers: { "Content-Type": "application/json" } })).catch(() => {}); return FTX.osm[id] = pre; } } } catch {}
+    // 2) ask all the Overpass servers at once and use the first real answer (one at a time took minutes when the first was busy)
     let j = null;
-    for (const h of ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"]) {
-      try { j = await mFetch(h + "?data=" + encodeURIComponent(q), {}, 45000); if (j?.elements) break; } catch {} }
+    try { j = await Promise.any(["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
+      .map(h => mFetch(h + "?data=" + encodeURIComponent(q), {}, 45000).then(x => x?.elements?.length ? x : Promise.reject(new Error("empty"))))); } catch {}
     if (!j?.elements) return null;
     const F = [];
     for (const e of j.elements) { const k = e.tags?.aeroway; if (!k) continue; const pr = { k, ref: e.tags.ref || "", n: e.tags.name || "" };
@@ -11128,14 +11134,21 @@ const CK_VIEWS = [["chase", "3D chase"], ["cock", "3D cockpit"], ["glass", "Glas
 const CK_BASE = `https://raw.githubusercontent.com/${YOLO_REPO}/main/models/`;
 const CK_MODELS = { jet: { url: CK_BASE + "airliner.glb", nose: -1, span: 0 }, prop: { url: CK_BASE + "smallplane.glb", nose: 1, span: 11 } };
 const CK_THREE = "https://cdn.jsdelivr.net/npm/three@0.160.0";
-var CKM = { on: false, view: "", raf: 0, lay: null, T: null, kind: "", obj: null, loading: false, err: "", prevSky: undefined, frame: 0 };
+var CKM = { on: false, view: "", raf: 0, lay: null, T: null, kind: "", obj: null, loading: false, err: "", prevSky: undefined, frame: 0, orb: { yaw: 0, el: null, k: 1 } };
 const ckView = () => CK_VIEWS.some(v => v[0] === FT.ckv) ? FT.ckv : "chase";
 const ck3d = () => CKM.on && ckView() !== "glass";
 function ckNow() {                                            // where the airplane is right now: the last fix carried forward by its speed, track and climb
   const X = FTX.demo ? fdmStep() : FTX.X; if (!X?.p) return null; const dt = Math.max(0, Math.min(8, (Date.now() - (X.t || Date.now())) / 1000));
   const p = X.trk != null && (X.gs ?? 0) > 2 ? ftMove(X.p, X.trk, (X.gs ?? 0) * dt / 3600) : X.p;
   const A = FT.adsb && Date.now() - (FT.adsb.t || 0) < 60000 ? FT.adsb : null;
-  return { p, alt: X.alt != null ? X.alt + (X.vs ?? 0) * dt / 60 : null, gs: X.gs, trk: X.trk ?? FTX.gTrk ?? 0, vs: X.vs, hdg: A?.hdg ?? null, roll: A?.roll ?? null, A, X };
+  const trk = X.trk ?? FTX.gTrk ?? 0, gnd = X.gnd ?? !FT.air;
+  // no bank from ADS-B (most airplanes don't send it): work it out from how fast the track is turning, like a real coordinated turn
+  let roll = A?.roll ?? null;
+  if (roll == null) { const R = CKM.rr = CKM.rr || { t: 0, trk, w: 0, roll: 0 };
+    if (X.t && X.t !== R.t) { const h = (X.t - R.t) / 1000; if (R.t && h > .5 && h < 30) { const d = ((((trk - R.trk) % 360) + 540) % 360) - 180; R.w += (d / h - R.w) * .5; } R.t = X.t; R.trk = trk; }
+    const want = gnd || (X.gs ?? 0) < 60 ? 0 : Math.max(-30, Math.min(30, Math.atan((X.gs ?? 0) * .5144 * R.w * Math.PI / 180 / 9.81) * 180 / Math.PI));
+    R.roll += (want - R.roll) * .08; roll = R.roll; }
+  return { p, alt: X.alt != null ? X.alt + (X.vs ?? 0) * dt / 60 : null, gs: X.gs, trk, vs: X.vs, hdg: A?.hdg ?? null, roll, A, X };
 }
 function ckZ(N) {                                            // the airplane's height in the map's 3D frame, in metres
   // With 3D ground on, MapLibre measures heights from the ground under the middle of the screen, not from sea level, so a sea-level
@@ -11145,7 +11158,7 @@ function ckZ(N) {                                            // the airplane's h
   const field = [FT.plan?.from, FT.plan?.to].find(A => A?.p && A.e != null && nmi(N.p, A.p) < 6);
   const groundFt = onT ? (gRel + E) / .3048 : FTX.ter?.e ?? field?.e ?? 0;
   const aglM = gnd || N.alt == null ? 0 : Math.max(0, (N.alt - groundFt) * .3048);
-  return { z: (onT ? gRel : 0) + aglM + .3, agl: aglM, gnd };
+  return { z: (onT ? gRel : 0) + aglM + (CKM.half || 2) + .2, agl: aglM, gnd };   // the model turns around its middle: lift it by half its height
 }
 const ckFpa = N => N?.vs != null && (N.gs ?? 0) > 40 ? Math.atan2(N.vs, N.gs * 101.27) * 180 / Math.PI : null;   // flight path angle, degrees
 function ckSync(navOn) {                                      // turn the cockpit views on or off with the flight view and the switch
@@ -11164,14 +11177,15 @@ function ckEnter() {
   CKM.on = true; CKM.view = ckView(); ckEls();
   const is3 = CKM.view !== "glass";
   try { map.setMaxPitch(85); } catch {}
-  if (is3) { ckTerrain(true); ckModel(); } else { ckTerrain(false); ckModelOff(); map.easeTo({ pitch: 0, duration: 500 }); }
+  CKM.orb = { yaw: 0, el: null, k: 1 }; CKM.hS = null;
+  if (is3) { ckTerrain(true); ckModel(); ckOrbit(true); } else { ckTerrain(false); ckModelOff(); ckOrbit(false); map.easeTo({ pitch: 0, duration: 500 }); }
   ckMeLayers(!is3);
   if (!CKM.raf) CKM.raf = requestAnimationFrame(ckLoop);
   FTX.zk = ""; FTX.userAt = 0; if (!is3) ftCam(FTX.X);
 }
 function ckLeave() {
   CKM.on = false; CKM.view = ""; cancelAnimationFrame(CKM.raf); CKM.raf = 0;
-  ckTerrain(false); ckModelOff(); ckMeLayers(true);
+  ckTerrain(false); ckModelOff(); ckOrbit(false); ckMeLayers(true);
   const m = $("#map"); if (m) m.style.transform = "";
   try { map.setMaxPitch(72); if (md() === "fly") map.easeTo({ pitch: 0, duration: 500 }); } catch {}
   FTX.zk = ""; FTX.userAt = 0; ftCam(FTX.X);
@@ -11185,15 +11199,27 @@ function ckTerrain(on) {                                       // real 3D ground
     if (on) {
       if (!map.getSource("ft-dem")) map.addSource("ft-dem", { type: "raster-dem", tiles: [terUrl("{z}", "{x}", "{y}")], encoding: "terrarium", tileSize: 256, maxzoom: 13 });
       map.setTerrain({ source: "ft-dem", exaggeration: 1 });
+      ckSat(true);
       if (CKM.prevSky === undefined) CKM.prevSky = map.getSky?.() ?? null;
       map.setSky?.({ "sky-color": "#1d5fc9", "horizon-color": "#a9cdf5", "fog-color": "#cfe3f7", "sky-horizon-blend": .55, "horizon-fog-blend": .6, "fog-ground-blend": .75, "atmosphere-blend": .8 });
     } else if (map.getTerrain?.()?.source === "ft-dem") {
       map.setTerrain(null); if (CKM.prevSky !== undefined) { map.setSky?.(CKM.prevSky || {}); CKM.prevSky = undefined; }
     }
+    if (!on) ckSat(false);
   } catch (e) { console.warn("ck terrain", e); }
 }
-map.on("styledata", () => { if (CKM.on && ck3d()) setTimeout(() => { ckTerrain(true); ckModelLayer(); ckMeLayers(false); }, 0); });
+map.on("styledata", () => { if (CKM.on && ck3d()) setTimeout(() => { ckTerrain(true); ckSat(true); ckModelLayer(); ckMeLayers(false); }, 0); });
 
+function ckSat(on) {                                           // real satellite ground under the 3D airplane (the dark street map looked like mud from the air)
+  try {
+    if (!on) { if (map.getLayer("ft-sat")) map.removeLayer("ft-sat"); return; }
+    if (!map.getSource("ft-sat")) map.addSource("ft-sat", { type: "raster", tileSize: 256, maxzoom: 19, attribution: "Imagery &copy; Esri", tiles: [ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}"] });
+    if (map.getLayer("ft-sat")) return;
+    // above the street map's land and water, below its labels and everything Scout draws (route, runways, the airplane)
+    const L = map.getStyle().layers, i = L.findIndex(l => l.type === "symbol" || (l.source && l.source !== "protomaps" && l.type !== "background"));
+    map.addLayer({ id: "ft-sat", type: "raster", source: "ft-sat", paint: { "raster-fade-duration": 150, "raster-saturation": -.1, "raster-contrast": .05 } }, i >= 0 ? L[i].id : undefined);
+  } catch (e) { console.warn("ck sat", e); }
+}
 async function ckThree() {                                     // three.js loads only the first time a 3D view opens
   if (CKM.T) return CKM.T;
   const T = await import(CK_THREE + "/+esm"), { GLTFLoader } = await import(CK_THREE + "/examples/jsm/loaders/GLTFLoader.js/+esm");
@@ -11208,7 +11234,8 @@ async function ckModel() {
     const g = await new GLTFLoader().loadAsync(M.url), inner = g.scene;
     const box = new T.Box3().setFromObject(inner), size = box.getSize(new T.Vector3()), c = box.getCenter(new T.Vector3());
     if (M.span) inner.scale.setScalar(M.span / Math.max(size.x, .01));
-    const box2 = new T.Box3().setFromObject(inner), c2 = box2.getCenter(new T.Vector3());
+    const box2 = new T.Box3().setFromObject(inner), c2 = box2.getCenter(new T.Vector3()), s2 = box2.getSize(new T.Vector3());
+    CKM.span = Math.max(8, s2.x, s2.z); CKM.half = s2.y / 2;
     inner.position.set(-c2.x, -c2.y, -c2.z);                 // turn around the middle of the airplane
     const nose = new T.Group(); nose.add(inner); if (M.nose > 0) nose.rotation.y = Math.PI;   // nose to -Z
     const obj = new T.Group(); obj.add(nose); obj.rotation.order = "YXZ";
@@ -11237,18 +11264,43 @@ function ckModelLayer() {                                      // the airplane, 
 function ckModelOff() { try { if (map.getLayer("ft-3d")) map.removeLayer("ft-3d"); } catch {} }
 
 function ckCamera(N) {                                         // put the map's camera where a chase plane or the pilot would be
-  const v = ckView(), ac = CKM.kind === "prop" ? 1 : 3.4, H = map.getCanvas().clientHeight || innerHeight, Dpx = 1.5 * H;
-  const fpa = ckFpa(N) ?? 0, hdg = v === "cock" ? (N.hdg ?? N.trk) : N.trk;
-  let back, up, dep;
-  if (v === "chase") { back = 120 * ac; up = 26 * ac; dep = Math.atan2(up, back) * 180 / Math.PI; }
-  else { back = -3 * ac; up = 1.5 * ac; dep = Math.max(5, Math.min(25, 7 - fpa)); }
-  dep = Math.max(5, dep);
+  const v = ckView(), S = CKM.span || (CKM.kind === "prop" ? 11 : 36), H = map.getCanvas().clientHeight || innerHeight, Dpx = 1.5 * H, O = CKM.orb;
+  // heading eased toward the airplane's, so the camera swings smoothly through turns instead of snapping
+  const raw = v === "cock" ? (N.hdg ?? N.trk) : N.trk, now = performance.now(), dt = Math.min(.5, (now - (CKM.camT || now)) / 1000); CKM.camT = now;
+  if (CKM.hS == null) CKM.hS = raw; else { const d = ((((raw - CKM.hS) % 360) + 540) % 360) - 180; CKM.hS = (CKM.hS + d * Math.min(1, dt * 2.5) + 360) % 360; }
+  const fpa = ckFpa(N) ?? 0, gnd = ckZ(N).gnd;
+  let dist, el, look;
+  if (v === "chase") {                                       // behind and a little above, sized to the airplane so it fills about a third of the screen
+    dist = S * (gnd ? 2.3 : 2.7) * O.k; el = O.el ?? (gnd ? 10 : 13); look = el - 4; }
+  else { dist = -S * .08; el = 0; look = Math.max(2, Math.min(25, 6 - fpa)) + (O.el ?? 0) * .5; }   // the pilot's seat, looking a little down over the nose
+  const az = CKM.hS + (v === "chase" ? O.yaw : O.yaw * .6), hdg = (az + 360) % 360;
+  const back = dist * Math.cos(el * Math.PI / 180), up = (v === "chase" ? dist * Math.sin(el * Math.PI / 180) : S * .1);
   const camP = ftMove(N.p, hdg, -back / 1852), gAt = p => { let g = null; try { g = map.queryTerrainElevation?.({ lng: p[1], lat: p[0] }); } catch {} return isFinite(g) && g != null ? g : 0; };
-  const pz = ckZ(N).z;                                       // the airplane, in the map's frame (heights from the ground under the middle)
-  let ground = gAt(camP), h, ahead, ctr;                     // the map measures the camera from the ground under the center, so solve twice
-  for (let k = 0; k < 2; k++) { h = Math.max(4, pz + up - ground); ahead = h / Math.tan(dep * Math.PI / 180); ctr = ftMove(camP, hdg, ahead / 1852); ground = gAt(ctr); }
+  const dep = Math.max(3, look), pz = ckZ(N).z;               // the airplane, in the map's frame (heights from the ground under the middle)
+  let ground = gAt(camP), h, ahead, ctr;                      // the map measures the camera from the ground under the center, so solve twice
+  for (let k = 0; k < 2; k++) { h = Math.max(3, pz + up - ground); ahead = h / Math.tan(dep * Math.PI / 180); ctr = ftMove(camP, hdg, ahead / 1852); ground = gAt(ctr); }
   const D = Math.hypot(h, ahead), mpp = D / Dpx, zoom = Math.log2(40075016.7 * Math.cos(camP[0] * Math.PI / 180) / (512 * mpp));
-  map.jumpTo({ center: [ctr[1], ctr[0]], zoom: Math.max(3, Math.min(19.5, zoom)), pitch: Math.min(85, 90 - dep), bearing: hdg, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
+  map.jumpTo({ center: [ctr[1], ctr[0]], zoom: Math.max(3, Math.min(21, zoom)), pitch: Math.min(85, 90 - dep), bearing: hdg, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
+}
+/* the 3D views: drag to look around the airplane, pinch (or scroll) to move closer or farther, double-tap to reset.
+   The camera keeps following the airplane while you do; it used to stop following for 25 seconds after any touch. */
+function ckOrbit(on) {
+  const cc = map.getCanvasContainer(), O = CKM.orb;
+  const H = ["dragPan", "dragRotate", "touchZoomRotate", "scrollZoom", "touchPitch", "doubleClickZoom", "keyboard"];
+  if (!on) { if (CKM.orbOn) { for (const k of H) try { map[k]?.enable?.(); } catch {} for (const [e, f] of CKM.orbH || []) cc.removeEventListener(e, f); CKM.orbOn = false; } return; }
+  if (CKM.orbOn) return; CKM.orbOn = true; for (const k of H) try { map[k]?.disable?.(); } catch {}
+  const P = new Map(); let last = null, pinch = 0, tapT = 0;
+  const dn = e => { P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 2) { const [a, b] = [...P.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } else last = [e.clientX, e.clientY];
+    if (P.size === 1) { const t = Date.now(); if (t - tapT < 300) { O.yaw = 0; O.el = null; O.k = 1; } tapT = t; } };
+  const mv = e => { if (!P.has(e.pointerId)) return; P.set(e.pointerId, [e.clientX, e.clientY]);
+    if (P.size >= 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch > 0) O.k = Math.max(.45, Math.min(8, O.k * pinch / d)); pinch = d; return; }
+    if (!last) return; const dx = e.clientX - last[0], dy = e.clientY - last[1]; last = [e.clientX, e.clientY];
+    O.yaw = ckView() === "cock" ? Math.max(-150, Math.min(150, O.yaw - dx * .35)) : O.yaw - dx * .35;
+    O.el = Math.max(ckView() === "cock" ? -20 : 2, Math.min(70, (O.el ?? (ckView() === "cock" ? 0 : 12)) + dy * .25)); };
+  const up = e => { P.delete(e.pointerId); pinch = 0; last = P.size === 1 ? [...P.values()][0] : null; };
+  const wh = e => { e.preventDefault(); O.k = Math.max(.45, Math.min(8, O.k * (e.deltaY > 0 ? 1.12 : 1 / 1.12))); };
+  CKM.orbH = [["pointerdown", dn], ["pointermove", mv], ["pointerup", up], ["pointercancel", up], ["wheel", wh]];
+  for (const [e, f] of CKM.orbH) cc.addEventListener(e, f, e === "wheel" ? { passive: false } : undefined);
 }
 function ckLoop(t) {                                           // about 30 frames a second while a cockpit view is on
   CKM.raf = 0; if (!CKM.on) return; CKM.raf = requestAnimationFrame(ckLoop);
@@ -11256,7 +11308,7 @@ function ckLoop(t) {                                           // about 30 frame
   const N = ckNow(); if (t - (CKM.pt || 0) > 150) { CKM.pt = t; ckPanel(N); }
   if (!N || !ck3d()) return;
   const m = $("#map"); if (m) m.style.transform = ckView() === "cock" && N.roll != null ? `rotate(${(-N.roll).toFixed(1)}deg) scale(1.3)` : "";
-  if (FT.follow === false || Date.now() - FTX.userAt < 25000) return;
+  if (FT.follow === false) return;                             // Overview / another airport's map: leave the camera alone
   try { ckCamera(N); } catch (e) { console.warn("ck cam", e); }
 }
 
