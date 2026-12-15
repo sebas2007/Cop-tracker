@@ -296,14 +296,15 @@ def _text(v):
 def arcgis(base, where="1=1", page=2000):
     """Every feature of a public ArcGIS layer as GeoJSON (pages through big layers)."""
     out, off = [], 0
-    while True:
+    while off < 50000:                           # the server may send fewer than asked (its own page limit): ask until it sends none
         d = get(f"{base}/query?where={urllib.parse.quote(where)}&outFields=*&outSR=4326&f=geojson"
                 f"&resultOffset={off}&resultRecordCount={page}", 90)
         fs = d.get("features") or []
+        if not fs:
+            break
         out += fs
-        if len(fs) < page or off > 50000:
-            return out
-        off += page
+        off += len(fs)
+    return out
 
 
 def _pt(f):
@@ -328,7 +329,8 @@ def kandrive():
         c = g.get("coordinates") or []
         if g.get("type") != "Point" or len(c) < 2:
             continue
-        views = [v for v in m.get("views") or [] if v.get("url") and (v.get("category") or "IMAGE") == "IMAGE"]
+        views = [v for v in m.get("views") or [] if v.get("url") and ((v.get("category") or "IMAGE") == "IMAGE"
+                                                                     or re.search(r"\.(jpe?g|png)(\?|$)", v["url"], re.I))]
         name = _text(m.get("tooltip")) or "Kansas camera"
         for v in views:
             t = _text(v.get("title"))
@@ -467,7 +469,7 @@ def lawrence():
         p = f.get("properties") or {}
         lat, lon = _pt(f)
         u = p.get("Hyperlink") or ""
-        name = re.sub(r"^GEN_", "", re.sub(r"\.(jpe?g|png)$", "", u.rsplit("/", 1)[-1], flags=re.I)).replace("_", " ")
+        name = urllib.parse.unquote(re.sub(r"^GEN_", "", re.sub(r"\.(jpe?g|png)$", "", u.rsplit("/", 1)[-1], flags=re.I))).replace("_", " ")
         d = _text(p.get("Direction"))
         out.append(cam(lat, lon, f"{name} · {d}" if d else name, u, "", "Lawrence KS"))
     return out

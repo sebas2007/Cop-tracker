@@ -8,4 +8,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
       - run: python3 .github/probe/probe.py
+      - run: deno check --allow-import supabase/functions/ny511/index.ts || true
+      - run: SUPABASE_URL=https://example.supabase.co deno run -A .github/probe/test.ts
