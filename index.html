@@ -1587,7 +1587,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v193";
+const APP_VERSION = "v194";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1907,6 +1907,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  194: ["🔍 CarPlay: a Scan button checks the traffic cameras ahead of you with YOLO", "🚗 Adding a car works again when the government fuel-economy site is down (a backup list fills in)"],
   193: ["🚗 CarPlay shows your own car (or unicorn!) from Settings, has Search and Save my spot in Where to?, and an Ahead list of police, cameras and hazards"],
   190: ["✈️ 3D flight view: satellite ground, a closer camera that keeps the airplane big on screen, smooth turns with banking, and drag to look around it (pinch to zoom, double-tap to reset)", "🛫 Airport taxiway maps load right away for big airports"],
   189: ["🔊 CarPlay: the voice button in the car works, and Scout no longer talks over itself"],
@@ -5237,10 +5238,10 @@ async function carStep(step) {                    // make → year → model →
       A.v = v; A.opt = $("#cOpt").selectedOptions[0]?.textContent || "";
       if (v.ev) { $(".cartank").innerHTML = `<span>Electric · ${v.range || "?"} mi range · ${v.kwh100 || "?"} kWh/100 mi</span>`; $("[data-carsave]").disabled = false; }
       else { $(".cartank").innerHTML = `<span>${v.comb} mpg (${v.city} city / ${v.hwy} highway) · ${esc(v.fuel)}</span><span class="tankq">Looking up the tank size…</span>`;
-        A.tank = await tankLookup(v, A.opt); A.tankSrc = A.tank ? "ai" : "guess"; A.tank = A.tank || tankGuess(v);
+        A.tank = v.tank || await tankLookup(v, A.opt); A.tankSrc = A.tank ? "ai" : "guess"; A.tank = A.tank || tankGuess(v);
         $(".cartank .tankq").textContent = `Tank: ${A.tank} gal${A.tankSrc === "guess" ? " (estimate)" : ""} · it gets exact after your first fill-up`; $("[data-carsave]").disabled = false; } }
     box.querySelector(".carmsg")?.remove();
-  } catch (e) { wait(`Couldn't load the car list (${esc(e.message || "no signal")}). Deploy the  fuel  function in Supabase first.`); }
+  } catch (e) { wait(/approv/i.test(e.message || "") ? "Adding a car turns on once you're approved in Friends." : `Couldn't load the car list (${esc(e.message || "no signal")}). Try again in a minute.`); }
 }
 document.addEventListener("change", e => { const id = e.target.id;
   if (id === "cMake") carStep("model"); if (id === "cModel") carStep("year"); if (id === "cYear") carStep("opt"); if (id === "cOpt") carStep("veh"); });
@@ -6784,7 +6785,7 @@ function nativeSync(force) {
         .map(h => ({ id: String(h.id), lat: h.lat, lon: h.lon, type: h.type || "", sub: h.sub || "", street: h.street || "" })),
       wx: nav ? (RWX.bad || []) : [], road: WX.bad || "", wxCode: WX.code ?? null,
       school: [...SCH.values()].flat().filter(x => near(x.lat, x.lon, 3)).slice(0, 40).map(x => ({ lat: x.lat, lon: x.lon, name: x.name || "School" })),
-      schoolNow: schoolTime(), glare: C.glare !== false, fuel: carFuelOut(nav), vmode: C.navVoice && C.voice ? "on" : C.voice ? "alerts" : "off" };
+      schoolNow: schoolTime(), glare: C.glare !== false, fuel: carFuelOut(nav), yolo: CY.st ? CY : null, vmode: C.navVoice && C.voice ? "on" : C.voice ? "alerts" : "off" };
     } catch (e) { o.x = null; }
     if (nav) { const r = nav.r, key = [Math.round(r.dist), Math.round(r.eta), r.geom.length, N.dest?.lat, N.stops.length].join("|");
       o.nav = { trav: nav.trav };
@@ -6871,6 +6872,7 @@ window.scoutNativeCommand = async d => {
       C.voice = d.mode !== "off"; C.navVoice = d.mode === "on"; saveC(); try { $("#hudVoice").innerHTML = voiceIco(); renderSettings(); } catch {} nativeSync(true); }
     else if (d.type === "parkSave" && isFinite(+d.lat) && isFinite(+d.lon)) {   // CarPlay's "Save my spot"
       store.set("parked", { lat: +d.lat, lon: +d.lon, t: Date.now() }); try { parkMark(); } catch {} toast("info", "📍 Spot saved from CarPlay", "Tap the P on the map to walk back to your car", 3000); }
+    else if (d.type === "yolo") carYolo();
     else if (d.type === "fuel") carFuelLookup(!!d.force);
     else if (d.type === "filled") carSetFuel(1);
     else if (d.type === "milesLeft" && +d.mi >= 0) { const c = car(); if (c) carSetFuel(c.ev ? +d.mi / (c.range || 250) : +d.mi / ((c.tank || 13) * carMpg(c))); }
@@ -8492,12 +8494,12 @@ function routeCorridor() {
   const step = Math.max(1, Math.ceil(rest.length / 80)), pts = rest.filter((_, i) => i % step === 0 || i === rest.length - 1);
   return { pts: pts.map(p => [+p[0].toFixed(4), +p[1].toFixed(4)]), mi: Math.round(mi) };
 }
-async function yoloStart(auto) {
+async function yoloStart(auto, around) {
   if (!accOk()) { if (!auto) toast("info", "Not yet", ACC_MSG, 4000); return; }
   if (!auto) boxClose(); const b = $("#yoloBtn"); if (b && !auto) { b.disabled = true; b.textContent = "Starting…"; }
   const rc = routeCorridor();
   try { const tok = await sbAuth(); const me = S.me || center(), r = await fetch(`${SB_URL}/functions/v1/yoloscan`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" },
-      body: JSON.stringify(rc ? { route: rc.pts, mi: .35 } : { lat: me[0], lon: me[1], mi: 25 }) });
+      body: JSON.stringify(rc ? { route: rc.pts, mi: .35 } : around ? { lat: around[0], lon: around[1], mi: 6 } : { lat: me[0], lon: me[1], mi: 25 }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { if (!auto) toast("warn", "YOLO scan didn't start", esc(j.error || (r.status === 404 ? "Deploy the yoloscan function in Supabase first" : "HTTP " + r.status)), 6000); return; }
     YS.since = Date.now() - 60000; YS.until = Date.now() + 20 * 6e4; YS.t0 = Date.now(); YS.id = j.scan || null; YS.st = YS.gh = null; YS.ghAt = 0; YS.hide = !!auto; YS.auto = !!auto; YS.route = !!rc;
@@ -8522,12 +8524,27 @@ async function yoloPoll1() {
   if (fin) return yoloFinish(failed);
   yoloBar(); YS.poll = setTimeout(yoloPoll, YS.id ? 3000 : 10000);
 }
+/* CarPlay's scan button: YOLO checks the public traffic cameras ahead of you (along your route, or ~6 mi around a spot
+   4 mi ahead in the direction you're driving) and the car screen shows what it found. */
+let CY = { st: "", id: 0, n: 0, rows: [], at: 0 };
+async function carYolo() {
+  const set = (st, extra) => { CY = { ...CY, st, at: Date.now(), ...(extra || {}) }; nativeSync(true); };
+  if (!accOk()) return set("locked");
+  if (YS.until > Date.now()) return set("run");
+  CY.id++; set("run", { n: 0, rows: [], route: !!N.nav });
+  let center = null;
+  if (!N.nav && S.me) { const h = (S.speed || 0) > 3 && S.heading != null ? S.heading : null; center = h != null ? ftMove(S.me, h, 3.5) : S.me; }
+  await yoloStart(true, center);
+  if (!(YS.until > Date.now())) set("fail");
+}
 async function yoloFinish(failed) {
   const key = (YS.id || "") + "@" + YS.since;               // several checks can finish at once (timer + reopening the app): one banner only
   if (YS.doneKey === key) return; YS.doneKey = key;
   const rows = (await rpc("ai_yolo_since", { p_since: new Date(YS.since).toISOString() }).catch(() => null)) || []; yoloDraw(rows);
   if (YS.id) rpc("yolo_seen", { p_id: YS.id }).catch(() => {});             // seen in the app: no push needed
   YS.until = 0; store.set("yoloScan", null); YS.st = null; yoloBar();            // the result toast takes the bar's place
+  if (CY.st === "run") { CY = { ...CY, st: failed ? "fail" : "done", at: Date.now(), n: rows.length,
+    rows: rows.slice(0, 20).map(r => ({ lat: r.lat, lon: r.lon, name: r.name || r.street || "", conf: Math.round((r.conf || 0) * 100) })) }; nativeSync(true); }
   if (failed) toast("warn", "YOLO scan failed", "Check the Camera watch run on GitHub (Actions tab)", 6000);
   else if (rows.length && YS.auto) { const rc = rows.length; toast("cop", `🔍 YOLO: ${rc} possible police on your route`, "Tap to see " + (rc > 1 ? "them" : "it") + ". Not double-checked.", 10000, () => yoloShow(rows)); try { say?.(`Possible police on your route, ${rc > 1 ? rc + " spots" : "one spot"}. Not confirmed.`); } catch {} }
   else if (rows.length) { toast("cop", `🔍 YOLO: ${rows.length} possible police car${rows.length > 1 ? "s" : ""}`, "Tap to see " + (rows.length > 1 ? "them" : "it") + " on the map. Not double-checked.", 9000, () => yoloShow(rows));

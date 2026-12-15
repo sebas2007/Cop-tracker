@@ -39,14 +39,52 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const out = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const EPA = "https://www.fueleconomy.gov/ws/rest/vehicle/";
 const mem = new Map<string, { t: number; v: unknown }>();
-const remember = async (k: string, ms: number, f: () => Promise<unknown>) => { const h = mem.get(k); if (h && Date.now() - h.t < ms) return h.v;
+// empty answers (a source was down) are kept only 5 minutes, so the list comes back by itself once the source is up again
+const remember = async (k: string, ms: number, f: () => Promise<unknown>) => { const h = mem.get(k); if (h && Date.now() - h.t < (isEmpty(h.v) ? 3e5 : ms)) return h.v;
   const v = await f(); mem.set(k, { t: Date.now(), v }); if (mem.size > 800) mem.delete(mem.keys().next().value!); return v; };
+const isEmpty = (v: unknown) => v == null || (Array.isArray(v) && !v.length);
 const arr = (x: unknown) => (Array.isArray(x) ? x : x ? [x] : []) as Record<string, string>[];
 
 async function epa(path: string) {
-  const r = await fetch(EPA + path, { headers: { Accept: "application/json", "User-Agent": "LI-Heat/1.0" }, signal: AbortSignal.timeout(8000) });
+  const r = await fetch(EPA + path, { headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0 (compatible; Scout/1.0; +https://sebas2007.github.io/Cop-tracker/)" }, signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error("fueleconomy.gov " + r.status); return r.json();
 }
+let epaDownAt = 0;                                          // fueleconomy.gov answered with an error: use the backup for 10 minutes
+const epaUp = () => Date.now() - epaDownAt > 6e5;
+async function epaTry(path: string) { if (!epaUp()) throw new Error("fueleconomy.gov down"); try { return await epa(path); } catch (e) { if (/ 5\d\d|timed out|abort/i.test(String(e))) epaDownAt = Date.now(); throw e; } }
+
+// ---- backup when fueleconomy.gov is down: car names from the government's NHTSA list (vPIC), MPG and tank from Gemini ----
+const VPIC = "https://vpic.nhtsa.dot.gov/api/vehicles/";
+async function vpic(path: string) {
+  const r = await fetch(VPIC + path + (path.includes("?") ? "&" : "?") + "format=json", { signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new Error("vpic " + r.status); return ((await r.json()).Results ?? []) as Record<string, any>[];
+}
+// the brands people actually drive in the US (vPIC also lists trailer and kit makers by the thousand)
+const BRANDS = ["Acura","Alfa Romeo","Aston Martin","Audi","Bentley","BMW","Buick","Cadillac","Chevrolet","Chrysler","Dodge","Ferrari","Fiat","Fisker","Ford","Genesis","GMC","Honda","Hummer","Hyundai","Infiniti","Jaguar","Jeep","Kia","Lamborghini","Land Rover","Lexus","Lincoln","Lotus","Lucid","Maserati","Mazda","McLaren","Mercedes-Benz","Mercury","Mini","Mitsubishi","Nissan","Plymouth","Polestar","Pontiac","Porsche","Ram","Rivian","Rolls-Royce","Saab","Saturn","Scion","Smart","Subaru","Suzuki","Tesla","Toyota","Volkswagen","Volvo"];
+async function backupModels(make: string) {
+  const now = new Date().getFullYear(), by = new Map<string, number[]>();
+  await Promise.all(Array.from({ length: now + 2 - 1995 }, (_, i) => now + 1 - i).map(async y => {
+    for (const t of ["car", "mpv", "truck"]) { try { for (const x of await vpic(`GetModelsForMakeYear/make/${encodeURIComponent(make)}/modelyear/${y}/vehicletype/${t}`)) {
+      const m = String(x.Model_Name ?? "").trim(); if (!m) continue; if (!by.has(m)) by.set(m, []); if (!by.get(m)!.includes(y)) by.get(m)!.push(y); } } catch { /* skip */ } } }));
+  return [...by.entries()].map(([m, ys]) => ({ m, ys: ys.sort((p, q) => q - p) })).sort((p, q) => p.m.localeCompare(q.m));
+}
+async function geminiCar(year: number, make: string, model: string) {         // MPG, fuel, EV range and tank for one car, when the EPA list is down
+  const key = Deno.env.get("GEMINI_API_KEY"); if (!key) return null;
+  const car = `${year} ${make} ${model}`.replace(/[^\w .,/()+-]/g, "").slice(0, 120);
+  for (const m of [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-2.5-flash", "gemini-2.5-flash-lite"].filter(Boolean))]) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", signal: AbortSignal.timeout(15000),
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({ contents: [{ parts: [{ text: `EPA fuel economy for the most common US version of the ${car}: city, highway and combined MPG (for an electric car: MPGe, its EPA range in miles and kWh per 100 miles), the fuel it takes (Regular Gasoline, Premium Gasoline, Diesel, Electricity), and its fuel tank size in US gallons. Answer only with JSON.` }] }],
+        generationConfig: { temperature: 0, maxOutputTokens: 1024, responseMimeType: "application/json",
+          responseSchema: { type: "OBJECT", properties: { city: { type: "NUMBER" }, hwy: { type: "NUMBER" }, comb: { type: "NUMBER" }, fuel: { type: "STRING" }, ev: { type: "BOOLEAN" },
+            range: { type: "NUMBER" }, kwh100: { type: "NUMBER" }, tank: { type: "NUMBER" }, vclass: { type: "STRING" } }, required: ["comb", "fuel", "ev"] } } }) });
+    if (!r.ok) { console.log("car gemini", m, r.status); continue; }
+    const t = (await r.json()).candidates?.[0]?.content?.parts?.map((x: { text?: string }) => x.text ?? "").join("") ?? "";
+    try { const j = JSON.parse(t.match(/\{[\s\S]*\}/)?.[0] ?? "{}"); if (num(j.comb)) return j; } catch { /* next model */ }
+  }
+  return null;
+}
+// ---- end backup ----
 const num = (v: unknown) => { const n = Number(v); return isFinite(n) && n > 0 ? n : null; };
 
 async function stations(kind: string, lat: number, lon: number, poly: string, key: string, take: () => Promise<number>) {
@@ -79,12 +117,19 @@ Deno.serve(async req => {
     if (b.op === "menu") {                      // year list, makes for a year, models, versions (trim / engine)
       const p = String(b.path ?? "");
       if (!/^(year|make\?year=\d{4}|model\?year=\d{4}&make=[\w%.+\- ]{1,40}|options\?year=\d{4}&make=[\w%.+\- ]{1,40}&model=[\w%.+\-/() ]{1,80})$/.test(p)) return out({ error: "bad menu" }, 400);
-      const items = await remember("m:" + p, 864e5, async () => arr((await epa("menu/" + p.replace(/ /g, "%20")) as any)?.menuItem).map(x => ({ t: x.text, v: x.value })));
+      let items: unknown = [];
+      try { items = await remember("m:" + p, 864e5, async () => arr((await epaTry("menu/" + p.replace(/ /g, "%20")) as any)?.menuItem).map(x => ({ t: x.text, v: x.value }))); } catch { items = []; }
+      if (isEmpty(items)) {                       // fueleconomy.gov down: one version, worked out by the backup
+        const o = p.match(/^options\?year=(\d{4})&make=(.+?)&model=(.+)$/);
+        if (o) items = [{ t: "Standard (from a backup list)", v: `g:${o[1]}|${decodeURIComponent(o[2])}|${decodeURIComponent(o[3])}`.slice(0, 160) }];
+        else if (/^make\?year=/.test(p)) items = BRANDS.map(m => ({ t: m, v: m }));
+      }
       return out({ items });
     }
     if (b.op === "makes") {                     // every car maker in the EPA list, 1995 → next model year (brands that stopped, like Scion or Saturn, too)
       const makes = await remember("makes", 864e5, async () => { const set = new Set<string>(), now = new Date().getFullYear();
-        await Promise.all(Array.from({ length: now + 2 - 1995 }, (_, i) => 1995 + i).map(async y => { try { for (const x of arr((await epa("menu/make?year=" + y) as any)?.menuItem)) set.add(String(x.value)); } catch { /* not published yet */ } }));
+        if (epaUp()) await Promise.all(Array.from({ length: now + 2 - 1995 }, (_, i) => 1995 + i).map(async y => { try { for (const x of arr((await epaTry("menu/make?year=" + y) as any)?.menuItem)) set.add(String(x.value)); } catch { /* not published yet */ } }));
+        if (!set.size) BRANDS.forEach(b => set.add(b));       // fueleconomy.gov down: the usual US brands
         return [...set].sort((a, b) => a.localeCompare(b)); });
       return out({ makes });
     }
@@ -92,15 +137,25 @@ Deno.serve(async req => {
       const mk = String(b.make ?? ""); if (!/^[\w%.+\- ]{1,40}$/.test(mk)) return out({ error: "bad make" }, 400);
       const models = await remember("ms:" + mk, 864e5, async () => {
         const now = new Date().getFullYear(), years = Array.from({ length: now + 2 - 1995 }, (_, i) => now + 1 - i), by = new Map<string, number[]>();
-        await Promise.all(years.map(async y => { try { for (const x of arr((await epa(`menu/model?year=${y}&make=${encodeURIComponent(mk)}`) as any)?.menuItem)) {
+        if (epaUp()) await Promise.all(years.map(async y => { try { for (const x of arr((await epaTry(`menu/model?year=${y}&make=${encodeURIComponent(mk)}`) as any)?.menuItem)) {
           const k = String(x.value); if (!by.has(k)) by.set(k, []); by.get(k)!.push(y); } } catch { /* that year not published yet */ } }));
+        if (!by.size) return await backupModels(mk);          // fueleconomy.gov down: the NHTSA list
         return [...by.entries()].map(([m, ys]) => ({ m, ys: ys.sort((p, q) => q - p) })).sort((p, q) => p.m.localeCompare(q.m));
       });
       return out({ models });
     }
+    if (b.op === "vehicle" && /^g:\d{4}\|/.test(String(b.id ?? ""))) {    // a car from the backup list: MPG and tank from Gemini
+      const uid = await approvedUid(req); if (!uid) return out(NOT_APPROVED, 403);
+      const [y, mk, md] = String(b.id).slice(2).split("|"); if (!mk || !md) return out({ error: "bad id" }, 400);
+      const v = await remember("g:" + b.id, 30 * 864e5, async () => { const j = await geminiCar(+y, mk, md); if (!j) return null;
+        const ev = !!j.ev || /electric/i.test(j.fuel || "");
+        return { id: String(b.id), year: +y, make: mk, model: md, city: num(j.city), hwy: num(j.hwy), comb: num(j.comb), fuel: ev ? "Electricity" : String(j.fuel || "Regular Gasoline"),
+          ev, phev: false, range: num(j.range), kwh100: num(j.kwh100), vclass: String(j.vclass || ""), tank: num(j.tank), est: true }; });
+      return v ? out(v) : out({ error: "Couldn't look up this car right now. Try again in a minute." }, 502);
+    }
     if (b.op === "vehicle") {                   // MPG etc. for one exact version
       const id = String(b.id ?? ""); if (!/^\d{1,7}$/.test(id)) return out({ error: "bad id" }, 400);
-      const v = await remember("v:" + id, 864e5, async () => { const x = await epa(id) as Record<string, string>;
+      const v = await remember("v:" + id, 864e5, async () => { const x = await epaTry(id) as Record<string, string>;
         const ev = x.atvType === "EV" || x.fuelType1 === "Electricity";
         return { id, year: +x.year, make: x.make, model: x.model, city: num(x.city08), hwy: num(x.highway08), comb: num(x.comb08), fuel: ev ? "Electricity" : x.fuelType1 || x.fuelType || "Regular Gasoline",
           ev, phev: x.atvType === "Plug-in Hybrid", range: num(x.range) ?? num(x.rangeA), kwh100: num(x.combE), vclass: x.VClass ?? "" }; });
