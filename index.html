@@ -1587,7 +1587,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v187";
+const APP_VERSION = "v188";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1907,6 +1907,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  188: ["🚗 CarPlay: a Demo drive now moves the arrow, the map and the turn card in the car too"],
   157: ["🛣️ No more \"Est. limit 35\" on the interstate: Scout uses your speed to pick the right road and shows nothing when unsure", "🔊 The voice button now goes Voice on, then Alerts only (police and hazards spoken, no turn directions), then off", "🔔 Turning on alerts in the iPhone app sends a test notification to your phone", "🛠️ Alerts reach test builds of the iPhone app too"],
   156: ["📍 The iPhone app shows whether location is set to Always, with a button to fix it", "🔔 Turn on alerts works in the iPhone app (with the newest app version)", "🛰️ OwnTracks is gone from the iPhone app: it shares drives by itself"],
   155: ["🧭 Faster rerouting: Scout notices sooner when you leave the route, no longer waits on a slow route server, and tries again quickly if it fails"],
@@ -3835,7 +3836,7 @@ $("#hudVoice").onclick = () => { unlockAudio();
 
 /* demo drive: fakes driving. Follows your planned route, or Sunrise Hwy past a demo report */
 const SIM = [[40.7768, -72.9640], [40.7760, -72.9780], [40.7748, -72.9935], [40.7728, -73.0150], [40.7694, -73.0400], [40.7645, -73.0650], [40.7592, -73.0890], [40.7548, -73.1150]];
-function stopSim() { if (!S.sim) return; clearInterval(S.sim); S.sim = null; S.simPaused = false; S.simReset = null; S.speed = 0; $("#simBtn").innerHTML = "<span>▶</span>Demo drive"; if (S.drive) startLocate(); }
+function stopSim() { if (!S.sim) return; clearInterval(S.sim); S.sim = null; S.simPaused = false; S.simReset = null; S.speed = 0; setTimeout(() => nativeSync(true), 0); $("#simBtn").innerHTML = "<span>▶</span>Demo drive"; if (S.drive) startLocate(); }
 /* Demo drive follows real roads: your planned route, or (no route) a real OSRM route from where you are to a spot ~2 miles away */
 async function demoPath() {
   if (N.nav) return N.nav.r.geom;
@@ -3875,7 +3876,7 @@ $("#simBtn").onclick = async () => {
     while (i < cum.length - 2 && cum[i + 1] < d) i++;
     const a = path[i], b = path[i + 1], t = Math.min(1, (d - cum[i]) / ((cum[i + 1] - cum[i]) || 1));
     S.me = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; S.heading = bearing(a, b); S.speed = v;
-    setMe(); navUpdate(); newFix(); render(); checkAlerts(); driveCam(); updateLimit();
+    setMe(); navUpdate(); newFix(); render(); checkAlerts(); driveCam(); updateLimit(); nativeSim();
   }, 500);
 };
 
@@ -6770,7 +6771,8 @@ function nativeSync(force) {
       cops: livePolice().filter(p => p.lat != null && near(p.lat, p.lon, 80)).slice(0, 200)
         .map(p => ({ id: String(p.id), lat: p.lat, lon: p.lon, street: p.street || "", pub: p.pub || 0, friend: !!p.friend, rid: p.rid || null })),
       cams: (S.cams || []).filter(c => near(c.lat, c.lon, 40)).slice(0, 400).map(c => ({ lat: c.lat, lon: c.lon, max: c.max || "" })),
-      places: { home: PL0.home, work: PL0.work, favs: PL0.favs.slice(0, 12), recent: store.get("recent", []).slice(0, 6).map(slim) } };
+      places: { home: PL0.home, work: PL0.work, favs: PL0.favs.slice(0, 12), recent: store.get("recent", []).slice(0, 6).map(slim) },
+      sim: simOut() };
     // Extra data for the car screen only (CarPlay map layers and warnings). Read-only: nothing here changes the phone.
     try { o.x = { pred: (predList || []).map(p => ({ lat: p.lat, lon: p.lon, street: p.street || "", hi: !!p.hi })),
       alpr: (S.alpr || []).filter(c => near(c.lat, c.lon, 40)).slice(0, 400).map(c => ({ lat: c.lat, lon: c.lon, who: c.who || "" })),
@@ -6791,6 +6793,10 @@ function nativeSync(force) {
     P.scoutSync({ json: JSON.stringify(o) }).catch(() => {});
   } catch (e) { console.warn("native sync", e); }
 }
+/* Demo drive: the demo car's position goes to the app side too, so CarPlay's map, turn card and voice follow it
+   (without this CarPlay used the phone's real GPS and the arrow sat off the route). */
+function simOut() { return S.sim && S.me ? { lat: S.me[0], lon: S.me[1], hdg: S.heading ?? -1, spd: (S.speed || 0) * (S.simFast || 2) } : null; }
+function nativeSim() { const P = nativeP(); if (!P?.scoutSync || !S.sim) return; try { P.scoutSync({ json: JSON.stringify({ sim: simOut(), simOnly: true }) }).catch(() => {}); } catch (e) {} }
 /* CarPlay Fuel screen: your car, fuel left and the best gas stops, from the same math as the phone's gas sheet.
    Lookups run only when the car asks (Fuel button), and are reused for 10 minutes (Google prices are capped per day). */
 const CPF = { t: 0, key: "", busy: false, err: "", list: [], plan: null };
