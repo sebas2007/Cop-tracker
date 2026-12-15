@@ -1,0 +1,11 @@
+name: Probe camera feeds (temporary)
+on:
+  push:
+    branches: [probe-kc]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 .github/probe/probe.py
