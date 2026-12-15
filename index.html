@@ -1587,7 +1587,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v188";
+const APP_VERSION = "v189";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1907,6 +1907,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  189: ["🔊 CarPlay: the voice button in the car works, and Scout no longer talks over itself"],
   188: ["🚗 CarPlay: a Demo drive now moves the arrow, the map and the turn card in the car too"],
   157: ["🛣️ No more \"Est. limit 35\" on the interstate: Scout uses your speed to pick the right road and shows nothing when unsure", "🔊 The voice button now goes Voice on, then Alerts only (police and hazards spoken, no turn directions), then off", "🔔 Turning on alerts in the iPhone app sends a test notification to your phone", "🛠️ Alerts reach test builds of the iPhone app too"],
   156: ["📍 The iPhone app shows whether location is set to Always, with a button to fix it", "🔔 Turn on alerts works in the iPhone app (with the newest app version)", "🛰️ OwnTracks is gone from the iPhone app: it shares drives by itself"],
@@ -6780,7 +6781,7 @@ function nativeSync(force) {
         .map(h => ({ id: String(h.id), lat: h.lat, lon: h.lon, type: h.type || "", sub: h.sub || "", street: h.street || "" })),
       wx: nav ? (RWX.bad || []) : [], road: WX.bad || "", wxCode: WX.code ?? null,
       school: [...SCH.values()].flat().filter(x => near(x.lat, x.lon, 3)).slice(0, 40).map(x => ({ lat: x.lat, lon: x.lon, name: x.name || "School" })),
-      schoolNow: schoolTime(), glare: C.glare !== false, fuel: carFuelOut(nav) };
+      schoolNow: schoolTime(), glare: C.glare !== false, fuel: carFuelOut(nav), vmode: C.navVoice && C.voice ? "on" : C.voice ? "alerts" : "off" };
     } catch (e) { o.x = null; }
     if (nav) { const r = nav.r, key = [Math.round(r.dist), Math.round(r.eta), r.geom.length, N.dest?.lat, N.stops.length].join("|");
       o.nav = { trav: nav.trav };
@@ -6842,6 +6843,8 @@ window.scoutNativeCommand = async d => {
       if (N.routes?.[N.sel || 0] && !N.nav) $("#goBtn").click();
     } else if (d.type === "end") { if (N.nav) { stopSim(); endNav(); } }
     else if (d.type === "stop" && d.place) { if (N.nav) { N.stops.unshift(d.place); reroute(true); } }
+    else if (d.type === "voice" && /^(on|alerts|off)$/.test(d.mode || "")) {     // CarPlay's voice button: the same three choices as the phone's
+      C.voice = d.mode !== "off"; C.navVoice = d.mode === "on"; saveC(); try { $("#hudVoice").innerHTML = voiceIco(); renderSettings(); } catch {} nativeSync(true); }
     else if (d.type === "fuel") carFuelLookup(!!d.force);
     else if (d.type === "filled") carSetFuel(1);
     else if (d.type === "milesLeft" && +d.mi >= 0) { const c = car(); if (c) carSetFuel(c.ev ? +d.mi / (c.range || 250) : +d.mi / ((c.tank || 13) * carMpg(c))); }
