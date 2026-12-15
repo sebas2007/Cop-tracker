@@ -1907,7 +1907,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
-  196: ["📷 Traffic cameras for Kansas City (KC Scout, both sides) and 12 more free state and city feeds: Kansas, Missouri, Illinois, Iowa, Florida, Michigan, Maryland, South Carolina, South Dakota, Montana, Austin, Arlington, Lawrence", "🚧 Live road reports (crashes, closures, roadwork) for Kansas City, Kansas, Missouri, Indiana, Minnesota, Massachusetts, Maryland, Alabama and South Carolina, plus work zones in 15 more places"],
+  196: ["📷 Traffic cameras for Kansas City (KC Scout, both sides) and 12 more free state and city feeds: Kansas, Missouri, Illinois, Iowa, Florida, Michigan, Maryland, South Carolina, South Dakota, Montana, Austin, Arlington, Lawrence", "🚧 Live road reports (crashes, closures, roadwork) for Kansas City, Kansas, Missouri, Indiana, Minnesota, Massachusetts, Maryland and Alabama, plus road closures from work zones in 11 more states and areas"],
   195: ["🚗 Drive mode on the phone switches CarPlay to the driving view too, and plugging into CarPlay turns on Drive mode"],
   194: ["🔍 CarPlay: a Scan button checks the traffic cameras ahead of you with YOLO", "🚗 Adding a car works again when the government fuel-economy site is down (a backup list fills in)"],
   193: ["🚗 CarPlay shows your own car (or unicorn!) from Settings, has Search and Save my spot in Where to?, and an Ahead list of police, cameras and hazards"],
@@ -2305,11 +2305,10 @@ async function loadNy511(force) {
   const mc = map.getCenter(), c = S.drive && S.me ? S.me : [mc.lat, mc.lng];
   // states the "ny511" function can read (NY with the hub login; the others once their 511 key is in Supabase secrets)
   const AREAS = [[-80, 38.8, -71.7, 45.1], [-85.7, 30.3, -80.8, 35.1], [-92.9, 42.4, -86.2, 47.1], [-114.1, 36.9, -109, 42.1], [-94.1, 28.9, -88.8, 33.1], [-117.3, 41.9, -111, 49.1], [-180, 51, -129, 72], [-84.9, 38.4, -80.5, 42.4], [-124.9, 45.5, -116.9, 49.1],
-    // free feeds, no key: KS (incl. Kansas City), MO, IN, MN, MA, MD, AL, SC, then work zones for IA, KY, OK, Phoenix area, MS, ND, SD, NH/VT/ME, Austin, DE, FL, NJ
+    // free feeds, no key: KS (incl. Kansas City), MO, IN, MN, MA, MD, AL, then work zones for IA, OK, Phoenix area, MS, ND, SD, NH/VT/ME, FL
     [-102.1, 36.9, -94.5, 40.1], [-95.8, 35.9, -89.1, 40.7], [-88.1, 37.7, -84.7, 41.8], [-97.3, 43.4, -89.4, 49.4], [-73.6, 41.2, -69.9, 42.9], [-79.5, 37.9, -75, 39.8],
-    [-88.5, 30.1, -84.9, 35.1], [-83.4, 32, -78.5, 35.3], [-96.7, 40.3, -90.1, 43.6], [-89.6, 36.4, -81.9, 39.2], [-103.1, 33.6, -94.4, 37.1], [-113.4, 32.8, -111, 34.1],
-    [-91.7, 30.1, -88.1, 35.1], [-104.1, 45.9, -96.5, 49.1], [-104.1, 42.4, -96.4, 46], [-73.5, 42.7, -66.9, 47.5], [-98.2, 30, -97.4, 30.6], [-75.8, 38.4, -75, 39.9],
-    [-87.7, 24.4, -79.9, 31.1], [-75.6, 38.9, -73.8, 41.4]];
+    [-88.5, 30.1, -84.9, 35.1], [-96.7, 40.3, -90.1, 43.6], [-103.1, 33.6, -94.4, 37.1], [-113.4, 32.8, -111, 34.1],
+    [-91.7, 30.1, -88.1, 35.1], [-104.1, 45.9, -96.5, 49.1], [-104.1, 42.4, -96.4, 46], [-73.5, 42.7, -66.9, 47.5], [-87.7, 24.4, -79.9, 31.1]];
   if (NYE.off || document.hidden || !AREAS.some(a => c[1] > a[0] - .8 && c[1] < a[2] + .8 && c[0] > a[1] - .6 && c[0] < a[3] + .6)) return;
   if (!force && Date.now() - NYE.t < 110000 && NYE.at && miles(NYE.at, c) < 20) return; NYE.t = Date.now(); NYE.at = c;
   try { const tok = await sbAuth(), d = .9;
