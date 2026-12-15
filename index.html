@@ -1587,7 +1587,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v187";
+const APP_VERSION = "v188";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -3882,7 +3882,7 @@ $("#simBtn").onclick = async () => {
 /* ---------- location ---------- */
 /* battery: precise GPS (and the full redraw on every fix) only while driving, navigating or moving;
    just looking at the map uses low-power location and processes at most one fix every 5 s */
-function gpsHi() { let fol = false; try { fol = !!FOL.id; } catch {} return !!(S.drive || N.nav || S.autoDrive || (S.speed || 0) > 4 || fol || (typeof FT !== "undefined" && FT?.on)); }
+function gpsHi() { let fol = false; try { fol = !!FOL.id; } catch {} return !!(S.drive || N.nav || S.autoDrive || (typeof CPL !== "undefined" && CPL.on) || (S.speed || 0) > 4 || fol || (typeof FT !== "undefined" && FT?.on)); }
 function startLocate(quiet) {
   if (S.watch !== null) return; S.watchHi = gpsHi();
   if (!navigator.geolocation) { toast("warn", "No GPS", "This browser can't share location."); return; }
@@ -3917,7 +3917,7 @@ function camsNearMe() {
   loadCams([[la - .15, lo - .2], [la + .15, lo + .2]]).catch(() => {});
 }
 /* GPS watchdog: no fix for 30 s while the app is open → restart the watch (some phones go quiet after a signal loss or after being backgrounded) */
-setInterval(() => { if (S.autoDrive && !S.sim && Date.now() - (S.fixT || 0) > 300000) { S.autoDrive = false; try { finishTrip(); } catch {} }   // no GPS for 5 min: that drive is over
+setInterval(() => { if (S.autoDrive && !S.sim && !(typeof CPL !== "undefined" && CPL.on) && Date.now() - (S.fixT || 0) > 300000) { S.autoDrive = false; try { finishTrip(); } catch {} }   // no GPS for 5 min: that drive is over
   // switch between precise and low-power GPS when you start/stop driving
   if (S.watch !== null && !S.sim && gpsHi() !== S.watchHi) { navigator.geolocation.clearWatch(S.watch); S.watch = null; startLocate(true); return; }
   // no new fix: restart the watch. Driving: after 30 s. Parked / browsing: a phone sitting still often sends nothing, so wait 3 min
@@ -6379,6 +6379,17 @@ let overSince = 0, lastHard = 0;
 /* moving 7+ mph for a few seconds = you're driving: start sharing with friends automatically (even outside Drive mode).
    Stopped for 5 minutes (not just traffic or a long light) = drive over. */
 let fastSince = 0, slowSince = 0, fastAt = null;
+/* CarPlay: the iPhone app tells the page when the phone connects to or leaves CarPlay.
+   Connecting starts recording the trip and sharing it with friends right away (not Drive mode).
+   While connected the drive never ends on its own; after unplugging it ends once you've been stopped for a minute. */
+var CPL = { on: false, offT: 0 };
+function carPlayState(on) {
+  const was = CPL.on; CPL.on = !!on; if (was && !CPL.on) CPL.offT = Date.now();
+  if (CPL.on && !S.autoDrive && !S.drive && !S.sim && md() !== "boat" && md() !== "fly") {
+    S.autoDrive = true; S.driveT0 = Date.now(); slowSince = 0; fastSince = 0; fastAt = null; FR.lastPush = 0;
+    if (frOn() && FR.groups.length && C.share) toast("info", "CarPlay connected", "Recording this drive and sharing it with friends", 4000);
+  }
+}
 function autoDrive() {
   if (S.drive || S.sim || !S.me || md() === "boat" || md() === "fly") { fastSince = slowSince = 0; return; }   // a boat ride or a flight isn't a drive
   if (S.acc > 40) return;                                   // ignore fuzzy GPS fixes (indoors, jumping around)
@@ -6390,7 +6401,8 @@ function autoDrive() {
       if (frOn() && FR.groups.length && C.share) toast("info", "Driving detected", "Sharing your drive with friends · tap Drive for alerts and the 3D view", 4000); } }
     else { fastSince = 0; fastAt = null; }
   } else {
-    if (v < 2) { slowSince ||= now; if (now - slowSince > 300000) { S.autoDrive = false; fastSince = 0; finishTrip(); } }
+    const endAfter = CPL.on ? Infinity : (CPL.offT && now - CPL.offT < 600000 ? 60000 : 300000);   // plugged into CarPlay: keep going; just unplugged: end after 1 min stopped
+    if (v < 2) { slowSince ||= now; if (now - slowSince > endAfter) { S.autoDrive = false; fastSince = 0; finishTrip(); } }
     else slowSince = 0;
   }
 }
@@ -6839,6 +6851,7 @@ window.scoutNativeCommand = async d => {
     else if (d.type === "fuel") carFuelLookup(!!d.force);
     else if (d.type === "filled") carSetFuel(1);
     else if (d.type === "milesLeft" && +d.mi >= 0) { const c = car(); if (c) carSetFuel(c.ev ? +d.mi / (c.range || 250) : +d.mi / ((c.tank || 13) * carMpg(c))); }
+    else if (d.type === "carplay") carPlayState(d.on === true || d.on === "1" || d.on === 1);
     else if (d.type === "car" && CARS.list[+d.i]) { CARS.act = +d.i; saveCars(); const L = $("#carList"); if (L) L.innerHTML = carsHTML(); CPF.t = 0; nativeSync(true); }
     else if (d.type === "reported") { toast("info", "🚨 Police reported from CarPlay", "Thanks: your friends will see it", 3000); try { loadFriendReports(); } catch {} }
   } catch (e) { console.warn("scout native command", e); }
