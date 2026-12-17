@@ -148,26 +148,34 @@ def parse(street, cross):
 
 
 # ---------------- OpenStreetMap streets → where two named streets meet
-def osm_index(bb):
-    s, w, n, e = bb
-    q = (f'[out:json][timeout:600][maxsize:2000000000];way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|'
-         f'living_street|service|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"]["name"]({s},{w},{n},{e});out body;>;out skel qt;')
-    j = None
-    for m in MIRRORS:
-        try: print("overpass", m, flush=True); j = json.loads(get(m, urllib.parse.urlencode({"data": q}).encode(), 900)); break
-        except Exception as ex: print("  overpass failed", ex, flush=True); time.sleep(30)
-    if j is None: raise RuntimeError("overpass")
+def osm_index(bb, n=4):
+    """named streets in the box, asked for in n×n smaller pieces (one big query times out on the public servers)"""
+    s0, w0, n0, e0 = bb
     nodes, names = {}, defaultdict(set)
-    for el in j["elements"]:
-        if el["type"] == "node": nodes[el["id"]] = (el["lat"], el["lon"])
-    for el in j["elements"]:
-        if el["type"] != "way": continue
-        t = el.get("tags", {})
-        for k in ("name", "alt_name", "old_name", "official_name", "short_name", "name:en", "loc_name"):
-            for v in (t.get(k) or "").split(";"):
-                v = norm(v)
-                if v: names[v].update(el["nodes"]); names["~" + v.replace(" ", "")].update(el["nodes"])
+    for i in range(n):
+        for k in range(n):
+            s, nn = s0 + (n0 - s0) * i / n, s0 + (n0 - s0) * (i + 1) / n
+            w, e = w0 + (e0 - w0) * k / n, w0 + (e0 - w0) * (k + 1) / n
+            q = (f'[out:json][timeout:240];way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|'
+                 f'living_street|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"]["name"]({s:.4f},{w:.4f},{nn:.4f},{e:.4f});out body;>;out skel qt;')
+            j = None
+            for t in range(6):
+                m = MIRRORS[t % len(MIRRORS)]
+                try: j = json.loads(get(m, urllib.parse.urlencode({"data": q}).encode(), 300)); break
+                except Exception as ex: print("  overpass", m, ex, flush=True); time.sleep(15 * (t + 1))
+            if j is None: print("  piece skipped", i, k, flush=True); continue
+            for el in j["elements"]:
+                if el["type"] == "node": nodes[el["id"]] = (el["lat"], el["lon"])
+            for el in j["elements"]:
+                if el["type"] != "way": continue
+                t = el.get("tags", {})
+                for key in ("name", "alt_name", "old_name", "official_name", "short_name", "name:en", "loc_name"):
+                    for v in (t.get(key) or "").split(";"):
+                        v = norm(v)
+                        if v: names[v].update(el["nodes"]); names["~" + v.replace(" ", "")].update(el["nodes"])
+            time.sleep(3)
     print("  streets", len(names), "nodes", len(nodes), flush=True)
+    if not nodes: raise RuntimeError("overpass")
     return nodes, names
 
 
@@ -272,7 +280,7 @@ def main():
     print("NYC placed", len(out), "missed", len(miss), flush=True)
     nodes = names = None
 
-    nodes, names = osm_index(NASSAU_BB)
+    nodes, names = osm_index(NASSAU_BB, 3)
     nas = 0
     for line in NASSAU_RLC.splitlines():
         a, b = [norm(x) for x in line.split("/")[:2]]

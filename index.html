@@ -1618,7 +1618,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v213";
+const APP_VERSION = "v214";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1811,7 +1811,9 @@ function addData() {
 const popup = new maplibregl.Popup({ closeButton: false, offset: 14, maxWidth: "260px" });
 map.on("click", "jams", e => { const f = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>${esc(f.n)}</b><br>${f.t}`).addTo(map); });
 map.on("click", "alpr", e => { const f = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>License plate reader</b>${f.who ? "<br>" + esc(f.who) : ""}${f.by ? " · run by " + esc(f.by) : ""}<br>${f.dir ? "Faces " + esc(f.dir) : "<span style='color:var(--dim)'>Facing direction not mapped yet</span>"}<br><span style="color:var(--dim)">Logs plates, doesn't ticket · data © OpenStreetMap</span>`).addTo(map); });
-map.on("click", "cams", e => { const f = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>${f.red ? "Red light camera" : "Speed camera"}</b>${f.max ? "<br>Limit " + esc(f.max) : ""}`).addTo(map); });
+map.on("click", "cams", e => { const f = e.features[0].properties, dw = f.dir >= 0 ? ["northbound", "eastbound", "southbound", "westbound"][Math.round(f.dir / 90) % 4] : "";
+  const why = f.src === "nyc" ? `<br><small>NYC camera tickets: ${Number(f.n).toLocaleString()} in recent months, last ${esc(f.last)}</small>` : f.src === "nassau" ? "<br><small>Nassau County red-light list</small>" : "<br><small>Mapped on OpenStreetMap</small>";
+  popup.setLngLat(e.lngLat).setHTML(`<b>${f.red ? "Red light camera" : "School zone speed camera"}</b>${f.lb ? "<br>" + esc(f.lb) : ""}${dw ? " · " + dw : ""}${f.max ? "<br>Limit " + esc(f.max) : ""}${why}`).addTo(map); });
 map.on("click", "plan-hit", e => { const i = +e.features[0].properties.i; if (i !== N.sel) selRoute(i, true); });
 map.on("click", "tcams-cl", e => { const f = e.features[0]; map.getSource("tcams").getClusterExpansionZoom(f.properties.cluster_id).then(zz => map.easeTo({ center: f.geometry.coordinates, zoom: Math.min(zz + .3, 16), duration: 600 })).catch(() => map.easeTo({ center: f.geometry.coordinates, zoom: map.getZoom() + 2 })); });
 map.on("click", "tcams", e => { e.preventDefault?.(); const f = e.features[0]; openCam({ ...f.properties, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] }); });
@@ -1942,6 +1944,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  214: ["📸 NYC speed and red-light cameras now come from the city's own camera-ticket records: every camera that's been issuing tickets, with its direction (no alert when you drive the other way). Updated weekly", "📸 Nassau red-light cameras added from the county list; Suffolk's were removed (that program ended in Dec 2024)"],
   213: ["🔋 Flying with internet: once Scout finds your airplane on ADS-B, the phone's GPS rests and the map follows the airplane's own position. No internet, low or on final: GPS is back right away", "🧊 Flight map draws fewer frames at cruise; Drive mode no longer reloads map data on every frame"],
   212: ["🔥 Flight view runs much cooler: following the airplane no longer reloads the map's data dozens of times a second"],
   211: ["🔆 The screen stays on while a flight is being tracked, also after you switch apps and come back"],
@@ -2200,10 +2203,36 @@ async function loadCamPack() {
   } catch {}
 }
 function camsInView() {
+  loadNyCams().catch(() => {});
   if (map.getZoom() < 9.5) return;
   const b = map.getBounds(); loadCams([[b.getSouth(), b.getWest()], [b.getNorth(), b.getEast()]]).catch(() => {});
 }
+/* ---- official NY cameras: NYC's camera tickets (every school-zone speed and red-light camera that's issuing tickets, with its
+   direction) + Nassau's red-light list, built weekly by logger/cams_build.py. They replace the volunteer-mapped ones nearby, and
+   Suffolk's red-light cameras are dropped (that program ended 1 Dec 2024). ---- */
+const NYC_BOX = [40.45, -74.35, 41.3, -71.8];
+const inNY = p => p && p[0] > NYC_BOX[0] && p[0] < NYC_BOX[2] && p[1] > NYC_BOX[1] && p[1] < NYC_BOX[3];
+const inSuffolk = c => c.lat > 40.55 && c.lat < 41.2 && c.lon > -73.43 && c.lon < -71.8;
+let NYC_CAMS = null, nyCamBusy = false;
+function camKeep(c) {
+  if (c.src) return true;
+  if (c.kind === "red" && inSuffolk(c)) return false;
+  if (NYC_CAMS && inNY([c.lat, c.lon])) { const k = 111320 * Math.cos(c.lat * Math.PI / 180);
+    for (const o of NYC_CAMS) if (o.kind === c.kind && Math.abs(o.lat - c.lat) < .0007 && Math.hypot((o.lat - c.lat) * 110540, (o.lon - c.lon) * k) < 70) return false; }
+  return true;
+}
+async function loadNyCams() {
+  let here = S.me; if (!here) { const c = map.getCenter(); here = [c.lat, c.lng]; } if (!inNY(here) || nyCamBusy) return;
+  let doc = store.get("nycams", null);
+  if (!doc || Date.now() - (doc.at || 0) > 12 * 36e5) { nyCamBusy = true;
+    try { const j = await (await fetch(`https://raw.githubusercontent.com/${YOLO_REPO}/cams/ny.json`, { cache: "no-cache" })).json();
+      if (Array.isArray(j.c)) { doc = { at: Date.now(), to: j.data_to, c: j.c }; store.set("nycams", doc); } } catch (e) { if (doc) doc.at = Date.now() - 11 * 36e5; } nyCamBusy = false; }
+  if (!doc?.c || NYC_CAMS?._at === doc.at) return;
+  NYC_CAMS = doc.c.map(r => ({ lat: r[0], lon: r[1], kind: r[2], dir: r[3] >= 0 ? r[3] : null, last: r[4], n: r[5], src: r[6], label: r[7], max: "" })); NYC_CAMS._at = doc.at; NYC_CAMS.to = doc.to;
+  S.cams = S.cams.filter(c => !c.src).filter(camKeep).concat(NYC_CAMS); drawCams(); render();
+}
 function mergeCams(list, alpr = []) {
+  list = list.filter(camKeep);
   const add = (arr, l) => { const seen = new Set(arr.map(c => c.lat.toFixed(4) + c.lon.toFixed(4)));
     for (const c of l) { const k = c.lat.toFixed(4) + c.lon.toFixed(4); if (!seen.has(k)) { seen.add(k); arr.push(c); } } };
   add(S.cams, list); add(S.alpr, alpr);
@@ -2220,7 +2249,8 @@ function cone(c, [hd, w]) {
 function drawCams() {
   setSrc("alpr", FC(S.alpr.map(c => pt(c.lat, c.lon, { who: c.who || "", by: c.by || "", dir: (c.dirs || []).map(d => dirWord(d[0]) + " (" + Math.round(d[0]) + "°)").join(", "), hasDir: c.dirs?.length ? 1 : 0 }))));
   setSrc("alprcone", FC(S.alpr.flatMap(c => (c.dirs || []).map(d => cone(c, d)))));
-  setSrc("cams", FC(S.cams.map(c => pt(c.lat, c.lon, { c: c.kind === "red" ? "#f43f5e" : "#fbbf24", red: c.kind === "red" ? 1 : 0, max: c.max || "" }))));
+  setSrc("cams", FC(S.cams.map(c => pt(c.lat, c.lon, { c: c.kind === "red" ? "#f43f5e" : "#fbbf24", red: c.kind === "red" ? 1 : 0, max: c.max || "",
+    src: c.src || "", lb: c.label || "", dir: c.dir ?? -1, last: c.last || "", n: c.n || 0 }))));
 }
 
 /* ---------- map drawing ---------- */
@@ -3029,8 +3059,10 @@ function checkAlerts() {
   }
   if (C.alertCams && C.cams) for (const c of S.cams) {
     const d = miles(S.me, [c.lat, c.lon]), k = c.lat.toFixed(4) + c.lon.toFixed(4);
-    if (d <= C.camDist && Date.now() - (S.camAlerted[k] || 0) > 10 * 6e4 && isAhead([c.lat, c.lon])) { S.camAlerted[k] = Date.now();
-      const nm = c.kind === "red" ? "Red light camera" : "Speed camera";
+    // a camera that only watches one direction (NYC's are listed by direction): no alert when you're going the other way
+    const wrongWay = c.dir != null && S.heading != null && (S.speed || 0) > 3 && Math.abs((((S.heading - c.dir) % 360) + 540) % 360 - 180) > 70;
+    if (d <= C.camDist && !wrongWay && Date.now() - (S.camAlerted[k] || 0) > 10 * 6e4 && isAhead([c.lat, c.lon])) { S.camAlerted[k] = Date.now();
+      const nm = c.kind === "red" ? "Red light camera" : c.src === "nyc" ? "School zone speed camera" : "Speed camera";
       toast("cam", `${nm} ahead`, `${Math.round(d * 5280 / 50) * 50} ft${c.max ? " · limit " + esc(c.max) : ""}`); beep("cam"); say(nm + " ahead"); }
   }
   if (C.alertAlpr && C.alpr) for (const c of S.alpr) {
