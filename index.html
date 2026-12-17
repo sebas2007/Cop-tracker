@@ -1377,6 +1377,14 @@ body.m-fly .ftacg{color:rgba(165,220,255,.62);letter-spacing:.12em}
 #fLayPop button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:9px 11px;border-radius:11px;border:1px solid rgba(125,211,252,.14);background:rgba(255,255,255,.04);color:#e6f2ff;font:inherit;text-align:left;cursor:pointer}
 #fLayPop button span{font-weight:700;font-size:14px}#fLayPop button small{font-size:11.5px;color:rgba(165,220,255,.6)}#fLayPop button.on{border-color:#22d3ee;background:rgba(34,211,238,.14)}
 body:not(.ftnav) #fLayPop{display:none}
+#fLayPop{max-height:calc(100vh - 140px);overflow-y:auto}#fLayPop b:not(:first-child){margin-top:4px}
+#fPax{display:none}body.fpax #fPax{display:flex;flex-direction:column;gap:12px;position:fixed;z-index:805;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 10px);padding:16px 16px 14px;border-radius:20px;background:rgba(8,13,24,.9);border:1px solid rgba(125,211,252,.18);color:#f0f9ff}
+body.fpax #fbanner{display:none!important}
+#fPax small{display:block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgba(165,220,255,.65)}
+#fPax .px-big,#fPax .px-sm{display:grid;grid-template-columns:1fr 1fr;gap:10px}#fPax .px-big b{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+#fPax .px-sm b{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}#fPax .px-over{font-size:15px;color:rgba(224,242,254,.85)}#fPax .px-over b{color:#fff}
+#fPax .px-r{display:flex;align-items:center;gap:10px;font-weight:800;font-size:14px}#fPax .px-bar{position:relative;flex:1;height:6px;border-radius:3px;background:rgba(148,163,184,.25)}
+#fPax .px-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,#a78bfa,#22d3ee)}#fPax .px-bar b{position:absolute;top:50%;transform:translate(-50%,-55%) rotate(0deg);font-size:17px;color:#fff}
 .ckbtn:active{transform:scale(.9)}body.ftnav .ckbtn{display:flex}body.ftnav.fmenu .ckbtn{display:none}.ckbtn[hidden]{display:none!important}
 #fCk .sw{width:30px;height:17px;border-radius:9px;background:#273244;position:relative;transition:background .2s}#fCk .sw::after{content:"";position:absolute;left:2px;top:2px;width:13px;height:13px;border-radius:50%;background:#94a3b8;transition:transform .2s,background .2s}
 #fCk.on .sw{background:#0ea5c6}#fCk.on .sw::after{transform:translateX(13px);background:#fff}#fCk.on span{color:#a5f3fc}
@@ -1610,7 +1618,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v208";
+const APP_VERSION = "v209";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1930,6 +1938,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  209: ["🌦️ Flying: MAP → Live weather adds radar, a weather dot on every airport (green VFR to pink LIFR) and TFRs on any chart", "🧳 MAP → Passenger view: a big, simple screen for passengers - time left, landing time, height in feet, speed in mph and the town you're flying over"],
   208: ["✈️ Off the predicted route (vectors, a shortcut)? A dashed line shows where you'll likely rejoin it, and the distance and landing time count from where you really are", "🛬 Approach view: near landing the runway's extended center line appears with a mark every mile, and the map zooms in to frame it"],
   207: ["✈️ New flight screen like ForeFlight: a data strip at the top (distance to next, time to destination, groundspeed, altitude, vertical speed). Tap any box to pick what it shows", "🧹 Less clutter: the big banner is slimmer and the bottom bar no longer repeats the numbers"],
   206: ["🗺️ A MAP button in the flight view switches between VFR map, Sectional, TAC, IFR Low and no chart", "🤏 Pinch to zoom and drag the map while centered work as easily as off center (the camera no longer cancels your finger)"],
@@ -8321,11 +8330,13 @@ function modeVis() {
   const chartOn = (m === "boat" && chart.boat !== false) || (m === "fish" && chart.fish === true), paper = chart.style === "paper";
   vis("m-noaa", chartOn && paper); vis("m-encc", chartOn && !paper); vis("m-ench", chartOn && !paper);
   const dep = (m === "boat" || m === "fish") && C.mDepth !== false; vis("m-depth", dep); vis("m-shoal", dep && m === "boat"); shoalPaint();
-  const fc = chart.fly || "sec"; vis("m-sec", m === "fly" && (fc === "sec" || fc === "tac"));   // TAC only covers big airports: sectional fills the rest
+  const fc = C.fPax && FT.on ? "none" : chart.fly || "sec"; vis("m-sec", m === "fly" && (fc === "sec" || fc === "tac"));   // TAC only covers big airports: sectional fills the rest
   vis("m-tac", m === "fly" && fc === "tac"); vis("m-ifr", m === "fly" && fc === "ifr");
   try { ftVis(m, vis); } catch {}
   const fv = m === "fly" && fc === "map";
-  vis("m-tfr-fill", m === "fly"); vis("m-tfr-line", m === "fly"); vis("m-apt", m === "fly" && !fv); vis("m-apt-t", m === "fly" && !fv);
+  const pax = !!(C.fPax && FT.on), dots = m === "fly" && !pax && (!fv || C.fWx);
+  vis("m-tfr-fill", m === "fly"); vis("m-tfr-line", m === "fly"); vis("m-apt", dots); vis("m-apt-t", dots && !fv);
+  try { fWxApply(); } catch {}
   for (const id of FV_LAYERS) vis(id, fv); if (fv) setTimeout(fvLoad, 0);
   vis("m-ais", m === "boat" && C.mAis !== false); vis("m-ais-t", m === "boat" && C.mAis !== false);
   vis("m-fsp", m === "fish" || m === "boat"); vis("m-fsp-t", m === "fish" || m === "boat");
@@ -10119,6 +10130,10 @@ document.addEventListener("click", e => {
     return undoToast("Report deleted", "", () => { if (gone) { MS.fish.push(gone); fishPredict(); modeUi(); } }, () => rpc("fish_delete", { p_id: id }).catch(() => toast("warn", "Couldn't delete it", "Check your signal", 3000))); }
   const fl = t.closest("[data-flay]"); if (fl) { C.mChart = { ...(C.mChart || {}), fly: fl.dataset.flay }; saveC(); modeVis(); modeUi(); $("#fLayPop").hidden = true;   // the flight view's MAP button
     toast("info", "🗺️ " + fl.querySelector("span").textContent, "", 1600); return; }
+  const fx = t.closest("[data-flx]"); if (fx) { const k = fx.dataset.flx;
+    if (k === "wx") { C.fWx = !C.fWx; saveC(); fWxApply(); modeVis(); toast("info", C.fWx ? "🌦️ Live weather on" : "Live weather off", C.fWx ? "Radar, plus a dot per airport: green VFR, blue MVFR, red IFR, pink LIFR. Red shapes are TFRs." : "", 3000); }
+    else { C.fPax = !C.fPax; saveC(); modeVis(); ftNavPaint(); }
+    fLayFill(); return; }
   if (!$("#fLayPop")?.hidden && !t.closest("#fLayPop,#fLay")) $("#fLayPop").hidden = true;      // tap anywhere else: close it
   if (!t.closest("#m1Body,#m2Body,#settingsBody")) return;
   const mx = t.closest("[data-mx]")?.dataset.mx;
@@ -11337,6 +11352,40 @@ function ftNavCards(X, pr, ph) {                             // the top banner: 
 const FS_FIELDS = { dnext: "Distance next", next: "Next waypoint", ete: "Time to destination", eta: "Landing time", ddest: "Distance to dest.", gs: "Groundspeed",
   alt: "Altitude", agl: "Height above ground", vs: "Vertical speed", trk: "Track" };
 const fsList = () => { const L = Array.isArray(C.fstrip) && C.fstrip.length === 5 ? C.fstrip : ["dnext", "ete", "gs", "alt", "vs"]; return L.map(k => FS_FIELDS[k] ? k : "gs"); };
+/* the flight view's MAP popup: the chart underneath, then the overlays (live weather) and the passenger view */
+function fLayFill() {
+  const pp = $("#fLayPop"), fc = (C.mChart || {}).fly || "sec";
+  pp.innerHTML = `<b>Map</b>${[["map", "VFR map", "Airspace, airports, VORs, fixes"], ["sec", "Sectional", "FAA VFR chart"], ["tac", "Terminal (TAC)", "Big-airport VFR chart"], ["ifr", "IFR Low", "Airways and fixes"], ["none", "No chart", "Plain dark map"]]
+      .map(([k, l, d]) => `<button data-flay="${k}" class="${fc === k && !C.fPax ? "on" : ""}"><span>${l}</span><small>${d}</small></button>`).join("")}
+    <b>On top</b><button data-flx="wx" class="${C.fWx ? "on" : ""}"><span>${C.fWx ? "✓ " : ""}Live weather</span><small>Radar, airport weather dots, TFRs</small></button>
+    <button data-flx="pax" class="${C.fPax ? "on" : ""}"><span>${C.fPax ? "✓ " : ""}Passenger view</span><small>Big, simple: time left, height, speed, where you are</small></button>`;
+}
+function fWxApply() {                                     // live weather on the flight map: radar + METAR flight-category dots (+ TFRs, always on)
+  const want = !!(C.fWx && md() === "fly"); if (want !== !!FX_WX.radar) { FX_WX.radar = want; if (want) { FX_WX.had = !!C.radar; C.radar = true; } else C.radar = FX_WX.had; addRadar(); if (want) { loadApts(true); loadTfr(); } }
+}
+const FX_WX = { radar: false, had: false };
+/* ---- passenger view: no chart, no aviation numbers - how long, how high, how fast, and what you're flying over ---- */
+let PAX = { at: 0, over: "", key: "" };
+async function paxOver(p) {
+  if (Date.now() - PAX.at < 120000) return; PAX.at = Date.now();
+  try { const j = await (await fetch(`https://photon.komoot.io/reverse?lat=${p[0].toFixed(3)}&lon=${p[1].toFixed(3)}&lang=en`)).json(), q = j.features?.[0]?.properties || {};
+    PAX.over = [q.city || q.town || q.village || q.county || q.name, q.state].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", "); } catch { PAX.at = Date.now() - 90000; }
+}
+function paxPaint(X, pr) {
+  const on = !!(C.fPax && document.body.classList.contains("ftnav") && !FTX.demoHide); document.body.classList.toggle("fpax", on);
+  let el = $("#fPax"); if (!on) return; if (!el) { document.body.insertAdjacentHTML("beforeend", `<div id="fPax" class="glass"></div>`); el = $("#fPax"); }
+  const R = FT.R, P = FT.plan, togo = pr ? pr.togo : R ? R.len : null, min = togo != null ? ftEtaMin(togo, X) : null, tot = R?.len || null;
+  if (X?.p && (FT.wasAir || FT.air)) paxOver(X.p); else PAX.over = "";
+  const left = min == null ? "–" : min >= 60 ? Math.floor(min / 60) + "h " + Math.round(min % 60) + "m" : Math.round(min) + " min";
+  const land = min != null ? fmtClock(Date.now() + min * 6e4) : "–", pct = tot && togo != null ? Math.max(0, Math.min(100, 100 - togo / tot * 100)) : 0;
+  const ft = X?.alt != null ? Math.round(X.alt / 100) * 100 : null, mph = X?.gs != null ? Math.round(X.gs * 1.15078) : null;
+  const from = P?.from?.i || P?.from?.id || "", to = P?.to?.i || P?.to?.id || "", air = FT.wasAir || FT.air;
+  const html = `<div class="px-r"><span>${esc(from)}</span><div class="px-bar"><i style="width:${pct.toFixed(1)}%"></i><b style="left:${pct.toFixed(1)}%">✈</b></div><span>${esc(to)}</span></div>
+    <div class="px-big"><div><small>${air ? "Time left" : "Flight time"}</small><b>${left}</b></div><div><small>Landing about</small><b>${land}</b></div></div>
+    <div class="px-sm"><div><small>Height</small><b>${ft != null && air ? ft.toLocaleString() + " ft" : "On the ground"}</b></div><div><small>Speed</small><b>${mph != null ? mph + " mph" : "–"}</b></div></div>
+    ${PAX.over ? `<div class="px-over">Flying over <b>${esc(PAX.over)}</b></div>` : ""}`;
+  if (PAX.key !== html) { el.innerHTML = html; PAX.key = html; }
+}
 function fsVals(X, pr) {
   const R = FT.R, togo = pr ? pr.togo : R ? R.len : null, min = togo != null ? ftEtaMin(togo, X) : null, air = FT.wasAir || FT.air;
   const nx = R && pr ? R.pts.map((p, i) => ({ p, s: R.fixAt[i] })).find(x => x.s > pr.s + .3 && x.p[3] !== "trk" && x.p[0]) : null, dn = nx ? nx.s - pr.s : null;
@@ -11372,7 +11421,7 @@ function ftNavPaint() {
   const X = FTX.X, R = FT.R, pr = X && R ? ftProject(R, X.p) : null, ph = FTX.ph, ac = ftAc(), P = FT.plan, A = FT.adsb;
   const cards = ftNavCards(X, pr, ph), sc = $("#fbscroll"), key = cards.join("");   // the whole text: same-length changes (6.4 → 5.1 nm) used to be skipped
   if (sc.dataset.k !== key) { const keep = sc.scrollLeft; sc.innerHTML = cards.join(""); sc.dataset.k = key; sc.scrollLeft = keep; $("#fbdots").innerHTML = cards.length > 1 ? cards.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("") : ""; }
-  fsPaint(X, pr);
+  fsPaint(X, pr); try { paxPaint(X, pr); } catch (e) { console.warn("pax", e); }
   const gs = X ? Math.round(X.gs ?? 0) : null; $("#fspV").textContent = gs ?? "–";
   $("#fspArc").setAttribute("stroke-dasharray", `${Math.min(132, (gs || 0) / Math.max(150, ac.crz * 1.15) * 132)} 200`);
   const togo = pr ? pr.togo : R ? R.len : null, min = togo != null ? ftEtaMin(togo, X) : null;
@@ -12075,10 +12124,7 @@ document.addEventListener("click", e => {
   if (a === "off") return ftOffline();
   if (a === "follow") { FT.follow = FT.follow === false || Date.now() - FTX.userAt < 25000; FTX.userAt = 0; FTX.zk = ""; ftSave(); document.body.classList.remove("fmenu"); ftNavPaint(); if (FT.follow) ftTick(); return; }
   if (a === "acpick") return ftAcPick();
-  if (a === "layers") { const pp = $("#fLayPop"), fc = (C.mChart || {}).fly || "sec";
-    if (!pp.hidden) { pp.hidden = true; return; }
-    pp.innerHTML = `<b>Map</b>${[["map", "VFR map", "Airspace, airports, VORs, fixes"], ["sec", "Sectional", "FAA VFR chart"], ["tac", "Terminal (TAC)", "Big-airport VFR chart"], ["ifr", "IFR Low", "Airways and fixes"], ["none", "No chart", "Plain dark map"]]
-      .map(([k, l, d]) => `<button data-flay="${k}" class="${fc === k ? "on" : ""}"><span>${l}</span><small>${d}</small></button>`).join("")}`; pp.hidden = false; return; }
+  if (a === "layers") { const pp = $("#fLayPop"); if (!pp.hidden) { pp.hidden = true; return; } fLayFill(); pp.hidden = false; return; }
   if (a === "pilot") { FT.pilot = !FT.pilot; ftSave(); ftNavPaint(); return; }
   if (a === "ck") { FT.ck = !FT.ck; ftSave(); ckSync(true); ftCompass(); if (FT.ck) toast("info", "🛩️ 3D view on", "Tap the camera to switch between the chase view, the cockpit and the glass panel."); return; }
   if (a === "cam") { const i = CK_VIEWS.findIndex(v => v[0] === ckView()); FT.ckv = CK_VIEWS[(i + 1) % CK_VIEWS.length][0]; ftSave(); FTX.userAt = 0; ckSync(true); ftCompass(); return; }
