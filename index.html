@@ -1358,6 +1358,20 @@ body.m-fly .ftacg{color:rgba(165,220,255,.62);letter-spacing:.12em}
 /* cockpit views (Fly only) */
 .ckbtn{display:none;position:fixed;z-index:805;right:12px;width:50px;height:50px;border-radius:50%;border:1px solid rgba(125,211,252,.3);padding:0;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#e6f2ff;font-family:inherit;cursor:pointer;background:radial-gradient(circle at 50% 40%,rgba(18,30,52,.95),rgba(4,7,13,.95));box-shadow:0 8px 24px rgba(0,0,0,.45)}
 .ckbtn svg{width:22px;height:22px}.ckbtn span{font-size:8px;font-weight:800;letter-spacing:.03em;color:#8a96ab;max-width:46px;text-align:center;line-height:1.05}
+/* flight view, ForeFlight style: a slim next-waypoint line + the data strip at the top; the bottom keeps progress, chips and buttons */
+.banner.fnav .bcard{padding:8px 12px;border-radius:18px 18px 0 0;gap:10px}
+.banner.fnav .bcard .bi{width:38px;height:38px;border-radius:11px}.banner.fnav .bcard .bi svg{width:22px;height:22px}
+.banner.fnav .bcard .bd{font-size:21px}.banner.fnav .bcard .bd small{font-size:13px}
+.banner.fnav .bcard .bx{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.banner.fnav .bdots{display:none}
+.fstrip{display:grid;grid-template-columns:repeat(5,1fr);background:rgba(6,10,19,.94);border:1px solid rgba(125,211,252,.22);border-top:0;border-radius:0 0 18px 18px;overflow:hidden;box-shadow:0 14px 34px rgba(0,0,0,.45)}
+.fstrip button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:7px 2px 8px;min-width:0;border-left:1px solid rgba(125,211,252,.12)}
+.fstrip button:first-child{border-left:0}.fstrip button:active{background:rgba(34,211,238,.12)}
+.fstrip small{font-size:9.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:rgba(165,220,255,.66);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.fstrip b{font-size:16.5px;font-weight:800;color:#f0f9ff;white-space:nowrap;font-variant-numeric:tabular-nums}.fstrip b i{font-style:normal;font-size:10px;font-weight:700;color:rgba(165,220,255,.7);margin-left:2px}
+#fthud .hspd,#fthud .halt,#fthud .hmid{display:none!important}
+#fthud{grid-template-columns:1fr auto auto!important;align-items:center}#fthud .fxprog{grid-column:1/-1}
+#fthud .hchips{grid-column:1;grid-row:2;min-width:0}#fthud [data-ft=menu]{grid-column:2;grid-row:2}#fthud #fExit{grid-column:3;grid-row:2}
 #fLayPop{position:fixed;z-index:806;right:70px;width:220px;padding:10px;border-radius:16px;display:flex;flex-direction:column;gap:6px;background:rgba(8,13,24,.96);border:1px solid rgba(125,211,252,.25)}
 #fLayPop[hidden]{display:none}#fLayPop b{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:rgba(165,220,255,.7);padding:2px 4px}
 #fLayPop button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:9px 11px;border-radius:11px;border:1px solid rgba(125,211,252,.14);background:rgba(255,255,255,.04);color:#e6f2ff;font:inherit;text-align:left;cursor:pointer}
@@ -1596,7 +1610,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v206";
+const APP_VERSION = "v207";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1916,6 +1930,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  207: ["✈️ New flight screen like ForeFlight: a data strip at the top (distance to next, time to destination, groundspeed, altitude, vertical speed). Tap any box to pick what it shows", "🧹 Less clutter: the big banner is slimmer and the bottom bar no longer repeats the numbers"],
   206: ["🗺️ A MAP button in the flight view switches between VFR map, Sectional, TAC, IFR Low and no chart", "🤏 Pinch to zoom and drag the map while centered work as easily as off center (the camera no longer cancels your finger)"],
   205: ["🗺️ New VFR map for flying (like ForeFlight's): Class B, C and D airspace with tops and floors, airports (blue towered, magenta not), VORs with frequencies and fixes, on a clean dark map. Pick it under Weather → VFR map"],
   204: ["✈️ Smoother airplane icon (no more shaking) and pinch to zoom keeps you centered"],
@@ -11210,7 +11225,7 @@ function ftEtaWind(togo, X) {                                 // minutes to land
 /* ---- the flight view: Drive mode's navigation screen, made for flying ---- */
 function ftNavEls() {
   if ($("#fbanner")) return;
-  document.body.insertAdjacentHTML("beforeend", `<div class="banner fnav" id="fbanner"><div class="bscroll" id="fbscroll"></div><div class="bdots" id="fbdots"></div></div>
+  document.body.insertAdjacentHTML("beforeend", `<div class="banner fnav" id="fbanner"><div class="bscroll" id="fbscroll"></div><div class="bdots" id="fbdots"></div><div class="fstrip" id="fstrip"></div></div>
 <div class="hud glass fnav" id="fthud">
   <div class="fxprog" id="fxProg"></div>
   <div class="hspd"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="25" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="5" stroke-dasharray="132 200" transform="rotate(135 30 30)" stroke-linecap="round"/>
@@ -11275,13 +11290,46 @@ function ftNavCards(X, pr, ph) {                             // the top banner: 
   if (!cards.length) cards.push(card("plane", esc(ph?.t || "Tracking"), "", esc(ph?.s || "")));
   return cards;
 }
+/* ---- the data strip (ForeFlight style), under the next-waypoint line at the top. Tap a box to choose what it shows ---- */
+const FS_FIELDS = { dnext: "Distance next", next: "Next waypoint", ete: "Time to destination", eta: "Landing time", ddest: "Distance to dest.", gs: "Groundspeed",
+  alt: "Altitude", agl: "Height above ground", vs: "Vertical speed", trk: "Track" };
+const fsList = () => { const L = Array.isArray(C.fstrip) && C.fstrip.length === 5 ? C.fstrip : ["dnext", "ete", "gs", "alt", "vs"]; return L.map(k => FS_FIELDS[k] ? k : "gs"); };
+function fsVals(X, pr) {
+  const R = FT.R, togo = pr ? pr.togo : R ? R.len : null, min = togo != null ? ftEtaMin(togo, X) : null, air = FT.wasAir || FT.air;
+  const nx = R && pr ? R.pts.map((p, i) => ({ p, s: R.fixAt[i] })).find(x => x.s > pr.s + .3 && x.p[3] !== "trk" && x.p[0]) : null, dn = nx ? nx.s - pr.s : null;
+  const nm = d => d == null ? "–" : d < 10 ? d.toFixed(1) : Math.round(d).toLocaleString(), agl = X?.alt != null && air ? ftAgl(X) : null;
+  const t = min != null ? fmtClock(Date.now() + min * 6e4).replace(/\s?([AP])\.?M\.?$/i, (_, a) => a.toLowerCase()) : "–";
+  return {
+    dnext: { l: "Dist next", v: nm(dn), u: "nm" }, next: { l: "Next", v: nx ? esc(nx.p[0]) : "–", u: "" },
+    ete: { l: "ETE dest", v: min != null ? (min >= 60 ? Math.floor(min / 60) + "h" + String(Math.round(min % 60)).padStart(2, "0") + "m" : Math.round(min) + "m") : "–", u: "" },
+    eta: { l: "Landing", v: t, u: "" }, ddest: { l: "Dist dest", v: nm(togo), u: "nm" },
+    gs: { l: "GS", v: X?.gs != null ? Math.round(X.gs) : "–", u: "kt" },
+    alt: { l: "GPS alt", v: X?.alt != null ? (X.alt >= 18000 ? "FL" + String(Math.round(X.alt / 100)).padStart(3, "0") : Math.round(X.alt).toLocaleString()) : "–", u: X?.alt != null && X.alt < 18000 ? "ft" : "" },
+    agl: { l: "AGL", v: agl ? agl.h.toLocaleString() : "–", u: agl ? "ft" : "" },
+    vs: { l: "VS", v: X?.vs != null ? (Math.abs(X.vs) < 50 ? "0" : (X.vs > 0 ? "+" : "−") + Math.abs(Math.round(X.vs / 10) * 10).toLocaleString()) : "–", u: "fpm" },
+    trk: { l: "Track", v: X?.trk != null ? String(Math.round(X.trk) % 360).padStart(3, "0") + "°" : "–", u: "" } };
+}
+function fsPaint(X, pr) {
+  const el = $("#fstrip"); if (!el) return; const V = fsVals(X, pr), L = fsList();
+  const html = L.map((k, i) => { const v = V[k]; return `<button data-fsi="${i}"><small>${v.l}</small><b class="num">${v.v}${v.u ? `<i>${v.u}</i>` : ""}</b></button>`; }).join("");
+  if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-fsi]"), f = e.target.closest("[data-fsf]");
+  if (f) { const L = fsList().slice(); L[+f.dataset.i] = f.dataset.fsf; C.fstrip = L; saveC(); $("#fLayPop").hidden = true; ftNavPaint(); return; }
+  if (!b) return; const pp = $("#fLayPop"), i = +b.dataset.fsi, cur = fsList()[i];
+  pp.innerHTML = `<b>Show in this box</b>${Object.entries(FS_FIELDS).map(([k, l]) => `<button data-fsf="${k}" data-i="${i}" class="${k === cur ? "on" : ""}"><span>${l}</span></button>`).join("")}`;
+  pp.style.top = (b.getBoundingClientRect().bottom + 8) + "px"; pp.hidden = false;
+});
+
 function ftNavPaint() {
   const on = !!(FT.on && FT.view !== "sheet" && md() === "fly");
   document.body.classList.toggle("ftnav", on); if (!on) { document.body.classList.remove("fmenu"); ckSync(false); return; }
   ftNavEls(); ckSync(true); requestAnimationFrame(ftCompass);
   const X = FTX.X, R = FT.R, pr = X && R ? ftProject(R, X.p) : null, ph = FTX.ph, ac = ftAc(), P = FT.plan, A = FT.adsb;
-  const cards = ftNavCards(X, pr, ph), sc = $("#fbscroll"), key = cards.join("").length + "|" + cards.length;
+  const cards = ftNavCards(X, pr, ph), sc = $("#fbscroll"), key = cards.join("");   // the whole text: same-length changes (6.4 → 5.1 nm) used to be skipped
   if (sc.dataset.k !== key) { const keep = sc.scrollLeft; sc.innerHTML = cards.join(""); sc.dataset.k = key; sc.scrollLeft = keep; $("#fbdots").innerHTML = cards.length > 1 ? cards.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("") : ""; }
+  fsPaint(X, pr);
   const gs = X ? Math.round(X.gs ?? 0) : null; $("#fspV").textContent = gs ?? "–";
   $("#fspArc").setAttribute("stroke-dasharray", `${Math.min(132, (gs || 0) / Math.max(150, ac.crz * 1.15) * 132)} 200`);
   const togo = pr ? pr.togo : R ? R.len : null, min = togo != null ? ftEtaMin(togo, X) : null;
