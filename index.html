@@ -1591,7 +1591,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v203";
+const APP_VERSION = "v204";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1911,6 +1911,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  204: ["✈️ Smoother airplane icon (no more shaking) and pinch to zoom keeps you centered"],
   203: ["🔋 Drive mode redraws the map only as fast as the road moves on screen (12–25 times a second when going straight, 60 in turns): less GPU work and heat, same smoothness"],
   202: ["✈️ Flight view like ForeFlight: a real airplane icon that glides smoothly, pinch to zoom without losing tracking (your zoom is kept), drag away and one tap on CENTER brings you back", "🔋 The flight map only redraws as often as something moves on screen: a few times a second at cruise, up to 60 when taxiing or turning", "🕘 The landing time no longer gets cut off"],
   201: ["🛫 Airport diagrams redrawn like ForeFlight: real-width runways with edges and numbers, taxiways with yellow center lines and name tags, red and yellow hold-short bars, 3D terminals"],
@@ -11291,19 +11292,23 @@ function ffLoop(now) {
   if (!N?.p) { FF.raf = requestAnimationFrame(ffLoop); return; }
   const dt = Math.min(.25, (now - (FF.last || now)) / 1000), gnd = N.X?.gnd ?? !FT.air;
   // position: ease from where the icon is onto the carried-forward fix (no jump when a new fix lands)
+  // carried forward between fixes; a new fix that lands a little off is blended in over ~1 s (GPS wobble no longer shakes the icon)
   if (!FF.p || nmi(FF.p, N.p) > 3) FF.p = N.p.slice();
-  else { const k = 1 - Math.exp(-dt / .35); FF.p = [FF.p[0] + (N.p[0] - FF.p[0]) * k, FF.p[1] + (N.p[1] - FF.p[1]) * k]; }
+  else { const k = 1 - Math.exp(-dt / .9); FF.p = [FF.p[0] + (N.p[0] - FF.p[0]) * k, FF.p[1] + (N.p[1] - FF.p[1]) * k]; }
   const trk = N.trk ?? FTX.gTrk; if (trk != null && (N.gs ?? 0) > (gnd ? 3 : 30)) FTX.gTrk = trk;
   const want = FTX.gTrk ?? FF.h ?? 0, dh = (((want - (FF.h ?? want)) % 360) + 540) % 360 - 180;
-  FF.h = ((FF.h ?? want) + dh * (1 - Math.exp(-dt / .5)) + 360) % 360;
+  FF.h = ((FF.h ?? want) + (Math.abs(dh) < .8 ? 0 : dh) * (1 - Math.exp(-dt / 1.1)) + 360) % 360;      // tiny track noise ignored
   // the airplane icon (a marker: the browser moves it, no map data upload per frame)
-  if (!FF.mk) { FF.el = ffPlaneEl(); FF.mk = new maplibregl.Marker({ element: FF.el, rotationAlignment: "map", pitchAlignment: "map" }).setLngLat([FF.p[1], FF.p[0]]).addTo(map); ffPosLayer(false); }
-  FF.mk.setLngLat([FF.p[1], FF.p[0]]); FF.mk.setRotation(FF.h);
+  if (!FF.mk) { FF.el = ffPlaneEl(); FF.el.style.cssText = "position:absolute;left:0;top:0;z-index:3;will-change:transform"; map.getContainer().appendChild(FF.el);
+    FF.mk = { remove: () => FF.el.remove() }; ffPosLayer(false); }
   FF.el.classList.toggle("est", !FTX.demo && (N.X?.src === "estimate" || N.X?.src === "dead reckoning" || !!N.X?.stale));   // grey = a guess (no GPS, no ADS-B)
   document.body.classList.add("ffon");
   // the camera: centered on the airplane, track up (or north up), at your zoom
-  const user = map.isMoving() && (map.dragPan?.isActive?.() || map.touchZoomRotate?.isActive?.() || map.scrollZoom?.isActive?.());
+  const pinch = FF.touches >= 2 || map.touchZoomRotate?.isActive?.() || map.scrollZoom?.isActive?.();
+  const user = map.isMoving() && (map.dragPan?.isActive?.() || pinch);
   let moved = false;
+  // pinching while centered: the zoom is yours, the centre stays on the airplane (two fingers also pan the map a little; undone here)
+  if (ffFollowing() && pinch) { const c = map.getCenter(); if (Math.abs(c.lat - FF.p[0]) > 1e-7 || Math.abs(c.lng - FF.p[1]) > 1e-7) map.setCenter([FF.p[1], FF.p[0]]); FF.z = map.getZoom(); }
   if (ffFollowing() && !user) {
     const k = FTX.ph?.k, auto = gnd ? 15.3 : k === "final" ? 11 : (N.alt ?? 0) < 10000 ? 9.4 : 8.2;
     if (k !== FF.phase) { FF.phase = k; if (FF.zUser == null) FF.z = null; }
@@ -11317,6 +11322,7 @@ function ffLoop(now) {
     if (dz > .002 || dbr > .02 || Math.abs(c.lat - FF.p[0]) > 1e-7 || Math.abs(c.lng - FF.p[1]) > 1e-7 || FF.padKey !== pad.top + "," + pad.bottom) {
       FF.padKey = pad.top + "," + pad.bottom; map.jumpTo({ center: [FF.p[1], FF.p[0]], zoom: FF.z, bearing: FF.b, pitch: 0, padding: pad }); moved = true; }
   }
+  ffPlace();
   FF.last = now;
   { const lost = !ffFollowing(); if (lost !== FF.lost) { FF.lost = lost; try { ftCompass(); } catch {} } }
   // frame budget: how fast things move on screen right now
@@ -11328,6 +11334,11 @@ function ffLoop(now) {
   else FF.tm = setTimeout(() => { FF.tm = 0; FF.raf = requestAnimationFrame(ffLoop); }, wait - 16);
   if (moved) FF.moved = now;
 }
+function ffPlace() {                                           // put the icon exactly where the map draws the airplane right now
+  if (!FF.el || !FF.p) return; const q = map.project([FF.p[1], FF.p[0]]);
+  FF.el.style.transform = `translate(${(q.x - 23).toFixed(2)}px,${(q.y - 23).toFixed(2)}px) rotate(${((FF.h ?? 0) - map.getBearing()).toFixed(2)}deg)`;
+}
+map.on("render", () => { if (FF.el) ffPlace(); });               // also while you pinch or drag (the map moves without our loop)
 function ffPosLayer(show) { try { for (const id of ["ft-pos"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", show ? "visible" : "none"); } catch {} }
 // your pinch zoom is kept (and doesn't stop following); a drag or a two-finger turn stops following until you tap the compass
 map.on("zoomend", e => { if (e?.originalEvent && typeof FT !== "undefined" && FT.on && md() === "fly" && !ck3d()) { FF.zUser = map.getZoom(); FF.z = FF.zUser; } });
@@ -12110,7 +12121,9 @@ document.addEventListener("keydown", e => {
   if (e.target.id === "ftPaste") { e.preventDefault(); e.target.blur(); $("[data-ft=paste]")?.click(); }
   if (e.target.id === "ftAcS") { e.preventDefault(); const v = e.target.value.toUpperCase().trim(), hit = ftAcMatch(v)[0]; if (hit) ftAcSet(hit.code); else if (/^[A-Z][A-Z0-9]{1,3}$/.test(v)) ftAcSet(v); }
 });
-for (const ev of ["dragstart", "rotatestart", "pitchstart"]) map.on(ev, e => { if (FT.on && e?.originalEvent && md() === "fly" && !ck3d()) { FTX.userAt = Date.now(); try { ftCompass(); } catch {} } });   // you dragged the map away: it stays put for 25 s, or until you tap CENTER   // you moved the map: it stays put for 25 s, or until you tap Follow
+{ const cc = map.getCanvasContainer(), t = e => { const n = e.touches?.length || 0; if ((FF.touches || 0) >= 2 && n < 2) FF.pinchEnd = Date.now(); FF.touches = n; };
+  for (const ev of ["touchstart", "touchend", "touchcancel"]) cc.addEventListener(ev, t, { passive: true }); }
+for (const ev of ["dragstart", "rotatestart", "pitchstart"]) map.on(ev, e => { if (FT.on && e?.originalEvent && md() === "fly" && !ck3d() && !(FF.touches >= 2) && !(e.originalEvent.touches?.length >= 2) && Date.now() - (FF.pinchEnd || 0) > 600) { FTX.userAt = Date.now(); try { ftCompass(); } catch {} } });   // you dragged the map away: it stays put for 25 s, or until you tap CENTER   // you moved the map: it stays put for 25 s, or until you tap Follow   // (the finger left over after a pinch isn't a drag)
 map.on("moveend", () => { clearTimeout(FTX.nearT); FTX.nearT = setTimeout(() => ftNearAptMap().catch(() => {}), 600); });
 map.on("click", "ft-fix", e => { const p = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>${esc(p.id)}</b><br>${esc({ fix: "Fix", awy: "Fix on an airway", sid: "Departure procedure (SID)", star: "Arrival (STAR)", apt: "Airport", VOR: "VOR", "VOR/DME": "VOR/DME", VORTAC: "VORTAC", NDB: "NDB" }[p.k] || p.k)}`).addTo(map); });
 map.on("click", "ft-ad-gate", e => { const p = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>${p.k === "gate" ? "Gate" : "Stand"} ${esc(p.ref || "")}</b>${p.n ? "<br>" + esc(p.n) : ""}<br><small style="color:var(--dim)">© OpenStreetMap</small>`).addTo(map); });
