@@ -1591,7 +1591,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v204";
+const APP_VERSION = "v205";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1911,6 +1911,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  205: ["🗺️ New VFR map for flying (like ForeFlight's): Class B, C and D airspace with tops and floors, airports (blue towered, magenta not), VORs with frequencies and fixes, on a clean dark map. Pick it under Weather → VFR map"],
   204: ["✈️ Smoother airplane icon (no more shaking) and pinch to zoom keeps you centered"],
   203: ["🔋 Drive mode redraws the map only as fast as the road moves on screen (12–25 times a second when going straight, 60 in turns): less GPU work and heat, same smoothness"],
   202: ["✈️ Flight view like ForeFlight: a real airplane icon that glides smoothly, pinch to zoom without losing tracking (your zoom is kept), drag away and one tap on CENTER brings you back", "🔋 The flight map only redraws as often as something moves on screen: a few times a second at cruise, up to 60 when taxiing or turning", "🕘 The landing time no longer gets cut off"],
@@ -8175,7 +8176,7 @@ const DETAIL = /^(tunnel|road|bridge)_(service|minor|path)|^road_path|^(tunnel_)
 const DETAIL_AIR = /^(tunnel|road|bridge)_sec|^roadname_/;                 // flying: secondary roads + all road names go too
 var BASEVIS = null, BASEBAND = "";
 function baseBand() {                                    // fly with a chart: "chart" inside the zoom range FAA charts exist, else "base"
-  if (md() !== "fly") return "base"; const fc = (C.mChart || {}).fly || "sec"; if (fc === "none") return "base";
+  if (md() !== "fly") return "base"; const fc = (C.mChart || {}).fly || "sec"; if (fc === "none" || fc === "map") return "base";
   const z = map.getZoom(); return z >= (fc === "ifr" ? 5 : 7.5) && z < 12.6 ? "chart" : "base";
 }
 map.on("zoom", () => { if (md() === "fly" && baseBand() !== BASEBAND) baseDetail(); });
@@ -8301,7 +8302,9 @@ function modeVis() {
   const fc = chart.fly || "sec"; vis("m-sec", m === "fly" && (fc === "sec" || fc === "tac"));   // TAC only covers big airports: sectional fills the rest
   vis("m-tac", m === "fly" && fc === "tac"); vis("m-ifr", m === "fly" && fc === "ifr");
   try { ftVis(m, vis); } catch {}
-  vis("m-tfr-fill", m === "fly"); vis("m-tfr-line", m === "fly"); vis("m-apt", m === "fly"); vis("m-apt-t", m === "fly");
+  const fv = m === "fly" && fc === "map";
+  vis("m-tfr-fill", m === "fly"); vis("m-tfr-line", m === "fly"); vis("m-apt", m === "fly" && !fv); vis("m-apt-t", m === "fly" && !fv);
+  for (const id of FV_LAYERS) vis(id, fv); if (fv) setTimeout(fvLoad, 0);
   vis("m-ais", m === "boat" && C.mAis !== false); vis("m-ais-t", m === "boat" && C.mAis !== false);
   vis("m-fsp", m === "fish" || m === "boat"); vis("m-fsp-t", m === "fish" || m === "boat");
   for (const id of ["t-sub-case", "t-sub", "t-lirr-case", "t-lirr", "t-st", "t-st-t", "t-plan-case", "t-plan", "t-walk"]) vis(id, m === "transit"); vis("t-bus", m === "transit" && C.tBus !== false);
@@ -9317,7 +9320,7 @@ function flyPane() {
   const fc = (C.mChart || {}).fly || "sec", me = S.me || center();
   const near = MS.apts.filter(a => a.lat != null).map(a => ({ a, d: nmi(me, [a.lat, a.lon]) })).sort((x, y) => x.d - y.d).slice(0, 10);
   const tfrN = (MS.tfr || []).filter(f => { try { const c = f.geometry.type === "Polygon" ? f.geometry.coordinates[0][0] : f.geometry.coordinates[0][0][0]; return miles(me, [c[1], c[0]]) < 60; } catch { return false; } }).length;
-  return `${ftWxBtn()}<div class="mchips">${[["sec", "Sectional"], ["tac", "Terminal (TAC)"], ["ifr", "IFR Low"], ["none", "No chart"]].map(([k, l]) => `<button data-fc="${k}" class="${fc === k ? "on" : ""}">${l}</button>`).join("")}<button data-mx="radar" class="${C.radar ? "on" : ""}">🌧 Radar</button></div>
+  return `${ftWxBtn()}<div class="mchips">${[["map", "VFR map"], ["sec", "Sectional"], ["tac", "Terminal (TAC)"], ["ifr", "IFR Low"], ["none", "No chart"]].map(([k, l]) => `<button data-fc="${k}" class="${fc === k ? "on" : ""}">${l}</button>`).join("")}<button data-mx="radar" class="${C.radar ? "on" : ""}">🌧 Radar</button></div>
     ${tfrN ? `<div class="mwarn red"><b>⛔ ${tfrN} TFR${tfrN > 1 ? "s" : ""} within 60 mi</b> (red on the map). Check NOTAMs before you fly.</div>` : ""}
     <div class="mcard"><h4>Airports nearby <span class="r">tap one for details</span></h4>
       ${MS.aptSetup === false ? `<p class="mnote">Deploy the <b>aviation</b> edge function in Supabase (no key needed) to load airport weather.</p>`
@@ -10557,6 +10560,35 @@ function ftCallsign(v) {                                   // "B6 1234" / "jbu12
 
 /* ---- map layers (added from modeLayers) ---- */
 function ftLayers(add, lay, TF) {
+  /* VFR map (ForeFlight style): Class B (blue), C (magenta), D (blue dashed) airspace with tops/floors, airports (blue = towered,
+     magenta = not), navaids with their frequency, and fixes as small triangles: on Scout's own dark map instead of a paper chart */
+  for (const id of ["fv-air", "fv-pts"]) add(id, { type: "geojson", data: D[id] || FC(), tolerance: .3 });
+  fvImgs();
+  lay({ id: "fv-air-f", type: "fill", source: "fv-air", filter: ["match", ["get", "c"], ["B", "C"], true, false],
+    paint: { "fill-color": ["match", ["get", "c"], "B", "#3b82f6", "#d946ef"], "fill-opacity": .07 } }, true);
+  lay({ id: "fv-air-l", type: "line", source: "fv-air", filter: ["!=", ["get", "c"], "D"], layout: { "line-join": "round" },
+    paint: { "line-color": ["match", ["get", "c"], "C", "#d946ef", "#3b82f6"], "line-width": ["match", ["get", "c"], "B", 2.4, 2], "line-opacity": .9 } }, true);
+  lay({ id: "fv-air-d", type: "line", source: "fv-air", filter: ["==", ["get", "c"], "D"], layout: { "line-join": "round" },
+    paint: { "line-color": "#3b82f6", "line-width": 1.6, "line-opacity": .9, "line-dasharray": [3, 2] } }, true);
+  lay({ id: "fv-air-t", type: "symbol", source: "fv-air", minzoom: 8.5, layout: { ...TF, "text-field": ["concat", ["to-string", ["round", ["/", ["to-number", ["get", "u"], 0], 100]]], "\n",
+      ["case", ["==", ["to-number", ["get", "l"], 0], 0], "SFC", ["to-string", ["round", ["/", ["to-number", ["get", "l"], 0], 100]]]]], "text-size": 11, "text-line-height": 1 },
+    paint: { "text-color": ["match", ["get", "c"], "C", "#f0abfc", "#93c5fd"], "text-halo-color": "#0b1220", "text-halo-width": 1.6 } }, true);
+  lay({ id: "fv-fix", type: "symbol", source: "fv-pts", minzoom: 8, filter: ["==", ["get", "k"], "F"], layout: { "icon-image": "fv-fix", "icon-size": ["interpolate", ["linear"], ["zoom"], 8, .5, 12, .85],
+      "icon-allow-overlap": true, "text-field": ["step", ["zoom"], "", 9.3, ["get", "i"]], ...TF, "text-size": 10, "text-offset": [0, 1], "text-anchor": "top", "text-optional": true },
+    paint: { "text-color": "#cbd5e1", "text-halo-color": "#0b1220", "text-halo-width": 1.4 } }, true);
+  lay({ id: "fv-nav", type: "symbol", source: "fv-pts", minzoom: 6, filter: ["==", ["get", "k"], "V"], layout: { "icon-image": ["case", ["in", "NDB", ["get", "x"]], "fv-ndb", "fv-vor"],
+      "icon-size": ["interpolate", ["linear"], ["zoom"], 6, .55, 11, 1], "icon-allow-overlap": true,
+      "text-field": ["step", ["zoom"], ["get", "i"], 8, ["concat", ["get", "i"], " (", ["slice", ["get", "x"], ["+", ["index-of", " ", ["get", "x"]], 1]], ")"]], ...TF, "text-size": 11, "text-offset": [0, 1.2], "text-anchor": "top", "text-optional": true },
+    paint: { "text-color": "#bfdbfe", "text-halo-color": "#0b1220", "text-halo-width": 1.5 } }, true);
+  const pub = ["all", ["==", ["get", "k"], "A"], ["<", ["to-number", ["get", "x"], 0], 2]], priv = ["all", ["==", ["get", "k"], "A"], [">=", ["to-number", ["get", "x"], 0], 2]];
+  const twrC = (t, n) => ["case", ["==", ["%", ["to-number", ["get", "x"], 0], 2], 1], t, n];
+  for (const [id, f, mz] of [["fv-apt", pub, 5], ["fv-aptp", priv, 9]])
+    lay({ id, type: "circle", source: "fv-pts", minzoom: mz, filter: f,
+      paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 5, 2.5, 8, 5, 12, 8], "circle-color": "#0b1220", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 5, 1.5, 10, 2.6],
+        "circle-stroke-color": id === "fv-aptp" ? "#94a3b8" : twrC("#3b82f6", "#d946ef") } }, true);
+  for (const [id, f, mz] of [["fv-apt-t", pub, 7], ["fv-aptp-t", priv, 9.5]])
+    lay({ id, type: "symbol", source: "fv-pts", minzoom: mz, filter: f, layout: { ...TF, "text-field": ["get", "i"], "text-size": 12, "text-offset": [0, 1.15], "text-anchor": "top", "text-optional": true },
+      paint: { "text-color": id === "fv-aptp-t" ? "#cbd5e1" : twrC("#bfdbfe", "#f5d0fe"), "text-halo-color": "#0b1220", "text-halo-width": 1.6 } }, true);
   for (const id of ["ft-route", "ft-fix", "ft-cand", "ft-trk", "ft-pos", "ft-ad", "ft-rwy", "ft-rp", "ft-rp-pos", "ft-proc"]) add(id, { type: "geojson", data: D[id] || FC(), tolerance: .2 });
   const zl = (a, b) => ["interpolate", ["exponential", 2], ["zoom"], 12, a, 18, b];
   /* airport diagram, ForeFlight style: real-width grey runways with white edges, centre dashes and numbers; grey taxiways with a
@@ -10614,6 +10646,37 @@ function ftLayers(add, lay, TF) {
   lay({ id: "ft-pos-t", type: "symbol", source: "ft-pos", layout: { ...TF, "text-field": ["get", "l"], "text-size": 11, "text-offset": [0, 1.3], "text-anchor": "top", "text-allow-overlap": true },
     paint: { "text-color": "#fff", "text-halo-color": "#0b1220", "text-halo-width": 1.6 } }, true);
 }
+const FV_LAYERS = ["fv-air-f", "fv-air-l", "fv-air-d", "fv-air-t", "fv-fix", "fv-nav", "fv-apt", "fv-aptp", "fv-apt-t", "fv-aptp-t"];
+/* the VFR map's data: 2° squares built from FAA data every week (aero_build.py → aero branch map/LAT_LON.json) */
+const FV = { cells: {}, busy: {}, key: "" };
+const fvOn = () => md() === "fly" && ((C.mChart || {}).fly || "sec") === "map";
+function fvImgs() {
+  const mk = (id, draw) => { if (map.hasImage(id)) return; const c = document.createElement("canvas"); c.width = c.height = 48; const x = c.getContext("2d"); draw(x); map.addImage(id, x.getImageData(0, 0, 48, 48), { pixelRatio: 2 }); };
+  mk("fv-fix", x => { x.beginPath(); x.moveTo(24, 10); x.lineTo(37, 34); x.lineTo(11, 34); x.closePath(); x.fillStyle = "#22d3ee"; x.fill(); x.lineWidth = 3; x.strokeStyle = "#0b1220"; x.stroke(); });
+  mk("fv-vor", x => { x.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i; x.lineTo(24 + 15 * Math.cos(a), 24 + 15 * Math.sin(a)); } x.closePath();
+    x.fillStyle = "rgba(11,18,32,.85)"; x.fill(); x.lineWidth = 3.5; x.strokeStyle = "#60a5fa"; x.stroke(); x.beginPath(); x.arc(24, 24, 3.5, 0, 7); x.fillStyle = "#60a5fa"; x.fill(); });
+  mk("fv-ndb", x => { x.beginPath(); x.arc(24, 24, 12, 0, 7); x.setLineDash([3, 3]); x.lineWidth = 4; x.strokeStyle = "#c084fc"; x.stroke(); x.beginPath(); x.arc(24, 24, 4, 0, 7); x.fillStyle = "#c084fc"; x.fill(); });
+}
+async function fvLoad() {
+  if (!fvOn()) return;
+  if (map.getZoom() < 5.5) return fvDraw();
+  const b = map.getBounds(), keys = [];
+  for (let la = Math.floor(b.getSouth() / 2) * 2; la <= b.getNorth(); la += 2) for (let lo = Math.floor(b.getWest() / 2) * 2; lo <= b.getEast(); lo += 2) keys.push(`${la}_${lo}`);
+  if (keys.length > 20) return fvDraw();
+  await Promise.all(keys.filter(k => !FV.cells[k] && !FV.busy[k]).map(async k => { FV.busy[k] = 1;
+    try { const j = await aeroGet(`map/${k}.json`); FV.cells[k] = j && (j.p || j.a) ? j : { p: [], a: [] }; } catch { } finally { delete FV.busy[k]; } }));
+  fvDraw(keys);
+}
+function fvDraw(keys) {
+  if (!fvOn() || !keys) { if (FV.key) { FV.key = ""; setSrc("fv-pts", FC()); setSrc("fv-air", FC()); } return; }
+  const have = keys.filter(k => FV.cells[k]), key = have.join(","); if (key === FV.key) return; FV.key = key;
+  const P = [], A = [], seen = new Set();
+  for (const k of have) { const c = FV.cells[k];
+    for (const p of c.p || []) P.push({ type: "Feature", properties: { i: p[0], k: p[3], x: p[4] ?? "" }, geometry: { type: "Point", coordinates: [p[2], p[1]] } });
+    for (const f of c.a || []) { const id = f.properties?.id; if (seen.has(id)) continue; seen.add(id); A.push(f); } }
+  setSrc("fv-pts", FC(P)); setSrc("fv-air", FC(A));
+}
+map.on("moveend", () => { if (fvOn()) fvLoad(); });
 const FT_LAYERS = ["ft-ad-apron", "ft-ad-twyb", "ft-ad-rwye", "ft-ad-term", "ft-ad-term3d", "ft-ad-rwy", "ft-ad-rwyc", "ft-ad-twy", "ft-ad-holdc", "ft-ad-hold", "ft-ad-holdp", "ft-ad-gate", "ft-ad-twy-t", "ft-ad-gate-t", "ft-ad-term-t", "ft-rwy-t",
   "ft-cand", "ft-cand-t", "ft-route-case", "ft-route", "ft-trk", "ft-fix", "ft-fix-t", "ft-proc-l", "ft-proc-m", "ft-proc-p", "ft-proc-t", "ft-rp", "ft-rp-pos", "ft-pos", "ft-pos-t"];
 function ftVis(m, vis) { for (const id of FT_LAYERS) vis(id, m === "fly" && (/^ft-(ad|rwy|rp|proc)/.test(id) || !!FT.plan || FT.on)); }

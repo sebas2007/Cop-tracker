@@ -19,7 +19,7 @@
 Sources (all free, no key): FAA Command Center preferred routes + CDRs (fly.faa.gov), FAA NASR 28-day subscription CSVs
 (nfdc.faa.gov), FAA d-TPP metafile and CIFP (aeronav.faa.gov). Runs on GitHub (aero.yml) once a week. Usage: python aero_build.py OUT_DIR
 """
-import csv, io, json, os, re, sys, time, urllib.request, zipfile, datetime as dt
+import csv, io, json, math, os, re, sys, time, urllib.parse, urllib.request, zipfile, datetime as dt
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 
@@ -106,6 +106,7 @@ def r4(v): return round(v, 4)
 # ---------- 1. NASR: airports, fixes, navaids, airways, procedures ----------
 pts = defaultdict(list)        # ID -> [[lat, lon, kind], ...]
 apts = {}
+MAPPTS = []                    # for the vector flight map: [id, lat, lon, kind, extra] (A airport: 1 towered/0; F fix; V navaid: "type freq")
 
 
 def add_pt(i, lat, lon, kind):
@@ -135,6 +136,7 @@ def load_nasr():
     A = rows(apt_blob, r"^APT_BASE\.csv$")
     s = A[0]; cid, cicao, cname, clat, clon, celev, ctype = (col(s, "ARPT_ID"), col(s, "ICAO_ID"), col(s, "ARPT_NAME"), col(s, "LAT_DECIMAL"),
                                                              col(s, "LONG_DECIMAL"), col(s, "ELEV"), col(s, "SITE_TYPE_CODE"))
+    ctwr, cuse = col(s, "TWR_TYPE_CODE"), col(s, "FACILITY_USE_CODE")
     for r in A:
         i, lat, lon = r[cid].strip(), num(r[clat]), num(r[clon])
         if not i or lat is None: continue
@@ -144,6 +146,8 @@ def load_nasr():
         apts[i] = {"i": icao, "n": (r.get(cname) or "").strip().title(), "p": [r4(lat), r4(lon)], "e": num(r.get(celev)) if celev else None, "r": []}
         add_pt(i, lat, lon, "A")
         if icao and icao != i: add_pt(icao, lat, lon, "A")
+        twr = (r.get(ctwr) or "").strip().upper() if ctwr else ""
+        if typ in ("A", ""): MAPPTS.append([icao or i, r4(lat), r4(lon), "A", (1 if twr.startswith("ATCT") else 0) + (2 if cuse and (r.get(cuse) or "").strip() == "PR" else 0)])
     try:
         E = rows(apt_blob, r"^APT_RWY_END\.csv$"); s = E[0]
         cid, cend, clat, clon, chdg, celev = (col(s, "ARPT_ID"), col(s, "RWY_END_ID"), col(s, "LAT_DECIMAL"), col(s, "LONG_DECIMAL"),
@@ -160,13 +164,19 @@ def load_nasr():
     # fixes
     F = rows(nasr_zip(stamp, "FIX"), r"^FIX_BASE\.csv$"); s = F[0]
     cid, clat, clon = col(s, "FIX_ID"), col(s, "LAT_DECIMAL"), col(s, "LONG_DECIMAL")
-    for r in F: add_pt(r[cid], num(r[clat]), num(r[clon]), "F")
+    for r in F:
+        add_pt(r[cid], num(r[clat]), num(r[clon]), "F")
+        if num(r[clat]) is not None and num(r[clon]) is not None: MAPPTS.append([r[cid].strip().upper(), r4(num(r[clat])), r4(num(r[clon])), "F", ""])
     META["counts"]["fixes"] = len(F)
 
     # navaids
     N = rows(nasr_zip(stamp, "NAV"), r"^NAV_BASE\.csv$"); s = N[0]
     cid, clat, clon = col(s, "NAV_ID"), col(s, "LAT_DECIMAL"), col(s, "LONG_DECIMAL")
-    for r in N: add_pt(r[cid], num(r[clat]), num(r[clon]), "V")
+    ctyp, cfreq = col(s, "NAV_TYPE"), col(s, "FREQ")
+    for r in N:
+        add_pt(r[cid], num(r[clat]), num(r[clon]), "V")
+        if num(r[clat]) is not None and num(r[clon]) is not None:
+            MAPPTS.append([r[cid].strip().upper(), r4(num(r[clat])), r4(num(r[clon])), "V", ((r.get(ctyp) or "").strip() if ctyp else "") + " " + ((r.get(cfreq) or "").strip() if cfreq else "")])
     META["counts"]["navaids"] = len(N)
     return stamp
 
@@ -449,12 +459,54 @@ def load_cifp():
     chunked("iap", dict(out))
 
 
+# ---------- 6. the vector flight map: everything above plus Class B / C / D airspace, cut into 2° squares ----------
+def load_airspace():
+    """Class B, C and D from the FAA's open airspace data (ADDS / AIS ArcGIS hub). Coordinates rounded to ~100 m."""
+    base = "https://services6.arcgis.com/ssFJjBXIUyZDrSYZ/arcgis/rest/services/Class_Airspace/FeatureServer/0/query"
+    out, off = [], 0
+    while off < 20000:
+        q = ("?where=" + urllib.parse.quote("CLASS IN ('B','C','D')") + "&outFields=CLASS,NAME,UPPER_VAL,LOWER_VAL,LOWER_DESC,LOCAL_TYPE"
+             + f"&f=geojson&geometryPrecision=3&resultOffset={off}&resultRecordCount=1000")
+        j = json.loads(get(base + q))
+        F = j.get("features") or []
+        for f in F:
+            g, pr = f.get("geometry"), f.get("properties") or {}
+            if not g or g.get("type") not in ("Polygon", "MultiPolygon"): continue
+            lo = pr.get("LOWER_VAL"); lo = 0 if (lo in (None, "", -9998) or str(pr.get("LOWER_DESC") or "").upper().startswith("SFC")) else lo
+            out.append({"type": "Feature", "geometry": g, "properties": {"c": pr.get("CLASS"), "n": (pr.get("NAME") or "").title(),
+                        "u": pr.get("UPPER_VAL"), "l": lo}})
+        if len(F) < 1000: break
+        off += 1000
+    META["counts"]["airspace"] = len(out)
+    return out
+
+
+def write_map_grid():
+    cells = defaultdict(lambda: {"p": [], "a": []})
+    key = lambda la, lo: f"{int(math.floor(la / 2) * 2)}_{int(math.floor(lo / 2) * 2)}"
+    for p in MAPPTS: cells[key(p[1], p[2])]["p"].append(p)
+    try: air = load_airspace()
+    except Exception as e: problem(f"airspace: {e}"); air = []
+    for i, f in enumerate(air):
+        f["properties"]["id"] = i
+        rings = f["geometry"]["coordinates"] if f["geometry"]["type"] == "MultiPolygon" else [f["geometry"]["coordinates"]]
+        xs = [c[0] for poly in rings for ring in poly for c in ring]; ys = [c[1] for poly in rings for ring in poly for c in ring]
+        if not xs: continue
+        for la in range(int(math.floor(min(ys) / 2) * 2), int(math.floor(max(ys) / 2) * 2) + 1, 2):
+            for lo in range(int(math.floor(min(xs) / 2) * 2), int(math.floor(max(xs) / 2) * 2) + 1, 2):
+                cells[f"{la}_{lo}"]["a"].append(f)
+    for k, v in cells.items(): write(f"map/{k}.json", v)
+    META["counts"]["map_cells"] = len(cells)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     stamp = load_nasr()
     for step in (lambda: load_airways(stamp), lambda: load_procs(stamp), load_routes, load_apd, load_cifp):
         try: step()
         except Exception as e: problem(f"{getattr(step, '__name__', 'step')}: {e}")
+    try: write_map_grid()
+    except Exception as e: problem(f"map grid: {e}")
     chunked("pts", dict(pts))
     chunked("apt", apts)
     META["counts"]["points"] = len(pts)
