@@ -1587,7 +1587,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v198";
+const APP_VERSION = "v199";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -10547,20 +10547,21 @@ function ftLayers(add, lay, TF) {
   const zl = (a, b) => ["interpolate", ["exponential", 2], ["zoom"], 12, a, 18, b];
   /* airport diagram, ForeFlight style: real-width grey runways with white edges, centre dashes and numbers; grey taxiways with a
      yellow centre line and black-on-yellow name tags; aprons, terminals (3D in the 3D view), red/yellow hold-short bars, gates */
-  const mw = m => ["interpolate", ["exponential", 2], ["zoom"], 10, m / 60270 * 1024, 22, m / 60270 * 4194304];   // metres → pixels (mid-US latitude)
+  // metres → pixels (mid-US latitude), never thinner than `lo` px when zoomed out
+  const mw = (m, lo = 0) => ["interpolate", ["exponential", 2], ["zoom"], 11, lo, 15, Math.max(lo, m / 60270 * 32768), 22, Math.max(lo, m / 60270 * 4194304)];
   lay({ id: "ft-ad-apron", type: "fill", source: "ft-ad", minzoom: 11.5, filter: ["==", ["get", "k"], "apron"], paint: { "fill-color": "#59606d", "fill-opacity": .92 } }, true);
   lay({ id: "ft-ad-twyb", type: "line", source: "ft-ad", minzoom: 11.5, filter: ["match", ["get", "k"], ["taxiway", "taxilane"], true, false], layout: { "line-cap": "round", "line-join": "round" },
-    paint: { "line-color": "#6b7280", "line-width": ["max", 1.5, mw(23)] } }, true);
-  lay({ id: "ft-ad-rwye", type: "line", source: "ft-ad", minzoom: 11, filter: ["==", ["get", "k"], "runway"], layout: { "line-cap": "butt" }, paint: { "line-color": "#f8fafc", "line-width": ["max", 3.2, mw(49)] } }, true);
-  lay({ id: "ft-ad-rwy", type: "line", source: "ft-ad", minzoom: 11, filter: ["==", ["get", "k"], "runway"], layout: { "line-cap": "butt" }, paint: { "line-color": "#2b2f36", "line-width": ["max", 2.2, mw(45)] } }, true);
-  lay({ id: "ft-ad-rwyc", type: "line", source: "ft-ad", minzoom: 13.5, filter: ["==", ["get", "k"], "runway"], paint: { "line-color": "#f8fafc", "line-width": ["max", .6, mw(.9)], "line-dasharray": [12, 8] } }, true);
+    paint: { "line-color": "#6b7280", "line-width": mw(23, 1.5) } }, true);
+  lay({ id: "ft-ad-rwye", type: "line", source: "ft-ad", minzoom: 11, filter: ["==", ["get", "k"], "runway"], layout: { "line-cap": "butt" }, paint: { "line-color": "#f8fafc", "line-width": mw(49, 3.2) } }, true);
+  lay({ id: "ft-ad-rwy", type: "line", source: "ft-ad", minzoom: 11, filter: ["==", ["get", "k"], "runway"], layout: { "line-cap": "butt" }, paint: { "line-color": "#2b2f36", "line-width": mw(45, 2.2) } }, true);
+  lay({ id: "ft-ad-rwyc", type: "line", source: "ft-ad", minzoom: 13.5, filter: ["==", ["get", "k"], "runway"], paint: { "line-color": "#f8fafc", "line-width": mw(.9, .6), "line-dasharray": [12, 8] } }, true);
   lay({ id: "ft-ad-twy", type: "line", source: "ft-ad", minzoom: 13, filter: ["match", ["get", "k"], ["taxiway", "taxilane"], true, false], layout: { "line-cap": "round", "line-join": "round" },
-    paint: { "line-color": ["match", ["get", "k"], "taxilane", "#d6a521", "#fcd34d"], "line-width": ["max", .8, mw(.8)], "line-opacity": .95 } }, true);
+    paint: { "line-color": ["match", ["get", "k"], "taxilane", "#d6a521", "#fcd34d"], "line-width": mw(.8, .8), "line-opacity": .95 } }, true);
   lay({ id: "ft-ad-term", type: "fill", source: "ft-ad", minzoom: 11.5, filter: ["==", ["get", "k"], "terminal"], paint: { "fill-color": "#9aa3b2", "fill-opacity": .95, "fill-outline-color": "#e2e8f0" } }, true);
   lay({ id: "ft-ad-term3d", type: "fill-extrusion", source: "ft-ad", minzoom: 13, filter: ["==", ["get", "k"], "terminal"],
     paint: { "fill-extrusion-color": "#aeb6c2", "fill-extrusion-height": 16, "fill-extrusion-opacity": .92 } }, true);
-  lay({ id: "ft-ad-holdc", type: "line", source: "ft-ad", minzoom: 14, filter: ["==", ["get", "k"], "holding_position"], paint: { "line-color": "#facc15", "line-width": ["max", 2.4, mw(2.6)] } }, true);
-  lay({ id: "ft-ad-hold", type: "line", source: "ft-ad", minzoom: 14, filter: ["==", ["get", "k"], "holding_position"], paint: { "line-color": "#dc2626", "line-width": ["max", 1.2, mw(1.2)] } }, true);
+  lay({ id: "ft-ad-holdc", type: "line", source: "ft-ad", minzoom: 14, filter: ["==", ["get", "k"], "holding_position"], paint: { "line-color": "#facc15", "line-width": mw(2.6, 2.4) } }, true);
+  lay({ id: "ft-ad-hold", type: "line", source: "ft-ad", minzoom: 14, filter: ["==", ["get", "k"], "holding_position"], paint: { "line-color": "#dc2626", "line-width": mw(1.2, 1.2) } }, true);
   lay({ id: "ft-ad-holdp", type: "circle", source: "ft-ad", minzoom: 14.5, filter: ["all", ["==", ["get", "k"], "holding_position"], ["==", ["geometry-type"], "Point"]],
     paint: { "circle-radius": 3.4, "circle-color": "#dc2626", "circle-stroke-color": "#facc15", "circle-stroke-width": 1.5 } }, true);
   lay({ id: "ft-ad-gate", type: "circle", source: "ft-ad", minzoom: 14.5, filter: ["all", ["match", ["get", "k"], ["gate", "parking_position"], true, false], ["==", ["geometry-type"], "Point"]],
