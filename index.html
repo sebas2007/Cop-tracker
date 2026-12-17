@@ -1618,7 +1618,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v211";
+const APP_VERSION = "v212";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1667,6 +1667,9 @@ const map = (() => { try { if (!window.maplibregl?.Map) throw new Error("the map
   transformRequest: url => url.includes("/functions/v1/tomtom") ? { url, headers: { apikey: SB_KEY, Authorization: "Bearer " + (typeof TTS !== "undefined" ? TTS.tok : "") } }
     : ({ url: url.includes("cartocdn.com") && !url.includes("key=") ? url + (url.includes("?") ? "&" : "?") + "key=" + CARTO_KEY : url }) });
   } catch (e) { MAPFAIL = e; console.error("map", e); window.maplibregl = mapStub(); return mapStub(); } })();
+/* the flight camera moves the map every frame, and every move ends with a "moveend" - which ran ~15 data loaders (aircraft, airports,
+   VFR cells, cameras…) 30-60 times a second and cooked the phone. Moves tagged {ff:1} skip those; the camera sends an untagged one every few seconds */
+{ const on = map.on.bind(map); map.on = (t, a, b) => t === "moveend" && typeof a === "function" && b === undefined ? on(t, e => { if (!e?.ff) a(e); }) : on(t, a, b); }
 function mapFailUi(msg) {
   let el = document.getElementById("mapFail"); if (!el) { el = document.createElement("div"); el.id = "mapFail"; document.body.appendChild(el); }
   el.innerHTML = `<b>🗺️ The map couldn't start</b><span>${msg || "Your browser couldn't draw the map (WebGL is off or blocked)."} Lists, Friends and Settings still work.</span><button class="ttbtn" onclick="location.reload()">Retry</button>`;
@@ -1938,6 +1941,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  212: ["🔥 Flight view runs much cooler: following the airplane no longer reloads the map's data dozens of times a second"],
   211: ["🔆 The screen stays on while a flight is being tracked, also after you switch apps and come back"],
   210: ["📤 Share your flight: flight menu → Share flight sends a link. Friends open it and follow you live on the map, no account needed"],
   209: ["🌦️ Flying: MAP → Live weather adds radar, a weather dot on every airport (green VFR to pink LIFR) and TFRs on any chart", "🧳 MAP → Passenger view: a big, simple screen for passengers - time left, landing time, height in feet, speed in mph and the town you're flying over"],
@@ -11554,7 +11558,8 @@ function ffLoop(now) {
     const pad = nav ? { top: top + (FT.northUp ? 0 : Math.round(innerHeight * .2)), bottom: bot, left: 0, right: 0 } : { top: 0, bottom: 0, left: 0, right: 0 };
     const c = map.getCenter(), dz = Math.abs(map.getZoom() - FF.z), dbr = Math.abs((((map.getBearing() - FF.b) % 360) + 540) % 360 - 180);
     if (dz > .002 || dbr > .02 || Math.abs(c.lat - FF.p[0]) > 1e-7 || Math.abs(c.lng - FF.p[1]) > 1e-7 || FF.padKey !== pad.top + "," + pad.bottom) {
-      FF.padKey = pad.top + "," + pad.bottom; map.jumpTo({ center: [FF.p[1], FF.p[0]], zoom: FF.z, bearing: FF.b, pitch: 0, padding: pad }); moved = true; }
+      FF.padKey = pad.top + "," + pad.bottom; const quiet = now - (FF.mvAt || 0) < 3000; if (!quiet) FF.mvAt = now;
+      map.jumpTo({ center: [FF.p[1], FF.p[0]], zoom: FF.z, bearing: FF.b, pitch: 0, padding: pad }, quiet ? { ff: 1 } : undefined); moved = true; }
   }
   ffPlace();
   FF.last = now;
