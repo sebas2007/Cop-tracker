@@ -1587,7 +1587,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v196";
+const APP_VERSION = "v197";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1907,6 +1907,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  197: ["⏱ Better arrival times: highways timed at real speeds, TomTom's own time when it has it, and it learns from how you're actually driving", "🔎 Search a place in another city: \"isabelle's osteria in ny\", \"joe's pizza, brooklyn\", \"shake shack nyc\"", "✈️ Flight numbers: a second flight-route list when the first doesn't know the flight", "🔋 Uses less battery with CarPlay on, and runs the on-phone camera AI a bit less often"],
   196: ["📷 Traffic cameras for Kansas City (KC Scout, both sides) and 12 more free state and city feeds: Kansas, Missouri, Illinois, Iowa, Florida, Michigan, Maryland, South Carolina, South Dakota, Montana, Austin, Arlington, Lawrence", "🚧 Live road reports (crashes, closures, roadwork) for Kansas City, Kansas, Missouri, Indiana, Minnesota, Massachusetts, Maryland and Alabama, plus road closures from work zones in 11 more states and areas"],
   195: ["🚗 Drive mode on the phone switches CarPlay to the driving view too, and plugging into CarPlay turns on Drive mode"],
   194: ["🔍 CarPlay: a Scan button checks the traffic cameras ahead of you with YOLO", "🚗 Adding a car works again when the government fuel-economy site is down (a backup list fills in)"],
@@ -2552,10 +2553,11 @@ async function aiWatch(force) {
   if (C.aiWatch && C.tcam && !TC.index && S.me) AIW.state = "nocams";
   if (!C.aiWatch || !C.tcam || !frOn() || !S.me || document.hidden || AIW.busy || !TC.index || !accOk()) return;
   const moving = S.drive && (S.speed || 0) > 3;
-  const every = (moving ? 2 : S.drive ? 6 : 15) * 6e4; if (!force && Date.now() - AIW.t < every) return;
+  // phones: a little less often (each picture runs the YOLO model on the phone's processor for a second or two)
+  const every = (moving ? (LOWPOW ? 3 : 2) : S.drive ? 6 : 15) * 6e4; if (!force && Date.now() - AIW.t < every) return;
   for (const [u, t] of AIW.seen) if (Date.now() - t > 8 * 6e4) AIW.seen.delete(u);
   const all = Object.values(TC.tiles).filter(Array.isArray).flat().filter(c => c[3] && !AIW.seen.has(c[3]));
-  const want = S.drive ? 4 : 2;
+  const want = S.drive ? (LOWPOW ? 3 : 4) : 2;
   let near = [];
   if (N.nav?.r?.idx) {                     // on a route: the next cameras along it (within ~250 m of the road, next 6 miles)
     near = all.map(c => { const k = N.nav.r.idx.near([c[0], c[1]]); return k && k.d < 250 && k.along > N.nav.trav - 50 && k.along - N.nav.trav < 9700 ? { c, d: (k.along - N.nav.trav) / 1609 } : null; })
@@ -3694,7 +3696,9 @@ function frame() {
   const now = performance.now();
   // frame budget: smooth (60 fps) only when it shows (turning, camera gliding, focusing on a cop); otherwise 30 fps; parked ~10 fps
   const busy = now < frBusy || camTrans || focusing || map.isMoving(), stopped = (S.speed || 0) < .7 && !N.nav?.sim;
-  const budget = busy ? 0 : stopped ? 95 : 30;
+  // the car screen is showing the map (CarPlay): the phone's own copy only needs ~8 fps, which saves a lot of battery and heat
+  const cp = Date.now() - (S.cpAt || 0) < 70000;
+  const budget = cp ? (stopped ? 250 : 120) : busy ? 0 : stopped ? 95 : 30;
   if (now - lastFrameT < budget) { rafId = requestAnimationFrame(frame); return; }
   lastFrameT = now;
   if (POSE.to) {
@@ -4957,6 +4961,26 @@ function localHits(q) { const w = q.toLowerCase().trim(); if (w.length < 2) retu
   const hit = f => f && ((f.name || "") + " " + (f.addr || "")).toLowerCase().includes(w);
   if ("home".startsWith(w) || hit(P.home)) add(P.home, "home"); if ("work".startsWith(w) || hit(P.work)) add(P.work, "work");
   P.favs.filter(hit).forEach(f => add(f, "fav")); store.get("recent", []).filter(hit).slice(0, 3).forEach(f => add(f, "recent")); return out.slice(0, 4); }
+/* "X in Y" / "X near Y" / "X, Y" / "X nyc" → { what: X, where: Y }. Only when Y looks like a place (a city, state or a known nickname). */
+const PLACE_NICK = { ny: "New York, NY", nyc: "New York, NY", "new york": "New York, NY", manhattan: "Manhattan, New York", brooklyn: "Brooklyn, New York", queens: "Queens, New York",
+  bronx: "Bronx, New York", "staten island": "Staten Island, New York", la: "Los Angeles, CA", sf: "San Francisco, CA", dc: "Washington, DC", philly: "Philadelphia, PA", chi: "Chicago, IL",
+  vegas: "Las Vegas, NV", indy: "Indianapolis, IN", nola: "New Orleans, LA", atl: "Atlanta, GA", bos: "Boston, MA", li: "Long Island, NY", "long island": "Long Island, NY", jersey: "New Jersey", nj: "New Jersey" };
+const US_ST = /^(al|ak|az|ar|ca|co|ct|de|fl|ga|hi|id|il|in|ia|ks|ky|la|me|md|ma|mi|mn|ms|mo|mt|ne|nv|nh|nj|nm|ny|nc|nd|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|vt|va|wa|wv|wi|wy)$/;
+function splitWhere(q) {
+  let m = q.match(/^(.{3,}?)\s+(?:in|near|at|around)\s+([a-z][a-z .'-]{1,40})$/i) || q.match(/^(.{3,}?)\s*,\s*([a-z][a-z .'-]{1,40})$/i);
+  if (!m) { const w = q.trim().split(/\s+/); for (const k of [2, 1]) { if (w.length <= k) continue; const tail = w.slice(-k).join(" ").toLowerCase(); if (PLACE_NICK[tail]) { m = [0, w.slice(0, -k).join(" "), tail]; break; } } }
+  if (!m) return null;
+  const what = m[1].trim(), where = m[2].trim().replace(/\.$/, ""), key = where.toLowerCase();
+  if (what.length < 3 || /^(the|a|my)$/i.test(what)) return null;
+  // "at" / "near" + something that isn't a place ("pizza near me", "coffee at the airport") stays a normal search
+  if (/^(me|here|you|home|work|my |the )/i.test(where)) return null;
+  return { what, where: PLACE_NICK[key] || (US_ST.test(key) ? key.toUpperCase() : where), label: PLACE_NICK[key] ? PLACE_NICK[key].split(",")[0] : where };
+}
+async function whereIs(place, sig) {        // a city / state / borough → its middle (Photon: cities, towns, boroughs, states)
+  const j = await getJ(`${PHOTON}?q=${encodeURIComponent(place)}&limit=5&lang=en&layer=city&layer=district&layer=county&layer=state`, sig, 4500);
+  const f = (j.features || []).find(x => (x.properties?.countrycode || "US") === "US") || j.features?.[0];
+  return f ? [f.geometry.coordinates[1], f.geometry.coordinates[0]] : null;
+}
 async function doSearch(q) {
   const lq = q.toLowerCase(), openOnly = /\bopen( now)?\b/.test(lq), wantRoute = ROUTEW.test(lq);
   const cat = catOf(q); if (cat) { $$("#schips button").forEach(x => x.classList.toggle("on", x.dataset.t === cat.tag)); return nearby(cat.tag, cat.label, { openOnly, wantRoute }); }
@@ -4966,9 +4990,12 @@ async function doSearch(q) {
     getJ(`${PHOTON.replace(/\/api\/?$/, "")}/reverse?lat=${pin.lat}&lon=${pin.lon}&lang=en`, sig, 4000).then(j => { const p = j.features?.[0]?.properties; if (!p || sig.aborted || sList[0] !== pin) return;
       pin.addr = placeLine(p) + " · " + pin.addr; $("#sres").innerHTML = resRow(pin, 0); }).catch(() => {}); return; }
   q = q.replace(/\bopen now\b/i, "").trim() || q;
-  const pre = localHits(q);
-  sList = []; searchPins(); $("#sres").innerHTML = `<div class="rload"><i></i>Searching…</div>`;
-  const me = await searchAt(); if (sig.aborted) return;
+  // "isabelle's osteria in ny", "joe's pizza, brooklyn", "shake shack nyc": search the place there, not near you
+  const there = splitWhere(q); if (there) q = there.what;
+  const pre = there ? [] : localHits(q);
+  sList = []; searchPins(); $("#sres").innerHTML = `<div class="rload"><i></i>${there ? `Searching in ${esc(there.label)}…` : "Searching…"}</div>`;
+  let me = await searchAt(); if (sig.aborted) return;
+  if (there) { const at = await whereIs(there.where, sig).catch(() => null); if (sig.aborted) return; if (at) me = at; }
   const ll = `lat=${me[0].toFixed(4)}&lon=${me[1].toFixed(4)}`, qq = encodeURIComponent(q), vb = box(me, .35, .45);
   const isName = q.length >= 3 && !/^\d/.test(q);              // "chipotle", "home depot" (not a street address)
   const rx = q.replace(/[.*+?^${}()|[\]\\"]/g, "\\$&").replace(/['’]/g, ".?").replace(/\s+/g, ".?");
@@ -4979,8 +5006,11 @@ async function doSearch(q) {
     ...(isName ? [[500, async () => fromOP(await overpassRace(`[out:json][timeout:10];nwr[~"^(name|brand)$"~"${rx}",i](around:30000,${me[0].toFixed(4)},${me[1].toFixed(4)});out center 40;`, sig, 9000), q)]] : []),
     // backup search engine if nothing has answered after 3 s
     [2500, async () => fromNomi(await getJ(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=15&q=${qq}&viewbox=${vb[0]},${vb[3]},${vb[2]},${vb[1]}`, sig, 6000)), 4],
-    // TomTom, only when OpenStreetMap had no good name match (keeps it inside TomTom's free amount)
-    ...(isName && (accOk() || C.ttKey) ? [[3500, async () => sList.some(f => !f.saved && relOf(f, q) <= 1) ? [] : ttSearch(q, me, sig)]] : []),
+    // TomTom: right away for a named place somewhere else ("… in ny": its business list is far better than OpenStreetMap's for
+    // restaurants), otherwise only when OpenStreetMap had no good name match (keeps it inside TomTom's free amount)
+    ...(isName && (accOk() || C.ttKey) ? [[there ? 0 : 3500, async () => !there && sList.some(f => !f.saved && relOf(f, q) <= 1) ? [] : ttSearch(q, me, sig)]] : []),
+    // apostrophes and the like: "isabelles osteria" / "isabelle's osteria" find the same place
+    ...(/['’]/.test(q) ? [[900, async () => fromPhoton(await getJ(`${PHOTON}?q=${encodeURIComponent(q.replace(/['’]/g, ""))}&limit=10&${ll}&lang=en`, sig, 4500))]] : []),
   ];
   srcs.label = q; searchBusy = Date.now() + 15000;
   const ctx = routeCtx();
@@ -5617,7 +5647,7 @@ function parseOSRM(rt) {
   rt.legs.forEach((leg, li) => { for (const s of leg.steps) {
     if (s.intersections?.some(x => x.classes?.includes("toll"))) tolls.add(s.ref || s.name || "Toll road");
     steps.push({ type: s.maneuver.type, mod: s.maneuver.modifier || "", exit: s.maneuver.exit, name: (s.name || "").split(";")[0].trim(), ref: (s.ref || "").split(";")[0].trim(),
-      dest: s.destinations || "", exits: s.exits || "", lanes: s.intersections?.[0]?.lanes || null, start: acc, dist: s.distance, leg: li });
+      dest: s.destinations || "", exits: s.exits || "", lanes: s.intersections?.[0]?.lanes || null, start: acc, dist: s.distance, dur: s.duration, leg: li });
     acc += s.distance; } legEnds.push(acc); });
   return { geom, steps, legEnds, dist: rt.distance, dur: rt.duration, tolls: [...tolls] };
 }
@@ -5662,7 +5692,7 @@ function parseVal(trip) {
       if (m.toll) tolls.add(nm || "Toll road");
       steps.push({ type, mod, exit: m.roundabout_exit_count, name: isRef ? "" : nm, ref: isRef ? nm : "",
         dest: tx(sg.exit_toward_elements) || tx(sg.exit_branch_elements), exits: (sg.exit_number_elements || []).map(e => e.text).join(";"),
-        lanes: null, start: acc, dist: m.length * 1609.34, leg: li });
+        lanes: null, start: acc, dist: m.length * 1609.34, dur: m.time, leg: li });
       acc += m.length * 1609.34;
     }
     legEnds.push(acc);
@@ -5774,7 +5804,7 @@ function scoreRoute(r) {
     .filter(h => !((h.type === "ROAD_CLOSED" || ROADWORK(h)) && h.pub && Date.now() - h.pub > 30 * 864e5)).map(h => ({ h, n: hit(h.lat, h.lon, 40) })).filter(x => x.n);
   const hazDelay = r.haz.reduce((a, { h }) => a + (h.type === "ROAD_CLOSED" ? 1200 : h.type === "ACCIDENT" ? 240 : 60), 0);       // for picking the route only
   r.traffic = (r.tt != null ? r.tt : r.jam) + (r.tt != null ? 0 : r.haz.reduce((a, { h }) => a + (h.type === "ACCIDENT" ? 120 : h.type === "ROAD_CLOSED" ? 0 : 30), 0));   // the ETA: no made-up time for closures            // TomTom traffic delay beats our estimate when we have it
-  r.eta = r.dur + r.traffic;
+  r.eta = r.ttSec || (etaBase(r) + r.traffic);
   r.gal = fuelGal(r);
   const pref = C.routePref || "bal", P = { fast: [0, 0, 0], traffic: [0, 0, 0], fuel: [0, 0, 0], bal: [90, 25, 20], avoid: [420, 45, 90] }[pref] || [90, 25, 20];
   const base = pref === "traffic" ? r.eta + r.traffic * 2 + hazDelay          // dodge slowdowns even if the clean road is a bit longer
@@ -5785,6 +5815,32 @@ function scoreRoute(r) {
 }
 
 /* ---- TomTom live traffic (optional key, rationed) ---- */
+/* Drive time from the route's own steps. The free OSRM server times highways at ~80% of the speed limit, so a 70 mph interstate
+   counted as 56 mph and long highway trips came out several minutes too long (North Hall → the airport: 10 min off).
+   Fast stretches are put back at about the limit; city streets keep OSRM's time (lights and turns are in it). */
+function stepSec(st) { const d = st.dist || 0, t = st.dur; if (!(t > 0)) return null; const v = d / t;      // m/s
+  return v >= 24 ? t * .82 : v >= 18 ? t * .9 : t; }
+function etaBase(r) { if (!r.steps?.length || r.steps.some(x => !(x.dur >= 0))) return r.dur;
+  return r.steps.reduce((a, x) => a + (stepSec(x) ?? 0), 0) || r.dur; }
+/* time still to drive from `trav` metres along the route: the steps ahead (part of the current one), scaled so the whole route
+   adds up to its ETA (TomTom's when we have it), then nudged by how fast you've actually been going compared to the plan */
+function etaLeft(nv) {
+  const r = nv.r, rem = Math.max(0, r.dist - nv.trav);
+  if (!r.steps?.length || r.steps.some(x => !(x.dur >= 0))) return r.eta * (rem / r.dist);
+  const base = r._base ??= etaBase(r), k = base > 0 ? r.eta / base : 1;
+  let plan = 0, done = 0;
+  for (const st of r.steps) { const t = stepSec(st) ?? 0, a = st.start, b = st.start + (st.dist || 0);
+    if (b <= nv.trav) { done += t; continue; } if (a >= nv.trav) { plan += t; continue; }
+    const f = (nv.trav - a) / Math.max(1, b - a); plan += t * (1 - f); done += t * f; }
+  plan *= k; done *= k;
+  // your real pace vs. the plan so far (after the first ~3 km; long stops like gas don't count: the clock only runs while moving)
+  const P = nv.pace || (nv.pace = { moving: 0, t: Date.now() }), now = Date.now(), dt = Math.min(5, (now - P.t) / 1000); P.t = now;
+  // the clock counts driving and short stops (lights, traffic); a long stop (gas, food) over 90 s doesn't
+  if (!S.sim) { if ((S.speed || 0) > 2) { P.still = 0; P.moving += dt; } else { P.still = (P.still || 0) + dt; if (P.still < 90) P.moving += dt; } }
+  let adj = 1;
+  if (!S.sim && done > 180 && P.moving > 120) { const ratio = Math.max(.75, Math.min(1.35, P.moving / done)), w = Math.min(.65, nv.trav / 8000); adj = 1 + (ratio - 1) * w; }
+  return plan * adj;
+}
 function ttOK() { const d = new Date().toDateString(); if (N.tt.d !== d) N.tt = { d, n: 0 }; return ttOn() && N.tt.n < (C.ttCap || 200); }
 async function ttTraffic(r) {                       // live traffic delay for THIS exact route (rebuilt from our points)
   if (!ttOK()) return;
@@ -5799,6 +5855,8 @@ async function ttTraffic(r) {                       // live traffic delay for TH
     // TomTom's own "delay from traffic right now". (Its total time minus OSRM's time also counted TomTom simply being slower on
     // small streets, which showed up as fake traffic: 3 extra minutes on a 3-minute campus drive)
     r.tt = Math.max(0, Number.isFinite(s.trafficDelayInSeconds) ? s.trafficDelayInSeconds : s.travelTimeInSeconds - (s.noTrafficTravelTimeInSeconds ?? s.travelTimeInSeconds)); r.ttLive = true;
+    // TomTom's own total for this exact route (real road speeds + traffic now): the ETA uses it when it's there
+    if (s.travelTimeInSeconds > 0 && Math.abs(s.lengthInMeters - r.dist) < r.dist * .08 + 300) r.ttSec = s.travelTimeInSeconds;
   } catch {}
 }
 
@@ -6109,7 +6167,7 @@ function navUpdate() {
   { const b = $("#bscroll .bprog"), k = curStep(nv), nx = nv.r.steps[k + 1];       // fills up as you get to the next turn (last ~600 m)
     if (b && nx) { const left = nx.start - nv.trav, span = Math.min(600, Math.max(80, nx.start - nv.r.steps[k].start)); b.style.transform = `scaleX(${Math.max(0, Math.min(1, 1 - left / span)).toFixed(3)})`; } }
   if (Date.now() > N.hold && $("#bscroll").scrollLeft > 4) $("#bscroll").scrollTo({ left: 0, behavior: "smooth" });
-  const left = nv.r.eta * (rem / nv.r.dist);   // real-world estimate, also during a demo (the demo is labeled 2x instead)
+  const left = etaLeft(nv);   // real-world estimate, also during a demo (the demo is labeled 2x instead)
   // reached the next stop? you have to really be there: past that part of the route AND within ~60 m of the stop itself
   // (the stop's own pin can sit back from the road in a parking lot, so the end of that leg of the route counts too)
   const st0 = N.stops[0], end0 = nv.r.legEnds.length > 1 ? nv.r.legEnds[0] : null;
@@ -6880,7 +6938,7 @@ window.scoutNativeCommand = async d => {
     else if (d.type === "parkSave" && isFinite(+d.lat) && isFinite(+d.lon)) {   // CarPlay's "Save my spot"
       store.set("parked", { lat: +d.lat, lon: +d.lon, t: Date.now() }); try { parkMark(); } catch {} toast("info", "📍 Spot saved from CarPlay", "Tap the P on the map to walk back to your car", 3000); }
     else if (d.type === "yolo") carYolo();
-    else if (d.type === "carplay" && d.on === "1" && !S.drive && md() === "drive") setDrive(true);   // plugged into CarPlay: the phone goes into Drive mode too
+    else if (d.type === "carplay" && d.on === "1") { S.cpAt = Date.now(); if (!S.drive && md() === "drive") setDrive(true); }   // plugged into CarPlay: the phone goes into Drive mode too
     else if (d.type === "fuel") carFuelLookup(!!d.force);
     else if (d.type === "filled") carSetFuel(1);
     else if (d.type === "milesLeft" && +d.mi >= 0) { const c = car(); if (c) carSetFuel(c.ev ? +d.mi / (c.range || 250) : +d.mi / ((c.tank || 13) * carMpg(c))); }
@@ -10285,8 +10343,21 @@ async function ftFlightAirports(cs) {                      // which airports a f
     else { try { const r = await fetch(u, { signal: AbortSignal.timeout(15000) }); if (r.ok) { c?.put(u, r.clone()).catch(() => {}); txt = await r.text(); } else if (r.status === 404) txt = ""; } catch {}
       if (txt == null && old) txt = await old.text(); }
     FTX.vrs[al] = txt || ""; }
-  const row = (txt || "").split(/\r?\n/).find(l => l.slice(0, l.indexOf(",")) === cs); if (!row) return null;
-  const L = (row.split(",")[4] || "").trim().split("-").filter(Boolean); return L.length >= 2 ? L : null;
+  const row = (txt || "").split(/\r?\n/).find(l => l.slice(0, l.indexOf(",")) === cs);
+  const L = row ? (row.split(",")[4] || "").trim().split("-").filter(Boolean) : [];
+  if (L.length >= 2) return L;
+  return ftFlightAirportsOnline(cs);
+}
+/* backup: the adsbdb.com flight-route list (free, also built from what planes broadcast, updated more often than the open list).
+   Many flights that weren't in the first list are here, including regional ones (American Eagle, United Express, Delta Connection). */
+async function ftFlightAirportsOnline(cs) {
+  if (!navigator.onLine) return null;
+  FTX.adsbdb = FTX.adsbdb || {}; if (cs in FTX.adsbdb) return FTX.adsbdb[cs];
+  let out = null;
+  try { const j = await mFetch(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(cs)}`, {}, 9000), r = j?.response?.flightroute;
+    const code = a => a ? (a.icao_code || a.iata_code || "").toUpperCase() : "";
+    if (r && code(r.origin) && code(r.destination)) out = [code(r.origin), ...(r.midpoint ? [code(r.midpoint)] : []), code(r.destination)].filter(Boolean); } catch {}
+  FTX.adsbdb[cs] = out; return out;
 }
 function ftParse(q) {                                      // "B6 1234", "jbu1234", "JFK BOS", "JFK to BOS", "B6 1234 JFK BOS", "N123AB"
   const toks = String(q || "").toUpperCase().replace(/\b(TO|FROM|FLIGHT)\b/g, " ").replace(/[→>,/–-]+/g, " ").trim().split(/\s+/).filter(Boolean);
@@ -10311,7 +10382,7 @@ async function ftPlan(q) {
         codes = leg; } }
     if (codes.length === 1) { const me = S.me || center(), near = MS.apts.filter(a => a.lat != null).map(a => ({ a, d: nmi(me, [a.lat, a.lon]) })).sort((x, y) => x.d - y.d)[0];
       if (near && near.d < 10) codes = [near.a.icaoId, codes[0]]; }
-    if (codes.length < 2) { FTX.findMsg = cs ? `I couldn't find which airports ${cs} flies between. Add them after the flight number, like “${q.trim()} JFK BOS”.` : "Add the second airport, like “JFK BOS”."; return; }
+    if (codes.length < 2) { FTX.findMsg = cs ? `I couldn't find which airports ${cs} flies between (checked two flight-route lists). Add them after the flight number, like “${q.trim()} JFK BOS”: it still tracks the flight live by its number.` : "Add the second airport, like “JFK BOS”."; return; }
     const [A, B] = await Promise.all([ftAptFind(codes[0]), ftAptFind(codes[1])]);
     if (!A || !B) { FTX.findMsg = `I couldn't find the airport ${!A ? codes[0] : codes[1]}. Try its code, like JFK or KJFK.`; return; }
     let R = []; try { const rt = await aeroGet(`routes/${A.id}.json`); R = (rt[B.id] || rt[B.i] || []).slice(); } catch { FTX.findMsg = "No signal: I couldn't load the FAA routes. You can still paste a route."; }
