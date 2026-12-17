@@ -148,35 +148,37 @@ def parse(street, cross):
 
 
 # ---------------- OpenStreetMap streets → where two named streets meet
-def osm_index(bb, n=4):
-    """named streets in the box, asked for in n×n smaller pieces (one big query times out on the public servers)"""
-    s0, w0, n0, e0 = bb
+PBF = os.environ.get("PBF", "ny-roads.osm.pbf")      # cams.yml cuts this out of Geofabrik's New York file (Overpass is too slow for a whole city)
+_ALL = None
+
+
+def osm_all():
+    """every named road in NYC + Nassau: node coordinates, and street name → the nodes along it"""
+    global _ALL
+    if _ALL: return _ALL
+    import osmium
     nodes, names = {}, defaultdict(set)
-    for i in range(n):
-        for k in range(n):
-            s, nn = s0 + (n0 - s0) * i / n, s0 + (n0 - s0) * (i + 1) / n
-            w, e = w0 + (e0 - w0) * k / n, w0 + (e0 - w0) * (k + 1) / n
-            q = (f'[out:json][timeout:240];way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|'
-                 f'living_street|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"]["name"]({s:.4f},{w:.4f},{nn:.4f},{e:.4f});out body;>;out skel qt;')
-            j = None
-            for t in range(6):
-                m = MIRRORS[t % len(MIRRORS)]
-                try: j = json.loads(get(m, urllib.parse.urlencode({"data": q}).encode(), 300)); break
-                except Exception as ex: print("  overpass", m, ex, flush=True); time.sleep(15 * (t + 1))
-            if j is None: print("  piece skipped", i, k, flush=True); continue
-            for el in j["elements"]:
-                if el["type"] == "node": nodes[el["id"]] = (el["lat"], el["lon"])
-            for el in j["elements"]:
-                if el["type"] != "way": continue
-                t = el.get("tags", {})
-                for key in ("name", "alt_name", "old_name", "official_name", "short_name", "name:en", "loc_name"):
-                    for v in (t.get(key) or "").split(";"):
-                        v = norm(v)
-                        if v: names[v].update(el["nodes"]); names["~" + v.replace(" ", "")].update(el["nodes"])
-            time.sleep(3)
+    hw = re.compile(r"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$")
+
+    class H(osmium.SimpleHandler):
+        def way(self, w):
+            if not hw.match(w.tags.get("highway", "")) or "name" not in w.tags: return
+            ids = []
+            for nd in w.nodes:
+                if nd.location.valid(): nodes[nd.ref] = (nd.location.lat, nd.location.lon); ids.append(nd.ref)
+            for key in ("name", "alt_name", "old_name", "official_name", "short_name", "name:en", "loc_name"):
+                for v in (w.tags.get(key) or "").split(";"):
+                    v = norm(v)
+                    if v: names[v].update(ids); names["~" + v.replace(" ", "")].update(ids)
+
+    H().apply_file(PBF, locations=True)
     print("  streets", len(names), "nodes", len(nodes), flush=True)
-    if not nodes: raise RuntimeError("overpass")
-    return nodes, names
+    _ALL = (nodes, names)
+    return _ALL
+
+
+def osm_index(bb, n=0):
+    return osm_all()
 
 
 def m_dist(a, b):

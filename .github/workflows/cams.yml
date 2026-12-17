@@ -27,6 +27,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Get the roads (OpenStreetMap, New York)
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y osmium-tool > /dev/null
+          pip -q install osmium
+          curl -sSfL -o ny.osm.pbf https://download.geofabrik.de/north-america/us/new-york-latest.osm.pbf
+          osmium extract -b -74.28,40.48,-73.40,40.93 ny.osm.pbf -o box.osm.pbf --overwrite
+          osmium tags-filter box.osm.pbf w/highway -o ny-roads.osm.pbf --overwrite
+          ls -la ny-roads.osm.pbf
       - name: Build camera list
         run: python logger/cams_build.py pub
       - name: Publish to the cams branch
