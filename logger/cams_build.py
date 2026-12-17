@@ -115,13 +115,19 @@ WORDS = {"STREET": "ST", "STR": "ST", "AVENUE": "AVE", "AV": "AVE", "AVEN": "AVE
 ORD = re.compile(r"^(\d+)(ST|ND|RD|TH)$")
 
 
+ORDW = {"FIRST": "1", "SECOND": "2", "THIRD": "3", "FOURTH": "4", "FIFTH": "5", "SIXTH": "6", "SEVENTH": "7", "EIGHTH": "8",
+        "NINTH": "9", "TENTH": "10", "ELEVENTH": "11", "TWELFTH": "12"}
+
+
 def norm(s):
     s = re.sub(r"[^A-Z0-9 ]", " ", s.upper().replace("'", "").replace(".", ""))
+    s = re.sub(r"\b([NSEW])(\d)", r"\1 \2", s)                     # "W102ND ST" → "W 102ND ST"
+    s = re.sub(r"^([NSEW] \d+(?:ST|ND|RD|TH)?)$", r"\1 ST", s.strip())   # "W 112" (cut short) → "W 112 ST"
     out = []
     for w in s.split():
         m = ORD.match(w)
         if m: w = m.group(1)
-        w = WORDS.get(w, w)
+        w = ORDW.get(w, WORDS.get(w, w))
         if w: out.append(w)
     if out[:2] == ["AVE", "6"] or out[:2] == ["6", "AVE"]: out = ["6", "AVE"]
     return " ".join(out)
@@ -204,7 +210,7 @@ def street_nodes(names, x):
 
 def meet(nodes, names, x, y, box):
     A, B = street_nodes(names, x), street_nodes(names, y)
-    if not A or not B: return None
+    if not A or not B or x == y: return None
     inb = lambda p: box is None or (box[0] - .01 <= p[0] <= box[2] + .01 and box[1] - .01 <= p[1] <= box[3] + .01)
     pts = [nodes[i] for i in A & B if i in nodes and inb(nodes[i])]
     if not pts:      # divided roads and service roads don't always share a node: the closest pair within 60 m
@@ -223,7 +229,7 @@ def meet(nodes, names, x, y, box):
                         d = m_dist(p, q)
                         if d < 60 and (best is None or d < best[0]): best = (d, ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2))
         if best: pts = [best[1]]
-    if not pts: return None
+    if not pts or len(pts) > 40: return None          # 40+ shared points: the "two" streets are really one, not a crossing
     c = (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
     if max(m_dist(c, p) for p in pts) > 400:          # the same two names meet in different places: take the biggest group
         grp = max(([q for q in pts if m_dist(p, q) < 200] for p in pts), key=len)
@@ -279,9 +285,11 @@ def main():
 
     nodes, names = osm_index(NYC_BB)
     out, miss = [], []
-    for (kind, a, b, d, cty), (n, last, _, label) in spots.items():
+    t0 = time.time()
+    for si, ((kind, a, b, d, cty), (n, last, _, label)) in enumerate(spots.items()):
+        if si % 500 == 0: print("  placing", si, round(time.time() - t0), "s", flush=True)
         c = meet(nodes, names, a, b, BORO.get(cty))
-        if not c: miss.append(label + " (" + cty + ")"); continue
+        if not c: miss.append(label + " (" + cty + ")" + ("" if street_nodes(names, a) else " [no " + a + "]") + ("" if street_nodes(names, b) else " [no " + b + "]")); continue
         out.append([round(c[0], 5), round(c[1], 5), kind, -1 if d is None else d, last, n, "nyc", label.title()])
     print("NYC placed", len(out), "missed", len(miss), flush=True)
     nodes = names = None
