@@ -481,6 +481,24 @@ def load_airspace():
     return out
 
 
+def simplify(ring, tol=.0012):
+    """Douglas-Peucker (~130 m) after dropping repeated points: the FAA outlines come with thousands of points per circle"""
+    pts = []
+    for c in ring:
+        c = [round(c[0], 3), round(c[1], 3)]
+        if not pts or c != pts[-1]: pts.append(c)
+    if len(pts) < 5: return pts
+    keep = [False] * len(pts); keep[0] = keep[-1] = True; stack = [(0, len(pts) - 1)]
+    while stack:
+        i, j = stack.pop(); ax, ay = pts[i]; bx, by = pts[j]; dx, dy = bx - ax, by - ay; L = math.hypot(dx, dy) or 1e-9; best, k = 0, -1
+        for m in range(i + 1, j):
+            d = abs(dy * (pts[m][0] - ax) - dx * (pts[m][1] - ay)) / L if (dx or dy) else math.hypot(pts[m][0] - ax, pts[m][1] - ay)
+            if d > best: best, k = d, m
+        if best > tol and k > 0: keep[k] = True; stack += [(i, k), (k, j)]
+    out = [q for q, kq in zip(pts, keep) if kq]
+    return out if len(out) >= 4 else pts
+
+
 def write_map_grid():
     cells = defaultdict(lambda: {"p": [], "a": []})
     key = lambda la, lo: f"{int(math.floor(la / 2) * 2)}_{int(math.floor(lo / 2) * 2)}"
@@ -489,7 +507,10 @@ def write_map_grid():
     except Exception as e: problem(f"airspace: {e}"); air = []
     for i, f in enumerate(air):
         f["properties"]["id"] = i
-        rings = f["geometry"]["coordinates"] if f["geometry"]["type"] == "MultiPolygon" else [f["geometry"]["coordinates"]]
+        g = f["geometry"]
+        if g["type"] == "Polygon": g["coordinates"] = [simplify(r) for r in g["coordinates"]]
+        else: g["coordinates"] = [[simplify(r) for r in poly] for poly in g["coordinates"]]
+        rings = g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]
         xs = [c[0] for poly in rings for ring in poly for c in ring]; ys = [c[1] for poly in rings for ring in poly for c in ring]
         if not xs: continue
         for la in range(int(math.floor(min(ys) / 2) * 2), int(math.floor(max(ys) / 2) * 2) + 1, 2):
