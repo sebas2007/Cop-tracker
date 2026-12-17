@@ -1618,7 +1618,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v212";
+const APP_VERSION = "v213";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1669,6 +1669,7 @@ const map = (() => { try { if (!window.maplibregl?.Map) throw new Error("the map
   } catch (e) { MAPFAIL = e; console.error("map", e); window.maplibregl = mapStub(); return mapStub(); } })();
 /* the flight camera moves the map every frame, and every move ends with a "moveend" - which ran ~15 data loaders (aircraft, airports,
    VFR cells, cameras…) 30-60 times a second and cooked the phone. Moves tagged {ff:1} skip those; the camera sends an untagged one every few seconds */
+const QMV = { t: 0 }; function mvTag() { const n = performance.now(); if (n - QMV.t < 3000) return { ff: 1 }; QMV.t = n; return undefined; }
 { const on = map.on.bind(map); map.on = (t, a, b) => t === "moveend" && typeof a === "function" && b === undefined ? on(t, e => { if (!e?.ff) a(e); }) : on(t, a, b); }
 function mapFailUi(msg) {
   let el = document.getElementById("mapFail"); if (!el) { el = document.createElement("div"); el.id = "mapFail"; document.body.appendChild(el); }
@@ -1941,6 +1942,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  213: ["🔋 Flying with internet: once Scout finds your airplane on ADS-B, the phone's GPS rests and the map follows the airplane's own position. No internet, low or on final: GPS is back right away", "🧊 Flight map draws fewer frames at cruise; Drive mode no longer reloads map data on every frame"],
   212: ["🔥 Flight view runs much cooler: following the airplane no longer reloads the map's data dozens of times a second"],
   211: ["🔆 The screen stays on while a flight is being tracked, also after you switch apps and come back"],
   210: ["📤 Share your flight: flight menu → Share flight sends a link. Friends open it and follow you live on the map, no account needed"],
@@ -3788,7 +3790,7 @@ function frame() {
         if (k >= 1) camTrans = null;
       }
       const key = cam.center.map(x => x.toFixed(7)).join() + cam.bearing.toFixed(2) + cam.zoom.toFixed(4) + cam.pitch.toFixed(2) + Math.round(cam.padding.top) + "," + Math.round(cam.padding.bottom);
-      if (key !== lastCamKey) { lastCamKey = key; map.jumpTo(cam); moved = true; }
+      if (key !== lastCamKey) { lastCamKey = key; map.jumpTo(cam, mvTag()); moved = true; }
     }
     carM.setLngLat([c.lon, c.lat]); carPose(carM, carH);
     if (moved || focusing) map.redraw();        // draw the map NOW, in the same frame as the car + markers (no 1-frame wobble)
@@ -3828,10 +3830,10 @@ function focusFrame(c) {
     // step 1 (zoom out + flatten) keeps your car where it is; step 2 slides over to frame the cop
     const cc = [c.lon + (tc[0] - c.lon) * e2, c.lat + (tc[1] - c.lat) * e2];
     map.jumpTo({ center: cc, zoom: st.z + (tz - st.z) * e1, bearing: camB ?? c.h, pitch: st.p * (1 - e1),
-      padding: { top: st.pad.top + (pad.top - st.pad.top) * e2, bottom: st.pad.bottom + (pad.bottom - st.pad.bottom) * e2, left: st.pad.left + (pad.left - st.pad.left) * e2, right: st.pad.right + (pad.right - st.pad.right) * e2 } });
+      padding: { top: st.pad.top + (pad.top - st.pad.top) * e2, bottom: st.pad.bottom + (pad.bottom - st.pad.bottom) * e2, left: st.pad.left + (pad.left - st.pad.left) * e2, right: st.pad.right + (pad.right - st.pad.right) * e2 } }, mvTag());
   } else {       // then track as you drive toward it
     const z0 = map.getZoom();
-    map.jumpTo({ center: tc, zoom: z0 + (tz - z0) * .2, bearing: camB ?? c.h, pitch: 0, padding: pad });
+    map.jumpTo({ center: tc, zoom: z0 + (tz - z0) * .2, bearing: camB ?? c.h, pitch: 0, padding: pad }, mvTag());
   }
 }
 
@@ -3954,9 +3956,22 @@ $("#simBtn").onclick = async () => {
 /* ---------- location ---------- */
 /* battery: precise GPS (and the full redraw on every fix) only while driving, navigating or moving;
    just looking at the map uses low-power location and processes at most one fix every 5 s */
-function gpsHi() { let fol = false; try { fol = !!FOL.id; } catch {} return !!(S.drive || N.nav || S.autoDrive || (S.speed || 0) > 4 || fol || (typeof FT !== "undefined" && FT?.on)); }
+function gpsHi() { let fol = false; try { fol = !!FOL.id; } catch {} return !!(S.drive || N.nav || S.autoDrive || (S.speed || 0) > 4 || fol || (typeof FT !== "undefined" && FT?.on && FT.role !== "watch")); }
+/* In the air with internet: the airplane's own ADS-B position (every ~15 s, from its GPS) is as good as the phone's, so the phone's GPS
+   rests to save battery. As soon as ADS-B goes quiet (no Wi-Fi, out of receiver range) or you get low, GPS comes straight back. */
+function gpsRest() {
+  try { if (typeof FT === "undefined" || !FT.on || FTX.demo || S.drive || N.nav || S.sim || !navigator.onLine) return false;
+    const A = FT.adsb; if (!A || A.via === "demo" || A.gnd || !FT.air || Date.now() - A.t > 40000) return false;
+    return (A.alt ?? 0) > (FT.plan?.from?.e ?? 0) + 2500 && (A.alt ?? 0) > (FT.plan?.to?.e ?? 0) + 2500 && FTX.ph?.k !== "final"; } catch { return false; }
+}
+function gpsRestCheck() {
+  const r = gpsRest();
+  if (r && S.watch !== null) { navigator.geolocation.clearWatch(S.watch); S.watch = null; if (!S.gpsRested) { S.gpsRested = true; try { ftEvent("GPS resting: following the airplane on ADS-B (saves battery)"); } catch {} } }
+  else if (!r && S.gpsRested) { S.gpsRested = false; S.fixT = Date.now(); startLocate(true); try { ftEvent("GPS back on"); } catch {} }
+}
+window.addEventListener("offline", () => { try { gpsRestCheck(); } catch {} });
 function startLocate(quiet) {
-  if (S.watch !== null) return; S.watchHi = gpsHi();
+  if (S.watch !== null) return; if (gpsRest()) { S.gpsRested = true; return; } S.watchHi = gpsHi();
   if (!navigator.geolocation) { toast("warn", "No GPS", "This browser can't share location."); return; }
   $("#locBtn").classList.add("on"); let first = !quiet;
   S.watch = navigator.geolocation.watchPosition(pos => {
@@ -3989,7 +4004,8 @@ function camsNearMe() {
   loadCams([[la - .15, lo - .2], [la + .15, lo + .2]]).catch(() => {});
 }
 /* GPS watchdog: no fix for 30 s while the app is open → restart the watch (some phones go quiet after a signal loss or after being backgrounded) */
-setInterval(() => { if (S.autoDrive && !S.sim && Date.now() - (S.fixT || 0) > 300000) { S.autoDrive = false; try { finishTrip(); } catch {} }   // no GPS for 5 min: that drive is over
+setInterval(() => { gpsRestCheck(); if (S.gpsRested) return;
+  if (S.autoDrive && !S.sim && Date.now() - (S.fixT || 0) > 300000) { S.autoDrive = false; try { finishTrip(); } catch {} }   // no GPS for 5 min: that drive is over
   // switch between precise and low-power GPS when you start/stop driving
   if (S.watch !== null && !S.sim && gpsHi() !== S.watchHi) { navigator.geolocation.clearWatch(S.watch); S.watch = null; startLocate(true); return; }
   // no new fix: restart the watch. Driving: after 30 s. Parked / browsing: a phone sitting still often sends nothing, so wait 3 min
@@ -7841,7 +7857,7 @@ function folFrame() {
       cam = { center: [L(T.center.lng, cam.center[0]), L(T.center.lat, cam.center[1])], bearing: angLerp(T.bearing, cam.bearing, e), pitch: L(T.pitch, 52), zoom: L(T.zoom, cam.zoom),
         padding: { top: L(T.pad.top || 0, cam.padding.top), bottom: L(T.pad.bottom || 0, cam.padding.bottom), left: 0, right: 0 } };
       if (e >= 1) FOL.tr = null; }
-    map.jumpTo(cam);
+    map.jumpTo(cam, mvTag());
   }
   folM.setLngLat([c.lon, c.lat]); carPose(folM, FOL.carH); 
   if (now - (FOL.trailT || 0) > 45) { FOL.trailT = now; setSrc("foltrail", FC(folTrail(c))); }
@@ -10141,7 +10157,7 @@ document.addEventListener("click", e => {
     if (k === "wx") { C.fWx = !C.fWx; saveC(); fWxApply(); modeVis(); toast("info", C.fWx ? "🌦️ Live weather on" : "Live weather off", C.fWx ? "Radar, plus a dot per airport: green VFR, blue MVFR, red IFR, pink LIFR. Red shapes are TFRs." : "", 3000); }
     else { C.fPax = !C.fPax; saveC(); modeVis(); ftNavPaint(); }
     fLayFill(); return; }
-  if (!$("#fLayPop")?.hidden && !t.closest("#fLayPop,#fLay")) $("#fLayPop").hidden = true;      // tap anywhere else: close it
+  { const lp = $("#fLayPop"); if (lp && !lp.hidden && !t.closest("#fLayPop,#fLay")) lp.hidden = true; }      // tap anywhere else: close it
   if (!t.closest("#m1Body,#m2Body,#settingsBody")) return;
   const mx = t.closest("[data-mx]")?.dataset.mx;
   if (mx === "reload") { const b = t.closest("[data-mx]"); if (b.disabled) return; b.disabled = true; b.textContent = "↻ Reloading…";
@@ -11011,7 +11027,7 @@ async function ftAdsb() {
 
 /* ---- the loop: every 2 s while tracking ---- */
 function ftTick() {
-  if (!FT.on) return; const X = ftPos(); FTX.X = X; const ac = ftAc(), away = FTX.ph?.k === "away";
+  if (!FT.on) return; try { gpsRestCheck(); } catch {} const X = ftPos(); FTX.X = X; const ac = ftAc(), away = FTX.ph?.k === "away";
   if (X && !X.stale) {
     const T = FT.trk = FT.trk || [], L = T[T.length - 1], gnd = (X.gs ?? 0) < ac.lift;
     if (X.src !== "estimate" && !X.dr && !away && (!L || X.t - L[3] > (gnd ? 5000 : 20000) || meters(L, X.p) > (gnd ? 25 : 1500))) {
@@ -11558,16 +11574,16 @@ function ffLoop(now) {
     const pad = nav ? { top: top + (FT.northUp ? 0 : Math.round(innerHeight * .2)), bottom: bot, left: 0, right: 0 } : { top: 0, bottom: 0, left: 0, right: 0 };
     const c = map.getCenter(), dz = Math.abs(map.getZoom() - FF.z), dbr = Math.abs((((map.getBearing() - FF.b) % 360) + 540) % 360 - 180);
     if (dz > .002 || dbr > .02 || Math.abs(c.lat - FF.p[0]) > 1e-7 || Math.abs(c.lng - FF.p[1]) > 1e-7 || FF.padKey !== pad.top + "," + pad.bottom) {
-      FF.padKey = pad.top + "," + pad.bottom; const quiet = now - (FF.mvAt || 0) < 3000; if (!quiet) FF.mvAt = now;
-      map.jumpTo({ center: [FF.p[1], FF.p[0]], zoom: FF.z, bearing: FF.b, pitch: 0, padding: pad }, quiet ? { ff: 1 } : undefined); moved = true; }
+      FF.padKey = pad.top + "," + pad.bottom; map.jumpTo({ center: [FF.p[1], FF.p[0]], zoom: FF.z, bearing: FF.b, pitch: 0, padding: pad }, mvTag()); moved = true; }
   }
   ffPlace();
   FF.last = now;
   { const lost = !ffFollowing(); if (lost !== FF.lost) { FF.lost = lost; try { ftCompass(); } catch {} } }
   // frame budget: how fast things move on screen right now
   const mpp = 40075016.7 * Math.cos(FF.p[0] * Math.PI / 180) / (512 * 2 ** map.getZoom()), pxs = (N.gs ?? 0) * .5144 / mpp;
-  const turn = Math.abs(dh) > 1.5 || (FF.b != null && Math.abs((((FT.northUp ? 0 : FF.h) - FF.b + 540) % 360) - 180) > 1);
-  const fps = user ? 60 : turn ? 45 : Math.max(4, Math.min(60, pxs * 4));
+  // a real turn gets smooth frames; the camera finishing a 1-2° heading wobble doesn't need 45 fps (that was most of cruise)
+  const camOff = FF.b != null ? Math.abs((((FT.northUp ? 0 : FF.h) - FF.b + 540) % 360) - 180) : 0, turn = Math.abs(dh) > 3 || camOff > 4, drift = camOff > .5;
+  const fps = user ? 60 : turn ? 30 : drift ? 10 : Math.max(3, Math.min(20, pxs * 2));
   const wait = 1000 / fps;
   if (wait <= 20) FF.raf = requestAnimationFrame(ffLoop);
   else FF.tm = setTimeout(() => { FF.tm = 0; FF.raf = requestAnimationFrame(ffLoop); }, wait - 16);
