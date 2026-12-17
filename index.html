@@ -1587,7 +1587,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v199";
+const APP_VERSION = "v200";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1907,7 +1907,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
-  198: ["✈️ 3D airliner: landing gear down on the ground, for take-off and landing, with a shadow so it sits on the runway (no more sunk into the ground)", "🛫 Airport diagrams redrawn like ForeFlight: real-width runways with edges and numbers, taxiways with yellow center lines and name tags, red and yellow hold-short bars, 3D terminals", "🐞 Turning on Drive mode from Fly switches to Drive and clears the flight bar"],
+  198: ["✈️ 3D airliner: landing gear down on the ground, for take-off and landing, with a shadow so it sits on the runway (no more sunk into the ground)", "🐞 Turning on Drive mode from Fly switches to Drive and clears the flight bar"],
   197: ["⏱ Better arrival times: highways timed at real speeds, TomTom's own time when it has it, and it learns from how you're actually driving", "🔎 Search a place in another city: \"isabelle's osteria in ny\", \"joe's pizza, brooklyn\", \"shake shack nyc\"", "✈️ Flight numbers: a second flight-route list when the first doesn't know the flight", "🔋 Uses less battery with CarPlay on, and runs the on-phone camera AI a bit less often"],
   196: ["📷 Traffic cameras for Kansas City (KC Scout, both sides) and 12 more free state and city feeds: Kansas, Missouri, Illinois, Iowa, Florida, Michigan, Maryland, South Carolina, South Dakota, Montana, Austin, Arlington, Lawrence", "🚧 Live road reports (crashes, closures, roadwork) for Kansas City, Kansas, Missouri, Indiana, Minnesota, Massachusetts, Maryland and Alabama, plus road closures from work zones in 11 more states and areas"],
   195: ["🚗 Drive mode on the phone switches CarPlay to the driving view too, and plugging into CarPlay turns on Drive mode"],
@@ -10545,36 +10545,24 @@ function ftCallsign(v) {                                   // "B6 1234" / "jbu12
 function ftLayers(add, lay, TF) {
   for (const id of ["ft-route", "ft-fix", "ft-cand", "ft-trk", "ft-pos", "ft-ad", "ft-rwy", "ft-rp", "ft-rp-pos", "ft-proc"]) add(id, { type: "geojson", data: D[id] || FC(), tolerance: .2 });
   const zl = (a, b) => ["interpolate", ["exponential", 2], ["zoom"], 12, a, 18, b];
-  /* airport diagram, ForeFlight style: real-width grey runways with white edges, centre dashes and numbers; grey taxiways with a
-     yellow centre line and black-on-yellow name tags; aprons, terminals (3D in the 3D view), red/yellow hold-short bars, gates */
-  // metres → pixels (mid-US latitude), never thinner than `lo` px when zoomed out
-  const mw = (m, lo = 0) => ["interpolate", ["exponential", 2], ["zoom"], 11, lo, 15, Math.max(lo, m / 60270 * 32768), 22, Math.max(lo, m / 60270 * 4194304)];
-  lay({ id: "ft-ad-apron", type: "fill", source: "ft-ad", minzoom: 11.5, filter: ["==", ["get", "k"], "apron"], paint: { "fill-color": "#59606d", "fill-opacity": .92 } }, true);
-  lay({ id: "ft-ad-twyb", type: "line", source: "ft-ad", minzoom: 11.5, filter: ["match", ["get", "k"], ["taxiway", "taxilane"], true, false], layout: { "line-cap": "round", "line-join": "round" },
-    paint: { "line-color": "#6b7280", "line-width": mw(23, 1.5) } }, true);
-  lay({ id: "ft-ad-rwye", type: "line", source: "ft-ad", minzoom: 11, filter: ["==", ["get", "k"], "runway"], layout: { "line-cap": "butt" }, paint: { "line-color": "#f8fafc", "line-width": mw(49, 3.2) } }, true);
-  lay({ id: "ft-ad-rwy", type: "line", source: "ft-ad", minzoom: 11, filter: ["==", ["get", "k"], "runway"], layout: { "line-cap": "butt" }, paint: { "line-color": "#2b2f36", "line-width": mw(45, 2.2) } }, true);
-  lay({ id: "ft-ad-rwyc", type: "line", source: "ft-ad", minzoom: 13.5, filter: ["==", ["get", "k"], "runway"], paint: { "line-color": "#f8fafc", "line-width": mw(.9, .6), "line-dasharray": [12, 8] } }, true);
-  lay({ id: "ft-ad-twy", type: "line", source: "ft-ad", minzoom: 13, filter: ["match", ["get", "k"], ["taxiway", "taxilane"], true, false], layout: { "line-cap": "round", "line-join": "round" },
-    paint: { "line-color": ["match", ["get", "k"], "taxilane", "#d6a521", "#fcd34d"], "line-width": mw(.8, .8), "line-opacity": .95 } }, true);
-  lay({ id: "ft-ad-term", type: "fill", source: "ft-ad", minzoom: 11.5, filter: ["==", ["get", "k"], "terminal"], paint: { "fill-color": "#9aa3b2", "fill-opacity": .95, "fill-outline-color": "#e2e8f0" } }, true);
-  lay({ id: "ft-ad-term3d", type: "fill-extrusion", source: "ft-ad", minzoom: 13, filter: ["==", ["get", "k"], "terminal"],
-    paint: { "fill-extrusion-color": "#aeb6c2", "fill-extrusion-height": 16, "fill-extrusion-opacity": .92 } }, true);
-  lay({ id: "ft-ad-holdc", type: "line", source: "ft-ad", minzoom: 14, filter: ["==", ["get", "k"], "holding_position"], paint: { "line-color": "#facc15", "line-width": mw(2.6, 2.4) } }, true);
-  lay({ id: "ft-ad-hold", type: "line", source: "ft-ad", minzoom: 14, filter: ["==", ["get", "k"], "holding_position"], paint: { "line-color": "#dc2626", "line-width": mw(1.2, 1.2) } }, true);
-  lay({ id: "ft-ad-holdp", type: "circle", source: "ft-ad", minzoom: 14.5, filter: ["all", ["==", ["get", "k"], "holding_position"], ["==", ["geometry-type"], "Point"]],
-    paint: { "circle-radius": 3.4, "circle-color": "#dc2626", "circle-stroke-color": "#facc15", "circle-stroke-width": 1.5 } }, true);
+  lay({ id: "ft-ad-apron", type: "fill", source: "ft-ad", minzoom: 11.5, filter: ["==", ["get", "k"], "apron"], paint: { "fill-color": "#3b4252", "fill-opacity": .78 } }, true);
+  lay({ id: "ft-ad-term", type: "fill", source: "ft-ad", minzoom: 11.5, filter: ["==", ["get", "k"], "terminal"], paint: { "fill-color": "#64748b", "fill-opacity": .9, "fill-outline-color": "#cbd5e1" } }, true);
+  lay({ id: "ft-ad-rwy", type: "line", source: "ft-ad", minzoom: 11, filter: ["==", ["get", "k"], "runway"], layout: { "line-cap": "butt" }, paint: { "line-color": "#111827", "line-width": zl(3.5, 190) } }, true);
+  lay({ id: "ft-ad-rwyc", type: "line", source: "ft-ad", minzoom: 13.5, filter: ["==", ["get", "k"], "runway"], paint: { "line-color": "#f8fafc", "line-width": zl(.4, 4), "line-dasharray": [6, 5] } }, true);
+  lay({ id: "ft-ad-twy", type: "line", source: "ft-ad", minzoom: 11.5, filter: ["match", ["get", "k"], ["taxiway", "taxilane"], true, false], layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": ["match", ["get", "k"], "taxilane", "#a16207", "#facc15"], "line-width": zl(.8, 22), "line-opacity": .9 } }, true);
+  lay({ id: "ft-ad-hold", type: "line", source: "ft-ad", minzoom: 14, filter: ["==", ["get", "k"], "holding_position"], paint: { "line-color": "#ef4444", "line-width": zl(.8, 10) } }, true);
+  lay({ id: "ft-ad-holdp", type: "circle", source: "ft-ad", minzoom: 14.5, filter: ["all", ["==", ["get", "k"], "holding_position"], ["==", ["geometry-type"], "Point"]], paint: { "circle-radius": 3, "circle-color": "#ef4444" } }, true);
   lay({ id: "ft-ad-gate", type: "circle", source: "ft-ad", minzoom: 14.5, filter: ["all", ["match", ["get", "k"], ["gate", "parking_position"], true, false], ["==", ["geometry-type"], "Point"]],
-    paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 14.5, 2.2, 18, 6], "circle-color": "#e2e8f0", "circle-stroke-color": "#1f2937", "circle-stroke-width": 1.2 } }, true);
-  lay({ id: "ft-ad-twy-t", type: "symbol", source: "ft-ad", minzoom: 14, filter: ["all", ["match", ["get", "k"], ["taxiway", "taxilane"], true, false], ["!=", ["get", "ref"], ""]],
-    layout: { ...TF, "symbol-placement": "line", "symbol-spacing": 260, "text-field": ["get", "ref"], "text-size": ["interpolate", ["linear"], ["zoom"], 14, 11, 17, 14], "text-keep-upright": true,
-      "text-rotation-alignment": "viewport", "text-padding": 4 },
-    paint: { "text-color": "#111827", "text-halo-color": "#fcd34d", "text-halo-width": 3.2 } }, true);
+    paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 14.5, 2.5, 18, 7], "circle-color": "#38bdf8", "circle-stroke-color": "#0b1220", "circle-stroke-width": 1 } }, true);
+  lay({ id: "ft-ad-twy-t", type: "symbol", source: "ft-ad", minzoom: 14, filter: ["all", ["==", ["get", "k"], "taxiway"], ["!=", ["get", "ref"], ""]],
+    layout: { ...TF, "symbol-placement": "line", "symbol-spacing": 220, "text-field": ["get", "ref"], "text-size": 12, "text-keep-upright": true },
+    paint: { "text-color": "#111827", "text-halo-color": "#facc15", "text-halo-width": 2.4 } }, true);
   lay({ id: "ft-ad-gate-t", type: "symbol", source: "ft-ad", minzoom: 15, filter: ["all", ["match", ["get", "k"], ["gate", "parking_position"], true, false], ["!=", ["get", "ref"], ""]],
-    layout: { ...TF, "text-field": ["get", "ref"], "text-size": 11, "text-offset": [0, .9], "text-anchor": "top", "text-optional": true }, paint: { "text-color": "#f8fafc", "text-halo-color": "#1f2937", "text-halo-width": 1.6 } }, true);
+    layout: { ...TF, "text-field": ["get", "ref"], "text-size": 11, "text-offset": [0, .9], "text-anchor": "top", "text-optional": true }, paint: { "text-color": "#e0f2fe", "text-halo-color": "#0b1220", "text-halo-width": 1.4 } }, true);
   lay({ id: "ft-ad-term-t", type: "symbol", source: "ft-ad", minzoom: 14, filter: ["all", ["==", ["get", "k"], "terminal"], ["!=", ["get", "n"], ""]],
     layout: { ...TF, "text-field": ["get", "n"], "text-size": 11.5, "text-max-width": 8 }, paint: { "text-color": "#f1f5f9", "text-halo-color": "#0b1220", "text-halo-width": 1.4 } }, true);
-  lay({ id: "ft-rwy-t", type: "symbol", source: "ft-rwy", minzoom: 12, layout: { ...TF, "text-field": ["get", "n"], "text-size": ["interpolate", ["linear"], ["zoom"], 12, 12, 16, 22, 18, 34], "text-rotate": ["get", "r"],
+  lay({ id: "ft-rwy-t", type: "symbol", source: "ft-rwy", minzoom: 12, layout: { ...TF, "text-field": ["get", "n"], "text-size": ["interpolate", ["linear"], ["zoom"], 12, 11, 16, 15], "text-rotate": ["get", "r"],
     "text-rotation-alignment": "map", "text-allow-overlap": true }, paint: { "text-color": "#fff", "text-halo-color": "#111827", "text-halo-width": 2 } }, true);
   lay({ id: "ft-cand", type: "line", source: "ft-cand", maxzoom: 12, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#e879f9", "line-width": 2, "line-opacity": .5, "line-dasharray": [2, 2] } }, true);
   lay({ id: "ft-cand-t", type: "symbol", source: "ft-cand", maxzoom: 12, layout: { ...TF, "symbol-placement": "line-center", "text-field": ["get", "l"], "text-size": 11.5, "text-keep-upright": true, "text-optional": true },
@@ -10600,7 +10588,7 @@ function ftLayers(add, lay, TF) {
   lay({ id: "ft-pos-t", type: "symbol", source: "ft-pos", layout: { ...TF, "text-field": ["get", "l"], "text-size": 11, "text-offset": [0, 1.3], "text-anchor": "top", "text-allow-overlap": true },
     paint: { "text-color": "#fff", "text-halo-color": "#0b1220", "text-halo-width": 1.6 } }, true);
 }
-const FT_LAYERS = ["ft-ad-apron", "ft-ad-twyb", "ft-ad-rwye", "ft-ad-term", "ft-ad-term3d", "ft-ad-rwy", "ft-ad-rwyc", "ft-ad-twy", "ft-ad-holdc", "ft-ad-hold", "ft-ad-holdp", "ft-ad-gate", "ft-ad-twy-t", "ft-ad-gate-t", "ft-ad-term-t", "ft-rwy-t",
+const FT_LAYERS = ["ft-ad-apron", "ft-ad-term", "ft-ad-rwy", "ft-ad-rwyc", "ft-ad-twy", "ft-ad-hold", "ft-ad-holdp", "ft-ad-gate", "ft-ad-twy-t", "ft-ad-gate-t", "ft-ad-term-t", "ft-rwy-t",
   "ft-cand", "ft-cand-t", "ft-route-case", "ft-route", "ft-trk", "ft-fix", "ft-fix-t", "ft-proc-l", "ft-proc-m", "ft-proc-p", "ft-proc-t", "ft-rp", "ft-rp-pos", "ft-pos", "ft-pos-t"];
 function ftVis(m, vis) { for (const id of FT_LAYERS) vis(id, m === "fly" && (/^ft-(ad|rwy|rp|proc)/.test(id) || !!FT.plan || FT.on)); }
 
