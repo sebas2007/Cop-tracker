@@ -1618,7 +1618,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v215";
+const APP_VERSION = "v216";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1944,6 +1944,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  216: ["👥 Riding with a friend? After a minute together their car stops showing on top of yours, and neither of you gets \"started driving\" / \"finished a drive\" alerts about the other"],
   215: ["🚗 CarPlay (next app update): friends who are driving show on the car map, and Where to? → More → Friends driving lets you follow one", "🔔 Tapping a \"friend is driving\" alert now follows them (next app update)"],
   214: ["📸 NYC speed and red-light cameras now come from the city's own camera-ticket records: every camera that's been issuing tickets, with its direction (no alert when you drive the other way). Updated weekly", "📸 Nassau red-light cameras added from the county list; Suffolk's were removed (that program ended in Dec 2024)"],
   213: ["🔋 Flying with internet: once Scout finds your airplane on ADS-B, the phone's GPS rests and the map follows the airplane's own position. No internet, low or on final: GPS is back right away", "🧊 Flight map draws fewer frames at cruise; Drive mode no longer reloads map data on every frame"],
@@ -6696,6 +6697,15 @@ function frAnimate() {
     m.setLngLat([o.shown[1], o.shown[0]]); }
   if (any && !document.hidden) frRaf = requestAnimationFrame(frAnimate);
 }
+/* A friend whose phone has been within ~250 m of yours for over a minute (while either of you moves) is in your car:
+   no second car on top of yours, nothing about them on CarPlay. Ends as soon as you're apart. */
+const FRW = {};
+function frWithMe(f) {
+  const o = FRM[f.id]?.fix, now = Date.now();
+  if (!S.me || !o || now - o.t > 150000 || meters(S.me, [o.lat, o.lon]) > 250) { delete FRW[f.id]; return false; }
+  FRW[f.id] ||= now;
+  return now - FRW[f.id] > 60000;
+}
 function drawFriends() {
   const keep = new Set(), now = Date.now();
   for (const f of FR.live) {
@@ -6709,7 +6719,7 @@ function drawFriends() {
     const ago = age > 45 ? ` · ${age < 90 ? "1 min" : Math.round(age / 60) + " min"} ago` : "";
     e.querySelector(".tag").textContent = (vk === "plane" ? "✈️ " : vk === "boat" ? "⛵ " : "") + f.name + (f.nav?.demo ? " · demo" : "") + (f.speed > 1 && age < 90 ? " · " + Math.round(f.speed * 2.237) + " mph" : "") + ago;
     e.classList.toggle("stale", age > 90);
-    e.style.display = FOL.id === f.id ? "none" : "";
+    e.style.display = FOL.id === f.id || frWithMe(f) ? "none" : "";      // riding in your car: their dot would just sit on yours
   }
   for (const id in FR.markers) if (!keep.has(id)) { FR.markers[id].remove(); delete FR.markers[id]; delete FRM[id]; }
   setSrc("frroutes", FC(FR.live.filter(f => f.nav?.route?.length > 1 && f.id !== FOL.id).map(f => ({ type: "Feature", properties: { c: f.color }, geometry: { type: "LineString", coordinates: f.nav.route.map(p => [p[1], p[0]]) } }))));
@@ -6958,7 +6968,7 @@ function nativeSync(force) {
       wx: nav ? (RWX.bad || []) : [], road: WX.bad || "", wxCode: WX.code ?? null,
       school: [...SCH.values()].flat().filter(x => near(x.lat, x.lon, 3)).slice(0, 40).map(x => ({ lat: x.lat, lon: x.lon, name: x.name || "School" })),
       // friends who are driving now (the car screen shows them and can follow one), and who the phone is following
-      fr: (FR.live || []).filter(f => f.lat != null && f.id !== "eta").slice(0, 20).map(f => { const o = frFix(f), age = Date.now() - (o?.fix?.t || 0);
+      fr: (FR.live || []).filter(f => f.lat != null && f.id !== "eta" && !frWithMe(f)).slice(0, 20).map(f => { const o = frFix(f), age = Date.now() - (o?.fix?.t || 0);
         return { id: String(f.id), name: f.name || "Friend", lat: o?.fix?.lat ?? f.lat, lon: o?.fix?.lon ?? f.lon, hd: f.heading ?? -1, spd: f.speed ?? 0, age: Math.round(age / 1000),
           color: /^#[0-9a-f]{6}$/i.test(f.color || "") ? f.color : "#3d7bff", dest: f.nav?.dest || "", eta: f.nav?.eta ?? null }; }),
       fol: FOL.id ? String(FOL.id) : "",
