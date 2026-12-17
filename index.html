@@ -1591,7 +1591,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v202";
+const APP_VERSION = "v203";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1911,6 +1911,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  203: ["🔋 Drive mode redraws the map only as fast as the road moves on screen (12–25 times a second when going straight, 60 in turns): less GPU work and heat, same smoothness"],
   202: ["✈️ Flight view like ForeFlight: a real airplane icon that glides smoothly, pinch to zoom without losing tracking (your zoom is kept), drag away and one tap on CENTER brings you back", "🔋 The flight map only redraws as often as something moves on screen: a few times a second at cruise, up to 60 when taxiing or turning", "🕘 The landing time no longer gets cut off"],
   201: ["🛫 Airport diagrams redrawn like ForeFlight: real-width runways with edges and numbers, taxiways with yellow center lines and name tags, red and yellow hold-short bars, 3D terminals"],
   198: ["✈️ 3D airliner: landing gear down on the ground, for take-off and landing, with a shadow so it sits on the runway (no more sunk into the ground)", "🛫 Airport diagrams redrawn like ForeFlight: real-width runways with edges and numbers, taxiways with yellow center lines and name tags, red and yellow hold-short bars, 3D terminals", "🐞 Turning on Drive mode from Fly switches to Drive and clears the flight bar"],
@@ -3626,7 +3627,7 @@ function bldOccl() {
   const want = now < BLD.until;
   if (want !== BLD.on) { BLD.on = want; try { map.setPaintProperty("bld3d", "fill-extrusion-opacity", want ? BLD.clear : BLD.solid); } catch {} }
 }
-setInterval(bldOccl, 700);
+setInterval(() => { if ((S.speed || 0) > .5 || BLD.on) bldOccl(); }, 1000);   // parked: nothing to re-check
 $("#recenter").onclick = () => backToFollow(1000);
 
 function syncDM() { /* cops + cameras are shared with the main map now */ }
@@ -3708,7 +3709,13 @@ function frame() {
   const busy = now < frBusy || camTrans || focusing || map.isMoving(), stopped = (S.speed || 0) < .7 && !N.nav?.sim;
   // the car screen is showing the map (CarPlay): the phone's own copy only needs ~8 fps, which saves a lot of battery and heat
   const cp = Date.now() - (S.cpAt || 0) < 70000;
-  const budget = cp ? (stopped ? 250 : 120) : busy ? 0 : stopped ? 95 : 30;
+  // Driving straight, the map only needs to redraw as often as the road actually scrolls by: about 1 frame per 1.5 px of movement
+  // (a frame moving less than a pixel looks the same). Slow traffic 12 fps, town ~20, highway ~25; turns, camera moves and
+  // looking around stay at 60. Same look, roughly a third fewer redraws than a flat 30 fps.
+  let cruise = 30;
+  if (!busy && !stopped) { const mpp = 40075016.7 * Math.cos((S.me?.[0] ?? 40) * Math.PI / 180) / (512 * 2 ** map.getZoom()), pxs = (S.speed || 0) / mpp * 1.4;   // ×1.4: the near road moves faster in the tilted view
+    cruise = 1000 / Math.max(12, Math.min(30, pxs / 1.5)); }
+  const budget = cp ? (stopped ? 250 : 120) : busy ? 0 : stopped ? 95 : cruise;
   if (now - lastFrameT < budget) { rafId = requestAnimationFrame(frame); return; }
   lastFrameT = now;
   if (POSE.to) {
@@ -3747,7 +3754,7 @@ function frame() {
     carM.setLngLat([c.lon, c.lat]); carPose(carM, carH);
     if (moved || focusing) map.redraw();        // draw the map NOW, in the same frame as the car + markers (no 1-frame wobble)
     document.body.classList.toggle("flatview", map.getPitch() < 30);
-    if (N.nav && now - lastLine > (busy ? 80 : 140)) { lastLine = now; dmRoute(); }
+    if (N.nav && now - lastLine > (busy ? 120 : 280)) { lastLine = now; dmRoute(); }   // the route behind the car is trimmed ~3×/s (each trim re-uploads the line)
   }
   rafId = requestAnimationFrame(frame);
 }
@@ -6263,7 +6270,7 @@ function dmRoute(force) {
     if (key !== RL.key) { RL.key = key; RL.a = RL.far = -1e9; RL.turnKey = ""; }   // -1 was within 1.5 m of 0: a new route never drew until you moved
     const far = Math.min(total, Math.floor(a / 1500) * 1500 + 2500);
     if (force || far !== RL.far) { RL.far = far; setSrc("routefar", far < total ? LINE(routeSlice(g, cum, far, total)) : FC()); }
-    if (force || Math.abs(a - RL.a) > 1.5) { RL.a = a; setSrc("route", LINE(routeSlice(g, cum, a, far))); }
+    if (force || Math.abs(a - RL.a) > 6) { RL.a = a; setSrc("route", LINE(routeSlice(g, cum, a, far))); }   // 6 m: hidden under the car icon
     // white arrows for the next two real turns (within 2 km), drawn along the road through the turn
     const st = nv.r.steps, next = [];
     for (let k = 0; k < st.length && next.length < 2; k++) {
