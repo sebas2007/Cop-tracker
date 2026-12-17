@@ -1358,6 +1358,11 @@ body.m-fly .ftacg{color:rgba(165,220,255,.62);letter-spacing:.12em}
 /* cockpit views (Fly only) */
 .ckbtn{display:none;position:fixed;z-index:805;right:12px;width:50px;height:50px;border-radius:50%;border:1px solid rgba(125,211,252,.3);padding:0;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#e6f2ff;font-family:inherit;cursor:pointer;background:radial-gradient(circle at 50% 40%,rgba(18,30,52,.95),rgba(4,7,13,.95));box-shadow:0 8px 24px rgba(0,0,0,.45)}
 .ckbtn svg{width:22px;height:22px}.ckbtn span{font-size:8px;font-weight:800;letter-spacing:.03em;color:#8a96ab;max-width:46px;text-align:center;line-height:1.05}
+#fLayPop{position:fixed;z-index:806;right:70px;width:220px;padding:10px;border-radius:16px;display:flex;flex-direction:column;gap:6px;background:rgba(8,13,24,.96);border:1px solid rgba(125,211,252,.25)}
+#fLayPop[hidden]{display:none}#fLayPop b{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:rgba(165,220,255,.7);padding:2px 4px}
+#fLayPop button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:9px 11px;border-radius:11px;border:1px solid rgba(125,211,252,.14);background:rgba(255,255,255,.04);color:#e6f2ff;font:inherit;text-align:left;cursor:pointer}
+#fLayPop button span{font-weight:700;font-size:14px}#fLayPop button small{font-size:11.5px;color:rgba(165,220,255,.6)}#fLayPop button.on{border-color:#22d3ee;background:rgba(34,211,238,.14)}
+body:not(.ftnav) #fLayPop{display:none}
 .ckbtn:active{transform:scale(.9)}body.ftnav .ckbtn{display:flex}body.ftnav.fmenu .ckbtn{display:none}.ckbtn[hidden]{display:none!important}
 #fCk .sw{width:30px;height:17px;border-radius:9px;background:#273244;position:relative;transition:background .2s}#fCk .sw::after{content:"";position:absolute;left:2px;top:2px;width:13px;height:13px;border-radius:50%;background:#94a3b8;transition:transform .2s,background .2s}
 #fCk.on .sw{background:#0ea5c6}#fCk.on .sw::after{transform:translateX(13px);background:#fff}#fCk.on span{color:#a5f3fc}
@@ -1591,7 +1596,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v205";
+const APP_VERSION = "v206";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1911,6 +1916,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  206: ["🗺️ A MAP button in the flight view switches between VFR map, Sectional, TAC, IFR Low and no chart", "🤏 Pinch to zoom and drag the map while centered work as easily as off center (the camera no longer cancels your finger)"],
   205: ["🗺️ New VFR map for flying (like ForeFlight's): Class B, C and D airspace with tops and floors, airports (blue towered, magenta not), VORs with frequencies and fixes, on a clean dark map. Pick it under Weather → VFR map"],
   204: ["✈️ Smoother airplane icon (no more shaking) and pinch to zoom keeps you centered"],
   203: ["🔋 Drive mode redraws the map only as fast as the road moves on screen (12–25 times a second when going straight, 60 in turns): less GPU work and heat, same smoothness"],
@@ -10095,6 +10101,9 @@ document.addEventListener("click", e => {
   const pv = t.closest('#frep [data-g="priv"]'); if (pv) { pv.classList.toggle("on"); return; }
   const fd = t.closest("[data-fdel]"); if (fd) { const id = +fd.dataset.fdel, gone = MS.fish.find(r => r.id === id); MS.fish = MS.fish.filter(r => r.id !== id); fishPredict(); modeUi();
     return undoToast("Report deleted", "", () => { if (gone) { MS.fish.push(gone); fishPredict(); modeUi(); } }, () => rpc("fish_delete", { p_id: id }).catch(() => toast("warn", "Couldn't delete it", "Check your signal", 3000))); }
+  const fl = t.closest("[data-flay]"); if (fl) { C.mChart = { ...(C.mChart || {}), fly: fl.dataset.flay }; saveC(); modeVis(); modeUi(); $("#fLayPop").hidden = true;   // the flight view's MAP button
+    toast("info", "🗺️ " + fl.querySelector("span").textContent, "", 1600); return; }
+  if (!$("#fLayPop")?.hidden && !t.closest("#fLayPop,#fLay")) $("#fLayPop").hidden = true;      // tap anywhere else: close it
   if (!t.closest("#m1Body,#m2Body,#settingsBody")) return;
   const mx = t.closest("[data-mx]")?.dataset.mx;
   if (mx === "reload") { const b = t.closest("[data-mx]"); if (b.disabled) return; b.disabled = true; b.textContent = "↻ Reloading…";
@@ -11217,6 +11226,8 @@ function ftNavEls() {
 <div class="fpilot glass fnav" id="fpilot"></div>
 <button class="fcomp glass fnav" id="fComp" data-ft="northup" aria-label="Switch north up or track up"><svg viewBox="0 0 24 24"><path d="M12 2.5 15.6 12H8.4z" fill="#ff5a64"/><path d="M12 21.5 8.4 12h7.2z" fill="#e5e7eb"/><circle cx="12" cy="12" r="1.6" fill="#111827"/></svg><span>TRK UP</span></button>
 <button class="ckbtn fnav" id="fCk" data-ft="ck" aria-label="Cockpit views on or off" aria-pressed="false"><i class="sw"></i><span>3D VIEW</span></button>
+<button class="ckbtn fnav" id="fLay" data-ft="layers" aria-label="Map layers"><svg viewBox="0 0 24 24" fill="none" stroke="#a5f3fc" stroke-width="2" stroke-linejoin="round"><path d="M12 3 2.5 8 12 13l9.5-5z"/><path d="m2.5 12.5 9.5 5 9.5-5"/><path d="m2.5 17 9.5 5 9.5-5" opacity=".55"/></svg><span>MAP</span></button>
+<div id="fLayPop" class="glass" hidden></div>
 <button class="ckbtn fnav" id="fCam" data-ft="cam" aria-label="Switch camera" hidden><svg viewBox="0 0 24 24" fill="none" stroke="#a5f3fc" stroke-width="2" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg><span>3D chase</span></button>`);
   $("#fbscroll").addEventListener("scroll", () => { const el = $("#fbscroll"), i = Math.round(el.scrollLeft / (el.clientWidth || 1)); $$("#fbdots i").forEach((d, j) => d.classList.toggle("on", i === j)); }, { passive: true });
 }
@@ -11370,9 +11381,11 @@ function ffLoop(now) {
   const pinch = FF.touches >= 2 || map.touchZoomRotate?.isActive?.() || map.scrollZoom?.isActive?.();
   const user = map.isMoving() && (map.dragPan?.isActive?.() || pinch);
   let moved = false;
-  // pinching while centered: the zoom is yours, the centre stays on the airplane (two fingers also pan the map a little; undone here)
-  if (ffFollowing() && pinch) { const c = map.getCenter(); if (Math.abs(c.lat - FF.p[0]) > 1e-7 || Math.abs(c.lng - FF.p[1]) > 1e-7) map.setCenter([FF.p[1], FF.p[0]]); FF.z = map.getZoom(); }
-  if (ffFollowing() && !user) {
+  // A finger on the map: hands off. Moving the camera (jumpTo) cancels the map's own touch gesture, which is why pinching and
+  // dragging away hardly worked: every frame the camera update stopped the gesture. Pinch zooms around the airplane on its own
+  // (around: centre, one-finger pan off while two fingers are down); after you let go the camera picks up your zoom.
+  if (FF.touches > 0 || pinch) FF.z = map.getZoom();
+  if (ffFollowing() && !user && !(FF.touches > 0)) {
     const k = FTX.ph?.k, auto = gnd ? 15.3 : k === "final" ? 11 : (N.alt ?? 0) < 10000 ? 9.4 : 8.2;
     if (k !== FF.phase) { FF.phase = k; if (FF.zUser == null) FF.z = null; }
     const zt = FF.zUser ?? auto; FF.z = FF.z == null ? map.getZoom() : FF.z + (zt - FF.z) * (1 - Math.exp(-dt / .9));
@@ -11416,13 +11429,15 @@ function ftCompass() {                                         // the map's comp
   const bn = $("#fbanner"), y = Math.round((bn && bn.offsetHeight ? bn.getBoundingClientRect().bottom : 110) + 10); b.style.top = y + "px";
   const k = $("#fCk"), c = $("#fCam"), p = $("#fck"), up = document.body.classList.contains("ck3d") ? 0 : 58;
   if (k) k.style.top = y + up + "px"; if (c) c.style.top = y + up + 58 + "px";
+  const ly = $("#fLay"); if (ly) { ly.style.top = y + up + (c && !c.hidden ? 116 : 58) + "px"; ly.hidden = document.body.classList.contains("ck3d"); const pp = $("#fLayPop"); if (pp) pp.style.top = ly.style.top; }
   if (p) { p.style.top = y - 4 + "px"; p.style.right = "70px"; }
 }
 map.on("rotate", () => { if (document.body.classList.contains("ftnav")) ftCompass(); });
 
 // pinch / scroll zoom in Fly zooms around the middle of the screen (the airplane), so it keeps tracking while you zoom
-(() => { const set = () => { try { const fly = md() === "fly" && typeof FT !== "undefined" && FT.on; map.touchZoomRotate.enable({ around: fly ? "center" : undefined }); map.scrollZoom.enable({ around: fly ? "center" : undefined });
-  if (fly) map.touchZoomRotate.disableRotation(); else map.touchZoomRotate.enableRotation(); } catch {} }; setInterval(set, 3000); setTimeout(set, 1500); })();
+(() => { let last = null; const set = () => { try { const fly = md() === "fly" && typeof FT !== "undefined" && FT.on; if (fly === last || map.touchZoomRotate.isActive()) return; last = fly;
+  map.touchZoomRotate.enable({ around: fly ? "center" : undefined }); map.scrollZoom.enable({ around: fly ? "center" : undefined });
+  if (fly) map.touchZoomRotate.disableRotation(); else map.touchZoomRotate.enableRotation(); } catch {} }; setInterval(set, 2000); setTimeout(set, 1500); })();
 
 /* ---- cockpit views: one switch turns them on, the camera button moves between a glass panel, a 3D chase view and a 3D cockpit ----
    Every number comes from your GPS or the airplane's own ADS-B. Pitch is drawn from the flight path (climb or descent angle) because
@@ -11968,6 +11983,10 @@ document.addEventListener("click", e => {
   if (a === "off") return ftOffline();
   if (a === "follow") { FT.follow = FT.follow === false || Date.now() - FTX.userAt < 25000; FTX.userAt = 0; FTX.zk = ""; ftSave(); document.body.classList.remove("fmenu"); ftNavPaint(); if (FT.follow) ftTick(); return; }
   if (a === "acpick") return ftAcPick();
+  if (a === "layers") { const pp = $("#fLayPop"), fc = (C.mChart || {}).fly || "sec";
+    if (!pp.hidden) { pp.hidden = true; return; }
+    pp.innerHTML = `<b>Map</b>${[["map", "VFR map", "Airspace, airports, VORs, fixes"], ["sec", "Sectional", "FAA VFR chart"], ["tac", "Terminal (TAC)", "Big-airport VFR chart"], ["ifr", "IFR Low", "Airways and fixes"], ["none", "No chart", "Plain dark map"]]
+      .map(([k, l, d]) => `<button data-flay="${k}" class="${fc === k ? "on" : ""}"><span>${l}</span><small>${d}</small></button>`).join("")}`; pp.hidden = false; return; }
   if (a === "pilot") { FT.pilot = !FT.pilot; ftSave(); ftNavPaint(); return; }
   if (a === "ck") { FT.ck = !FT.ck; ftSave(); ckSync(true); ftCompass(); if (FT.ck) toast("info", "🛩️ 3D view on", "Tap the camera to switch between the chase view, the cockpit and the glass panel."); return; }
   if (a === "cam") { const i = CK_VIEWS.findIndex(v => v[0] === ckView()); FT.ckv = CK_VIEWS[(i + 1) % CK_VIEWS.length][0]; ftSave(); FTX.userAt = 0; ckSync(true); ftCompass(); return; }
@@ -12184,8 +12203,13 @@ document.addEventListener("keydown", e => {
   if (e.target.id === "ftPaste") { e.preventDefault(); e.target.blur(); $("[data-ft=paste]")?.click(); }
   if (e.target.id === "ftAcS") { e.preventDefault(); const v = e.target.value.toUpperCase().trim(), hit = ftAcMatch(v)[0]; if (hit) ftAcSet(hit.code); else if (/^[A-Z][A-Z0-9]{1,3}$/.test(v)) ftAcSet(v); }
 });
-{ const cc = map.getCanvasContainer(), t = e => { const n = e.touches?.length || 0; if ((FF.touches || 0) >= 2 && n < 2) FF.pinchEnd = Date.now(); FF.touches = n; };
-  for (const ev of ["touchstart", "touchend", "touchcancel"]) cc.addEventListener(ev, t, { passive: true }); }
+{ const cc = map.getCanvasContainer(), t = e => { const n = e.touches?.length || 0; if ((FF.touches || 0) >= 2 && n < 2) FF.pinchEnd = Date.now(); FF.touches = n;
+    // centred on the airplane: a second finger turns panning off for this gesture, so the pinch is a clean zoom around the airplane
+    const track = FT.on && md() === "fly" && !ck3d() && ffFollowing();
+    if (n >= 2 && track && map.dragPan.isEnabled()) { FF.panOff = true; map.dragPan.disable(); }
+    if (n === 0 && FF.panOff) { FF.panOff = false; setTimeout(() => { try { map.dragPan.enable(); } catch {} }, 250); } };
+  // capture: runs before the map's own touch handlers see the second finger
+  for (const ev of ["touchstart", "touchend", "touchcancel"]) cc.addEventListener(ev, t, { passive: true, capture: true }); }
 for (const ev of ["dragstart", "rotatestart", "pitchstart"]) map.on(ev, e => { if (FT.on && e?.originalEvent && md() === "fly" && !ck3d() && !(FF.touches >= 2) && !(e.originalEvent.touches?.length >= 2) && Date.now() - (FF.pinchEnd || 0) > 600) { FTX.userAt = Date.now(); try { ftCompass(); } catch {} } });   // you dragged the map away: it stays put for 25 s, or until you tap CENTER   // you moved the map: it stays put for 25 s, or until you tap Follow   // (the finger left over after a pinch isn't a drag)
 map.on("moveend", () => { clearTimeout(FTX.nearT); FTX.nearT = setTimeout(() => ftNearAptMap().catch(() => {}), 600); });
 map.on("click", "ft-fix", e => { const p = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>${esc(p.id)}</b><br>${esc({ fix: "Fix", awy: "Fix on an airway", sid: "Departure procedure (SID)", star: "Arrival (STAR)", apt: "Airport", VOR: "VOR", "VOR/DME": "VOR/DME", VORTAC: "VORTAC", NDB: "NDB" }[p.k] || p.k)}`).addTo(map); });
