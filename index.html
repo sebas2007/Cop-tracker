@@ -1618,7 +1618,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v217";
+const APP_VERSION = "v218";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1944,6 +1944,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  218: ["🚗 With CarPlay (or the Drive shortcut), Drive mode now starts once you actually drive off, not while you're parked", "🚙 Adding a car works again (the backup car lookup was down)"],
   217: ["🚗 CarPlay (next app update): icons get little speech bubbles (Cop likely, Speed cam, Red light cam, Plate cam…), the scan button shows its progress and result in a pill at the top, and scan finds show on the car map"],
   216: ["👥 Riding with a friend? After a minute together their car stops showing on top of yours, and neither of you gets \"started driving\" / \"finished a drive\" alerts about the other"],
   215: ["🚗 CarPlay (next app update): friends who are driving show on the car map, and Where to? → More → Friends driving lets you follow one", "🔔 Tapping a \"friend is driving\" alert now follows them (next app update)"],
@@ -3177,7 +3178,23 @@ function renderHud() {
     $("#hSub").textContent = lk ? `No reports · likely spot ${fmtMiTxt(lk.d)} · ${lk.street}` : "No police reported near you"; }
   else { $("#hTop").innerHTML = fmtMi(nc.d); $("#hSub").textContent = `Nearest police · ${nc.x.street || "nearby"}`; }
 }
+/* CarPlay / the Drive shortcut: Drive mode starts once you're really driving (over ~10 mph for a few seconds), not while
+   you're still parked and maybe changing settings. Turned off while moving: stays off for 10 minutes. */
+const ARM = { at: 0, src: "", fast: 0, offAt: 0 };
+function armDrive(src) { ARM.at = Date.now(); ARM.src = src; ARM.fast = 0; if ((S.speed || 0) > 4.5) armCheck(); }
+function armCheck() {
+  if (!ARM.at || S.drive) { if (S.drive) ARM.at = 0; return; }
+  if (Date.now() - ARM.at > 3 * 36e5) { ARM.at = 0; return; }                         // armed hours ago: forget it
+  if ((S.speed || 0) < 4.5 || S.sim) { ARM.fast = 0; return; }
+  if (!ARM.fast) { ARM.fast = Date.now(); return; }
+  if (Date.now() - ARM.fast < 4000 || Date.now() - ARM.offAt < 6e5) return;
+  ARM.at = 0;
+  if (md() !== "drive") applyMode("drive", true);
+  setDrive(true); toast("info", "🚗 Drive mode on", "You started driving" + (ARM.src === "carplay" ? " with CarPlay" : ""), 3000);
+}
+setInterval(() => { try { armCheck(); } catch {} }, 1000);
 function setDrive(on) {
+  if (!on && S.drive && (S.speed || 0) > 3) ARM.offAt = Date.now();
   setTimeout(() => { try { nativeSync(true); } catch {} }, 0);   // CarPlay follows: Drive mode on the phone = driving view in the car
   // Drive mode belongs to the Drive tab. Started from Fly (or Boat…), the flight tracker's bottom bar stayed on top of the drive
   // screen and "End route" couldn't clear it: switch to Drive, and stop a flight you were on once it's on the ground.
@@ -5381,7 +5398,7 @@ async function carStep(step) {                    // make → year → model →
     if (step === "veh") { const id = $("#cOpt").value; if (!id) return; const v = await fuelApi({ op: "vehicle", id }); if (!v.id) throw new Error(v.error || "not found");
       A.v = v; A.opt = $("#cOpt").selectedOptions[0]?.textContent || "";
       if (v.ev) { $(".cartank").innerHTML = `<span>Electric · ${v.range || "?"} mi range · ${v.kwh100 || "?"} kWh/100 mi</span>`; $("[data-carsave]").disabled = false; }
-      else { $(".cartank").innerHTML = `<span>${v.comb} mpg (${v.city} city / ${v.hwy} highway) · ${esc(v.fuel)}</span><span class="tankq">Looking up the tank size…</span>`;
+      else { $(".cartank").innerHTML = `<span>${v.rough ? "About " : ""}${v.comb} mpg (${v.city} city / ${v.hwy} highway) · ${esc(v.fuel)}</span><span class="tankq">Looking up the tank size…</span>`;
         A.tank = v.tank || await tankLookup(v, A.opt); A.tankSrc = A.tank ? "ai" : "guess"; A.tank = A.tank || tankGuess(v);
         $(".cartank .tankq").textContent = `Tank: ${A.tank} gal${A.tankSrc === "guess" ? " (estimate)" : ""} · it gets exact after your first fill-up`; $("[data-carsave]").disabled = false; } }
     box.querySelector(".carmsg")?.remove();
@@ -7065,7 +7082,7 @@ window.scoutNativeCommand = async d => {
     else if (d.type === "parkSave" && isFinite(+d.lat) && isFinite(+d.lon)) {   // CarPlay's "Save my spot"
       store.set("parked", { lat: +d.lat, lon: +d.lon, t: Date.now() }); try { parkMark(); } catch {} toast("info", "📍 Spot saved from CarPlay", "Tap the P on the map to walk back to your car", 3000); }
     else if (d.type === "yolo") carYolo();
-    else if (d.type === "carplay" && d.on === "1") { S.cpAt = Date.now(); if (!S.drive && md() === "drive") setDrive(true); }   // plugged into CarPlay: the phone goes into Drive mode too
+    else if (d.type === "carplay" && d.on === "1") { S.cpAt = Date.now(); armDrive("carplay"); }   // plugged into CarPlay: Drive mode once you actually drive off
     else if (d.type === "fuel") carFuelLookup(!!d.force);
     else if (d.type === "filled") carSetFuel(1);
     else if (d.type === "milesLeft" && +d.mi >= 0) { const c = car(); if (c) carSetFuel(c.ev ? +d.mi / (c.range || 250) : +d.mi / ((c.tank || 13) * carMpg(c))); }
@@ -8108,7 +8125,7 @@ setTimeout(notifPending, 900); document.addEventListener("visibilitychange", () 
 /* ?drive=1 → open straight into Drive mode (for the CarPlay / Bluetooth shortcut) */
 if (new URLSearchParams(location.search).get("drive") === "1") {
   history.replaceState(null, "", location.pathname);
-  const go = () => { if (md() !== "drive") applyMode("drive", true); if (!S.drive) { setDrive(true); toast("info", "Drive mode on", "Started automatically · friends can see you're driving", 3500); } };
+  const go = () => { if (md() !== "drive") applyMode("drive", true); armDrive("shortcut"); };
   let tries = 0; const wait = () => (map.isStyleLoaded() || ++tries > 8) ? setTimeout(go, 400) : setTimeout(wait, 250); wait();
 }
 loadCamPack().finally(() => loadCams().catch(() => {}));        // LI/NYC pack from the logger, then the area around your last spot; the rest loads as you move the map

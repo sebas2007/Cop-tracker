@@ -71,7 +71,7 @@ async function backupModels(make: string) {
 async function geminiCar(year: number, make: string, model: string) {         // MPG, fuel, EV range and tank for one car, when the EPA list is down
   const key = Deno.env.get("GEMINI_API_KEY"); if (!key) return null;
   const car = `${year} ${make} ${model}`.replace(/[^\w .,/()+-]/g, "").slice(0, 120);
-  for (const m of [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-2.5-flash", "gemini-2.5-flash-lite"].filter(Boolean))]) {
+  for (const m of [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-3.6-flash", "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"].filter(Boolean))]) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", signal: AbortSignal.timeout(15000),
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({ contents: [{ parts: [{ text: `EPA fuel economy for the most common US version of the ${car}: city, highway and combined MPG (for an electric car: MPGe, its EPA range in miles and kWh per 100 miles), the fuel it takes (Regular Gasoline, Premium Gasoline, Diesel, Electricity), and its fuel tank size in US gallons. Answer only with JSON.` }] }],
@@ -151,7 +151,10 @@ Deno.serve(async req => {
         const ev = !!j.ev || /electric/i.test(j.fuel || "");
         return { id: String(b.id), year: +y, make: mk, model: md, city: num(j.city), hwy: num(j.hwy), comb: num(j.comb), fuel: ev ? "Electricity" : String(j.fuel || "Regular Gasoline"),
           ev, phev: false, range: num(j.range), kwh100: num(j.kwh100), vclass: String(j.vclass || ""), tank: num(j.tank), est: true }; });
-      return v ? out(v) : out({ error: "Couldn't look up this car right now. Try again in a minute." }, 502);
+      if (v) return out(v);
+      // the AI couldn't answer either: still let the car be added, with typical numbers you can fix later (marked rough)
+      return out({ id: String(b.id), year: +y, make: mk, model: md, city: 24, hwy: 31, comb: 27, fuel: "Regular Gasoline", ev: false, phev: false,
+        range: null, kwh100: null, vclass: "", tank: 14, est: true, rough: true });
     }
     if (b.op === "vehicle") {                   // MPG etc. for one exact version
       const id = String(b.id ?? ""); if (!/^\d{1,7}$/.test(id)) return out({ error: "bad id" }, 400);
@@ -172,7 +175,7 @@ Deno.serve(async req => {
       const car = [b.year, b.make, b.model, b.opt].map(x => String(x ?? "").replace(/[^\w .,/()+-]/g, "").slice(0, 80)).join(" ").trim();
       if (car.length < 6) return out({ error: "bad request" }, 400);
       const v = await remember("t:" + car.toLowerCase(), 30 * 864e5, async () => {
-        for (const m of [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-2.5-flash", "gemini-2.5-flash-lite"].filter(Boolean))]) {
+        for (const m of [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-3.6-flash", "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"].filter(Boolean))]) {
           const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", signal: AbortSignal.timeout(15000),
             headers: { "Content-Type": "application/json", "x-goog-api-key": key },
             body: JSON.stringify({ contents: [{ parts: [{ text: `What is the factory fuel tank capacity, in US gallons, of this exact US-market car: ${car}? If trims differ, give the one that matches this engine/drivetrain. Answer only with JSON.` }] }],
