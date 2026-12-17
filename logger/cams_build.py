@@ -193,7 +193,11 @@ def street_nodes(names, x):
         if v: return v
     if re.match(r"^[NSEW] \d", x) and x[2:] in names: return names[x[2:]]
     if len(x) >= 6:   # tickets cut long names short ("BRONX RIVER PKWY R"): the street that starts the same way
-        c = [k for k in names if k.startswith(x) or (x.startswith(k) and len(k) >= len(x) - 3)]
+        import bisect
+        ks = names.get("_sorted") or names.setdefault("_sorted", sorted(k for k in names if not k.startswith("~") and k != "_sorted"))
+        i = bisect.bisect_left(ks, x); c = []
+        while i < len(ks) and ks[i].startswith(x) and len(c) < 4: c.append(ks[i]); i += 1
+        c += [x[:L] for L in range(len(x) - 3, len(x)) if x[:L] in names and x[:L] not in c]
         if 0 < len(c) <= 3: return set().union(*(names[k] for k in c))
     return set()
 
