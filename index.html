@@ -1610,7 +1610,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v207";
+const APP_VERSION = "v208";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1930,6 +1930,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  208: ["✈️ Off the predicted route (vectors, a shortcut)? A dashed line shows where you'll likely rejoin it, and the distance and landing time count from where you really are", "🛬 Approach view: near landing the runway's extended center line appears with a mark every mile, and the map zooms in to frame it"],
   207: ["✈️ New flight screen like ForeFlight: a data strip at the top (distance to next, time to destination, groundspeed, altitude, vertical speed). Tap any box to pick what it shows", "🧹 Less clutter: the big banner is slimmer and the bottom bar no longer repeats the numbers"],
   206: ["🗺️ A MAP button in the flight view switches between VFR map, Sectional, TAC, IFR Low and no chart", "🤏 Pinch to zoom and drag the map while centered work as easily as off center (the camera no longer cancels your finger)"],
   205: ["🗺️ New VFR map for flying (like ForeFlight's): Class B, C and D airspace with tops and floors, airports (blue towered, magenta not), VORs with frequencies and fixes, on a clean dark map. Pick it under Weather → VFR map"],
@@ -10280,7 +10281,44 @@ function ftProject(R, p) {                               // where along the rout
     const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-9, f = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L2));
     const xt = Math.hypot(ax + f * dx, ay + f * dy); if (xt < best.xt) best = { xt, s: R.cum[i - 1] + f * (R.cum[i] - R.cum[i - 1]), i }; }
   const nf = R.fixAt.findIndex((s, j) => j > 0 && s > best.s + .3);
-  return { ...best, togo: Math.max(0, R.len - best.s, nmi(p, R.line[R.line.length - 1])), next: nf > 0 ? R.pts[nf] : null, nextD: nf > 0 ? R.fixAt[nf] - best.s : null };
+  let togo = Math.max(0, R.len - best.s, nmi(p, R.line[R.line.length - 1]));
+  // you're well off the predicted line (ATC vectors, a different airway, a shortcut): the distance left is from where you really are
+  // to where you'll most likely rejoin it (the first point ahead of you, in the direction you're flying), then the rest of the route
+  if (R === FT.R && best.xt > 4 && FT.wasAir) { const rj = ftRejoinPt(R, p, best.s); if (rj) togo = nmi(p, rj.p) + Math.max(0, R.len - rj.s); }
+  return { ...best, togo, next: nf > 0 ? R.pts[nf] : null, nextD: nf > 0 ? R.fixAt[nf] - best.s : null };
+}
+function ftRejoinPt(R, p, s0) {
+  const trk = FTX.X?.trk ?? FTX.gTrk; if (trk == null) return null;
+  for (let i = 0; i < R.pts.length; i++) { const s = R.fixAt[i]; if (s < s0 + 8) continue; const q = [R.pts[i][1], R.pts[i][2]];
+    if (Math.abs(((brgOf(p, q) - trk + 540) % 360) - 180) < 70) return { p: q, s, id: R.pts[i][0] }; }
+  return { p: R.line[R.line.length - 1], s: R.len, id: FT.plan?.to?.i || "" };
+}
+const brgOf = (a, b) => { const r = Math.PI / 180, y = Math.sin((b[1] - a[1]) * r) * Math.cos(b[0] * r), x = Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos((b[1] - a[1]) * r); return (Math.atan2(y, x) / r + 360) % 360; };
+/* ---- approach view: within ~25 nm of landing, the landing runway's extended centre line with a mark every mile (1–10 nm), and the
+   map zooms in to frame it (your own zoom is reset once, when you're cleared for final) ---- */
+function ftLandRwy(X) {
+  const B = FT.plan?.to; if (!B?.r?.length || !X?.p) return null; const ph = FTX.ph, name = String(ph?.rwy || "").replace(/^RWY\s*/i, "").toUpperCase();
+  let r = name ? B.r.find(e => String(e[0]).toUpperCase() === name) : null;
+  if (!r) { const trk = X.trk ?? FTX.gTrk; if (trk == null) return null;                     // no runway from the phase yet: the one lined up best with where you're heading
+    r = B.r.filter(e => e[3] != null && e[1] != null).map(e => ({ e, d: Math.abs(((e[3] - trk + 540) % 360) - 180) + nmi(X.p, [e[1], e[2]]) * .3 })).sort((a, b) => a.d - b.d)[0]?.e; }
+  return r && r[1] != null && r[3] != null ? r : null;
+}
+function ftEclDraw() {
+  const X = FTX.X, B = FT.plan?.to; let F = [];
+  const near = FT.on && FT.wasAir && X?.p && B?.p && nmi(X.p, B.p) < 25 && (FTX.ph?.k === "final" || FTX.ph?.k === "desc" || (X.vs ?? 0) < -200);
+  if (near) { const r = ftLandRwy(X); if (r) { const th = [r[1], r[2]], out = (r[3] + 180) % 360, end = ftMove(th, out, 10);
+    F.push({ type: "Feature", properties: { k: "l" }, geometry: { type: "LineString", coordinates: [[th[1], th[0]], [end[1], end[0]]] } });
+    for (let n = 1; n <= 10; n++) { const q = ftMove(th, out, n); F.push({ type: "Feature", properties: { k: "t", n: String(n) }, geometry: { type: "Point", coordinates: [q[1], q[0]] } }); }
+    FTX.eclRwy = r[0]; } }
+  if (!F.length) FTX.eclRwy = "";
+  const key = F.length ? FTX.eclRwy + B?.id : ""; if (key === FTX.eclKey) return; FTX.eclKey = key; setSrc("ft-ecl", FC(F));
+}
+/* the dashed magenta line from the airplane to where it'll likely rejoin the route (only when you're off it) */
+function ftRejoinDraw() {
+  const R = FT.R, X = FTX.X; let F = [];
+  if (R && X?.p && FT.wasAir && FT.on) { const pr = ftProject(R, X.p); if (pr.xt > 4) { const rj = ftRejoinPt(R, X.p, pr.s);
+    if (rj) F = [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[X.p[1], X.p[0]], [rj.p[1], rj.p[0]]] } }]; } }
+  const k = F.length ? F[0].geometry.coordinates.flat().map(v => v.toFixed(3)).join() : ""; if (k === FTX.rjKey) return; FTX.rjKey = k; setSrc("ft-rj", FC(F));
 }
 function ftAlong(R, s) {                                 // the point s nm along the route
   s = Math.max(0, Math.min(R.len, s)); let i = R.cum.findIndex(c => c >= s); if (i <= 0) return R.line[0];
@@ -10613,7 +10651,7 @@ function ftLayers(add, lay, TF) {
   for (const [id, f, mz] of [["fv-apt-t", pub, 7], ["fv-aptp-t", priv, 9.5]])
     lay({ id, type: "symbol", source: "fv-pts", minzoom: mz, filter: f, layout: { ...TF, "text-field": ["get", "i"], "text-size": 12, "text-offset": [0, 1.15], "text-anchor": "top", "text-optional": true },
       paint: { "text-color": id === "fv-aptp-t" ? "#cbd5e1" : twrC("#bfdbfe", "#f5d0fe"), "text-halo-color": "#0b1220", "text-halo-width": 1.6 } }, true);
-  for (const id of ["ft-route", "ft-fix", "ft-cand", "ft-trk", "ft-pos", "ft-ad", "ft-rwy", "ft-rp", "ft-rp-pos", "ft-proc"]) add(id, { type: "geojson", data: D[id] || FC(), tolerance: .2 });
+  for (const id of ["ft-route", "ft-fix", "ft-cand", "ft-trk", "ft-pos", "ft-ad", "ft-rwy", "ft-rp", "ft-rp-pos", "ft-proc", "ft-rj", "ft-ecl"]) add(id, { type: "geojson", data: D[id] || FC(), tolerance: .2 });
   const zl = (a, b) => ["interpolate", ["exponential", 2], ["zoom"], 12, a, 18, b];
   /* airport diagram, ForeFlight style: real-width grey runways with white edges, centre dashes and numbers; grey taxiways with a
      yellow centre line and black-on-yellow name tags; aprons, terminals (3D in the 3D view), red/yellow hold-short bars, gates */
@@ -10651,6 +10689,10 @@ function ftLayers(add, lay, TF) {
     paint: { "text-color": "#f5d0fe", "text-halo-color": "#0b1220", "text-halo-width": 1.8 } }, true);
   lay({ id: "ft-route-case", type: "line", source: "ft-route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#0b1220", "line-width": 7.5, "line-opacity": .6 } }, true);
   lay({ id: "ft-route", type: "line", source: "ft-route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#d946ef", "line-width": 4 } }, true);
+  lay({ id: "ft-ecl", type: "line", source: "ft-ecl", filter: ["==", ["get", "k"], "l"], paint: { "line-color": "#f8fafc", "line-width": 2.2, "line-dasharray": [4, 2.5], "line-opacity": .9 } }, true);
+  lay({ id: "ft-ecl-t", type: "symbol", source: "ft-ecl", filter: ["==", ["get", "k"], "t"], minzoom: 9.5, layout: { ...TF, "text-field": ["get", "n"], "text-size": 11.5, "text-allow-overlap": true },
+    paint: { "text-color": "#0b1220", "text-halo-color": "#f8fafc", "text-halo-width": 2.6 } }, true);
+  lay({ id: "ft-rj", type: "line", source: "ft-rj", layout: { "line-cap": "round" }, paint: { "line-color": "#f0abfc", "line-width": 3, "line-dasharray": [1.5, 1.5], "line-opacity": .9 } }, true);
   lay({ id: "ft-trk", type: "line", source: "ft-trk", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#22d3ee", "line-width": 3.2, "line-opacity": .95 } }, true);
   lay({ id: "ft-fix", type: "circle", source: "ft-fix", filter: ["!=", ["get", "k"], "apt"], paint: { "circle-radius": 3.6, "circle-color": "#fff", "circle-stroke-color": "#d946ef", "circle-stroke-width": 2 } }, true);
   lay({ id: "ft-fix-t", type: "symbol", source: "ft-fix", minzoom: 6.5, layout: { ...TF, "text-field": ["get", "id"], "text-size": 11, "text-offset": [0, .8], "text-anchor": "top", "text-optional": true },
@@ -10702,7 +10744,7 @@ function fvDraw(keys) {
 }
 map.on("moveend", () => { if (fvOn()) fvLoad(); });
 const FT_LAYERS = ["ft-ad-apron", "ft-ad-twyb", "ft-ad-rwye", "ft-ad-term", "ft-ad-term3d", "ft-ad-rwy", "ft-ad-rwyc", "ft-ad-twy", "ft-ad-holdc", "ft-ad-hold", "ft-ad-holdp", "ft-ad-gate", "ft-ad-twy-t", "ft-ad-gate-t", "ft-ad-term-t", "ft-rwy-t",
-  "ft-cand", "ft-cand-t", "ft-route-case", "ft-route", "ft-trk", "ft-fix", "ft-fix-t", "ft-proc-l", "ft-proc-m", "ft-proc-p", "ft-proc-t", "ft-rp", "ft-rp-pos", "ft-pos", "ft-pos-t"];
+  "ft-cand", "ft-cand-t", "ft-route-case", "ft-route", "ft-rj", "ft-ecl", "ft-ecl-t", "ft-trk", "ft-fix", "ft-fix-t", "ft-proc-l", "ft-proc-m", "ft-proc-p", "ft-proc-t", "ft-rp", "ft-rp-pos", "ft-pos", "ft-pos-t"];
 function ftVis(m, vis) { for (const id of FT_LAYERS) vis(id, m === "fly" && (/^ft-(ad|rwy|rp|proc)/.test(id) || !!FT.plan || FT.on)); }
 
 function ftDraw() {
@@ -10959,6 +11001,7 @@ function ftTick() {
   if (FTX.gpsOff && !FTX.gpsOffSaid) { FTX.gpsOffSaid = true; ftEvent("Your phone is far from the airplane, so Scout follows the airplane on ADS-B"); }
   if (Date.now() - (FTX.adsbT || 0) > 15000) ftAdsb();
   if (FT.plan && Date.now() - FTX.rankAt > 60000) { FTX.rankAt = Date.now(); ftRank().catch(e => console.warn("ft rank", e)); }
+  try { ftRejoinDraw(); ftEclDraw(); } catch (e) { console.warn("ft rejoin/ecl", e); }
   if (FTX.X && md() === "fly" && Date.now() - (FTX.nearAt || 0) > 30000) { FTX.nearAt = Date.now(); const c = FTX.X.p, B = FT.plan?.to;
     if (B && nmi(c, B.p) < 30 && !FTX.osm[B.id]) ftAptOsm(B).then(ftAdDraw).catch(() => {}); }
   { const B = FT.plan?.to, k = FTX.ph?.k; ftProcPaint(FT.wasAir && X && B && !FT.landed && (k === "desc" || k === "final" || nmi(X.p, B.p) < 40) ? ftApproach(X) : null); }
@@ -11434,8 +11477,9 @@ function ffLoop(now) {
   // (around: centre, one-finger pan off while two fingers are down); after you let go the camera picks up your zoom.
   if (FF.touches > 0 || pinch) FF.z = map.getZoom();
   if (ffFollowing() && !user && !(FF.touches > 0)) {
-    const k = FTX.ph?.k, auto = gnd ? 15.3 : k === "final" ? 11 : (N.alt ?? 0) < 10000 ? 9.4 : 8.2;
-    if (k !== FF.phase) { FF.phase = k; if (FF.zUser == null) FF.z = null; }
+    const k = FTX.ph?.k, B = FT.plan?.to, dB = B?.p ? nmi(FF.p, B.p) : 99;
+    const auto = gnd ? 15.3 : k === "final" ? (dB < 6 ? 12.6 : 11.6) : FTX.eclRwy && dB < 20 ? 10.6 : (N.alt ?? 0) < 10000 ? 9.4 : 8.2;
+    if (k !== FF.phase) { FF.phase = k; if (k === "final") FF.zUser = null; if (FF.zUser == null) FF.z = null; }      // cleared for final: frame the runway once
     const zt = FF.zUser ?? auto; FF.z = FF.z == null ? map.getZoom() : FF.z + (zt - FF.z) * (1 - Math.exp(-dt / .9));
     const br = FT.northUp ? 0 : FF.h, bNow = map.getBearing(), db = (((br - (FF.b ?? bNow)) % 360) + 540) % 360 - 180;
     FF.b = ((FF.b ?? bNow) + db * (1 - Math.exp(-dt / 1.2)) + 360) % 360;
