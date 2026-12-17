@@ -1618,7 +1618,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v209";
+const APP_VERSION = "v210";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1938,6 +1938,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  210: ["📤 Share your flight: flight menu → Share flight sends a link. Friends open it and follow you live on the map, no account needed"],
   209: ["🌦️ Flying: MAP → Live weather adds radar, a weather dot on every airport (green VFR to pink LIFR) and TFRs on any chart", "🧳 MAP → Passenger view: a big, simple screen for passengers - time left, landing time, height in feet, speed in mph and the town you're flying over"],
   208: ["✈️ Off the predicted route (vectors, a shortcut)? A dashed line shows where you'll likely rejoin it, and the distance and landing time count from where you really are", "🛬 Approach view: near landing the runway's extended center line appears with a mark every mile, and the map zooms in to frame it"],
   207: ["✈️ New flight screen like ForeFlight: a data strip at the top (distance to next, time to destination, groundspeed, altitude, vertical speed). Tap any box to pick what it shows", "🧹 Less clutter: the big banner is slimmer and the bottom bar no longer repeats the numbers"],
@@ -10492,6 +10493,20 @@ async function ftPlan(q) {
     if (cs) { ftHistory(); ftPeek(); }
   } finally { FTX.finding = false; modeUi(); }
 }
+/* ---- flight sharing: a link anyone can open (no account) that follows this flight live from the ground on ADS-B ---- */
+async function ftShare() {
+  const P = FT.plan; if (!P) return; const cs = (P.cs || "").replace(/\s+/g, ""), hex = FT.hex || FT.adsb?.hex || "";
+  if (!cs && !hex) return toast("info", "Add the flight number to share", "Friends follow it on live ADS-B, which needs the flight number (or Scout has to find your airplane first).", 4200);
+  const q = new URLSearchParams({ watch: cs || "", from: P.from.i || P.from.id, to: P.to.i || P.to.id }); if (hex) q.set("hex", hex);
+  const url = "https://sebas2007.github.io/Cop-tracker/?" + q.toString(), text = `Follow my flight live${cs ? " " + cs : ""}: ${P.from.i || P.from.id} → ${P.to.i || P.to.id}`;
+  try { if (navigator.share) { await navigator.share({ title: "Scout flight", text, url }); return; } } catch { return; }
+  try { await navigator.clipboard.writeText(text + " " + url); toast("info", "📋 Link copied", "Paste it in a text. It opens Scout's flight view, following you live.", 3200); } catch { prompt("Copy this link", url); }
+}
+{ const q = new URLSearchParams(location.search), w = q.get("watch");
+  if (q.has("watch") && q.get("from") && q.get("to")) { history.replaceState(null, "", location.pathname);
+    const cs = (w || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 8), from = (q.get("from") || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 5), to = (q.get("to") || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 5), hex = (q.get("hex") || "").replace(/[^a-fA-F0-9~]/g, "").slice(0, 8).toLowerCase();
+    setTimeout(async () => { try { if (FT.on) ftStop(); applyMode("fly", true); await ftPlan([cs, from, to].filter(Boolean).join(" ")); if (!FT.plan) return;
+      FTX.shareHex = hex; await ftStart("watch"); toast("info", "📡 Following " + (cs || "the flight"), "Live from ADS-B. It updates while the airplane is in range of a receiver.", 3600); } catch (e) { console.warn("shared flight", e); } }, 1200); } }
 async function ftPeek() {                                  // is the flight on ADS-B already? (its airplane type, and whether it's in the air)
   const cs = FT.plan?.cs; if (!cs || !navigator.onLine) return;
   for (const h of ["https://api.adsb.lol/v2/callsign/", "https://api.airplanes.live/v2/callsign/"]) {
@@ -11032,9 +11047,9 @@ function ftSave(now) { FTX.saveAt = Date.now(); const { R, ...keep } = FT; try {
 async function ftStart(role) {
   if (role) FT.role = role; const who = FT.role || "board";
   if (!FT.plan) return toast("info", "Find your flight first", "Type the flight number, or the two airports", 2600);
-  if (who === "watch" && !FT.plan.cs && !FTX.demo) return toast("info", "Add the flight number", "Following from the ground uses live ADS-B, so Scout needs the flight number, like B6 1234", 3400);
+  if (who === "watch" && !FT.plan.cs && !FTX.shareHex && !FTX.demo) return toast("info", "Add the flight number", "Following from the ground uses live ADS-B, so Scout needs the flight number, like B6 1234", 3400);
   if (md() !== "fly") applyMode("fly", true);
-  FT.on = true; FT.t0 = Date.now(); FT.trk = []; FT.log = []; FT.wasAir = FT.wasCruise = FT.air = FT.rotated = FT.landed = false; FT.adsb = null; FT.hex = ""; FT.last = null;
+  FT.on = true; FT.t0 = Date.now(); FT.trk = []; FT.log = []; FT.wasAir = FT.wasCruise = FT.air = FT.rotated = FT.landed = false; FT.adsb = null; FT.hex = FTX.shareHex || ""; FTX.shareHex = ""; FT.last = null;
   FTX.lastPh = ""; FTX.ph = null; FTX.ldg = null; FTX.gpsOffSaid = false; FT.view = "nav"; FT.logId = null; FTX.gf = null; FTX.crzAlt = 0; FTX.ter = FTX.terAhead = null;
   ftEvent(`${FTX.demo ? "Demo flight" : "Tracking"} ${FT.plan.cs ? FT.plan.cs + " · " : ""}${FT.plan.from.i || FT.plan.from.id} → ${FT.plan.to.i || FT.plan.to.id} · ${FTX.demo ? "simulated, not a real flight" : who === "watch" ? "following from the ground" : who === "pilot" ? "you're flying it" : "you're on board"}`);
   FT.follow = true; FTX.userAt = 0; ftSave(true);
@@ -11462,7 +11477,7 @@ function ftMenuPaint(force) {
   el.innerHTML = `<div class="phead"><div style="min-width:0"><h2 class="g" style="font-size:24px">${P ? esc((P.from.i || P.from.id) + " → " + (P.to.i || P.to.id)) : "Your flight"}</h2>
       <div style="color:var(--dim);font-size:14px;margin-top:2px">${[P?.cs, ac.code ? ac.n + (FT.acAuto && FT.ac === FT.acAuto ? " (from ADS-B)" : "") : ac.guess ? "airplane not set" : ac.n].filter(Boolean).map(esc).join(" · ")}</div></div><button class="xbtn" data-ft="menux">✕</button></div>
     <div class="mbtns"><button data-ft="fit"><span>🗺️</span>Overview</button><button data-ft="details"><span>📋</span>Flight details</button><button data-ft="off"><span>💾</span>${FTX.off ? Math.round(FTX.off.n / FTX.off.of * 100) + "%" : FT.offAt ? "Saved ✓" : "Save offline"}</button>
-      <button data-ft="acpick"><span>✈️</span>Airplane</button><button data-ft="dest"><span>🛬</span>${esc(P?.to?.i || "Arrival")} map</button><button data-ft="follow"><span>🎯</span>${FT.follow === false ? "Follow" : "Following"}</button><button data-ft="demo"><span>${FTX.demo ? "⏹" : "▶"}</span>${FTX.demo ? "Stop demo" : "Demo flight"}</button><button class="red" data-ft="stop"><span>⏹</span>Stop</button></div>
+      <button data-ft="acpick"><span>✈️</span>Airplane</button><button data-ft="dest"><span>🛬</span>${esc(P?.to?.i || "Arrival")} map</button><button data-ft="follow"><span>🎯</span>${FT.follow === false ? "Follow" : "Following"}</button><button data-ft="demo"><span>${FTX.demo ? "⏹" : "▶"}</span>${FTX.demo ? "Stop demo" : "Demo flight"}</button><button data-ft="share"><span>📤</span>Share flight</button><button class="red" data-ft="stop"><span>⏹</span>Stop</button></div>
     <div class="msteps">${rows ? `<div class="h3"><span>Routes</span><span>${P.nasAt ? "checked " + fmtClock(P.nasAt * 1000) : ""}</span></div>${rows}` : ""}
       ${P?.factors?.length ? P.factors.map(f => `<p class="mnote" style="color:var(--warn)">⚠️ ${esc(f.s)}</p>`).join("") : ""}
       ${ahead ? `<div class="h3"><span>Ahead</span></div>${ahead}` : ""}${log ? `<div class="h3"><span>Flight log</span></div>${log}` : ""}
@@ -12124,6 +12139,7 @@ document.addEventListener("click", e => {
   if (a === "off") return ftOffline();
   if (a === "follow") { FT.follow = FT.follow === false || Date.now() - FTX.userAt < 25000; FTX.userAt = 0; FTX.zk = ""; ftSave(); document.body.classList.remove("fmenu"); ftNavPaint(); if (FT.follow) ftTick(); return; }
   if (a === "acpick") return ftAcPick();
+  if (a === "share") return ftShare();
   if (a === "layers") { const pp = $("#fLayPop"); if (!pp.hidden) { pp.hidden = true; return; } fLayFill(); pp.hidden = false; return; }
   if (a === "pilot") { FT.pilot = !FT.pilot; ftSave(); ftNavPaint(); return; }
   if (a === "ck") { FT.ck = !FT.ck; ftSave(); ckSync(true); ftCompass(); if (FT.ck) toast("info", "🛩️ 3D view on", "Tap the camera to switch between the chase view, the cockpit and the glass panel."); return; }
