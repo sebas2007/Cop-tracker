@@ -1,0 +1,298 @@
+"""Official camera locations for New York, worked out from public records instead of volunteers' map tags.
+
+NYC: the city doesn't publish where its school-zone speed cameras and red-light cameras are, but every camera ticket
+(NYC Open Data, "Parking Violations Issued - Fiscal Year ...", violation codes 36 = school zone speed camera,
+7 = red light camera) names the spot it was taken at, like "SB GRAND CONCOURSE @ E 167TH ST". Grouping the tickets of
+the last few months by spot gives every camera that is actually issuing tickets, its direction, and when it last did.
+Each spot is placed on the map where its two streets cross in OpenStreetMap.
+
+Long Island: Nassau County's red-light camera intersections (a published list; the county no longer posts it, so it's
+marked as "reported"). Suffolk County's red-light program ended 1 Dec 2024, so there are none there.
+
+Writes OUT/ny.json: {t, data_to, n, c: [[lat, lon, kind("speed"|"red"), dir_deg|-1, last_ticket, tickets, src, label]]}.
+Runs weekly on GitHub (cams.yml). Usage: python cams_build.py OUT_DIR
+"""
+import json, math, os, re, sys, time, urllib.parse, urllib.request
+from collections import defaultdict
+from datetime import date, datetime, timedelta
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else "pub"
+UA = {"User-Agent": "Scout camera map builder (GitHub Actions; weekly)"}
+MIRRORS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
+           "https://overpass.private.coffee/api/interpreter"]
+SODA = "https://data.cityofnewyork.us/resource/"
+DAYS = int(os.environ.get("DAYS", 150))           # tickets from the last ~5 months
+ACTIVE = int(os.environ.get("ACTIVE", 60))        # a camera with no ticket in the last 60 days of data is left out
+
+NYC_BB = (40.49, -74.27, 40.92, -73.68)
+NASSAU_BB = (40.54, -73.77, 40.90, -73.42)
+BORO = {  # ticket county code → rough borough box (s, w, n, e)
+    "MN": (40.68, -74.03, 40.88, -73.90), "NY": (40.68, -74.03, 40.88, -73.90),
+    "BX": (40.78, -73.94, 40.92, -73.74),
+    "BK": (40.56, -74.05, 40.74, -73.83), "K": (40.56, -74.05, 40.74, -73.83),
+    "QN": (40.53, -73.97, 40.81, -73.69), "Q": (40.53, -73.97, 40.81, -73.69), "QNS": (40.53, -73.97, 40.81, -73.69),
+    "ST": (40.49, -74.26, 40.66, -74.04), "R": (40.49, -74.26, 40.66, -74.04), "RICH": (40.49, -74.26, 40.66, -74.04),
+}
+DIRS = {"N": 0, "NB": 0, "E": 90, "EB": 90, "S": 180, "SB": 180, "W": 270, "WB": 270}
+
+NASSAU_RLC = """I.U. Willets Road / Willis Avenue
+I.U. Willets Road / Roslyn Road
+Atlantic Avenue / Grand Avenue
+Grand Avenue / Seaman Avenue
+Grand Avenue / Stanton Avenue
+Grand Avenue / DeMott Avenue
+Bayville Avenue / Ludlam Avenue
+Jerusalem Avenue / Newbridge Road
+Bellmore Avenue / Newbridge Road
+Bellmore Avenue / Beltagh Avenue
+Bellmore Avenue / Jerusalem Avenue
+Jerusalem Avenue / Bellmore Road
+Central Avenue / Stewart Avenue
+Central Avenue / Broadway
+Stewart Avenue / Cherry Avenue
+Glen Cove Road / Old Country Road
+Glen Cove Road / Westbury Avenue
+Peninsula Boulevard / Rockaway Turnpike
+Charles Lindbergh Boulevard / Earle Ovington Boulevard
+Stewart Avenue / Merchants Concourse
+Merrick Avenue / Front Street
+East Meadow Avenue / Front Street
+Atlantic Avenue / Ocean Avenue
+Atlantic Avenue / Main Street
+Elmont Road / Dutch Broadway
+Elmont Road / Linden Boulevard
+New Hyde Park Road / Tulip Avenue
+Franklin Avenue / Corona Avenue
+Glen Cove Road / Glen Head Road
+Middle Neck Road / Great Neck Road
+Cutter Mill Road / Great Neck Road
+Glen Cove Road / Helen Street
+Herricks Road / Shelter Rock Road
+Old Country Road / South Oyster Bay Road
+Old Country Road / Levittown Parkway
+Old Country Road / Jerusalem Avenue
+Old Country Road / Division Avenue
+Nassau Expressway / Bay Boulevard
+Nassau Expressway / Burnside Avenue
+Loring Road / North Jerusalem Road
+Lido Boulevard / Greenway Road
+Lido Boulevard / Loop Parkway
+Carmans Road / Louden Street
+Broadway / Clark Boulevard
+Mineola Boulevard / Franklin Avenue
+Roslyn Road / Old Country Road
+Long Beach Road / Mott Street
+Long Beach Road / Daly Boulevard
+Jackson Avenue / Convent Road
+Uniondale Avenue / Front Street
+Uniondale Avenue / Nassau Road
+Post Avenue / Old Country Road
+Old Country Road / School Street
+Woodmere Boulevard / Peninsula Boulevard"""
+
+
+def get(url, data=None, timeout=300):
+    req = urllib.request.Request(url, data=data, headers=UA)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+def getj(url, data=None, timeout=300, tries=3):
+    for i in range(tries):
+        try: return json.loads(get(url, data, timeout))
+        except Exception as e:
+            print("  retry", i + 1, url[:90], e, flush=True); time.sleep(20 * (i + 1))
+    raise RuntimeError("failed " + url[:120])
+
+
+# ---------------- street names: tickets ("W 192ND ST", "FRANCIS LEWIS BLV") and OSM ("West 192nd Street") → one form
+WORDS = {"STREET": "ST", "STR": "ST", "AVENUE": "AVE", "AV": "AVE", "AVEN": "AVE", "BOULEVARD": "BLVD", "BLV": "BLVD", "BL": "BLVD",
+         "BOULV": "BLVD", "ROAD": "RD", "PARKWAY": "PKWY", "PKY": "PKWY", "PKWAY": "PKWY", "EXPRESSWAY": "EXPY", "EXPWY": "EXPY",
+         "EXWY": "EXPY", "EXP": "EXPY", "PLACE": "PL", "DRIVE": "DR", "LANE": "LN", "TERRACE": "TER", "TERR": "TER", "COURT": "CT",
+         "HIGHWAY": "HWY", "TURNPIKE": "TPKE", "TPK": "TPKE", "FREEWAY": "FWY", "SQUARE": "SQ", "WEST": "W", "EAST": "E",
+         "NORTH": "N", "SOUTH": "S", "SAINT": "ST", "MOUNT": "MT", "FORT": "FT", "CONCOURSE": "CONC", "CONCRS": "CONC",
+         "CRESCENT": "CRES", "CIRCLE": "CIR", "BRIDGE": "BR", "PLAZA": "PLZ", "THE": "", "OF": "", "AMERICAS": "6", "WALK": "WK"}
+ORD = re.compile(r"^(\d+)(ST|ND|RD|TH)$")
+
+
+def norm(s):
+    s = re.sub(r"[^A-Z0-9 ]", " ", s.upper().replace("'", "").replace(".", ""))
+    out = []
+    for w in s.split():
+        m = ORD.match(w)
+        if m: w = m.group(1)
+        w = WORDS.get(w, w)
+        if w: out.append(w)
+    if out[:2] == ["AVE", "6"] or out[:2] == ["6", "AVE"]: out = ["6", "AVE"]
+    return " ".join(out)
+
+
+DIR_RE = re.compile(r"\(\s*([NSEW])\s*/\s*B\s*\)|^\s*([NSEW]B)\b|\b([NSEW])/B\b")
+
+
+def parse(street, cross):
+    """'SB WILDER AVE @ AMBE' + 'R ST' → ('WILDER AVE', 'AMBER ST', 180)"""
+    a, b = street or "", cross or ""
+    # the city's form splits one 40-character text into two 20-character fields, sometimes mid-word
+    full = a + b if len(a) >= 20 else a + " " + b
+    full = re.sub(r"@\s*B (\d)", r"@ BEACH \1", full)                                 # "@ B 108TH ST" = Beach 108th St
+    full = re.sub(r"(\d+(?:ST|ND|RD|TH))(ST|AVE|RD|PL|DR|BLVD|LN|TER|CT)\b", r"\1 \2", full)   # "220THST" → "220TH ST"
+    d = None; m = DIR_RE.search(full)
+    if m: d = DIRS.get((m.group(1) or m.group(2) or m.group(3) or "").replace("B", "") or "", None)
+    full = DIR_RE.sub(" ", full)
+    if "@" not in full: return None
+    x, y = full.split("@", 1)
+    x, y = norm(x), norm(y.split("@")[0])
+    if not x or not y: return None
+    return x, y, d
+
+
+# ---------------- OpenStreetMap streets → where two named streets meet
+def osm_index(bb):
+    s, w, n, e = bb
+    q = (f'[out:json][timeout:600][maxsize:2000000000];way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|'
+         f'living_street|service|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"]["name"]({s},{w},{n},{e});out body;>;out skel qt;')
+    j = None
+    for m in MIRRORS:
+        try: print("overpass", m, flush=True); j = json.loads(get(m, urllib.parse.urlencode({"data": q}).encode(), 900)); break
+        except Exception as ex: print("  overpass failed", ex, flush=True); time.sleep(30)
+    if j is None: raise RuntimeError("overpass")
+    nodes, names = {}, defaultdict(set)
+    for el in j["elements"]:
+        if el["type"] == "node": nodes[el["id"]] = (el["lat"], el["lon"])
+    for el in j["elements"]:
+        if el["type"] != "way": continue
+        t = el.get("tags", {})
+        for k in ("name", "alt_name", "old_name", "official_name", "short_name", "name:en", "loc_name"):
+            for v in (t.get(k) or "").split(";"):
+                v = norm(v)
+                if v: names[v].update(el["nodes"]); names["~" + v.replace(" ", "")].update(el["nodes"])
+    print("  streets", len(names), "nodes", len(nodes), flush=True)
+    return nodes, names
+
+
+def m_dist(a, b):
+    return math.hypot((a[0] - b[0]) * 111320, (a[1] - b[1]) * 111320 * math.cos(a[0] * math.pi / 180))
+
+
+def street_nodes(names, x):
+    if x in names: return names[x]
+    if "~" + x.replace(" ", "") in names: return names["~" + x.replace(" ", "")]          # "CROSSBAY BLVD" = "Cross Bay Boulevard"
+    if re.match(r"^\d", x):                                                                # "42 ST" in Manhattan = West/East 42nd Street
+        v = set().union(*(names.get(p + " " + x, set()) for p in ("W", "E", "N", "S")))
+        if v: return v
+    if re.match(r"^[NSEW] \d", x) and x[2:] in names: return names[x[2:]]
+    if len(x) >= 6:   # tickets cut long names short ("BRONX RIVER PKWY R"): the street that starts the same way
+        c = [k for k in names if k.startswith(x) or (x.startswith(k) and len(k) >= len(x) - 3)]
+        if 0 < len(c) <= 3: return set().union(*(names[k] for k in c))
+    return set()
+
+
+def meet(nodes, names, x, y, box):
+    A, B = street_nodes(names, x), street_nodes(names, y)
+    if not A or not B: return None
+    inb = lambda p: box is None or (box[0] - .01 <= p[0] <= box[2] + .01 and box[1] - .01 <= p[1] <= box[3] + .01)
+    pts = [nodes[i] for i in A & B if i in nodes and inb(nodes[i])]
+    if not pts:      # divided roads and service roads don't always share a node: the closest pair within 60 m
+        g = defaultdict(list)
+        for i in B:
+            p = nodes.get(i)
+            if p and inb(p): g[(round(p[0] * 300), round(p[1] * 300))].append(p)
+        best = None
+        for i in A:
+            p = nodes.get(i)
+            if not p or not inb(p): continue
+            k = (round(p[0] * 300), round(p[1] * 300))
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for q in g.get((k[0] + dx, k[1] + dy), ()):
+                        d = m_dist(p, q)
+                        if d < 60 and (best is None or d < best[0]): best = (d, ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2))
+        if best: pts = [best[1]]
+    if not pts: return None
+    c = (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
+    if max(m_dist(c, p) for p in pts) > 400:          # the same two names meet in different places: take the biggest group
+        grp = max(([q for q in pts if m_dist(p, q) < 200] for p in pts), key=len)
+        if len(grp) < len(pts) / 2 + .5: return None
+        c = (sum(p[0] for p in grp) / len(grp), sum(p[1] for p in grp) / len(grp))
+    return c
+
+
+# ---------------- NYC tickets
+def fy_datasets():
+    u = "https://api.us.socrata.com/api/catalog/v1?" + urllib.parse.urlencode(
+        {"domains": "data.cityofnewyork.us", "q": "Parking Violations Issued Fiscal Year", "limit": 60})
+    out = []
+    for r in getj(u).get("results", []):
+        nm = r["resource"]["name"]; m = re.search(r"Parking Violations Issued.*Fiscal Year (\d{4})", nm)
+        if m: out.append((int(m.group(1)), r["resource"]["id"]))
+    out.sort(reverse=True)
+    print("datasets", out[:4], flush=True)
+    return out[:2]
+
+
+def tickets():
+    since = (date.today() - timedelta(days=DAYS)).isoformat()
+    rows = defaultdict(lambda: [0, ""])
+    for fy, ds in fy_datasets():
+        q = {"$select": "violation_code,street_name,intersecting_street,violation_county,count(*) as n,max(issue_date) as last",
+             "$where": f"violation_code in('7','07','36') AND issue_date >= '{since}T00:00:00'",
+             "$group": "violation_code,street_name,intersecting_street,violation_county", "$limit": "100000"}
+        try: res = getj(SODA + ds + ".json?" + urllib.parse.urlencode(q), timeout=600)
+        except Exception as e: print("  skip", ds, e, flush=True); continue
+        print(" ", fy, ds, len(res), "spots", flush=True)
+        for r in res:
+            k = (r.get("violation_code", "").lstrip("0"), r.get("street_name", ""), r.get("intersecting_street", ""), r.get("violation_county", ""))
+            v = rows[k]; v[0] += int(r.get("n") or 0); v[1] = max(v[1], (r.get("last") or "")[:10])
+    return rows
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    rows = tickets()
+    data_to = max((v[1] for v in rows.values()), default="")
+    cut = (datetime.fromisoformat(data_to) - timedelta(days=ACTIVE)).date().isoformat() if data_to else ""
+    print("ticket spots", len(rows), "data to", data_to, flush=True)
+    spots = defaultdict(lambda: [0, "", None, ""])
+    for (code, st, x, cty), (n, last) in rows.items():
+        if last < cut or n < 3: continue
+        p = parse(st, x)
+        if not p: continue
+        a, b, d = p
+        kind = "speed" if code == "36" else "red"
+        s = spots[(kind, a, b, d, cty.upper())]; s[0] += n; s[1] = max(s[1], last); s[3] = f"{a} @ {b}"
+    print("camera spots", len(spots), flush=True)
+
+    nodes, names = osm_index(NYC_BB)
+    out, miss = [], []
+    for (kind, a, b, d, cty), (n, last, _, label) in spots.items():
+        c = meet(nodes, names, a, b, BORO.get(cty))
+        if not c: miss.append(label + " (" + cty + ")"); continue
+        out.append([round(c[0], 5), round(c[1], 5), kind, -1 if d is None else d, last, n, "nyc", label.title()])
+    print("NYC placed", len(out), "missed", len(miss), flush=True)
+    nodes = names = None
+
+    nodes, names = osm_index(NASSAU_BB)
+    nas = 0
+    for line in NASSAU_RLC.splitlines():
+        a, b = [norm(x) for x in line.split("/")[:2]]
+        c = meet(nodes, names, a, b, NASSAU_BB)
+        if not c: miss.append(line + " (Nassau)"); continue
+        out.append([round(c[0], 5), round(c[1], 5), "red", -1, "", 0, "nassau", line.strip()]); nas += 1
+    print("Nassau placed", nas, flush=True)
+
+    # one icon per camera: the same spot listed twice (both directions, or "N/B" vs "NB" spellings) stays separate only if the directions differ
+    out.sort(key=lambda r: -r[5])
+    keep = []
+    for r in out:
+        if any(k[2] == r[2] and k[3] == r[3] and m_dist(k, r) < 25 for k in keep): continue
+        keep.append(r)
+    doc = {"t": int(time.time()), "data_to": data_to, "n": len(keep), "src": "NYC Open Data camera tickets (codes 36, 7) + Nassau County list; placed with OpenStreetMap",
+           "c": keep}
+    with open(os.path.join(OUT, "ny.json"), "w") as f: json.dump(doc, f, separators=(",", ":"))
+    with open(os.path.join(OUT, "missed.txt"), "w") as f: f.write("\n".join(sorted(miss)))
+    print("wrote", len(keep), "cameras;", len(miss), "spots not placed", flush=True)
+
+
+if __name__ == "__main__":
+    main()
