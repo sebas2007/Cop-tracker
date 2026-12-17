@@ -1322,6 +1322,10 @@ body.m-fly #meter #ringN{font-variant-numeric:tabular-nums}body.m-fly #meter #mT
 #fthud .halt b{color:#6ee7b7;font-variant-numeric:tabular-nums}#fthud .halt span{color:rgba(165,220,255,.62)}
 #fthud .halt i{font-style:normal;color:#fde68a}
 #fthud .halt.low{border-color:rgba(251,191,36,.6)}#fthud .halt.low b{color:#fde68a}
+#fthud .halt{min-width:0;overflow:hidden}#fthud .halt i{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fthud .hmid{min-width:76px}
+.ffplane{width:46px;height:46px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.55));pointer-events:none}.ffplane.est svg path{fill:#94a3b8}
+body.ffon .maplibregl-marker.me{display:none}   /* the airplane icon is you: no second dot for the phone's GPS */
+#fComp.lost{background:#2563eb!important;border-color:#93c5fd!important}
 #fthud .hmid .h1{color:#67e8f9;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}#fthud .hmid .h1 small{color:rgba(165,220,255,.62);display:block;margin:1px 0 0;font-size:11px;letter-spacing:.04em;text-transform:uppercase}
 #fthud .hmid .h2 b{color:#e0f2fe}
 #fthud .hb{background:rgba(125,211,252,.09);border:1px solid rgba(125,211,252,.2)}
@@ -1587,7 +1591,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v201";
+const APP_VERSION = "v202";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1907,6 +1911,8 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  202: ["✈️ Flight view like ForeFlight: a real airplane icon that glides smoothly, pinch to zoom without losing tracking (your zoom is kept), drag away and one tap on CENTER brings you back", "🔋 The flight map only redraws as often as something moves on screen: a few times a second at cruise, up to 60 when taxiing or turning", "🕘 The landing time no longer gets cut off"],
+  201: ["🛫 Airport diagrams redrawn like ForeFlight: real-width runways with edges and numbers, taxiways with yellow center lines and name tags, red and yellow hold-short bars, 3D terminals"],
   198: ["✈️ 3D airliner: landing gear down on the ground, for take-off and landing, with a shadow so it sits on the runway (no more sunk into the ground)", "🛫 Airport diagrams redrawn like ForeFlight: real-width runways with edges and numbers, taxiways with yellow center lines and name tags, red and yellow hold-short bars, 3D terminals", "🐞 Turning on Drive mode from Fly switches to Drive and clears the flight bar"],
   197: ["⏱ Better arrival times: highways timed at real speeds, TomTom's own time when it has it, and it learns from how you're actually driving", "🔎 Search a place in another city: \"isabelle's osteria in ny\", \"joe's pizza, brooklyn\", \"shake shack nyc\"", "✈️ Flight numbers: a second flight-route list when the first doesn't know the flight", "🔋 Uses less battery with CarPlay on, and runs the on-phone camera AI a bit less often"],
   196: ["📷 Traffic cameras for Kansas City (KC Scout, both sides) and 12 more free state and city feeds: Kansas, Missouri, Illinois, Iowa, Florida, Michigan, Maryland, South Carolina, South Dakota, Montana, Austin, Arlington, Lawrence", "🚧 Live road reports (crashes, closures, roadwork) for Kansas City, Kansas, Missouri, Indiana, Minnesota, Massachusetts, Maryland and Alabama, plus road closures from work zones in 11 more states and areas"],
@@ -10901,7 +10907,7 @@ function ftLive(kind) {
 function ftStop() {
   const demo = !!FTX.demo; FTX.demo = null; FT.demo = false; if (demo) FT.adsb = null;
   ftLive("end"); ftProcPaint(null); ckSync(false);
-  FT.on = false; FT.view = ""; clearInterval(FTX.tick); FTX.tick = null; ftEvent(demo ? "Demo flight ended" : "Tracking stopped"); if (!demo) ftLogSave(); ftSave(true); wakeOff(); setSrc("ft-pos", FC());
+  FT.on = false; FT.view = ""; clearInterval(FTX.tick); FTX.tick = null; try { if (FF.mk) { FF.mk.remove(); FF.mk = null; } ffPosLayer(true); FF.zUser = null; FF.p = null; document.body.classList.remove("ffon"); } catch {} ftEvent(demo ? "Demo flight ended" : "Tracking stopped"); if (!demo) ftLogSave(); ftSave(true); wakeOff(); setSrc("ft-pos", FC());
   document.body.classList.remove("ftnav", "fmenu"); modeVis(); modeUi(); try { if (map.getBearing()) map.easeTo({ bearing: 0, duration: 600 }); } catch {}
   $("#mHud")?.classList.remove("on"); document.body.classList.remove("mhud");
 }
@@ -11240,7 +11246,8 @@ function ftMenuPaint(force) {
       ${ahead ? `<div class="h3"><span>Ahead</span></div>${ahead}` : ""}${log ? `<div class="h3"><span>Flight log</span></div>${log}` : ""}
       <p class="mnote">Phases are worked out from speed, altitude and position: inferred, not from ATC. Not for navigation.</p></div>`;
 }
-function ftCam(X) {                                            // keep the airplane on screen at a zoom that fits the phase
+function ftCam(X) { ffStart(); }                               // the map now follows in ffLoop (smooth, every frame it's needed)
+function ftCamOld(X) {                                         // (the old once-every-2-seconds version, kept for reference)
   if (!X || FT.follow === false || Date.now() - FTX.userAt < 25000 || document.hidden || md() !== "fly") return;
   if (ck3d()) return;                                              // the 3D views fly their own camera
   const k = FTX.ph?.k, gnd = ["taxi", "gate", "park", "hold", "lineup", "roll", "takeoff"].includes(k), alt = X.alt ?? 0;
@@ -11253,10 +11260,77 @@ function ftCam(X) {                                            // keep the airpl
     padding: nav ? { top: (CKM.on && $("#fck") ? $("#fck").getBoundingClientRect().bottom : ($("#fbanner")?.offsetHeight || 100)) + 10 + (up && !CKM.on ? Math.round(innerHeight * .12) : 0), bottom: ($("#fthud")?.offsetHeight || 140) + 10 + (FT.pilot ? ($("#fpilot")?.offsetHeight || 0) + 8 : 0), left: 0, right: 0 } : { top: 0, bottom: 0, left: 0, right: 0 } });
   FTX.zk = k;
 }
+/* ---- following the airplane, ForeFlight style ----
+   • The airplane is a real airplane icon, moved and turned every frame between fixes (carried forward at its speed and track,
+     then eased onto each new fix), so it glides instead of jumping every 2 seconds.
+   • Pinch to zoom never stops tracking: it zooms around the airplane and keeps your zoom. Only dragging the map away stops
+     following; one tap on the compass button (it says CENTER then) brings it straight back.
+   • Frames are spent only when something moves on screen: at cruise the airplane crosses a pixel every second or so, so the map
+     redraws a few times a second; on the ground, zoomed in, or turning, it goes up to 60. Same smoothness, far fewer redraws. */
+const FF = { raf: 0, mk: null, el: null, p: null, h: null, b: null, z: null, zUser: null, last: 0, lastFix: 0, phase: "" };
+function ffPlaneEl() {
+  const el = document.createElement("div"); el.className = "ffplane";
+  el.innerHTML = `<svg viewBox="0 0 64 64" width="46" height="46"><path d="M32 3c2.4 0 3.6 2.6 3.6 6.2V24l21.4 12.2c.8.5 1.2 1.2 1.2 2.1v3.2c0 .9-.9 1.5-1.8 1.2L35.6 35.8V48l6.5 4.8c.5.4.8.9.8 1.6v2.4c0 .8-.8 1.4-1.6 1.1L32 55l-9.3 2.9c-.8.3-1.6-.3-1.6-1.1v-2.4c0-.7.3-1.2.8-1.6l6.5-4.8V35.8L7 42.7c-.9.3-1.8-.3-1.8-1.2v-3.2c0-.9.4-1.6 1.2-2.1L28.4 24V9.2C28.4 5.6 29.6 3 32 3z"
+    fill="#3b82f6" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/></svg>`;
+  return el;
+}
+function ffOn() { return FT.on && md() === "fly" && !document.hidden && !ck3d() && typeof FTX !== "undefined"; }
+function ffStart() { if (!FF.raf && ffOn()) FF.raf = requestAnimationFrame(ffLoop); }
+function ffFollowing() { return FT.follow !== false && Date.now() - FTX.userAt >= 25000; }
+function ffLoop(now) {
+  FF.raf = 0;
+  if (!ffOn()) { if (FF.mk) { FF.mk.remove(); FF.mk = null; } ffPosLayer(true); document.body.classList.remove("ffon"); return; }
+  const N = ckNow();
+  if (!N?.p) { FF.raf = requestAnimationFrame(ffLoop); return; }
+  const dt = Math.min(.25, (now - (FF.last || now)) / 1000), gnd = N.X?.gnd ?? !FT.air;
+  // position: ease from where the icon is onto the carried-forward fix (no jump when a new fix lands)
+  if (!FF.p || nmi(FF.p, N.p) > 3) FF.p = N.p.slice();
+  else { const k = 1 - Math.exp(-dt / .35); FF.p = [FF.p[0] + (N.p[0] - FF.p[0]) * k, FF.p[1] + (N.p[1] - FF.p[1]) * k]; }
+  const trk = N.trk ?? FTX.gTrk; if (trk != null && (N.gs ?? 0) > (gnd ? 3 : 30)) FTX.gTrk = trk;
+  const want = FTX.gTrk ?? FF.h ?? 0, dh = (((want - (FF.h ?? want)) % 360) + 540) % 360 - 180;
+  FF.h = ((FF.h ?? want) + dh * (1 - Math.exp(-dt / .5)) + 360) % 360;
+  // the airplane icon (a marker: the browser moves it, no map data upload per frame)
+  if (!FF.mk) { FF.el = ffPlaneEl(); FF.mk = new maplibregl.Marker({ element: FF.el, rotationAlignment: "map", pitchAlignment: "map" }).setLngLat([FF.p[1], FF.p[0]]).addTo(map); ffPosLayer(false); }
+  FF.mk.setLngLat([FF.p[1], FF.p[0]]); FF.mk.setRotation(FF.h);
+  FF.el.classList.toggle("est", !FTX.demo && (N.X?.src === "estimate" || N.X?.src === "dead reckoning" || !!N.X?.stale));   // grey = a guess (no GPS, no ADS-B)
+  document.body.classList.add("ffon");
+  // the camera: centered on the airplane, track up (or north up), at your zoom
+  const user = map.isMoving() && (map.dragPan?.isActive?.() || map.touchZoomRotate?.isActive?.() || map.scrollZoom?.isActive?.());
+  let moved = false;
+  if (ffFollowing() && !user) {
+    const k = FTX.ph?.k, auto = gnd ? 15.3 : k === "final" ? 11 : (N.alt ?? 0) < 10000 ? 9.4 : 8.2;
+    if (k !== FF.phase) { FF.phase = k; if (FF.zUser == null) FF.z = null; }
+    const zt = FF.zUser ?? auto; FF.z = FF.z == null ? map.getZoom() : FF.z + (zt - FF.z) * (1 - Math.exp(-dt / .9));
+    const br = FT.northUp ? 0 : FF.h, bNow = map.getBearing(), db = (((br - (FF.b ?? bNow)) % 360) + 540) % 360 - 180;
+    FF.b = ((FF.b ?? bNow) + db * (1 - Math.exp(-dt / 1.2)) + 360) % 360;
+    const nav = document.body.classList.contains("ftnav"), top = ($("#fbanner")?.offsetHeight || 100) + 10, bot = ($("#fthud")?.offsetHeight || 140) + 10;
+    // airplane low on the screen in track up (more of what's ahead), in the middle for north up
+    const pad = nav ? { top: top + (FT.northUp ? 0 : Math.round(innerHeight * .2)), bottom: bot, left: 0, right: 0 } : { top: 0, bottom: 0, left: 0, right: 0 };
+    const c = map.getCenter(), dz = Math.abs(map.getZoom() - FF.z), dbr = Math.abs((((map.getBearing() - FF.b) % 360) + 540) % 360 - 180);
+    if (dz > .002 || dbr > .02 || Math.abs(c.lat - FF.p[0]) > 1e-7 || Math.abs(c.lng - FF.p[1]) > 1e-7 || FF.padKey !== pad.top + "," + pad.bottom) {
+      FF.padKey = pad.top + "," + pad.bottom; map.jumpTo({ center: [FF.p[1], FF.p[0]], zoom: FF.z, bearing: FF.b, pitch: 0, padding: pad }); moved = true; }
+  }
+  FF.last = now;
+  { const lost = !ffFollowing(); if (lost !== FF.lost) { FF.lost = lost; try { ftCompass(); } catch {} } }
+  // frame budget: how fast things move on screen right now
+  const mpp = 40075016.7 * Math.cos(FF.p[0] * Math.PI / 180) / (512 * 2 ** map.getZoom()), pxs = (N.gs ?? 0) * .5144 / mpp;
+  const turn = Math.abs(dh) > 1.5 || (FF.b != null && Math.abs((((FT.northUp ? 0 : FF.h) - FF.b + 540) % 360) - 180) > 1);
+  const fps = user ? 60 : turn ? 45 : Math.max(4, Math.min(60, pxs * 4));
+  const wait = 1000 / fps;
+  if (wait <= 20) FF.raf = requestAnimationFrame(ffLoop);
+  else FF.tm = setTimeout(() => { FF.tm = 0; FF.raf = requestAnimationFrame(ffLoop); }, wait - 16);
+  if (moved) FF.moved = now;
+}
+function ffPosLayer(show) { try { for (const id of ["ft-pos"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", show ? "visible" : "none"); } catch {} }
+// your pinch zoom is kept (and doesn't stop following); a drag or a two-finger turn stops following until you tap the compass
+map.on("zoomend", e => { if (e?.originalEvent && typeof FT !== "undefined" && FT.on && md() === "fly" && !ck3d()) { FF.zUser = map.getZoom(); FF.z = FF.zUser; } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) ffStart(); });
+
 function ftCompass() {                                         // the map's compass: needle shows north, tap switches north up / track up
   const b = $("#fComp"); if (!b) return;
   b.querySelector("svg").style.transform = `rotate(${-map.getBearing()}deg)`;
-  b.querySelector("span").textContent = FT.northUp ? "N UP" : "TRK UP"; b.classList.toggle("trk", !FT.northUp);
+  const lost = typeof FF !== "undefined" && FT.on && !ck3d() && !ffFollowing();
+  b.querySelector("span").textContent = lost ? "CENTER" : FT.northUp ? "N UP" : "TRK UP"; b.classList.toggle("trk", !FT.northUp); b.classList.toggle("lost", lost);
   b.title = FT.northUp ? "North up. Tap for track up" : "Track up. Tap for north up";
   const bn = $("#fbanner"), y = Math.round((bn && bn.offsetHeight ? bn.getBoundingClientRect().bottom : 110) + 10); b.style.top = y + "px";
   const k = $("#fCk"), c = $("#fCam"), p = $("#fck"), up = document.body.classList.contains("ck3d") ? 0 : 58;
@@ -11264,6 +11338,10 @@ function ftCompass() {                                         // the map's comp
   if (p) { p.style.top = y - 4 + "px"; p.style.right = "70px"; }
 }
 map.on("rotate", () => { if (document.body.classList.contains("ftnav")) ftCompass(); });
+
+// pinch / scroll zoom in Fly zooms around the middle of the screen (the airplane), so it keeps tracking while you zoom
+(() => { const set = () => { try { const fly = md() === "fly" && typeof FT !== "undefined" && FT.on; map.touchZoomRotate.enable({ around: fly ? "center" : undefined }); map.scrollZoom.enable({ around: fly ? "center" : undefined });
+  if (fly) map.touchZoomRotate.disableRotation(); else map.touchZoomRotate.enableRotation(); } catch {} }; setInterval(set, 3000); setTimeout(set, 1500); })();
 
 /* ---- cockpit views: one switch turns them on, the camera button moves between a glass panel, a 3D chase view and a 3D cockpit ----
    Every number comes from your GPS or the airplane's own ADS-B. Pitch is drawn from the flight path (climb or descent angle) because
@@ -11812,6 +11890,8 @@ document.addEventListener("click", e => {
   if (a === "pilot") { FT.pilot = !FT.pilot; ftSave(); ftNavPaint(); return; }
   if (a === "ck") { FT.ck = !FT.ck; ftSave(); ckSync(true); ftCompass(); if (FT.ck) toast("info", "🛩️ 3D view on", "Tap the camera to switch between the chase view, the cockpit and the glass panel."); return; }
   if (a === "cam") { const i = CK_VIEWS.findIndex(v => v[0] === ckView()); FT.ckv = CK_VIEWS[(i + 1) % CK_VIEWS.length][0]; ftSave(); FTX.userAt = 0; ckSync(true); ftCompass(); return; }
+  if (a === "northup" && FT.on && !ck3d() && !ffFollowing()) {        // not following (you dragged the map): one tap = back on the airplane
+    FT.follow = true; FTX.userAt = 0; FF.b = null; ftSave(); ftCompass(); ffStart(); return; }
   if (a === "northup") {
     FT.northUp = !FT.northUp; ftSave(); const br = FT.northUp ? 0 : (FTX.gTrk ?? FTX.X?.trk);
     if (br != null) map.easeTo({ bearing: br, duration: 500 }); FTX.userAt = 0; ftCompass(); ftCam(FTX.X);
@@ -12023,7 +12103,7 @@ document.addEventListener("keydown", e => {
   if (e.target.id === "ftPaste") { e.preventDefault(); e.target.blur(); $("[data-ft=paste]")?.click(); }
   if (e.target.id === "ftAcS") { e.preventDefault(); const v = e.target.value.toUpperCase().trim(), hit = ftAcMatch(v)[0]; if (hit) ftAcSet(hit.code); else if (/^[A-Z][A-Z0-9]{1,3}$/.test(v)) ftAcSet(v); }
 });
-for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) map.on(ev, e => { if (FT.on && e?.originalEvent && md() === "fly") { FTX.userAt = Date.now(); try { ftNavPaint(); } catch {} } });   // you moved the map: it stays put for 25 s, or until you tap Follow
+for (const ev of ["dragstart", "rotatestart", "pitchstart"]) map.on(ev, e => { if (FT.on && e?.originalEvent && md() === "fly" && !ck3d()) { FTX.userAt = Date.now(); try { ftCompass(); } catch {} } });   // you dragged the map away: it stays put for 25 s, or until you tap CENTER   // you moved the map: it stays put for 25 s, or until you tap Follow
 map.on("moveend", () => { clearTimeout(FTX.nearT); FTX.nearT = setTimeout(() => ftNearAptMap().catch(() => {}), 600); });
 map.on("click", "ft-fix", e => { const p = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>${esc(p.id)}</b><br>${esc({ fix: "Fix", awy: "Fix on an airway", sid: "Departure procedure (SID)", star: "Arrival (STAR)", apt: "Airport", VOR: "VOR", "VOR/DME": "VOR/DME", VORTAC: "VORTAC", NDB: "NDB" }[p.k] || p.k)}`).addTo(map); });
 map.on("click", "ft-ad-gate", e => { const p = e.features[0].properties; popup.setLngLat(e.lngLat).setHTML(`<b>${p.k === "gate" ? "Gate" : "Stand"} ${esc(p.ref || "")}</b>${p.n ? "<br>" + esc(p.n) : ""}<br><small style="color:var(--dim)">© OpenStreetMap</small>`).addTo(map); });
