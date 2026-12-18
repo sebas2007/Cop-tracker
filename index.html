@@ -1948,7 +1948,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
-  221: ["🌃 Drive mode map: roads are easier to read at night (highways warm, big roads brighter, lighter street names)", "🛣️ Traffic on your route line, like Apple Maps: yellow = slow, orange = heavy, red = stopped, dark red = closed. It refreshes every 4 minutes while you navigate, and the top bar says how far until the next slowdown", "🚓 “Likely” police spots are steadier and smarter: they no longer flicker on and off as you drive, change smoothly through the hour, ignore one-off reports at odd hours, get a boost from fresh police reports and AI camera sightings nearby, fade once you pass them, and “strong” now means the same thing across your whole area. Your Predict-tab filter no longer changes Drive predictions"],
+  221: ["📸 Official speed and red-light cameras in more cities: Chicago, Washington DC, Philadelphia and New Orleans (from each city's open data, updated weekly), on top of NYC and Nassau", "🌃 Drive mode map: roads are easier to read at night (highways warm, big roads brighter, lighter street names)", "🛣️ Traffic on your route line, like Apple Maps: yellow = slow, orange = heavy, red = stopped, dark red = closed. It refreshes every 4 minutes while you navigate, and the top bar says how far until the next slowdown", "🚓 “Likely” police spots are steadier and smarter: they no longer flicker on and off as you drive, change smoothly through the hour, ignore one-off reports at odd hours, get a boost from fresh police reports and AI camera sightings nearby, fade once you pass them, and “strong” now means the same thing across your whole area. Your Predict-tab filter no longer changes Drive predictions"],
   220: ["🛣️ Better routes: live traffic now really times every route option (a bug had switched it off), a traffic-aware TomTom route is offered as an option, and crash hotspots / cameras can no longer push you onto clearly slower local roads", "🔮 Predictions learn from real police sightings (reports + camera AI) and weigh recent months more"],
   219: ["🚙 Adding a car: waits long enough for the backup car lookup (it was cut off at 12 seconds)"],
   218: ["🚗 With CarPlay (or the Drive shortcut), Drive mode now starts once you actually drive off, not while you're parked", "🚙 Adding a car works again (the backup car lookup was down)"],
@@ -2214,7 +2214,7 @@ async function loadCamPack() {
   } catch {}
 }
 function camsInView() {
-  loadNyCams().catch(() => {});
+  loadNyCams().catch(() => {}); loadUsCams().catch(() => {});
   if (map.getZoom() < 9.5) return;
   const b = map.getBounds(); loadCams([[b.getSouth(), b.getWest()], [b.getNorth(), b.getEast()]]).catch(() => {});
 }
@@ -2228,8 +2228,9 @@ let NYC_CAMS = null, nyCamBusy = false;
 function camKeep(c) {
   if (c.src) return true;
   if (c.kind === "red" && inSuffolk(c)) return false;
-  if (NYC_CAMS && inNY([c.lat, c.lon])) { const k = 111320 * Math.cos(c.lat * Math.PI / 180);
-    for (const o of NYC_CAMS) if (o.kind === c.kind && Math.abs(o.lat - c.lat) < .0007 && Math.hypot((o.lat - c.lat) * 110540, (o.lon - c.lon) * k) < 70) return false; }
+  const OFF = NYC_CAMS && inNY([c.lat, c.lon]) ? NYC_CAMS : US_CAMS && inUsCity([c.lat, c.lon]) ? US_CAMS : null;
+  if (OFF) { const k = 111320 * Math.cos(c.lat * Math.PI / 180);
+    for (const o of OFF) if (o.kind === c.kind && Math.abs(o.lat - c.lat) < .0007 && Math.hypot((o.lat - c.lat) * 110540, (o.lon - c.lon) * k) < 70) return false; }
   return true;
 }
 async function loadNyCams() {
@@ -2240,7 +2241,24 @@ async function loadNyCams() {
       if (Array.isArray(j.c)) { doc = { at: Date.now(), to: j.data_to, c: j.c }; store.set("nycams", doc); } } catch (e) { if (doc) doc.at = Date.now() - 11 * 36e5; } nyCamBusy = false; }
   if (!doc?.c || NYC_CAMS?._at === doc.at) return;
   NYC_CAMS = doc.c.map(r => ({ lat: r[0], lon: r[1], kind: r[2], dir: r[3] >= 0 ? r[3] : null, last: r[4], n: r[5], src: r[6], label: r[7], max: "" })); NYC_CAMS._at = doc.at; NYC_CAMS.to = doc.to;
-  S.cams = S.cams.filter(c => !c.src).filter(camKeep).concat(NYC_CAMS); drawCams(); render();
+  S.cams = S.cams.filter(c => !c.src || c.src !== "nyc" && c.src !== "nassau").filter(camKeep).concat(NYC_CAMS); drawCams(); render();
+}
+/* v221: official cameras in other US cities that publish them (Chicago, Washington DC, Philadelphia, New Orleans…), built weekly
+   by logger/cams_us.py. Loaded only when you're in or looking at one of those cities; they replace volunteer-mapped ones nearby. */
+let US_CAMS = null, usCamBusy = false, US_REG = [];
+const inUsCity = (p, pad = 0) => US_REG.find(r => p[0] > r[0] - pad && p[0] < r[2] + pad && p[1] > r[1] - pad && p[1] < r[3] + pad);
+async function loadUsCams() {
+  let here = S.me; if (!here) { const c = map.getCenter(); here = [c.lat, c.lng]; } if (usCamBusy) return;
+  let doc = store.get("uscams", null); US_REG = doc?.reg || US_REG;
+  if (!doc || Date.now() - (doc.at || 0) > 12 * 36e5) { usCamBusy = true;
+    try { const j = await (await fetch(`https://raw.githubusercontent.com/${YOLO_REPO}/cams/us.json`, { cache: "no-cache" })).json();
+      if (Array.isArray(j.c)) { doc = { at: Date.now(), reg: j.regions || [], c: j.c }; store.set("uscams", doc); US_REG = doc.reg; } }
+    catch (e) { if (doc) doc.at = Date.now() - 11 * 36e5; } usCamBusy = false; }
+  if (!doc?.c || !inUsCity(here, .5)) return;
+  if (US_CAMS?._at === doc.at) return;
+  const srcs = new Set(US_REG.map(r => r[4]));
+  US_CAMS = doc.c.map(r => ({ lat: r[0], lon: r[1], kind: r[2], dir: r[3] >= 0 ? r[3] : null, last: r[4], n: r[5], src: r[6], label: r[7], max: "" })); US_CAMS._at = doc.at;
+  S.cams = S.cams.filter(c => !c.src || !srcs.has(c.src)).filter(camKeep).concat(US_CAMS); drawCams(); render();
 }
 function mergeCams(list, alpr = []) {
   list = list.filter(camKeep);

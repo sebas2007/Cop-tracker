@@ -9,6 +9,7 @@ on:
   push:
     paths:
       - logger/cams_build.py
+      - logger/cams_us.py
       - .github/workflows/cams.yml
 
 permissions:
@@ -37,6 +38,9 @@ jobs:
           ls -la ny-roads.osm.pbf
       - name: Build camera list
         run: python logger/cams_build.py pub
+      - name: Other US cities (Chicago, DC, Philadelphia, New Orleans open data)
+        continue-on-error: true
+        run: python logger/cams_us.py pub
       - name: Publish to the cams branch
         run: |
           cd pub
