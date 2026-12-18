@@ -1618,7 +1618,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v220";
+const APP_VERSION = "v221";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1948,6 +1948,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  221: ["🚓 “Likely” police spots are steadier and smarter: they no longer flicker on and off as you drive, change smoothly through the hour, ignore one-off reports at odd hours, get a boost from fresh police reports and AI camera sightings nearby, fade once you pass them, and “strong” now means the same thing across your whole area. Your Predict-tab filter no longer changes Drive predictions"],
   220: ["🛣️ Better routes: live traffic now really times every route option (a bug had switched it off), a traffic-aware TomTom route is offered as an option, and crash hotspots / cameras can no longer push you onto clearly slower local roads", "🔮 Predictions learn from real police sightings (reports + camera AI) and weigh recent months more"],
   219: ["🚙 Adding a car: waits long enough for the backup car lookup (it was cut off at 12 seconds)"],
   218: ["🚗 With CarPlay (or the Drive shortcut), Drive mode now starts once you actually drive off, not while you're parked", "🚙 Adding a car works again (the backup car lookup was down)"],
@@ -2760,15 +2761,72 @@ setInterval(() => { if (S.drive) loadWx(); else { const el = $("#hWx"); if (el) 
    crash reports (city open data) + your groups' cop reports (each counts 3x, merged in mergeCells). */
 let predM = {}, predList = [], predT = 0;
 const fmtMiTxt = d => d < .1 ? Math.round(d * 5280 / 50) * 50 + " ft" : d.toFixed(1) + " mi";
-function predictNow(me, km = 8) {
-  const now = Date.now(), h = lcHour(now), we = lcWE(now), k = we ? "we" : "wk", out = [];
-  for (const c of hotCells()) {
-    if (Math.abs(c.lat - me[0]) > km / 111 || Math.abs(c.lon - me[1]) > km / 85) continue;
-    const a = c[k] || [], n = (a[h] || 0) + .5 * ((a[(h + 23) % 24] || 0) + (a[(h + 1) % 24] || 0));   // smooth over nearby hours
-    const sc = n * (c.aw || .4); if (sc < 1.2) continue;
-    out.push({ lat: c.lat, lon: c.lon, street: c.street || "this road", sc, d: miles(me, [c.lat, c.lon]) });
+/* v221: the prediction engine behind "LIKELY", the heads-up, route scoring and CarPlay.
+   Before, it used the Predict tab's filter chip (so a UI setting changed Drive predictions), jumped at every hour
+   boundary, trusted a single 3 AM crash as a 3 AM pattern, and ranked spots against whatever was nearest you, so
+   markers flickered on and off and between normal/strong as you drove. Now:
+   - all cells with real history, whatever the chip says
+   - time is smooth: a sliding 3-hour window by the minute, and Friday evening / Sunday night blend weekday and weekend
+   - sparse cells borrow the citywide time-of-day shape (a cell with 2 reports can't claim an exact hour)
+   - fresh police reports and camera-AI sightings in the last 2 h boost the spots around them
+   - "strong" is judged against the whole region (≈25 km, refreshed every 15 min), not against the spot next to you
+   - nearby cells merge into one marker, markers stay until the score clearly drops (no flicker), spots behind you fade */
+const sum48 = c => { let n = 0; for (let i = 0; i < 24; i++) n += (c.wk[i] || 0) + (c.we[i] || 0); return n; };
+let PC = { src: null, list: [], G: null };
+function predCells() {
+  if (PC.src === S.cells && PC.G) return PC;
+  const all = S.cells || [], G = Array(48).fill(0);
+  for (const c of all) for (let h = 0; h < 24; h++) { G[h] += c.wk?.[h] || 0; G[24 + h] += c.we?.[h] || 0; }
+  const T = G.reduce((x, y) => x + y, 0) || 1; for (let i = 0; i < 48; i++) G[i] = G[i] / T * 48;     // 1 = an average slot
+  const list = all.filter(c => c.wk && c.we && (sum48(c) >= 1.5 || (c.st && +c.st[2] >= 1)));
+  for (const c of list) c._t = sum48(c);
+  return PC = { src: S.cells, list, G };
+}
+function slotScore(c, ms, G) {                               // expected activity for this cell around this minute
+  const d = new Date(ms), x = d.getHours() + d.getMinutes() / 60, dow = d.getDay();
+  let we = dow === 0 || dow === 6 ? 1 : 0;
+  if (dow === 5 && x >= 18) we = .4; else if (dow === 0 && x >= 20) we = .5; else if (dow === 1 && x < 4) we = .4;
+  const lam = 4 / ((c._t || 0) + 4), avg = (c._t || 0) / 48;
+  let n = 0;
+  for (let j = Math.floor(x) - 1; j <= Math.floor(x) + 1; j++) {
+    const w = Math.max(0, 1 - Math.abs(x - (j + .5)) / 1.5); if (!w) continue; const h = (j + 24) % 24;
+    const v = k => { const raw = (k ? c.we : c.wk)[h] || 0; return (1 - lam) * raw + lam * avg * 2 * (G ? G[(k ? 24 : 0) + h] : 1); };
+    n += w * ((1 - we) * v(0) + we * v(1));
   }
-  return out.sort((a, b) => b.sc - a.sc).slice(0, 8);
+  return n * (c.aw || .4);
+}
+const PREG = { k: "", t: 0, show: 1.2, hi: 3 };
+function predRegion(me, now, P) {                            // thresholds from the whole region, so "strong" means the same thing everywhere you drive
+  const k = Math.round(me[0] / .2) + ":" + Math.round(me[1] / .2);
+  if (PREG.k === k && now - PREG.t < 15 * 6e4) return PREG;
+  const v = []; for (const c of P.list) { if (Math.abs(c.lat - me[0]) > .23 || Math.abs(c.lon - me[1]) > .3) continue; const s = slotScore(c, now, P.G); if (s > .2) v.push(s); }
+  v.sort((x, y) => x - y); const q = f => v.length ? v[Math.min(v.length - 1, Math.floor(v.length * f))] : 0;
+  return Object.assign(PREG, { k, t: now, show: Math.max(1.2, q(.8)), hi: Math.max(3, q(.95)), n: v.length });
+}
+const PSHOWN = new Map();                                    // id → last time it was on the map (hysteresis)
+function predictNow(me, km = 8) {
+  const P = predCells(), now = Date.now(); if (!P.list.length) return [];
+  const R = predRegion(me, now, P), raw = [];
+  const fresh = livePolice().filter(p => p.lat != null && (!p.pub || now - p.pub < 2 * 3600e3));
+  for (const c of P.list) {
+    if (Math.abs(c.lat - me[0]) > km / 111 || Math.abs(c.lon - me[1]) > km / 85) continue;
+    let sc = slotScore(c, now, P.G);
+    for (const p of fresh) { if (Math.abs(p.lat - c.lat) > .005 || Math.abs(p.lon - c.lon) > .006) continue;
+      const dm = miles([p.lat, p.lon], [c.lat, c.lon]) * 1609; if (dm > 400) continue;
+      sc += 2.5 * R.show * (1 - dm / 500) * Math.pow(.5, ((now - (p.pub || now)) / 6e4) / 45); }
+    const id = Math.round(c.lat / .004) + ":" + Math.round(c.lon / .004), was = PSHOWN.has(id);
+    if (sc < (was ? R.show * .7 : R.show)) continue;
+    raw.push({ id, lat: c.lat, lon: c.lon, street: c.street || "this road", sc, d: miles(me, [c.lat, c.lon]), was });
+  }
+  raw.sort((x, y) => y.sc - x.sc); const out = [];
+  for (const r of raw) { const m = out.find(o => miles([o.lat, o.lon], [r.lat, r.lon]) < .16); if (m) { m.sc += r.sc * .35; continue; } out.push(r); }
+  const moving = (S.speed || 0) > 4;
+  for (const o of out) { if (moving && o.d > .15 && !isAhead([o.lat, o.lon])) o.rank = o.sc * .35; else o.rank = o.sc * (N.nav && isAhead([o.lat, o.lon]) ? 1.3 : 1);
+    o.hi = o.sc >= (o.was && PSHOWN.get(o.id)?.hi ? R.hi * .8 : R.hi); }
+  const list = out.sort((x, y) => y.rank - x.rank).slice(0, 8);
+  for (const [id, v] of PSHOWN) if (now - v.t > 10 * 6e4) PSHOWN.delete(id);
+  for (const o of list) PSHOWN.set(o.id, { t: now, hi: o.hi });
+  return list;
 }
 /* heads-up: a strong "police likely" spot in front of you within ~½ mile, once per spot per 30 min */
 var PREDW = {};
@@ -2776,17 +2834,17 @@ function predWarn() {
   if (!C.predWarn || !S.drive || S.sim || !S.me || (S.speed || 0) < 4 || !predList.length) return;
   for (const p of predList) { if (!p.hi) continue; const d = miles(S.me, [p.lat, p.lon]); if (d > .5 || d < .05) continue;
     if (S.heading != null) { let a = Math.abs(bearing(S.me, [p.lat, p.lon]) - S.heading) % 360; if (a > 180) a = 360 - a; if (a > 35) continue; }
-    const id = p.lat.toFixed(4) + "," + p.lon.toFixed(4); if (Date.now() - (PREDW[id] || 0) < 30 * 6e4) continue; PREDW[id] = Date.now();
+    const id = p.id; if (Date.now() - (PREDW[id] || 0) < 30 * 6e4) continue; PREDW[id] = Date.now();
     toast("warn", "🚓 Police often here", `${esc(p.street)} · ${fmtMiTxt(d)} ahead · common at this hour. A guess, not a sighting.`, 6000);
     try { say?.(`Heads up, police are often on ${p.street} around this time.`); } catch {}
     return; }
 }
 setInterval(predWarn, 5000);
 function drawPred() {
-  const on = S.drive && C.pred && S.me && !S.demo && hotCells().length;
+  const on = S.drive && C.pred && S.me && !S.demo && predCells().list.length;
   predList = on ? predictNow(S.me) : [];
-  const keep = new Set(), top = predList[0]?.sc || 1;
-  for (const p of predList) { const id = p.lat.toFixed(4) + "," + p.lon.toFixed(4); keep.add(id); p.hi = p.sc >= Math.max(3, top * .6);
+  const keep = new Set();
+  for (const p of predList) { const id = p.id; keep.add(id);
     if (!predM[id]) { const e = document.createElement("div"); e.className = "predm"; e.innerHTML = "🚓<b>LIKELY</b>";
       e.onclick = ev => { ev.stopPropagation(); toast("info", "Predicted police spot", `${p.street} · police are often here around this hour (crash reports + your groups' sightings). A guess, not a sighting.`, 4500); };
       predM[id] = new maplibregl.Marker({ element: e, subpixelPositioning: true }).setLngLat([p.lon, p.lat]).addTo(map); }
@@ -5934,8 +5992,8 @@ function rankRoutes(rs) {
 let hotCache = { t: 0, list: [] };
 function hotNow() {                   // likely spots right now (this hour +/- 1, any day), used to score routes
   if (Date.now() - hotCache.t < 6e5) return hotCache.list;
-  const h = lcHour(Date.now()), hs = [(h + 23) % 24, h, (h + 1) % 24];
-  hotCache = { t: Date.now(), list: hotCells().map(c => ({ lat: c.lat, lon: c.lon, n: hs.reduce((a, x) => a + c.wk[x] + c.we[x], 0) })).filter(c => c.n >= 3) };
+  const P = predCells(), now = Date.now();
+  hotCache = { t: now, list: P.list.map(c => ({ lat: c.lat, lon: c.lon, n: slotScore(c, now, P.G) })).filter(c => c.n >= 2.5) };
   return hotCache.list;
 }
 function scoreRoute(r) {
