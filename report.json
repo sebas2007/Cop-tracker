@@ -1,0 +1,34 @@
+{
+  "trained_minutes": 277.1,
+  "epochs_requested": 40,
+  "imgsz": 512,
+  "mAP50": 0.515,
+  "mAP50_95": 0.39,
+  "per_class": {
+    "police": {
+      "precision": 0.747,
+      "recall": 0.853,
+      "mAP50": 0.861
+    },
+    "car": {
+      "precision": 0.398,
+      "recall": 0.095,
+      "mAP50": 0.169
+    }
+  },
+  "data": {
+    "images": 1764,
+    "police_boxes": 995,
+    "car_boxes": 143,
+    "skipped_images": 5069,
+    "sources": {
+      "shikha-eavtx__emergency_vehicle": 783,
+      "bradys-workspce__police-car-ids": 304,
+      "police-car__police-car-scjrq": 101,
+      "project-sawkw__emergency-vehicle-detection-el8ej": 567,
+      "applabels": 9
+    }
+  },
+  "how_to_read": "recall = share of real police cars it finds; precision = share of its 'police' flags that are right",
+  "better": null
+}
