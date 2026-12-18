@@ -32,6 +32,7 @@
   textarea { width: 100%; min-height: 70px; resize: vertical; }
   .pill { display: inline-block; font-size: 12px; border-radius: 99px; padding: 1px 8px; background: #232836; color: var(--dim); margin-left: 6px; }
   .pill.ok { background: rgba(34,197,94,.15); color: var(--ok); } .pill.warn { background: rgba(245,158,11,.15); color: var(--warn); } .pill.bad { background: rgba(239,68,68,.15); color: #ff8a90; }
+  a { color: #7cc0ff; }
   .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
   .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
@@ -111,7 +112,7 @@ $("#lf").onsubmit = async e => {
   catch (x) { $("#lerr").textContent = x.message; }
 };
 
-const TABS = { people: "People", api: "API use", perperson: "API by person", growth: "Growth", issues: "Issues", reports: "Reports", groups: "Groups", controls: "Controls", health: "Health" };   // who's online is a filter in People now
+const TABS = { people: "People", api: "API use", perperson: "API by person", growth: "Growth", issues: "Issues", reports: "Reports", groups: "Groups", controls: "Controls", health: "Health", ai: "AI & data" };   // who's online is a filter in People now
 function show(t) {
   TAB = t; $("#tabs").innerHTML = Object.entries(TABS).map(([k, l]) => `<button data-tab="${k}" class="${k === t ? "on" : ""}">${l}</button>`).join("");
   load();
@@ -129,10 +130,11 @@ async function load() {
     if (TAB === "issues") D.issues = await call("issues");
     if (TAB === "controls") D.config = await call("config");
     if (TAB === "health") D.health = await call("health");
+    if (TAB === "ai") D.ai = await aiCall();
     draw(); $("#upd").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   } catch (x) { M.innerHTML = `<div class="card err">${esc(x.message)}</div>`; }
 }
-function draw() { $("#main").innerHTML = ({ people, api, perperson, growth, groups, issues, reports, controls, health })[TAB](); if ($("#psort")) $("#psort").value = PF.sort; }
+function draw() { $("#main").innerHTML = ({ people, api, perperson, growth, groups, issues, reports, controls, health, ai })[TAB](); if ($("#psort")) $("#psort").value = PF.sort; }
 
 /* ---- People: one list of every account, named or not, with a fact card for each ---- */
 const PF = { q: "", f: "all", sort: "active", open: new Set() };
@@ -482,6 +484,73 @@ function health() {
       <div class="lb"><b>${esc(c.name)}${c.value ? `<span class="pill">${esc(c.value)}</span>` : ""}</b><span>${esc(c.detail)}</span></div></div>`).join("")}</div>`).join("")
     + `<div class="card"><h3>GitHub jobs</h3>${(H.runs || []).filter(Boolean).map(r => `<div class="row"><div class="lb"><b>${esc(r.wf)}<span class="pill ${r.result === "success" ? "ok" : r.status === "in_progress" ? "" : "bad"}">${esc(r.result || r.status || r.error)}</span></b>
       <span>${r.at ? ago(r.at) : ""}${r.doneN ? ` · ${r.okN}/${r.doneN} recent runs OK` : ""}</span></div></div>`).join("") || `<p class="dim">No GitHub token on the server.</p>`}</div>`;
+}
+
+/* ---- AI & data: the camera AI, its training, the predictions and the GitHub data jobs (the "aistats" function) ---- */
+async function aiCall() {
+  const r = await fetch(`${SB_URL}/functions/v1/aistats`, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ pass: PASS }) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 || r.status === 429) { PASS = ""; $("#app").hidden = true; $("#login").hidden = false; $("#lerr").textContent = j.error || "Signed out"; throw new Error(j.error || "Signed out"); }
+  if (!r.ok || !j.ok) throw new Error(j.error || (r.status === 404 ? "Deploy the aistats function first" : "Server error " + r.status));
+  return j;
+}
+const lastDays = n => { const out = []; for (let i = n - 1; i >= 0; i--) out.push(new Date(Date.now() - i * 864e5).toISOString().slice(0, 10)); return out; };
+const pct = v => v == null ? "–" : Math.round(v * 100) + "%";
+function ai() {
+  const A = D.ai, runs = A.runs || [], L = A.labels || {}, d30 = lastDays(30), d14 = lastDays(14);
+  const week = runs.filter(r => Date.parse(r.at) > Date.now() - 7 * 864e5), sum = (a, k) => a.reduce((x, r) => x + (r[k] || 0), 0);
+  const lab7 = d30.slice(-7).reduce((a, d) => a + (L.days?.[d]?.police || 0) + (L.days?.[d]?.not || 0), 0);
+  const T = A.train || {}, R = A.model || T.report || null, P = A.pred || null;
+  const trainState = { done: ["ok", "Trained"], running: ["", "Training now"], skipped: ["warn", "Waiting"], failed: ["bad", "Failed"] }[T.state] || ["", "Never ran"];
+  const stats = `<div class="stats">
+    <div class="stat"><b>${fmtN(L.total)}</b><span>real-camera training pictures (${fmtN(L.police)} police · ${fmtN(L.not)} not)</span></div>
+    <div class="stat"><b>${fmtN(lab7)}</b><span>new training pictures this week</span></div>
+    <div class="stat"><b>${fmtN(sum(week, "police") + sum(week, "teach_police"))}</b><span>police confirmed on cameras this week</span></div>
+    <div class="stat"><b>${P?.police ? P.police.lift + "×" : P?.crash ? P.crash.lift + "×" : "–"}</b><span>predictions vs random${P?.police ? " (real police)" : P?.crash ? " (crashes)" : ""}</span></div>
+    <div class="stat"><b><span class="pill ${trainState[0]}" style="margin:0;font-size:14px">${trainState[1]}</span></b><span>${T.at ? "model training · " + ago(T.at) : "model training"}</span></div></div>`;
+  // training data collected per day
+  const labCard = `<div class="card"><h3>Training data from real traffic cameras</h3>
+    <p class="dim">Every picture Gemini checks becomes a training example: police (with a box around the car) or "not police". The weekly training learns from these. More = a smarter detector.</p>
+    ${cols(d30, [{ name: "Police", color: "#ef4444", vals: d30.map(d => L.days?.[d]?.police || 0) }, { name: "Not police", color: "#64748b", vals: d30.map(d => L.days?.[d]?.not || 0) }])}
+    <div class="lgd"><span><i style="background:#ef4444"></i>Police</span><span><i style="background:#64748b"></i>Not police</span></div>
+    <p class="dim">Where they came from: ${Object.entries(L.bySrc || {}).map(([k, v]) => `${esc({ gemini: "Gemini checking YOLO's flags", teach: "Gemini teaching (YOLO's near-misses)", you: "your ✓/✕ answers in the app" }[k] || k)} ${fmtN(v)}`).join(" · ") || "none yet"}</p></div>`;
+  // training runs + latest model
+  const hist = (A.trainHistory || []).filter(h => h.report?.mAP50 != null).slice().reverse();
+  const per = R?.per_class || {};
+  const trainCard = `<div class="card"><h3>Police detector training</h3>
+    <div class="row"><div class="lb"><b>Status<span class="pill ${trainState[0]}">${trainState[1]}</span></b><span>${esc(T.reason || T.needs || "")}${T.run ? ` · <a href="${esc(T.run)}" target="_blank" rel="noopener">open the run</a>` : ""}</span></div></div>
+    ${R ? `<div class="row"><div class="lb"><b>Latest model: mAP50 ${R.mAP50 ?? "–"}${R.better === true ? '<span class="pill ok">better than the one before: in use</span>' : R.better === false ? '<span class="pill warn">not better: kept the old one</span>' : ""}</b>
+      <span>${Object.entries(per).map(([k, v]) => `${esc(k)}: finds ${pct(v.recall)} of them, right ${pct(v.precision)} of the time`).join(" · ")}${R.trained_minutes ? ` · trained ${R.trained_minutes} min` : ""}</span></div></div>` : `<p class="dim">No trained model yet.</p>`}
+    ${R?.your_answers_test ? `<div class="row"><div class="lb"><b>Test on real camera pictures it never saw</b><span>old model: found ${R.your_answers_test.current_model.cops_found}/${R.your_answers_test.current_model.cops} cops, ${R.your_answers_test.current_model.not_cops_flagged} false alarms · new: ${R.your_answers_test.new_model.cops_found}/${R.your_answers_test.new_model.cops}, ${R.your_answers_test.new_model.not_cops_flagged} false alarms</span></div></div>` : ""}
+    ${hist.length > 1 ? `<p class="dim" style="margin:10px 0 2px">Accuracy (mAP50) over the training runs</p>${line(hist.map(h => h.at.slice(0, 10)), hist.map(h => Math.round(h.report.mAP50 * 1000) / 10), "#22c55e")}` : ""}
+    <p class="dim">Runs every Sunday. mAP50 = overall detection accuracy (0–1, higher is better). "Finds" = share of real police cars it catches; "right" = share of its police flags that really are police.</p></div>`;
+  // camera watch
+  const byDay = k => d14.map(d => runs.filter(r => r.at.slice(0, 10) === d).reduce((a, r) => a + (r[k] || 0), 0));
+  const out = week.filter(r => r.gemini_out).length;
+  const camCard = `<div class="card"><h3>Camera watch (every 15 min)</h3>
+    ${runs.length ? `<div class="row"><div class="lb"><b>This week: ${fmtN(week.length)} runs · ~${fmtN(sum(week, "frames") / Math.max(1, week.length))} camera pictures each</b>
+      <span>YOLO flagged ${fmtN(sum(week, "flagged"))} · Gemini checked ${fmtN(sum(week, "checked") + sum(week, "taught"))} · police confirmed ${fmtN(sum(week, "police") + sum(week, "teach_police"))}${sum(week, "teach_police") ? ` (${fmtN(sum(week, "teach_police"))} that YOLO had missed)` : ""} · Gemini out of free checks in ${fmtN(out)} runs · ~${Math.round(sum(week, "secs") / Math.max(1, week.length) / 60)} min a run</span></div></div>
+    ${cols(d14, [{ name: "Confirmed police", color: "#ef4444", vals: d14.map((_, i) => byDay("police")[i] + byDay("teach_police")[i]) }])}
+    <p class="dim" style="margin:8px 0 2px">Pictures YOLO flagged for a closer look, per day</p>${cols(d14, [{ name: "Flagged", color: "#3b82f6", vals: byDay("flagged") }])}`
+    : `<p class="dim">No runs logged yet (logging started Dec 18).</p>`}
+    ${A.cal?.bins?.length ? `<p class="dim" style="margin:10px 0 4px">How often YOLO is right, by how sure it is (from ${fmtN(A.cal.total)} Gemini answers, last 30 days)</p>
+      ${hbars(A.cal.bins.filter(b => b[2] >= 3).map(b => [`YOLO ≥ ${Math.round(b[0] * 100)}%`, Math.round(b[1] * 100), `${b[2]} pictures`]), "#a855f7")}
+      <p class="dim">Bar = % that really were police. Alone (when Gemini is out) YOLO needs ≥ ${Math.round((A.cal.t || 0) * 100)}% to alert.</p>` : ""}</div>`;
+  // predictions
+  const ph = (P?.history || []).filter(h => h.crash || h.police);
+  const predCard = `<div class="card"><h3>Police predictions: accuracy</h3>
+    ${P ? `<div class="row"><div class="lb"><b>Real police sightings: ${P.police ? `${pct(P.police.hit)} land in the top 5% of predicted spots · ${P.police.lift}× better than random` : "not enough yet"}</b>
+      <span>${P.police ? `${fmtN(P.police.n)} sightings (cop reports + camera AI)` : "Reports and camera-AI police are the real test: they start counting as they come in."}</span></div></div>
+      <div class="row"><div class="lb"><b>Crashes: ${P.crash ? `${pct(P.crash.hit)} of the last 4 weeks' crashes were in the top 5% of spots · ${P.crash.lift}× better than random` : "–"}</b>
+      <span>Built WITHOUT the last 4 weeks, then checked on them, so this is an honest score. Random picking = 5%. ${fmtN(P.spots)} spots in the model.</span></div></div>
+      ${ph.length > 1 ? `<p class="dim" style="margin:10px 0 2px">Times better than random, each update</p>${line(ph.map(h => new Date(h.at).toISOString().slice(0, 10)), ph.map(h => (h.police || h.crash).lift), "#f59e0b")}` : ""}`
+    : `<p class="dim">The first accuracy check runs with the next data update (every 6 hours).</p>`}</div>`;
+  // data jobs
+  const jobsCard = `<div class="card"><h3>Data jobs on GitHub</h3>${(A.jobs || []).map(j => { const l = j.last || {}, late = j.lastOk && (Date.now() - Date.parse(j.lastOk)) / 36e5 > j.warnH;
+    const st = j.error ? "bad" : l.result === "success" && !late ? "ok" : l.status && l.status !== "completed" ? "" : l.result === "success" ? "warn" : "bad";
+    return `<div class="row"><span class="dot" style="background:var(--${st === "ok" ? "ok" : st === "warn" ? "warn" : st === "bad" ? "bad" : "pri"})"></span><div class="lb"><b>${esc(j.name)}<span class="pill ${st}">${esc(j.error || (l.status && l.status !== "completed" ? "running" : l.result || "never"))}</span></b>
+      <span>${l.at ? "last run " + ago(l.at) : ""}${j.n ? ` · ${j.ok}/${j.n} recent runs OK` : ""}${late ? " · no success in too long" : ""}${l.url ? ` · <a href="${esc(l.url)}" target="_blank" rel="noopener">open</a>` : ""}</span></div></div>`; }).join("")}</div>`;
+  return stats + labCard + trainCard + camCard + predCard + jobsCard;
 }
 
 /* ---- buttons ---- */
