@@ -1618,7 +1618,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v223";
+const APP_VERSION = "v224";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1948,6 +1948,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  224: ["📸 Camera alerts only for cameras on YOUR road: no more school-zone cameras on side streets while you're on the highway"],
   223: ["🎵 iPhone app: your music no longer stops when you open Scout or when it talks. The voice lowers the music while it speaks, then it comes back"],
   222: ["📴 Works with no signal: the app opens with your saved map, hotspots, “likely” spots and cameras instead of a No connection screen or demo data. Live things (friends, live reports, routing) come back by themselves when you have signal", "🚓 The camera AI now uses a newly trained police detector (much more training data)"],
   221: ["📸 Official speed and red-light cameras in more cities: Chicago, Washington DC, Philadelphia and New Orleans (from each city's open data, updated weekly), on top of NYC and Nassau", "🌃 Drive mode map: roads are easier to read at night (highways warm, big roads brighter, lighter street names)", "🛣️ Traffic on your route line, like Apple Maps: yellow = slow, orange = heavy, red = stopped, dark red = closed. It refreshes every 4 minutes while you navigate, and the top bar says how far until the next slowdown", "🚓 “Likely” police spots are steadier and smarter: they no longer flicker on and off as you drive, change smoothly through the hour, ignore one-off reports at odd hours, get a boost from fresh police reports and AI camera sightings nearby, fade once you pass them, and “strong” now means the same thing across your whole area. Your Predict-tab filter no longer changes Drive predictions"],
@@ -3143,6 +3144,17 @@ function undoToast(title, sub, undo, later, ms = 6000) {
   $("#toasts").prepend(t); while ($("#toasts").children.length > 3) $("#toasts").lastChild.remove();
   setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 300); if (!done) { done = true; try { later?.(); } catch (er) { console.warn(er); } } }, ms);
 }
+/* A camera alert only for a camera ON your road. Before, any camera roughly ahead counted, so on a highway you heard about
+   school-zone cameras on side streets and service roads next to it. Now: on a route it must be within 30 m of the route;
+   without one, straight ahead on your line (at most ~35 m to the side). NYC's speed cameras are school-zone cameras on
+   local streets: at highway speed (over ~50 mph) they're never yours. */
+function camOnMyRoad(c, d) {
+  if (c.src === "nyc" && c.kind !== "red" && (S.speed || 0) > 22) return false;
+  if (N.nav && S.me) { const k = N.nav.r.idx.near([c.lat, c.lon]); return !!k && k.d < 30 && k.along > N.nav.trav - 10; }
+  if (S.heading == null || (S.speed || 0) < 3 || !S.me) return d < .06;
+  const a = Math.abs(((bearing(S.me, [c.lat, c.lon]) - S.heading + 540) % 360) - 180);
+  return a < 35 && d * 1609 * Math.sin(a * Math.PI / 180) < 35;
+}
 function checkAlerts() {
   if (md() !== "drive") return;
   if (!S.me || !(S.drive || (S.speed || 0) > 4)) return;   // only while driving or actually moving
@@ -3156,7 +3168,7 @@ function checkAlerts() {
     const d = miles(S.me, [c.lat, c.lon]), k = c.lat.toFixed(4) + c.lon.toFixed(4);
     // a camera that only watches one direction (NYC's are listed by direction): no alert when you're going the other way
     const wrongWay = c.dir != null && S.heading != null && (S.speed || 0) > 3 && Math.abs((((S.heading - c.dir) % 360) + 540) % 360 - 180) > 70;
-    if (d <= C.camDist && !wrongWay && Date.now() - (S.camAlerted[k] || 0) > 10 * 6e4 && isAhead([c.lat, c.lon])) { S.camAlerted[k] = Date.now();
+    if (d <= C.camDist && !wrongWay && Date.now() - (S.camAlerted[k] || 0) > 10 * 6e4 && camOnMyRoad(c, d)) { S.camAlerted[k] = Date.now();
       const nm = c.kind === "red" ? "Red light camera" : c.src === "nyc" ? "School zone speed camera" : "Speed camera";
       toast("cam", `${nm} ahead`, `${Math.round(d * 5280 / 50) * 50} ft${c.max ? " · limit " + esc(c.max) : ""}`); beep("cam"); say(nm + " ahead"); }
   }
