@@ -1626,7 +1626,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v229";
+const APP_VERSION = "v230";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1956,6 +1956,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  230: ["🅿️ Parking rebuilt: each block is drawn corner to corner along the real street, split at every sign pole, so far fewer missing or misplaced curbs. Signs read better too: \"8:30-10AM\", \"THURS\", summer-only rules, \"EXCEPT TRUCKS\" no longer misread as days"],
   229: ["🅿️ Parking lines come back if the map reloads, and the legend says how many curbs are in view"],
   228: ["🅿️ Parking lines now follow the real street (curves included) and sit on the side of the street their signs are on; each sign only colors the stretch its arrow covers"],
   227: ["🅿️ New: Parking in NYC. Tap the P button at the top: every side of every block turns green (park now), amber (a no-parking rule starts within the hour) or red (no parking now), for today's day and time. Tap a line to read its signs"],
@@ -4245,8 +4246,10 @@ function stopLocate() { if (S.watch !== null) navigator.geolocation.clearWatch(S
 const PKG = { on: !!store.get("parkOn", false), idx: null, tiles: {}, busy: new Set() };
 const PK_URL = `https://raw.githubusercontent.com/${YOLO_REPO}/parking/`;
 const PK_KIND = ["No stopping", "No standing", "No parking", "Metered", "Time limit"];
-function pkActive(r, d) {                       // r = [kind, daysMask (bit 0 = Sunday), start min, end min, text]
+function pkActive(r, d) {                       // r = [kind, daysMask (bit 0 = Sunday), start min, end min, text, season?]
   const dow = d.getDay(), m = d.getHours() * 60 + d.getMinutes(), on = k => (r[1] >> k) & 1;
+  if (r[5]) { const md = (d.getMonth() + 1) * 100 + d.getDate(), a = r[5][0] * 100 + r[5][1], b = r[5][2] * 100 + r[5][3];   // "MAY 15 - SEPT 30"
+    if (a <= b ? (md < a || md > b) : (md < a && md > b)) return false; }
   if (r[2] < r[3]) return !!on(dow) && m >= r[2] && m < r[3];
   return (!!on(dow) && m >= r[2]) || (!!on((dow + 6) % 7) && m < r[3]);      // overnight (11PM-7AM)
 }

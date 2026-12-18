@@ -58,7 +58,7 @@ def ny2263(x, y):
 
 # ---------------------------------------------------------------- reading a sign
 DAYN = {"SUN": 0, "MON": 1, "TUE": 2, "WED": 3, "THU": 4, "FRI": 5, "SAT": 6}
-DAYRE = r"\b(SUN|MON|TUE|WED|THU|FRI|SAT)(?:DAY|S|\.)?(?:NESDAY|SDAY|URDAY|RSDAY)?S?\b"
+DAYRE = r"\b(SUN|MON|TUE|WED|THU|FRI|SAT)(?:DAY|S|\.|RS)?(?:NESDAY|SDAY|URDAY|RSDAY)?S?\b"
 TIME = r"(?:\d{1,2}(?::\d{2})?\s*(?:AM|PM|A\.M\.|P\.M\.)|NOON|MIDNIGHT)"
 
 
@@ -91,10 +91,15 @@ def day_set(part):
     return mask
 
 
+MON = {"JAN": 1, "FEB": 2, "MAR": 3, "APR": 4, "MAY": 5, "JUN": 6, "JUL": 7, "AUG": 8, "SEP": 9, "OCT": 10, "NOV": 11, "DEC": 12}
+SEASON = r"\b(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\.?\s*(\d{1,2})\s*(?:-|THRU|TO)\s*(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\.?\s*(\d{1,2})"
+DAYRUN = r"(?:" + DAYRE + r"(?:\s*(?:THRU|THROUGH|-|TO|,|&|AND)?\s*))+"
+
+
 def parse(desc):
-    """One sign's text → list of rules [kind, days, start, end], or [] if it isn't a parking rule we understand."""
+    """One sign's text → list of rules [kind, days, start, end] (+ [m1, d1, m2, d2] if seasonal), or []."""
     t = re.sub(r"\(SUPERSEDES[^)]*\)", "", desc.upper())
-    t = t.replace("THRU", " THRU ").replace("&", " ")
+    t = t.replace("THRU", " THRU ").replace("&", " & ")
     if re.search(r"NO STOPPING", t):
         kind = 0
     elif re.search(r"NO STANDING|BUS STOP|AUTHORIZED VEHICLES|COMMERCIAL VEHICLES ONLY|TRUCK LOADING ONLY|AMBULETTE|TAXI STAND|LOADING ZONE", t):
@@ -107,25 +112,44 @@ def parse(desc):
         kind = 4
     else:
         return []
-    # days: everything named before EXCEPT applies; days after EXCEPT are taken out
-    head, _, exc = t.partition("EXCEPT")
-    if "SCHOOL DAYS" in head:
-        days = 0b0111110
-    else:
-        days = day_set(head) or ALL_DAYS
-    if exc:
-        days &= ~day_set(exc) & ALL_DAYS
-    if "ANYTIME" in t or "ANY TIME" in t:
-        return [[kind, days, 0, 1440]]
-    spans = []
-    for a, b in re.findall(f"({TIME})\\s*(?:-|TO)\\s*({TIME})", t):
-        s, e = minutes(a), minutes(b)
-        if s is not None and e is not None and s != e:
-            spans.append([kind, days, s, e])
+    if re.search(r"INFORMATION BOX|XYY|GENERIC PANEL", t):       # bus-stop furniture, not a rule of its own
+        return []
+    season = None
+    m = re.search(SEASON, t)
+    if m:
+        season = [MON[m.group(1)], int(m.group(2)), MON[m.group(3)], int(m.group(4))]
+        t = t[:m.start()] + " " + t[m.end():]
+    # EXCEPT takes out only the days right after it ("EXCEPT SUNDAY"), not "EXCEPT TRUCKS LOADING ... MON-FRI"
+    exc = 0
+    for m in re.finditer(r"EXCEPT\s+(" + DAYRUN + ")", t):
+        exc |= day_set(m.group(1))
+    t2 = re.sub(r"EXCEPT\s+" + DAYRUN, " ", t)
+    school = "SCHOOL DAYS" in t2
+    glob = 0b0111110 if school else (day_set(t2) or ALL_DAYS)
+    fix = lambda d: (d & ~exc & ALL_DAYS) or (ALL_DAYS & ~exc)
+    out = lambda r: r + [season] if season else r
+    if "ANYTIME" in t2 or "ANY TIME" in t2:
+        return [out([kind, fix(glob), 0, 1440])]
+    spans, prev_end, last_days = [], 0, None
+    for m in re.finditer(f"({TIME}|\\d{{1,2}}(?::\\d{{2}})?)\\s*(?:-|TO)\\s*({TIME})", t2):
+        s_, e_ = minutes(m.group(1)), minutes(m.group(2))
+        if s_ is None and e_ is not None:             # "8:30-10AM": the first time takes the second's AM/PM, unless that puts it after
+            suf = "PM" if e_ >= 720 else "AM"
+            s_ = minutes(m.group(1) + suf)
+            if s_ is not None and s_ > e_:
+                s_ = minutes(m.group(1) + ("AM" if suf == "PM" else "PM"))
+        between = day_set(t2[prev_end:m.start()])
+        days = between or last_days or glob       # "MON-FRI 6PM-MIDNIGHT SATURDAY 8AM-MIDNIGHT": each time goes with its own days
+        if school and not between:
+            days = 0b0111110
+        last_days = days
+        prev_end = m.end()
+        if s_ is not None and e_ is not None and s_ != e_:
+            spans.append(out([kind, fix(days), s_, e_]))
     if not spans:
         if kind in (3, 4):
-            return []                      # a meter / time limit with no hours we can read: leave it out
-        spans = [[kind, days, 0, 1440]]   # "NO STANDING" with no times = always
+            return []
+        spans = [out([kind, fix(glob), 0, 1440])]
     return spans
 
 
@@ -245,28 +269,49 @@ class Roads:
     def __init__(self, path):
         import osmium
         self.ways, self.grid = [], defaultdict(list)
-        hw = re.compile(r"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|primary_link|secondary_link|tertiary_link)$")
-        ways = self.ways
+        self.loc, self.adj, self.node_names = {}, defaultdict(list), defaultdict(set)   # the street graph, by OSM node
+        hw = re.compile(r"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|primary_link|secondary_link|tertiary_link|trunk_link)$")
+        ways, loc, adj, nn = self.ways, self.loc, self.adj, self.node_names
 
         class H(osmium.SimpleHandler):
             def way(self, w):
-                if not hw.match(w.tags.get("highway", "")):
+                h = w.tags.get("highway", "")
+                if not hw.match(h):
                     return
-                pts = [(nd.location.lat, nd.location.lon) for nd in w.nodes if nd.location.valid()]
-                if len(pts) > 1:
-                    ways.append((norm(w.tags.get("name", "")), pts))
+                names = {norm(w.tags.get(k, "")) for k in ("name", "alt_name", "old_name", "official_name", "short_name")} - {""}
+                if h == "service" and not names:
+                    return
+                ids, pts = [], []
+                for nd in w.nodes:
+                    if nd.location.valid():
+                        ids.append(nd.ref)
+                        pts.append((nd.location.lat, nd.location.lon))
+                        loc[nd.ref] = pts[-1]
+                if len(pts) < 2:
+                    return
+                wi = len(ways)
+                ways.append((names, pts))
+                for k in range(len(ids)):
+                    nn[ids[k]] |= names
+                    if k:
+                        d = dist(pts[k - 1], pts[k])
+                        adj[ids[k - 1]].append((ids[k], d, wi))
+                        adj[ids[k]].append((ids[k - 1], d, wi))
 
         H().apply_file(path, locations=True)
+        self.ngrid = defaultdict(list)
+        for nid, q in self.loc.items():
+            self.ngrid[(int(q[0] / self.CELL), int(q[1] / self.CELL))].append(nid)
         for wi, (_, pts) in enumerate(self.ways):
             for si in range(len(pts) - 1):
                 a, b = pts[si], pts[si + 1]
                 for cell in {(int(a[0] / self.CELL), int(a[1] / self.CELL)), (int(b[0] / self.CELL), int(b[1] / self.CELL)),
                              (int((a[0] + b[0]) / 2 / self.CELL), int((a[1] + b[1]) / 2 / self.CELL))}:
                     self.grid[cell].append((wi, si))
-        print(f"  OSM streets: {len(self.ways):,} ways", flush=True)
+        print(f"  OSM streets: {len(self.ways):,} ways, {len(self.loc):,} nodes", flush=True)
 
     def nearest(self, p, name, wi_only=None):
-        """closest point on a street named `name` (or any street if none is named alike) → (way, along-meters, meters off, point)"""
+        """closest point on a street named `name` (or any street if none is named alike) → (meters off, way, seg, t, point)"""
         best = None
         cy, cx = int(p[0] / self.CELL), int(p[1] / self.CELL)
         for dy in (-1, 0, 1):
@@ -276,7 +321,7 @@ class Roads:
                         continue
                     wn, pts = self.ways[wi]
                     q, t = project(p, pts[si], pts[si + 1])
-                    d = dist(p, q) + (0 if (not name or wn == name) else 15)     # the street on the sign wins
+                    d = dist(p, q) + (0 if (not name or name in wn) else 15)     # the street on the sign wins
                     if best is None or d < best[0]:
                         best = (d, wi, si, t, q)
         return best
@@ -297,6 +342,164 @@ class Roads:
             line = [qb] + pts[sb + 1: sa + 1] + [qa]
             line.reverse()                               # keep the direction a → b
         return line
+
+    def corners(self, p, on, cross, radius=250):
+        """street corners where `on` meets `cross` near p, nearest first"""
+        out = []
+        cy, cx = int(p[0] / self.CELL), int(p[1] / self.CELL)
+        R = int(radius / 222) + 1
+        for dy in range(-R, R + 1):
+            for dx in range(-R, R + 1):
+                for nid in self.ngrid.get((cy + dy, cx + dx), ()):
+                    nm = self.node_names[nid]
+                    if on in nm and cross in nm:
+                        d = dist(p, self.loc[nid])
+                        if d < radius:
+                            out.append((d, nid))
+        return [n for _, n in sorted(out)]
+
+    def path(self, a, b, on, limit=900):
+        """the street `on` from corner node a to corner node b (shortest way along ways named `on`), as points"""
+        import heapq
+        best, prev, pq = {a: 0.0}, {}, [(0.0, a)]
+        while pq:
+            d, u = heapq.heappop(pq)
+            if u == b:
+                break
+            if d > limit or d > best.get(u, 1e18):
+                continue
+            for v, w, wi in self.adj[u]:
+                if on not in self.ways[wi][0]:
+                    continue
+                nd = d + w
+                if nd < best.get(v, 1e18):
+                    best[v], prev[v] = nd, u
+                    heapq.heappush(pq, (nd, v))
+        if b not in best or best[b] > limit:
+            return None
+        out, u = [self.loc[b]], b
+        while u != a:
+            u = prev[u]
+            out.append(self.loc[u])
+        out.reverse()
+        return out
+
+    def block(self, on, frm, to, first, last):
+        """the whole block face: along `on` from its corner with `frm` (near the first sign) to its corner with `to`"""
+        if not (on and frm and to) or frm == to:
+            return None
+        A = self.corners(first, on, frm)[:3]
+        B = self.corners(last, on, to)[:3]
+        span = dist(first, last)
+        for a in A:
+            for b in B:
+                if a == b:
+                    continue
+                line = self.path(a, b, on)
+                if not line:
+                    continue
+                L = sum(dist(line[i], line[i + 1]) for i in range(len(line) - 1))
+                if span - 20 <= L <= span + 260:          # a block, not a detour round the neighborhood
+                    return line
+        return None
+
+
+def along(line, p):
+    """(meters along the line, meters off it, which side: +1 left / -1 right) for point p"""
+    best, run = None, 0.0
+    for i in range(len(line) - 1):
+        q, t = project(p, line[i], line[i + 1])
+        L = dist(line[i], line[i + 1])
+        d = dist(p, q)
+        if best is None or d < best[1]:
+            a, b = line[i], line[i + 1]
+            kx = math.cos(math.radians(a[0]))
+            cr = (b[1] - a[1]) * kx * (p[0] - a[0]) - (b[0] - a[0]) * (p[1] - a[1]) * kx
+            best = (run + t * L, d, 1 if cr > 0 else -1)
+        run += L
+    return best
+
+
+def cut(line, s0, s1):
+    """the part of a line between s0 and s1 meters along it"""
+    out, run = [], 0.0
+    for i in range(len(line) - 1):
+        a, b = line[i], line[i + 1]
+        L = dist(a, b) or 1e-9
+        lo, hi = max(s0, run), min(s1, run + L)
+        if lo < hi:
+            pa = (a[0] + (b[0] - a[0]) * (lo - run) / L, a[1] + (b[1] - a[1]) * (lo - run) / L)
+            pb = (a[0] + (b[0] - a[0]) * (hi - run) / L, a[1] + (b[1] - a[1]) * (hi - run) / L)
+            if not out:
+                out.append(pa)
+            out.append(pb)
+        run += L
+    return out
+
+
+def shift(line, side, meters):
+    """offset_line with a known side (+1 left of the line's direction, -1 right)"""
+    a, b = line[0], line[-1]
+    kx = math.cos(math.radians(a[0]))
+    # a point on the wanted side, so offset_line can judge it the same way
+    vx, vy = (line[1][1] - a[1]) * kx, line[1][0] - a[0]
+    n = math.hypot(vx, vy) or 1
+    px, py = -vy / n * side, vx / n * side
+    ref = (a[0] + py * 3 / 111320, a[1] + px * 3 / (111320 * kx))
+    return offset_line(line, ref, meters)
+
+
+def face_pieces(signs, side, roads, on, frm, to):
+    """One whole block face, corner to corner along the real street, cut at each sign pole:
+    a sign's rule runs from its pole in its arrow's direction to the next pole (or the corner); <-> both ways.
+    Returns None when the block can't be found on the street map (then the pole-to-pole pieces are used)."""
+    if roads is None:
+        return None
+    ss = sorted(signs, key=lambda s_: s_["d"])
+    line = roads.block(norm(on), norm(frm), norm(to), ss[0]["pt"], ss[-1]["pt"])
+    if not line:
+        return None
+    L = sum(dist(line[i], line[i + 1]) for i in range(len(line) - 1))
+    proj = [(along(line, s_["pt"]), s_) for s_ in ss]
+    if sum(1 for (pa, s_) in proj if pa[1] > 40) > len(proj) / 3:
+        return None                                       # the signs aren't along this street: wrong block
+    sides = [pa[2] for pa, _ in proj]
+    sd = 1 if sum(sides) >= 0 else -1
+    offs = sorted(pa[1] for pa, _ in proj)
+    off = min(9.0, max(3.0, offs[len(offs) // 2] - 1.5))   # the curb: a little inside where the signs stand
+    poles = defaultdict(list)
+    for (pa, s_) in proj:
+        k = round(pa[0] / 3)                              # signs within ~3 m share a pole
+        poles[k].append((pa[0], s_))
+    pos = sorted((sum(x for x, _ in v) / len(v), [s_ for _, s_ in v]) for v in poles.values())
+    cuts = [0.0] + [min(max(x, 0.0), L) for x, _ in pos] + [L]
+    n = len(pos)
+    cover = [[] for _ in range(n + 1)]                    # piece i: from cut i to cut i+1 (piece 0 = corner → first pole)
+    face = bearing(line[0], line[-1])
+    for i, (_, sg) in enumerate(pos):
+        for s_ in sg:
+            fwd = back = True
+            if s_["arrow"] is not None:
+                fwd = ang(s_["arrow"], face) < 90
+                back = not fwd
+            if fwd:
+                cover[i + 1] += s_["rules"]
+            if back:
+                cover[i] += s_["rules"]
+    out = []
+    for i in range(n + 1):
+        s0, s1 = cuts[i], cuts[i + 1]
+        if s1 - s0 < 2:
+            continue
+        seg = cut(line, s0 + (1 if i == 0 else 0), s1 - (1 if i == n else 0))   # stop just short of the corners
+        if len(seg) < 2:
+            continue
+        uniq = []
+        for r in cover[i]:
+            if r not in uniq:
+                uniq.append(r)
+        out.append((shift(seg, sd, off), uniq))
+    return out
 
 
 def project(p, a, b):
@@ -334,7 +537,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     t0 = time.time()
     rows, off = [], 0
-    sel = "order_number,side_of_street,on_street,sign_description,sign_x_coord,sign_y_coord,arrow_direction,distance_from_intersection"
+    sel = "order_number,side_of_street,on_street,from_street,to_street,sign_description,sign_x_coord,sign_y_coord,arrow_direction,distance_from_intersection"
     roads = None
     if os.path.exists(PBF):
         try:
@@ -368,16 +571,24 @@ def main():
         txt = d.upper()
         # arrow: the compass field when it's a one-way arrow; "<->" in the text = both ways; nothing = both ways
         arrow = None
-        if "<->" not in txt and ("-->" in txt or "<--" in txt or "ARROW" in txt):
+        if not re.search(r"<-+>", txt) and ("-->" in txt or "<--" in txt or "SINGLE ARROW" in txt):
             arrow = ARROW.get((r.get("arrow_direction") or "").strip())
-        faces[(r.get("order_number"), r.get("side_of_street", ""), r.get("on_street", ""))].append(
-            {"pt": (lat, lon), "d": round(dft), "arrow": arrow, "rules": [ru + [short(d)] for ru in rules]})
+        faces[(r.get("order_number"), r.get("side_of_street", ""), r.get("on_street", ""), r.get("from_street", ""), r.get("to_street", ""))].append(
+            {"pt": (lat, lon), "d": round(dft), "arrow": arrow, "rules": [ru[:4] + [short(d)] + ru[4:] for ru in rules]})
     print(f"{len(rows):,} signs, {len(faces):,} block faces; rules read from {parsed:,} signs ({skipped:,} not parking rules / unreadable)", flush=True)
 
     tiles = defaultdict(lambda: {"r": [], "f": [], "_i": {}})
     kept = 0
-    for (_, side, street), signs in faces.items():
-        for line, rules in segments(signs, side, roads, street):
+    whole = 0
+    for (_, side, street, frm, to), signs in faces.items():
+        got = None
+        try:
+            got = face_pieces(signs, side, roads, street, frm, to)
+        except Exception as e:
+            pass
+        if got:
+            whole += 1
+        for line, rules in (got or segments(signs, side, roads, street)):
             la1, lo1 = line[0]; la2, lo2 = line[-1]
             key = f"t_{math.floor((la1 + la2) / 2 / TILE) * TILE:.2f}_{math.floor((lo1 + lo2) / 2 / TILE) * TILE:.2f}"
             T = tiles[key]
@@ -396,6 +607,7 @@ def main():
             json.dump({"r": T["r"], "f": T["f"]}, fh, separators=(",", ":"))
     with open(os.path.join(OUT, "index.json"), "w") as fh:
         json.dump({"t": int(time.time()), "tile": TILE, "pieces": kept, "tiles": sorted(tiles)}, fh, separators=(",", ":"))
+    print(f"  {whole:,} of {len(faces):,} block faces drawn corner to corner along the street", flush=True)
     print(f"wrote {kept:,} curb pieces in {len(tiles)} tiles in {time.time() - t0:.0f}s", flush=True)
 
 
