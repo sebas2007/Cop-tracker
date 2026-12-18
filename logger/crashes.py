@@ -288,7 +288,29 @@ def nystate(since):
 
 
 # (name, loader, most spots kept): the busiest spots of each place, so no single city crowds out the others
-SOURCES = [("Indianapolis", indy, 3000), ("NYC", nyc, 3500), ("New York State", nystate, 5000), ("Chicago", chicago, 3000),
+def sightings(since):
+    """Real police seen by Scout: friends' cop reports + police the camera AI confirmed on traffic cameras (Supabase).
+    Few, but they are the actual thing we try to predict, so each counts like several crashes (see build)."""
+    import os
+    base, key = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_SERVICE_KEY", "")
+    if not (base and key):
+        raise RuntimeError("no Supabase secrets")
+    hd = {"apikey": key, "Authorization": f"Bearer {key}", "Accept": "application/json"}
+    tz, out = ZoneInfo("America/New_York"), []
+    for path in (f"reports?select=lat,lon,street,created_at&created_at=gte.{since.isoformat()}&limit=50000",
+                 f"cam_ai?select=lat,lon,name,at&verdict=eq.police&conf=gte.55&at=gte.{since.isoformat()}&limit=50000"):
+        req = urllib.request.Request(f"{base}/rest/v1/{path}", headers=hd)
+        with urllib.request.urlopen(req, timeout=60) as r:
+            for x in json.load(r):
+                t = x.get("created_at") or x.get("at")
+                if x.get("lat") is None or not t:
+                    continue
+                d = dt.datetime.fromisoformat(t.replace("Z", "+00:00")).astimezone(tz)
+                out.append((float(x["lat"]), float(x["lon"]), d.hour, d.weekday() >= 5, 3, (x.get("street") or x.get("name") or "")[:60], "", d.date().isoformat()))
+    return out
+
+
+SOURCES = [("Police seen", sightings, 2000), ("Indianapolis", indy, 3000), ("NYC", nyc, 3500), ("New York State", nystate, 5000), ("Chicago", chicago, 3000),
            ("Austin", austin, 1500), ("San Francisco", sanfran, 1200), ("Montgomery Co MD", montgomery, 1500), ("Washington DC", washdc, 1500)]
 
 
@@ -301,7 +323,10 @@ def build(rows):
         c = cells.get(k)
         if not c:
             c = cells[k] = {"lat": 0.0, "lon": 0.0, "n": 0, "w": 0.0, "wk": [0] * 24, "we": [0] * 24, "names": {}, "n30": 0, "n7": 0, "span": span}
-        (c["we"] if weekend else c["wk"])[hr] += 1
+        # recent crashes count more (police patterns shift: new speed traps, construction, a new shift plan). Half-life ~4 months.
+        # Real police sightings (cites == 3 from sightings()) count like 6 crashes.
+        wgt = (0.4 + 1.2 * 0.5 ** (max(0, ago) / 120)) * (6 if city == "" and cites == 3 else 1)
+        (c["we"] if weekend else c["wk"])[hr] += wgt
         c["n"] += 1
         c["n30"] += ago < 30
         c["n7"] += ago < 7
@@ -313,20 +338,58 @@ def build(rows):
             c["names"][nm] = c["names"].get(nm, 0) + 1
     out = []
     for c in cells.values():
-        if c["n"] < 2:                                   # one-off crash: not a pattern
+        if c["n"] < 2 and not (c["span"] and sum(c["wk"]) + sum(c["we"]) >= 3):   # one-off crash: not a pattern (one real sighting is kept)
             continue
         street, city = (max(c["names"].items(), key=lambda kv: kv[1])[0].split("|", 1) if c["names"] else ("", ""))
         pm = c["n"] / max(1.0, c["span"])                      # average reports per month at this spot
-        out.append([round(c["lat"] / c["n"], 5), round(c["lon"] / c["n"], 5), street, city, c["wk"], c["we"], round(c["w"] / c["n"], 2),
+        out.append([round(c["lat"] / c["n"], 5), round(c["lon"] / c["n"], 5), street, city, [round(v, 1) for v in c["wk"]], [round(v, 1) for v in c["we"]], round(c["w"] / c["n"], 2),
                     [round(pm, 2), c["n30"], c["n7"]]])
     out.sort(key=lambda c: -(sum(c[4]) + sum(c[5])))
+    return out
+
+
+def evaluate(rows, sight, top=0.05, hold=28):
+    """How good the predictions are, measured honestly: build the model WITHOUT the last 4 weeks, then check what share of
+    those 4 weeks' crashes (and real police sightings) fall in the model's top 5% of spots for that hour of that kind of day.
+    Picking spots at random would score 5%: the 'lift' is how many times better than random the predictions are."""
+    train = [r for r in rows if r[8] >= hold]
+    test = [r for r in rows if r[8] < hold]
+    if len(train) < 1000:
+        return None
+    cells = {}
+    for lat, lon, hr, weekend, cites, street, city, day, ago, span in train:
+        k = (round(lat / CELL), round(lon / CELL))
+        a = cells.get(k)
+        if a is None:
+            a = cells[k] = [0.0] * 48
+        a[hr + (24 if weekend else 0)] += 0.4 + 1.2 * 0.5 ** ((ago - hold) / 120)
+    keys = list(cells)
+    thr = {}                                              # score a spot needs, per hour slot, to be in the top 5%
+    for slot in range(48):
+        h, we = slot % 24, slot >= 24
+        sc = sorted((sum(cells[k][(h + d) % 24 + (24 if we else 0)] for d in (-1, 0, 1)) for k in keys), reverse=True)
+        thr[slot] = sc[max(0, int(len(sc) * top) - 1)] if sc else 0
+
+    def hit(lat, lon, hr, weekend):
+        a = cells.get((round(lat / CELL), round(lon / CELL)))
+        if not a:
+            return False
+        v = sum(a[(hr + d) % 24 + (24 if weekend else 0)] for d in (-1, 0, 1))
+        return v > 0 and v >= thr[hr + (24 if weekend else 0)]
+    out = {"top_share": top, "held_out_days": hold, "spots": len(keys)}
+    if test:
+        h = sum(hit(r[0], r[1], r[2], r[3]) for r in test)
+        out["crash"] = {"n": len(test), "hit": round(h / len(test), 3), "lift": round(h / len(test) / top, 2)}
+    if sight:
+        h = sum(hit(r[0], r[1], r[2], r[3]) for r in sight)
+        out["police"] = {"n": len(sight), "hit": round(h / len(sight), 3), "lift": round(h / len(sight) / top, 2)}
     return out
 
 
 def run():
     """Download every source, rebuild hotspots.json. Returns a status line; one city failing doesn't stop the others."""
     since = dt.date.today() - dt.timedelta(days=DAYS)
-    rows, parts, errors, cells = [], [], [], []
+    rows, parts, errors, cells, sight_rows = [], [], [], [], []
     try:                                                  # the last published file: fallback for a source that fails today
         prev = json.loads(HOT.read_text()).get("cells") or []
     except (OSError, ValueError):
@@ -340,7 +403,10 @@ def run():
             span = max(1.0, (new - old).days / 30.44)            # months of data this city actually has
             rr = [(*x, (new - dt.date.fromisoformat(x[7])).days if x[7] else 999, span) for x in r]
             cc = [c + [name] for c in build(rr)[:cap]]           # busiest spots first; last field = which source
-            rows += rr
+            if fn is not sightings:
+                rows += rr
+            else:
+                sight_rows = rr
             cells += cc
             parts.append(f"{name} {len(r):,} crashes → {len(cc):,} spots")
         except Exception as e:                           # keep going with the other cities, and keep this one's last good spots
@@ -356,6 +422,20 @@ def run():
     save(HOT, {"updated": now, "total": len(rows), "since": since_ms, "cell": CELL, "source": "crashes",
                "fields": ["lat", "lon", "street", "city", "weekday_by_hour", "weekend_by_hour", "avg_weight", "per_month,last_30_days,last_7_days", "source"],
                "cells": cells})
+    try:                                                  # the accuracy check, kept with its history for the admin page
+        ev = evaluate(rows, sight_rows)
+        if ev:
+            ev["at"] = now
+            ef = DATA / "pred_eval.json"
+            try:
+                hist = json.loads(ef.read_text()).get("history", [])
+            except (OSError, ValueError):
+                hist = []
+            hist = (hist + [{k: ev[k] for k in ("at", "crash", "police") if k in ev}])[-120:]
+            save(ef, {**ev, "history": hist})
+            parts.append(f"accuracy: crashes {ev.get('crash', {}).get('lift')}x random, police {ev.get('police', {}).get('lift')}x")
+    except Exception as e:
+        errors.append(f"accuracy check: {str(e)[:100]}")
     msg = f"crash data: {', '.join(parts)} · {len(cells):,} hotspots"
     return msg + (f" · failed: {'; '.join(errors)}" if errors else "")
 

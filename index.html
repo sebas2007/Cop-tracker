@@ -2486,7 +2486,7 @@ function passHot(c) {
   if (!c.st) { const n = sum(c.wk) + sum(c.we); return n >= t[0] * 3; }                  // older data without dates: 3 months' worth
   const [pm, n30, n7] = c.st; return pm >= t[0] || n30 >= t[1] || n7 >= t[2];
 }
-const hotWhy = s => { const t = s.st; if (!t) return s.n + " report" + (s.n > 1 ? "s" : "");
+const hotWhy = s => { const t = s.st; if (!t) { const n = Math.max(1, Math.round(s.n)); return n + " report" + (n > 1 ? "s" : ""); }
   return t[0] >= 2 ? Math.round(t[0]) + " a month" : t[2] >= 2 ? t[2] + " this week" : t[1] >= 2 ? t[1] + " this month" : "rare"; };
 let hotMemo = { src: null, lvl: "", list: [] };
 function hotCells() {
@@ -2874,7 +2874,7 @@ function render() {
       const ch = share > .6 ? ["hi", "High"] : share > .25 ? ["md", "Medium"] : ["lo", "Low"];
       return `<div class="row" data-ll="${s.lat},${s.lon}"><div class="badge rank g">${i + 1}</div>
       <div class="mid"><div class="a">${esc(s.street)}<span class="chance ${ch[0]}">${ch[1]} chance ${S.hour >= 0 ? "at " + h12(hh) : "now"}</span></div>
-        <div class="b pw">${ic(what === "cop" ? "cop" : "crash")}${tot} ${what} report${tot === 1 ? "" : "s"} here${s.st && s.st[0] >= 1 ? ` · ~${Math.round(s.st[0])}/month` : s.st && s.st[2] >= 2 ? ` · ${s.st[2]} this week` : ""}${tot >= 2 ? " · most around " + h12(pk) : ""}${s.mine ? " · 👥 incl. your friends" : ""}</div>
+        <div class="b pw">${ic(what === "cop" ? "cop" : "crash")}${Math.max(1, Math.round(tot))} ${what} report${Math.round(tot) === 1 ? "" : "s"} here${s.st && s.st[0] >= 1 ? ` · ~${Math.round(s.st[0])}/month` : s.st && s.st[2] >= 2 ? ` · ${s.st[2]} this week` : ""}${tot >= 2 ? " · most around " + h12(pk) : ""}${s.mine ? " · 👥 incl. your friends" : ""}</div>
         <div class="b">${esc(s.city || "")}${s.city && me ? " · " : ""}${me ? miles(me, [s.lat, s.lon]).toFixed(1) + " mi away" : ""}</div><div class="bar"><i style="width:${Math.round(s.w / top * 100)}%"></i></div></div></div>`; }).join("")
       || `<div class="empty"><b>No hotspots here${C.hotLvl === "all" ? " yet" : ""}</b>${C.hotLvl === "hot" ? "A spot becomes a hotspot with 5+ reports a month, or 2+ in a week. Try “Busy spots”, or keep reporting cops here." : C.hotLvl === "busy" ? "No spot here has 2+ reports a month yet. Try “Everything”." : "No reports in this area yet. Crash data covers Indianapolis + NYC; everywhere else fills in as your groups report cops."}</div>`;
   }

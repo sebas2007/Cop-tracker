@@ -39,12 +39,16 @@ def main():
 
     if (PUB / "hotspots.json").exists():               # last good spots: kept for any city whose server fails this run
         shutil.copy2(PUB / "hotspots.json", fetch.HOT)
+    if (PUB / "pred_eval.json").exists():              # the accuracy history continues from the last run
+        shutil.copy2(PUB / "pred_eval.json", fetch.DATA / "pred_eval.json")
     marks = PUB / "nys_markers.json"                  # NY highway marker locations: kept with the data, refreshed monthly
     if marks.exists():
         shutil.copy2(marks, fetch.DATA / "nys_markers.json")
     try:
         notes.append(crashes.run())
         shutil.copy2(fetch.HOT, PUB / "hotspots.json")
+        if (fetch.DATA / "pred_eval.json").exists():
+            shutil.copy2(fetch.DATA / "pred_eval.json", PUB / "pred_eval.json")
         if (fetch.DATA / "nys_markers.json").exists():
             shutil.copy2(fetch.DATA / "nys_markers.json", marks)
     except Exception as e:

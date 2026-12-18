@@ -39,6 +39,8 @@ jobs:
       - name: Build hotspots and cameras
         env:
           PUB: pub
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}                # real police sightings (cop reports + camera AI) for the predictions
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           FORCE_CAMS: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
           NY511_USER: ${{ secrets.NY511_USER }}        # optional: 511NY data hub login (adds NY State / Long Island cameras)
           NY511_PASS: ${{ secrets.NY511_PASS }}
