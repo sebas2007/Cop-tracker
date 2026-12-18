@@ -1203,7 +1203,9 @@ body.ftnav .fpilot.on{display:block;animation:tin .3s var(--ease)}body.ftnav.fme
 .tidem.sm{font-size:11px;padding:2px 7px;background:rgba(8,47,73,.82);border-color:rgba(56,189,248,.7)}
 .tidem{padding:3px 8px;border-radius:11px;background:rgba(8,47,73,.92);border:1.5px solid #38bdf8;color:#e0f2fe;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 .yolom.old{opacity:.6}.copm.ycop{border-color:#c084fc}
-.yolom{display:flex;align-items:center;gap:3px;padding:3px 8px 3px 6px;border-radius:12px;background:#2e1065;border:1.5px solid #a855f7;color:#fff;font-size:12px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer;white-space:nowrap}
+.yolom{position:relative;display:flex;align-items:center;gap:3px;padding:3px 8px 3px 6px;border-radius:12px;background:#500724;border:1.5px solid #ec4899;color:#fff;font-size:12px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer;white-space:nowrap}
+.yolom::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#ec4899}
+.yolom.near{animation:ypulse .7s ease 2}@keyframes ypulse{50%{scale:1.35}}   /* "scale", not "transform": MapLibre positions markers with transform */
 body:not(.m-drive) .yolom{display:none!important}
 .fishm.hi{background:#0e3b2a;border-color:#34d399}
 .fishfab{position:fixed;z-index:830;right:14px;bottom:calc(var(--h,208px) + 14px);height:52px;padding:0 18px 0 14px;border-radius:26px;border:0;display:none;align-items:center;gap:8px;background:linear-gradient(135deg,#0ea5e9,#22c55e);color:#fff;font-size:15px;font-weight:800;font-family:inherit;box-shadow:0 8px 24px rgba(14,165,233,.45);cursor:pointer}
@@ -1604,7 +1606,7 @@ body.ftnav.ckcock .fckpit{display:block}
 <!-- route menu -->
 <section class="nmenu glass" id="nmenu">
   <div class="phead"><div style="min-width:0"><h2 class="g" id="mTitle" style="font-size:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Route</h2><div id="mSub" style="color:var(--dim);font-size:14px;margin-top:2px"></div></div><button class="xbtn" id="menuX">✕</button></div>
-  <div class="mbtns"><button id="mWhere" class="nonav"><span>🔍</span>Where to?</button><button id="mOverview" class="navonly"><span>🗺️</span>Overview</button><button id="mAdd" class="navonly"><span>➕</span>Add stop</button><button id="mShare"><span>📤</span>Share ETA</button><button id="simBtn"><span>▶</span>Demo drive</button><button id="mDrives" class="nonav"><span>🕓</span>Drives</button><button id="mEnd" class="red navonly"><span>⏹</span>End route</button></div>
+  <div class="mbtns"><button id="mWhere" class="nonav"><span>🔍</span>Where to?</button><button id="mOverview" class="navonly"><span>🗺️</span>Overview</button><button id="mAdd" class="navonly"><span>➕</span>Add stop</button><button id="mShare"><span>📤</span>Share ETA</button><button id="mScan"><span>🤖</span>Scan report</button><button id="simBtn"><span>▶</span>Demo drive</button><button id="mDrives" class="nonav"><span>🕓</span>Drives</button><button id="mEnd" class="red navonly"><span>⏹</span>End route</button></div>
   <div id="mStops"></div>
   <div class="h3"><span>Turn by turn</span></div>
   <div class="msteps" id="mSteps"></div>
@@ -1618,7 +1620,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v225";
+const APP_VERSION = "v226";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1948,6 +1950,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  226: ["🤖 ☰ → Scan report: zooms to every camera the AI flagged and opens its picture. AI finds are pink “Detected by AI” bubbles, and Scout tells you when you're coming up on one"],
   225: ["🔍 CarPlay shows the camera-scan progress for every scan, also ones started on the phone or by the route watch"],
   224: ["📸 Speed camera, red light camera, plate reader and “police often here” alerts only for spots on YOUR road: no more side streets or service roads next to it, and no school-zone cameras while you're on the highway"],
   223: ["🎵 iPhone app: your music no longer stops when you open Scout or when it talks. The voice lowers the music while it speaks, then it comes back"],
@@ -3161,9 +3164,23 @@ function camOnMyRoad(c, d) {                     // speed AND red-light cameras
   if (c.src === "nyc" && c.kind !== "red" && (S.speed || 0) > 22) return false;
   return onMyRoad([c.lat, c.lon], d, 30);
 }
+var YNEAR = {};
+function yoloNear() {
+  if (!S.me || (S.speed || 0) < 3) return;
+  for (const r of store.get("yoloHits", [])) {
+    if (r.cop && yoloLive(r)) continue;                    // a confirmed one already alerts as police
+    const d = miles(S.me, [r.lat, r.lon]); if (d > .4 || Date.now() - (YNEAR[r.url] || 0) < 30 * 6e4 || !onMyRoad([r.lat, r.lon], d, 60)) continue;
+    YNEAR[r.url] = Date.now();
+    toast("cop", "🤖 Detected by AI", `Possible police on a camera ${fmtMiTxt(d)} ahead${r.name ? " · " + esc(r.name) : ""} · not double-checked`, 7000, () => yoloPop(r.url));
+    try { say(`Possible police ahead, detected by an AI camera`); } catch {}
+    const el = YS.m[r.url]?.mk.getElement(); if (el) { el.classList.remove("near"); void el.offsetWidth; el.classList.add("near"); }
+    return;
+  }
+}
 function checkAlerts() {
   if (md() !== "drive") return;
   if (!S.me || !(S.drive || (S.speed || 0) > 4)) return;   // only while driving or actually moving
+  if (C.alertCops) try { yoloNear(); } catch {}
   if (C.alertCops) for (const p of livePolice()) {
     const d = miles(S.me, [p.lat, p.lon]);
     if (d <= C.radius && !S.alerted[p.id] && (d < .3 || isAhead([p.lat, p.lon]))) { S.alerted[p.id] = 1;
@@ -4035,6 +4052,16 @@ function openMenu() {
   document.body.classList.add("menu");
 }
 function closeMenu() { document.body.classList.remove("menu"); }
+/* ☰ → Scan report: zooms to every camera the AI flagged (last 6 h) and opens the closest one's picture. Tap any pink
+   bubble for its picture, "It's a cop" / "Not a cop" and the live camera. */
+function scanReport() {
+  closeMenu();
+  const rows = store.get("yoloHits", []).filter(r => !r.cop || !yoloLive(r));
+  if (!rows.length) return toast("info", "No scan report yet", "Run a camera scan (Settings → Scan cameras now, or the scan button in the car)", 4500);
+  yoloDraw([]); yoloShow(rows);
+  const n = rows.length; toast("info", `🤖 ${n} spot${n > 1 ? "s" : ""} detected by AI`, "Pink bubbles on the map · tap one to see the camera", 4000);
+}
+$("#mScan").onclick = scanReport;
 $("#mWhere").onclick = () => { closeMenu(); openSearch(); };
 $("#hudMore").onclick = openMenu;
 $("#menuX").onclick = closeMenu;
@@ -9045,9 +9072,9 @@ function yoloDraw(rows) {
     if (yoloLive(r)) continue;                              // fresh confirmed cop: shown (and alerted on) as a normal police marker
     if (YS.m[k]) { YS.m[k].mk.getElement().classList.toggle("old", old); continue; }
     const e = document.createElement("div");
-    if (r.cop) { e.className = "copm old ycop"; } else { e.className = "yolom" + (old ? " old" : ""); e.textContent = `🔍 YOLO ${r.conf}%`; }
+    if (r.cop) { e.className = "copm old ycop"; } else { e.className = "yolom" + (old ? " old" : ""); e.textContent = `🤖 Detected by AI · ${r.conf}%`; }
     e.onclick = ev => { ev.stopPropagation(); yoloPop(k); };
-    YS.m[k] = { mk: new maplibregl.Marker({ element: e }).setLngLat([r.lon, r.lat]).addTo(map), t, cop: !!r.cop }; }
+    YS.m[k] = { mk: new maplibregl.Marker({ element: e, anchor: r.cop ? "center" : "bottom", offset: r.cop ? [0, 0] : [0, -6] }).setLngLat([r.lon, r.lat]).addTo(map), t, cop: !!r.cop }; }
   try { if (rows !== undefined) { drawMap(); render(); } } catch {}
 }
 /* a confirmed cop seen in the last 45 min counts as live police: cop icon, Drive-mode alerts, "View camera" */
