@@ -92,7 +92,7 @@ def tiles_around(pts, pad=0.15):
     return sorted(out)
 
 
-ROTATE = int(os.environ.get("CAMWATCH_ROTATE", "1500"))   # cameras from the rest of the US added to each scheduled run
+ROTATE = int(os.environ.get("CAMWATCH_ROTATE", "1000"))   # cameras from the rest of the US added to each scheduled run
 
 
 def rotating_batch():
