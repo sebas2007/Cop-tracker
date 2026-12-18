@@ -1618,7 +1618,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v224";
+const APP_VERSION = "v225";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1948,6 +1948,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  225: ["🔍 CarPlay shows the camera-scan progress for every scan, also ones started on the phone or by the route watch"],
   224: ["📸 Speed camera, red light camera, plate reader and “police often here” alerts only for spots on YOUR road: no more side streets or service roads next to it, and no school-zone cameras while you're on the highway"],
   223: ["🎵 iPhone app: your music no longer stops when you open Scout or when it talks. The voice lowers the music while it speaks, then it comes back"],
   222: ["📴 Works with no signal: the app opens with your saved map, hotspots, “likely” spots and cameras instead of a No connection screen or demo data. Live things (friends, live reports, routing) come back by themselves when you have signal", "🚓 The camera AI now uses a newly trained police detector (much more training data)"],
@@ -8925,6 +8926,9 @@ async function yoloStart(auto, around) {
     if (!r.ok) { if (!auto) toast("warn", "YOLO scan didn't start", esc(j.error || (r.status === 404 ? "Deploy the yoloscan function in Supabase first" : "HTTP " + r.status)), 6000); return; }
     YS.since = Date.now() - 60000; YS.until = Date.now() + 20 * 6e4; YS.t0 = Date.now(); YS.id = j.scan || null; YS.st = YS.gh = null; YS.ghAt = 0; YS.hide = !!auto; YS.auto = !!auto; YS.route = !!rc;
     store.set("yoloScan", { since: YS.since, until: YS.until, t0: YS.t0, id: YS.id });
+    // CarPlay's scan pill follows EVERY scan (started on the phone, from the car or by the route watch). Before, only a scan
+    // started from the car screen showed it, so the pill never appeared for the others.
+    if (CY.st !== "run") { CY = { ...CY, id: CY.id + 1, st: "run", at: Date.now(), n: 0, rows: [], route: !!rc }; nativeSync(true); }
     if (innerWidth < 860) setOpen(false); yoloBar(); setTimeout(yoloPoll, 3000);
   } catch { toast("warn", "Couldn't start the scan", "Check your signal", 3000); }
   finally { if (b && !auto) { b.disabled = false; b.textContent = "Scan cameras now"; } }
