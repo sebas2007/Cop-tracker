@@ -390,7 +390,7 @@ def sightings(since):
 
 SOURCES = [("Police seen", sightings, 2000), ("Indianapolis", indy, 3000), ("NYC", nyc, 3500), ("New York State", nystate, 5000), ("Chicago", chicago, 3000),
            ("Austin", austin, 1500), ("San Francisco", sanfran, 1200), ("Montgomery Co MD", montgomery, 1500), ("Washington DC", washdc, 1500),
-           ("Montgomery Co MD stops", mdstops, 1500), ("NYPD vehicle stops", nypdstops, 2500), ("San Francisco stops", sfstops, 1200)]
+           ("Montgomery Co MD stops", mdstops, 1500), ("NYPD vehicle stops", nypdstops, 1500), ("San Francisco stops", sfstops, 800)]
 
 
 def build(rows):
