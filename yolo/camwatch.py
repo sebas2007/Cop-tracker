@@ -685,6 +685,12 @@ def main():
     teach_left = teach_budget()
     if (key or ALT) and not gem_out and TEACH > 0 and teach_left > 0:
         done = {f[1][3] for f in flagged}
+        tf = HERE / ".taught.json"                 # a camera taught in the last 6 h is skipped (the same dark highway again teaches nothing new)
+        try:
+            taught_at = {k: v for k, v in json.loads(tf.read_text()).items() if time.time() - v < 6 * 3600}
+        except Exception:
+            taught_at = {}
+        done |= set(taught_at)
         near = sorted((x for x in scored if x[1][3] not in done and x[0] >= 0.03), key=lambda x: -x[0])[:max(0, TEACH - 1)]
         rest = [x for x in scored if x[1][3] not in done and x not in near]
         pick = near + ([rest[int(time.time()) % len(rest)]] if rest else [])
@@ -698,6 +704,7 @@ def main():
                     break
                 continue
             taught += 1
+            taught_at[cam[3]] = time.time()
             if ans["verdict"] in ("police", "none") and ans["confidence"] >= 60:
                 pol = ans["verdict"] == "police"
                 save_training(b, [], pol, budget, "teach", ans.get("boxes"))
@@ -709,6 +716,10 @@ def main():
                                  **pics(b, ans.get("boxes") or [], cam[3], True)})
             print(f"  teach {sc:.2f}  {cam[2]}: {ans['verdict']} {ans['confidence']}%  {ans['note']}")
             time.sleep(5)
+        try:
+            tf.write_text(json.dumps(taught_at))
+        except Exception:
+            pass
     if gem_out or (not answered and flagged):   # Gemini ran out of free checks: don't go blind. The strong YOLO matches it didn't get to
         done_urls = {r["url"] for r in rows}     # still alert, clearly marked as unconfirmed (the app shows an "may be wrong" warning)
         fb = yolo_fallback([f for f in flagged if f[1][3] not in done_urls], cal=update_cal(pairs) or load_cal())
