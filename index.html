@@ -1618,7 +1618,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v222";
+const APP_VERSION = "v223";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1948,6 +1948,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  223: ["🎵 iPhone app: your music no longer stops when you open Scout or when it talks. The voice lowers the music while it speaks, then it comes back"],
   222: ["📴 Works with no signal: the app opens with your saved map, hotspots, “likely” spots and cameras instead of a No connection screen or demo data. Live things (friends, live reports, routing) come back by themselves when you have signal", "🚓 The camera AI now uses a newly trained police detector (much more training data)"],
   221: ["📸 Official speed and red-light cameras in more cities: Chicago, Washington DC, Philadelphia and New Orleans (from each city's open data, updated weekly), on top of NYC and Nassau", "🌃 Drive mode map: roads are easier to read at night (highways warm, big roads brighter, lighter street names)", "🛣️ Traffic on your route line, like Apple Maps: yellow = slow, orange = heavy, red = stopped, dark red = closed. It refreshes every 4 minutes while you navigate, and the top bar says how far until the next slowdown", "🚓 “Likely” police spots are steadier and smarter: they no longer flicker on and off as you drive, change smoothly through the hour, ignore one-off reports at odd hours, get a boost from fresh police reports and AI camera sightings nearby, fade once you pass them, and “strong” now means the same thing across your whole area. Your Predict-tab filter no longer changes Drive predictions"],
   220: ["🛣️ Better routes: live traffic now really times every route option (a bug had switched it off), a traffic-aware TomTom route is offered as an option, and crash hotspots / cameras can no longer push you onto clearly slower local roads", "🔮 Predictions learn from real police sightings (reports + camera AI) and weigh recent months more"],
@@ -3105,11 +3106,18 @@ document.addEventListener("click", async e => {
 
 /* ---------- alerts: toast + sound + voice ---------- */
 let actx = null;
-function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch {}
+/* In the iPhone app, an always-open audio player (Web Audio) takes over the phone's sound and PAUSES your music the moment
+   you touch the app. So there the beep player is opened only for a beep and closed right after, and speech goes to the
+   app's own voice (liheat-bridge.js), which lowers the music while it talks and then gives it back. */
+function unlockAudio() { if (typeof IS_APP !== "undefined" && IS_APP) return;
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch {}
   try { if (!unlockAudio.sp && window.speechSynthesis) { unlockAudio.sp = 1; const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } } catch {} }
 document.addEventListener("pointerdown", unlockAudio, { once: true });
 function beep(kind) {
-  if (!C.sound || !actx) return;
+  if (!C.sound) return;
+  if (IS_APP) { try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); actx.resume?.();
+      clearTimeout(beep.t); beep.t = setTimeout(() => { try { actx?.close(); } catch {} actx = null; }, 1500); } catch { return; } }
+  if (!actx) return;
   const notes = kind === "cop" ? [880, 660, 880, 660] : kind === "cam" ? [1046, 1318] : [660, 990];
   notes.forEach((f, i) => { const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * .16;
     o.type = "sine"; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.18, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + .15);
