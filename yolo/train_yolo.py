@@ -53,7 +53,14 @@ def classify(name):
 
 def download(key):
     from roboflow import Roboflow
-    rf = Roboflow(api_key=key)
+    try:
+        rf = Roboflow(api_key=key)
+    except Exception as e:
+        msg = str(e)
+        bad = "does not exist" in msg or "revoked" in msg or "401" in msg
+        status("failed", reason=("Roboflow says this key doesn't exist. Use the PRIVATE API key (Roboflow → Settings → API Keys), "
+                                 "paste it with no spaces or quotes into the ROBOFLOW_KEY secret") if bad else "Roboflow sign-in failed: " + msg[:150])
+        sys.exit("Roboflow rejected the key" if bad else msg[:200])
     got = []
     for ws, proj in DATASETS:
         try:
