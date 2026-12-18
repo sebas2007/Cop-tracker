@@ -1618,7 +1618,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v218";
+const APP_VERSION = "v219";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1944,6 +1944,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  219: ["🚙 Adding a car: waits long enough for the backup car lookup (it was cut off at 12 seconds)"],
   218: ["🚗 With CarPlay (or the Drive shortcut), Drive mode now starts once you actually drive off, not while you're parked", "🚙 Adding a car works again (the backup car lookup was down)"],
   217: ["🚗 CarPlay (next app update): icons get little speech bubbles (Cop likely, Speed cam, Red light cam, Plate cam…), the scan button shows its progress and result in a pill at the top, and scan finds show on the car map"],
   216: ["👥 Riding with a friend? After a minute together their car stops showing on top of yours, and neither of you gets \"started driving\" / \"finished a drive\" alerts about the other"],
@@ -5303,7 +5304,7 @@ async function fuelApi(body, ms = 12000) {
   if (r.status === 404) return { setup: false }; return r.json();
 }
 const tankGuess = v => /pickup|truck|van|sport utility.*4wd|special purpose/i.test(v.vclass || "") ? 20 : /small sport utility|standard sport utility/i.test(v.vclass || "") ? 15 : /mini|two seater|subcompact/i.test(v.vclass || "") ? 11 : 13;
-async function tankLookup(v, opt) { try { const j = await fuelApi({ op: "tank", year: v.year, make: v.make, model: v.model, opt }, 20000); return j.gallons || null; } catch { return null; } }
+async function tankLookup(v, opt) { try { const j = await fuelApi({ op: "tank", year: v.year, make: v.make, model: v.model, opt }, 30000); return j.gallons || null; } catch { return null; } }
 // cars added before the lookup existed: fix the guessed tank size once, quietly
 setTimeout(async () => { let ch = false; for (const c of CARS.list) if (!c.ev && !c.tankSrc) { const g = await tankLookup(c, c.opt || ""); c.tankSrc = g ? "ai" : "guess"; if (g) { c.tank = g; ch = true; } else c.tankSrc = "guess"; }
   if (ch) { saveCars(); const el = $("#carList"); if (el) el.innerHTML = carsHTML(); } }, 6000);
@@ -5395,7 +5396,7 @@ async function carStep(step) {                    // make → year → model →
       const os = await menu(`options?year=${A.year}&make=${encodeURIComponent(A.make)}&model=${encodeURIComponent(A.model)}`);
       $("#cOpt").outerHTML = sel("cOpt", os.length > 1 ? "Version (engine / trim)" : "Version", os);
       if (os.length === 1) { $("#cOpt").value = os[0].v; carStep("veh"); } }
-    if (step === "veh") { const id = $("#cOpt").value; if (!id) return; const v = await fuelApi({ op: "vehicle", id }); if (!v.id) throw new Error(v.error || "not found");
+    if (step === "veh") { const id = $("#cOpt").value; if (!id) return; const v = await fuelApi({ op: "vehicle", id }, 30000); if (!v.id) throw new Error(v.error || "not found");
       A.v = v; A.opt = $("#cOpt").selectedOptions[0]?.textContent || "";
       if (v.ev) { $(".cartank").innerHTML = `<span>Electric · ${v.range || "?"} mi range · ${v.kwh100 || "?"} kWh/100 mi</span>`; $("[data-carsave]").disabled = false; }
       else { $(".cartank").innerHTML = `<span>${v.rough ? "About " : ""}${v.comb} mpg (${v.city} city / ${v.hwy} highway) · ${esc(v.fuel)}</span><span class="tankq">Looking up the tank size…</span>`;

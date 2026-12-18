@@ -71,13 +71,17 @@ async function backupModels(make: string) {
 async function geminiCar(year: number, make: string, model: string) {         // MPG, fuel, EV range and tank for one car, when the EPA list is down
   const key = Deno.env.get("GEMINI_API_KEY"); if (!key) return null;
   const car = `${year} ${make} ${model}`.replace(/[^\w .,/()+-]/g, "").slice(0, 120);
+  const end = Date.now() + 22000;                     // the whole lookup: at most ~22 s (the app waits 30)
   for (const m of [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-3.6-flash", "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"].filter(Boolean))]) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", signal: AbortSignal.timeout(15000),
+    const left = end - Date.now(); if (left < 2000) break;
+    let r: Response;
+    try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", signal: AbortSignal.timeout(Math.min(18000, left)),
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({ contents: [{ parts: [{ text: `EPA fuel economy for the most common US version of the ${car}: city, highway and combined MPG (for an electric car: MPGe, its EPA range in miles and kWh per 100 miles), the fuel it takes (Regular Gasoline, Premium Gasoline, Diesel, Electricity), and its fuel tank size in US gallons. Answer only with JSON.` }] }],
         generationConfig: { temperature: 0, maxOutputTokens: 1024, responseMimeType: "application/json",
           responseSchema: { type: "OBJECT", properties: { city: { type: "NUMBER" }, hwy: { type: "NUMBER" }, comb: { type: "NUMBER" }, fuel: { type: "STRING" }, ev: { type: "BOOLEAN" },
-            range: { type: "NUMBER" }, kwh100: { type: "NUMBER" }, tank: { type: "NUMBER" }, vclass: { type: "STRING" } }, required: ["comb", "fuel", "ev"] } } }) });
+            range: { type: "NUMBER" }, kwh100: { type: "NUMBER" }, tank: { type: "NUMBER" }, vclass: { type: "STRING" } }, required: ["comb", "fuel", "ev"] } } }) }); }
+    catch (e) { console.log("car gemini", m, String(e)); continue; }        // too slow: the next model
     if (!r.ok) { console.log("car gemini", m, r.status); continue; }
     const t = (await r.json()).candidates?.[0]?.content?.parts?.map((x: { text?: string }) => x.text ?? "").join("") ?? "";
     try { const j = JSON.parse(t.match(/\{[\s\S]*\}/)?.[0] ?? "{}"); if (num(j.comb)) return j; } catch { /* next model */ }
@@ -175,12 +179,16 @@ Deno.serve(async req => {
       const car = [b.year, b.make, b.model, b.opt].map(x => String(x ?? "").replace(/[^\w .,/()+-]/g, "").slice(0, 80)).join(" ").trim();
       if (car.length < 6) return out({ error: "bad request" }, 400);
       const v = await remember("t:" + car.toLowerCase(), 30 * 864e5, async () => {
+        const end = Date.now() + 22000;
         for (const m of [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-3.6-flash", "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"].filter(Boolean))]) {
-          const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", signal: AbortSignal.timeout(15000),
+          const left = end - Date.now(); if (left < 2000) break;
+          let r: Response;
+          try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", signal: AbortSignal.timeout(Math.min(18000, left)),
             headers: { "Content-Type": "application/json", "x-goog-api-key": key },
             body: JSON.stringify({ contents: [{ parts: [{ text: `What is the factory fuel tank capacity, in US gallons, of this exact US-market car: ${car}? If trims differ, give the one that matches this engine/drivetrain. Answer only with JSON.` }] }],
               generationConfig: { temperature: 0, maxOutputTokens: 1024, responseMimeType: "application/json",
-                responseSchema: { type: "OBJECT", properties: { gallons: { type: "NUMBER" }, sure: { type: "BOOLEAN" } }, required: ["gallons", "sure"] } } }) });
+                responseSchema: { type: "OBJECT", properties: { gallons: { type: "NUMBER" }, sure: { type: "BOOLEAN" } }, required: ["gallons", "sure"] } } }) }); }
+          catch (e) { console.log("tank", m, String(e)); continue; }
           if (!r.ok) { console.log("tank", m, r.status); continue; }
           const t = (await r.json()).candidates?.[0]?.content?.parts?.map((x: { text?: string }) => x.text ?? "").join("") ?? "";
           try { const j = JSON.parse(t.match(/\{[\s\S]*\}/)?.[0] ?? "{}"); const g = Number(j.gallons); if (g >= 4 && g <= 45) return { gallons: Math.round(g * 10) / 10, sure: !!j.sure }; } catch { /* try next */ }
