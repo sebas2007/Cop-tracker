@@ -1618,7 +1618,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v221";
+const APP_VERSION = "v222";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1897,7 +1897,7 @@ async function loadLive() {
       if (changed && S.histFor && S.histFor !== j.updated) loadHist(); }                // hotspots only re-download when the data job actually ran
   } catch (e) {
     S.liveErr = (S.liveErr || 0) + 1;
-    if (!S.live && !S.demo) { if (e === 404 && !store.get("hadLive", 0)) demo(); else render(); }   // 404 = logger never set up
+    if (!S.live && !S.demo) { if (e === 404 && !store.get("hadLive", 0) && navigator.onLine !== false) demo(); else render(); }   // 404 = logger never set up
   }
   try { drawMap(); render(); checkAlerts(); syncDM(); } catch (e) { console.warn("live draw", e); }
 }
@@ -1948,6 +1948,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  222: ["📴 Works with no signal: the app opens with your saved map, hotspots, “likely” spots and cameras instead of a No connection screen or demo data. Live things (friends, live reports, routing) come back by themselves when you have signal", "🚓 The camera AI now uses a newly trained police detector (much more training data)"],
   221: ["📸 Official speed and red-light cameras in more cities: Chicago, Washington DC, Philadelphia and New Orleans (from each city's open data, updated weekly), on top of NYC and Nassau", "🌃 Drive mode map: roads are easier to read at night (highways warm, big roads brighter, lighter street names)", "🛣️ Traffic on your route line, like Apple Maps: yellow = slow, orange = heavy, red = stopped, dark red = closed. It refreshes every 4 minutes while you navigate, and the top bar says how far until the next slowdown", "🚓 “Likely” police spots are steadier and smarter: they no longer flicker on and off as you drive, change smoothly through the hour, ignore one-off reports at odd hours, get a boost from fresh police reports and AI camera sightings nearby, fade once you pass them, and “strong” now means the same thing across your whole area. Your Predict-tab filter no longer changes Drive predictions"],
   220: ["🛣️ Better routes: live traffic now really times every route option (a bug had switched it off), a traffic-aware TomTom route is offered as an option, and crash hotspots / cameras can no longer push you onto clearly slower local roads", "🔮 Predictions learn from real police sightings (reports + camera AI) and weigh recent months more"],
   219: ["🚙 Adding a car: waits long enough for the backup car lookup (it was cut off at 12 seconds)"],
@@ -2067,7 +2068,7 @@ async function loadHist() {
       const h = await (async () => { const r = await fetch(`${GH}hotspots.json?u=${v}`); if (!r.ok) throw r.status; return r.json(); })(); S.histFor = S.live?.updated || null;
       S.cells = h.cells.map(c => ({ lat: c[0], lon: c[1], street: c[2], city: c[3], wk: c[4], we: c[5], aw: c[6], st: c[7] })); S.histTotal = h.total; S.histSince = h.since; S.histSrc = h.source || ""; }
     catch { try { const rows = parseHist(await getJSON(GH + "history.json")); S.cells = cellsFromHist(rows); S.histTotal = rows.length; S.histSince = rows[0]?.first; }
-      catch { if (!S.cells?.length) demo(); } }
+      catch { if (!S.cells?.length && !store.get("hadLive", 0) && navigator.onLine !== false) demo(); } }   // no signal is not "no data": never fall into demo
   }
   S.cellsBase = S.cells; cache = null; hotCache.t = 0; drawHeat(); render(); if (typeof mergeCells === "function") mergeCells();
 }

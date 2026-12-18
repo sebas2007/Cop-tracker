@@ -30,6 +30,7 @@ self.addEventListener("notificationclick", e => {
    map style (style.json): internet first, saved copy only without signal (so Carto's style/font updates reach the app).
    map tiles: a saved copy if it's under 30 days old (an area you downloaded, or one you looked at recently), otherwise
    the internet; up to ~3000 recently viewed tiles are kept so roads you drove keep working without signal. */
+const DATA = "lih-data-v1";
 const SHELL = "lih-shell-v1", RECENT = "lih-tiles-recent", MAPHOST = /(^|\.)(cartocdn\.com|openfreemap\.org|arcgis\.com)$/, TILE_DAYS = 30;
 let recentPuts = 0;
 async function trimRecent() { const c = await caches.open(RECENT), k = await c.keys(); if (k.length > 3100) await Promise.all(k.slice(0, k.length - 3000).map(r => c.delete(r))); }
@@ -51,6 +52,15 @@ self.addEventListener("fetch", e => {
   if (u.hostname === "cdn.jsdelivr.net" || u.hostname === "fonts.gstatic.com") {
     e.respondWith((async () => { const hit = await caches.match(req); if (hit) return hit;
       const r = await fetch(req); if (r.ok) (await caches.open(SHELL)).put(req, r.clone()); return r; })()); return;
+  }
+  /* the app's data on GitHub (hotspots, cameras, traffic-camera lists, live.json): internet first; with no signal the last
+     copy we got (any ?version= of the same file). Not the big model file (the app keeps that itself). */
+  if (u.hostname === "raw.githubusercontent.com" && /\.(json|geojson|txt)$/.test(u.pathname)) {
+    e.respondWith((async () => {
+      const key = u.origin + u.pathname;
+      try { const r = await fetch(req); if (r.ok) (await caches.open(DATA)).put(key, r.clone()); return r; }
+      catch { return (await caches.match(key)) || Response.error(); }
+    })()); return;
   }
   if (MAPHOST.test(u.hostname)) {
     const style = /style\.json$/.test(u.pathname);
