@@ -19,6 +19,7 @@ Sources (free, public, made to be queried):
 Each city is capped (busiest spots first) so hotspots.json stays small enough for phones.
 """
 import datetime as dt
+import math
 import json
 import re
 import time
@@ -195,6 +196,65 @@ def mdstops(since):
                    order="date_of_stop, seq_id")
 
 
+def ny2263(x, y):
+    """NY State Plane Long Island (EPSG:2263, US feet) -> (lat, lon), Lambert conformal conic on GRS80."""
+    a, f = 6378137.0, 1 / 298.257222101; e = math.sqrt(2 * f - f * f)
+    ft = 1200 / 3937
+    p1, p2, p0, l0 = map(math.radians, (41 + 2 / 60, 40 + 40 / 60, 40 + 10 / 60, -74))
+    m = lambda p: math.cos(p) / math.sqrt(1 - (e * math.sin(p)) ** 2)
+    t = lambda p: math.tan(math.pi / 4 - p / 2) / ((1 - e * math.sin(p)) / (1 + e * math.sin(p))) ** (e / 2)
+    n = (math.log(m(p1)) - math.log(m(p2))) / (math.log(t(p1)) - math.log(t(p2)))
+    F = m(p1) / (n * t(p1) ** n); r0 = a * F * t(p0) ** n
+    X, Y = x * ft - 300000.0, r0 - y * ft
+    r = math.copysign(math.hypot(X, Y), n); tt = (r / (a * F)) ** (1 / n); th = math.atan2(X, Y)
+    lon = th / n + l0; lat = math.pi / 2 - 2 * math.atan(tt)
+    for _ in range(6):
+        lat = math.pi / 2 - 2 * math.atan(tt * ((1 - e * math.sin(lat)) / (1 + e * math.sin(lat))) ** (e / 2))
+    return math.degrees(lat), math.degrees(lon)
+
+
+def newest(url, field):
+    """the newest date a Socrata dataset has (police stop data is published months late)"""
+    j = get(url, {"$select": f"max({field}) as m"})
+    return dt.date.fromisoformat(j[0]["m"][:10]) if j and j[0].get("m") else dt.date.today()
+
+
+def nypdstops(since):
+    """NYPD vehicle stops (every police-initiated car stop in NYC, with where and when). Coordinates come as
+    State Plane feet; the last ~5 months of stops are used. Weighted like 3 crashes."""
+    url = "https://data.cityofnewyork.us/resource/hn9i-dwpr.json"
+    since = max(since, newest(url, "occur_dt") - dt.timedelta(days=150))
+    seen = set()
+    def row(a):
+        if a.get("evnt_key") in seen:
+            return None
+        seen.add(a.get("evnt_key"))
+        la, lo = float(a.get("latitude") or 0), float(a.get("longitude") or 0)
+        if not la:
+            la, lo = ny2263(float(a["x_coord_cd"]), float(a["y_coord_cd"]))
+        d = dt.date.fromisoformat(a["occur_dt"][:10])
+        return (la, lo, int(a["occur_tm"][:2]), d.weekday() >= 5, 4, "", "New York", d.isoformat())
+    return socrata(url, "evnt_key,occur_dt,occur_tm,latitude,longitude,x_coord_cd,y_coord_cd",
+                   f"occur_dt >= '{since:%Y-%m-%d}T00:00:00' AND x_coord_cd > 900000", row, (40.49, -74.27, 40.92, -73.68),
+                   order="occur_dt, evnt_key", page=20000)
+
+
+def sfstops(since):
+    """San Francisco police traffic stops (state RIPA data), last ~7 months available. Weighted like 3 crashes."""
+    url = "https://data.sf.gov/resource/ubqf-aqzw.json"
+    since = max(since, newest(url, "stop_datetime") - dt.timedelta(days=210))
+    seen = set()
+    def row(a):
+        if a.get("unique_identifier") in seen:
+            return None
+        seen.add(a.get("unique_identifier"))
+        t = local_dt(a["stop_datetime"])
+        return (float(a["latitude"]), float(a["longitude"]), t.hour, t.weekday() >= 5, 4, (a.get("location") or "").title()[:60], "San Francisco", t.date().isoformat())
+    return socrata(url, "unique_identifier,stop_datetime,latitude,longitude,location",
+                   f"stop_datetime >= '{since:%Y-%m-%d}T00:00:00' AND latitude IS NOT NULL AND reason_for_stop like '%Traffic%'", row, (37.6, -122.6, 37.9, -122.3),
+                   order="stop_datetime, unique_identifier")
+
+
 DC = "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Public_Safety_WebMercator/MapServer/24/query"
 ET = ZoneInfo("America/New_York")
 
@@ -330,7 +390,7 @@ def sightings(since):
 
 SOURCES = [("Police seen", sightings, 2000), ("Indianapolis", indy, 3000), ("NYC", nyc, 3500), ("New York State", nystate, 5000), ("Chicago", chicago, 3000),
            ("Austin", austin, 1500), ("San Francisco", sanfran, 1200), ("Montgomery Co MD", montgomery, 1500), ("Washington DC", washdc, 1500),
-           ("Montgomery Co MD stops", mdstops, 1500)]
+           ("Montgomery Co MD stops", mdstops, 1500), ("NYPD vehicle stops", nypdstops, 2500), ("San Francisco stops", sfstops, 1200)]
 
 
 def build(rows):
@@ -423,14 +483,14 @@ def run():
             span = max(1.0, (new - old).days / 30.44)            # months of data this city actually has
             rr = [(*x, (new - dt.date.fromisoformat(x[7])).days if x[7] else 999, span) for x in r]
             cc = [c + [name] for c in build(rr)[:cap]]           # busiest spots first; last field = which source
-            if fn is mdstops:
-                stop_rows = [x for x in rr if x[8] < 28]      # the last 4 weeks of stops also test the police predictions
+            if fn in (mdstops, nypdstops, sfstops):
+                stop_rows += [x for x in rr if x[8] < 28]      # the last 4 weeks of stops also test the police predictions
             if fn is not sightings:
                 rows += rr
             else:
                 sight_rows = rr
             cells += cc
-            parts.append(f"{name} {len(r):,} {'stops' if fn is mdstops else 'reports' if fn is sightings else 'crashes'} → {len(cc):,} spots")
+            parts.append(f"{name} {len(r):,} {'stops' if fn in (mdstops, nypdstops, sfstops) else 'reports' if fn is sightings else 'crashes'} → {len(cc):,} spots")
         except Exception as e:                           # keep going with the other cities, and keep this one's last good spots
             kept = [c for c in prev if len(c) > 8 and c[8] == name]
             cells += kept
