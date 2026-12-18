@@ -2854,7 +2854,9 @@ var PREDW = {};
 function predWarn() {
   if (!C.predWarn || !S.drive || S.sim || !S.me || (S.speed || 0) < 4 || !predList.length) return;
   for (const p of predList) { if (!p.hi) continue; const d = miles(S.me, [p.lat, p.lon]); if (d > .5 || d < .05) continue;
-    if (S.heading != null) { let a = Math.abs(bearing(S.me, [p.lat, p.lon]) - S.heading) % 360; if (a > 180) a = 360 - a; if (a > 35) continue; }
+    // only spots on YOUR road (on the route, or straight ahead on your line): a "likely" spot is the middle of where
+    // police were seen, so it gets a little more room than a camera, but a side street no longer counts
+    if (!onMyRoad([p.lat, p.lon], d, 50)) continue;
     const id = p.id; if (Date.now() - (PREDW[id] || 0) < 30 * 6e4) continue; PREDW[id] = Date.now();
     toast("warn", "🚓 Police often here", `${esc(p.street)} · ${fmtMiTxt(d)} ahead · common at this hour. A guess, not a sighting.`, 6000);
     try { say?.(`Heads up, police are often on ${p.street} around this time.`); } catch {}
@@ -3148,12 +3150,15 @@ function undoToast(title, sub, undo, later, ms = 6000) {
    school-zone cameras on side streets and service roads next to it. Now: on a route it must be within 30 m of the route;
    without one, straight ahead on your line (at most ~35 m to the side). NYC's speed cameras are school-zone cameras on
    local streets: at highway speed (over ~50 mph) they're never yours. */
-function camOnMyRoad(c, d) {
-  if (c.src === "nyc" && c.kind !== "red" && (S.speed || 0) > 22) return false;
-  if (N.nav && S.me) { const k = N.nav.r.idx.near([c.lat, c.lon]); return !!k && k.d < 30 && k.along > N.nav.trav - 10; }
+function onMyRoad(pt, d, tol = 35) {               // d in miles; tol = meters to the side of your road that still count
+  if (N.nav && S.me) { const k = N.nav.r.idx.near(pt); return !!k && k.d < tol && k.along > N.nav.trav - 10; }
   if (S.heading == null || (S.speed || 0) < 3 || !S.me) return d < .06;
-  const a = Math.abs(((bearing(S.me, [c.lat, c.lon]) - S.heading + 540) % 360) - 180);
-  return a < 35 && d * 1609 * Math.sin(a * Math.PI / 180) < 35;
+  const a = Math.abs(((bearing(S.me, pt) - S.heading + 540) % 360) - 180);
+  return a < 35 && d * 1609 * Math.sin(a * Math.PI / 180) < tol;
+}
+function camOnMyRoad(c, d) {                     // speed AND red-light cameras
+  if (c.src === "nyc" && c.kind !== "red" && (S.speed || 0) > 22) return false;
+  return onMyRoad([c.lat, c.lon], d, 30);
 }
 function checkAlerts() {
   if (md() !== "drive") return;
@@ -3174,7 +3179,7 @@ function checkAlerts() {
   }
   if (C.alertAlpr && C.alpr) for (const c of S.alpr) {
     const d = miles(S.me, [c.lat, c.lon]), k = "a" + c.lat.toFixed(4) + c.lon.toFixed(4);
-    if (d <= .15 && Date.now() - (S.camAlerted[k] || 0) > 10 * 6e4 && isAhead([c.lat, c.lon])) { S.camAlerted[k] = Date.now();
+    if (d <= .15 && Date.now() - (S.camAlerted[k] || 0) > 10 * 6e4 && onMyRoad([c.lat, c.lon], d, 30)) { S.camAlerted[k] = Date.now();
       const sees = (c.dirs || []).some(([hd, w]) => Math.abs(((bearing([c.lat, c.lon], S.me) - hd + 540) % 360) - 180) <= (w || FOV) / 2 + 15);
       toast("cam", sees ? "Plate reader facing you" : "Plate reader ahead", `${Math.round(d * 5280 / 50) * 50} ft${c.who ? " · " + esc(c.who) : ""}`, 3500); }
   }
