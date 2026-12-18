@@ -1626,7 +1626,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v231";
+const APP_VERSION = "v232";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1956,6 +1956,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  232: ["🛣️ On highways like the Grand Central the speed limit sticks to the highway, not the service road or the street over it, and no more red light camera alerts from the streets beside it (phone and CarPlay)"],
   231: ["🅿️ No more blank curbs: every street side in NYC is now red or green. Curbs with no signs on record show green (normal parking); tap one to see"],
   230: ["🅿️ Parking rebuilt: each block is drawn corner to corner along the real street, split at every sign pole, so far fewer missing or misplaced curbs. Signs read better too: \"8:30-10AM\", \"THURS\", summer-only rules, \"EXCEPT TRUCKS\" no longer misread as days"],
   229: ["🅿️ Parking lines come back if the map reloads, and the legend says how many curbs are in view"],
@@ -3171,8 +3172,10 @@ function onMyRoad(pt, d, tol = 35) {               // d in miles; tol = meters t
   const a = Math.abs(((bearing(S.me, pt) - S.heading + 540) % 360) - 180);
   return a < 35 && d * 1609 * Math.sin(a * Math.PI / 180) < tol;
 }
+const onHighway = () => /^(motorway|trunk)$/.test(S.limHw || "") && (S.speed || 0) > 9 && Date.now() - (S.limT || 0) < 120000;
 function camOnMyRoad(c, d) {                     // speed AND red-light cameras
   if (c.src === "nyc" && c.kind !== "red" && (S.speed || 0) > 22) return false;
+  if (c.kind === "red" && onHighway()) return false;     // a highway has no traffic lights: a red-light camera is on the street beside / over it
   return onMyRoad([c.lat, c.lon], d, 30);
 }
 var YNEAR = {};
@@ -3273,11 +3276,17 @@ async function updateLimit() {
       const score = dmin + ang * 1.2 - (navName && w.tags.name === navName ? 25 : 0);
       const posted = parseLimit(w.tags.maxspeed), lim = posted || estLimit(w.tags, me);
       // your speed is strong evidence: at 65 mph you're on the interstate, not the ramp or the 35 mph road beside it
-      const mph = (S.speed || 0) * 2.237, slow = lim && mph > 40 ? Math.max(0, mph - lim - 15) * 3 : 0;
-      if (lim && dmin < 45 && (!best || score + slow - (posted ? 6 : 0) < best.score)) best = { score: score + slow - (posted ? 6 : 0), lim, est: !posted };   // a posted sign wins a close tie
+      const mph = (S.speed || 0) * 2.237, slow = lim && mph > 30 ? Math.max(0, mph - lim - 10) * 3 : 0;
+      // the highway and the street right next to / over it (Grand Central Pkwy and its service road share a name):
+      // once you're on the highway, stay on it unless a ramp takes you off; a local street only wins clearly
+      const hw = (w.tags.highway || "").replace(/_link$/, ""), big = /^(motorway|trunk)$/.test(hw), wasBig = /^(motorway|trunk)$/.test(S.limHw || "");
+      const stick = wasBig ? (big ? -18 : /_link$/.test(w.tags.highway || "") ? 0 : 22) : 0;
+      const bridge = w.tags.bridge && w.tags.bridge !== "no" && ang > 45 ? 60 : 0;          // a street on a bridge crossing over you
+      const sc = score + slow + stick + bridge - (posted ? 6 : 0);
+      if (lim && dmin < 45 && (!best || sc < best.score)) best = { score: sc, lim, est: !posted, hw: w.tags.highway || "" };   // a posted sign wins a close tie
     }
-    if (best && best.est && (S.speed || 0) * 2.237 > best.lim + 25) { S.limit = null; S.limitEst = false; }   // a guess far below your speed is wrong: show nothing
-    else if (best) { S.limit = best.lim; S.limitEst = best.est; } else if (fresh) { S.limit = null; S.limitEst = false; } else { limCache.delete(key); S.limT = 0; }
+    if (best && best.est && (S.speed || 0) * 2.237 > best.lim + 25) { S.limit = null; S.limitEst = false; S.limHw = best.hw; }   // a guess far below your speed is wrong: show nothing
+    else if (best) { S.limit = best.lim; S.limitEst = best.est; S.limHw = best.hw; } else if (fresh) { S.limit = null; S.limitEst = false; } else { limCache.delete(key); S.limT = 0; }
   } catch { /* keep the last value */ }
   limBusy = false; renderHud();
 }
@@ -7295,7 +7304,7 @@ function nativeSync(force) {
       cops: livePolice().filter(p => p.lat != null && near(p.lat, p.lon, 80)).slice(0, 200)
         .map(p => ({ id: String(p.id), lat: p.lat, lon: p.lon, street: p.street || "", pub: p.pub || 0, friend: !!p.friend, rid: p.rid || null })),
       // the nearest 400 (NYC alone has 3,000 within 40 km: an unsorted cut sent the car random ones), with type and the direction each one watches
-      cams: (S.cams || []).filter(c => near(c.lat, c.lon, 40)).map(c => [me ? meters(me, [c.lat, c.lon]) : 0, c]).sort((a, b) => a[0] - b[0]).slice(0, 400)
+      cams: (S.cams || []).filter(c => near(c.lat, c.lon, 40) && !(c.kind === "red" && onHighway() && me && meters(me, [c.lat, c.lon]) < 1500)).map(c => [me ? meters(me, [c.lat, c.lon]) : 0, c]).sort((a, b) => a[0] - b[0]).slice(0, 400)
         .map(([, c]) => ({ lat: c.lat, lon: c.lon, max: c.max || "", red: c.kind === "red", dir: c.dir ?? -1, lb: c.label || "" })),
       places: { home: PL0.home, work: PL0.work, favs: PL0.favs.slice(0, 12), recent: store.get("recent", []).slice(0, 6).map(slim) },
       sim: simOut(), drive: !!(S.drive || S.autoDrive) };
