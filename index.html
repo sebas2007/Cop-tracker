@@ -1629,7 +1629,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v242";
+const APP_VERSION = "v243";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1959,6 +1959,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  243: ["🛣️ \"Best for fuel\" no longer sends you down slow local roads to save a few cents: it can be at most 5 min (or 15%) slower than the fastest route"],
   242: ["🛣️ Routes now come straight from TomTom's live-traffic routing with its own turn-by-turn (no more rebuilding it, which often threw the highway route away and left you the local-roads one). Reroutes ask TomTom too, so a reroute can't drop you onto slow local roads"],
   241: ["🧭 The recommended route is never clearly slower than the fastest: police, cameras and crash spots only break near-ties (at most 3 min or 10% slower, a bit more only to avoid live police). After a reroute the new time includes live traffic right away"],
   240: ["🧭 Turning around now wins when it's 2+ minutes faster (it had to be 25% faster, so you could get a 32-min route the long way instead of 23 by turning around)"],
@@ -6316,8 +6317,8 @@ function rankRoutes(rs) {
   // The recommended route is never clearly slower than the fastest one: police, cameras, crash spots and closures only break
   // near-ties. At most 3 min (or 10% of the trip) slower, +2 min more only if it really avoids live police reports.
   const pref = C.routePref || "bal", fr = rs.reduce((a, b) => b.eta < a.eta ? b : a, rs[0]);
-  if (rs.length > 1 && pref !== "avoid" && pref !== "fuel" && rs[0] !== fr) {
-    const allow = Math.max(180, fastest * .1) + (rs[0].cops.length < fr.cops.length ? 120 : 0);
+  if (rs.length > 1 && pref !== "avoid" && rs[0] !== fr) {
+    const allow = (pref === "fuel" ? Math.max(300, fastest * .15) : Math.max(180, fastest * .1)) + (rs[0].cops.length < fr.cops.length ? 120 : 0);
     if (rs[0].eta > fastest + allow) { rs.splice(rs.indexOf(fr), 1); rs.unshift(fr); }
   }
   return rs;
@@ -6356,7 +6357,7 @@ function scoreRoute(r) {
   r.gal = fuelGal(r);
   const pref = C.routePref || "bal", P = { fast: [0, 0, 0], traffic: [0, 0, 0], fuel: [0, 0, 0], bal: [90, 25, 20], avoid: [420, 45, 90] }[pref] || [90, 25, 20];
   const base = pref === "traffic" ? r.eta + r.traffic * 2 + hazDelay          // dodge slowdowns even if the clean road is a bit longer
-    : pref === "fuel" ? r.eta * .3 + r.gal * 2400                            // 0.1 gal ~ worth 4 min
+    : pref === "fuel" ? r.eta + r.gal * 900                                  // 0.1 gal ~ worth 1.5 min (it was 0.3 × time: short local roads always won over the highway)
     : r.eta;
   // Cameras and crash hotspots only nudge the choice. Before, every hotspot cell added 20 s with no limit, so a long highway
   // (Sunrise Hwy has dozens of crash cells) lost to slower local streets. Now that nudge is capped at ~8% of the trip time
