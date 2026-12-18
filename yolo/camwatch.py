@@ -59,7 +59,7 @@ Answer ONLY with JSON: {"verdict": "police" | "emergency" | "none" | "unclear", 
 # Gemini models to try, in order. Each has its own free daily quota, so when one is used up the next one answers.
 # (The 2.5 models were retired in late 2026: kept last in case a key still has them.)
 GEMINI_MODELS = ["gemini-3.6-flash", "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.6-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"]
-TEACH = int(os.environ.get("CAMWATCH_TEACH", "3"))        # extra pictures per run that Gemini labels for training (YOLO's near-misses + 1 random)
+TEACH = int(os.environ.get("CAMWATCH_TEACH", "5"))        # extra pictures per run that Gemini labels for training (YOLO's near-misses + 1 random)
 TEACH_PER_DAY = int(os.environ.get("CAMWATCH_TEACH_DAY", "80"))
 _dead = set()                                             # models that said "not found" / "used up" this run: don't ask them again
 
@@ -159,8 +159,10 @@ def gemini(img_bytes, key):
                 busy = True
                 continue
             return None, f"Gemini HTTP {e.code}"
-        except Exception as e:
-            return None, str(e)[:80]
+        except Exception as e:             # a timeout or dropped connection: this model is slow right now, try the next one
+            busy = True
+            print(f"  gemini {m}: {str(e)[:60]}")
+            continue
         try:
             j = json.loads(raw)
             text = "".join(p.get("text", "") for p in j["candidates"][0]["content"]["parts"])
@@ -594,11 +596,15 @@ def main():
         near = sorted((x for x in scored if x[1][3] not in done and x[0] >= 0.03), key=lambda x: -x[0])[:max(0, TEACH - 1)]
         rest = [x for x in scored if x[1][3] not in done and x not in near]
         pick = near + ([rest[int(time.time()) % len(rest)]] if rest else [])
+        errs = 0
         for sc, cam, b in pick[:min(TEACH, teach_left)]:
             ans, err = gemini(b, key)
             if err:
                 print(f"  teach {cam[2]}: {err}")
-                break
+                errs += 1
+                if errs >= 2 or "no Gemini model" in err:
+                    break
+                continue
             taught += 1
             if ans["verdict"] in ("police", "none") and ans["confidence"] >= 60:
                 pol = ans["verdict"] == "police"
