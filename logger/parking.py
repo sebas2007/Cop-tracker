@@ -159,7 +159,7 @@ def ang(a, b):
     return abs((a - b + 540) % 360 - 180)
 
 
-def segments(signs, side):
+def segments(signs, side, roads=None, street=""):
     """One block face → curb pieces between its sign poles, each with the rules that cover it.
     In NYC a sign rules the curb from the sign in its arrow's direction up to the next sign, so:
       · signs sorted along the block (distance from the intersection)
@@ -191,8 +191,18 @@ def segments(signs, side):
                 cover[i - 1] += rules
     out = []
     off = SIDE.get(side)
+    name = norm(street)
     for i in range(n - 1):
         a, b = pts[i], pts[i + 1]
+        if roads is not None:                             # follow the real street
+            line = roads.piece(a, b, name)
+            if line and 3 < sum(dist(line[j], line[j + 1]) for j in range(len(line) - 1)) < 400:
+                uniq = []
+                for r in cover[i]:
+                    if r not in uniq:
+                        uniq.append(r)
+                out.append((offset_line(line, a), uniq))     # toward the side the first pole stands on
+                continue
         L = dist(a, b)
         # Only pieces that really run along the street: drawn as straight lines between poles, so
         #  · not too long (a long gap is usually a curve or a park edge: the straight line would cut across the park)
@@ -208,7 +218,115 @@ def segments(signs, side):
         for r in cover[i]:
             if r not in uniq:
                 uniq.append(r)
-        out.append((a, b, uniq))
+        if roads is None:                                 # no street data this week: the old straight pieces
+            out.append(([a, b], uniq))
+    return out
+
+
+# ---------------------------------------------------------------- following the real street (OpenStreetMap)
+# Sign positions are on the sidewalk, so lines drawn sign-to-sign wobble and don't follow the street, and on bends they
+# cut corners. Instead each piece is laid onto the street's own OSM line (the street named on the sign), between the two
+# points nearest its poles, then moved ~5 m to the side of the street the signs are on: it follows every curve.
+PBF = os.environ.get("PBF", "ny-roads.osm.pbf")
+ABBR = {"STREET": "ST", "AVENUE": "AVE", "BOULEVARD": "BLVD", "ROAD": "RD", "PLACE": "PL", "DRIVE": "DR", "PARKWAY": "PKWY",
+        "LANE": "LN", "COURT": "CT", "TERRACE": "TER", "EXPRESSWAY": "EXPY", "HIGHWAY": "HWY", "TURNPIKE": "TPKE", "SQUARE": "SQ",
+        "EAST": "E", "WEST": "W", "NORTH": "N", "SOUTH": "S", "SAINT": "ST", "FORT": "FT", "MOUNT": "MT"}
+
+
+def norm(n):
+    n = re.sub(r"[^A-Z0-9 ]", " ", (n or "").upper())
+    n = re.sub(r"\b(\d+)(ST|ND|RD|TH)\b", r"\1", n)
+    return " ".join(ABBR.get(w, w) for w in n.split())
+
+
+class Roads:
+    CELL = 0.002
+
+    def __init__(self, path):
+        import osmium
+        self.ways, self.grid = [], defaultdict(list)
+        hw = re.compile(r"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|primary_link|secondary_link|tertiary_link)$")
+        ways = self.ways
+
+        class H(osmium.SimpleHandler):
+            def way(self, w):
+                if not hw.match(w.tags.get("highway", "")):
+                    return
+                pts = [(nd.location.lat, nd.location.lon) for nd in w.nodes if nd.location.valid()]
+                if len(pts) > 1:
+                    ways.append((norm(w.tags.get("name", "")), pts))
+
+        H().apply_file(path, locations=True)
+        for wi, (_, pts) in enumerate(self.ways):
+            for si in range(len(pts) - 1):
+                a, b = pts[si], pts[si + 1]
+                for cell in {(int(a[0] / self.CELL), int(a[1] / self.CELL)), (int(b[0] / self.CELL), int(b[1] / self.CELL)),
+                             (int((a[0] + b[0]) / 2 / self.CELL), int((a[1] + b[1]) / 2 / self.CELL))}:
+                    self.grid[cell].append((wi, si))
+        print(f"  OSM streets: {len(self.ways):,} ways", flush=True)
+
+    def nearest(self, p, name, wi_only=None):
+        """closest point on a street named `name` (or any street if none is named alike) → (way, along-meters, meters off, point)"""
+        best = None
+        cy, cx = int(p[0] / self.CELL), int(p[1] / self.CELL)
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                for wi, si in self.grid.get((cy + dy, cx + dx), ()):
+                    if wi_only is not None and wi != wi_only:
+                        continue
+                    wn, pts = self.ways[wi]
+                    q, t = project(p, pts[si], pts[si + 1])
+                    d = dist(p, q) + (0 if (not name or wn == name) else 15)     # the street on the sign wins
+                    if best is None or d < best[0]:
+                        best = (d, wi, si, t, q)
+        return best
+
+    def piece(self, a, b, name):
+        """the street's own shape between the points nearest a and b, or None"""
+        A = self.nearest(a, name)
+        if not A or A[0] > 30:
+            return None
+        B = self.nearest(b, name, wi_only=A[1])          # the same OSM way, so the piece follows one street
+        if not B or B[0] > 30:
+            return None
+        pts = self.ways[A[1]][1]
+        (sa, ta, qa), (sb, tb, qb) = (A[2], A[3], A[4]), (B[2], B[3], B[4])
+        if (sa, ta) <= (sb, tb):
+            line = [qa] + pts[sa + 1: sb + 1] + [qb]
+        else:
+            line = [qb] + pts[sb + 1: sa + 1] + [qa]
+            line.reverse()                               # keep the direction a → b
+        return line
+
+
+def project(p, a, b):
+    ky = 111320.0
+    kx = 111320.0 * math.cos(math.radians(p[0]))
+    ax, ay, bx, by, px, py = a[1] * kx, a[0] * ky, b[1] * kx, b[0] * ky, p[1] * kx, p[0] * ky
+    dx, dy = bx - ax, by - ay
+    L2 = dx * dx + dy * dy
+    t = 0.0 if L2 == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / L2))
+    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), t
+
+
+def offset_line(line, signs_side_pt, meters=5.0):
+    """moves a line sideways by `meters` toward the side of the street where the signs stand"""
+    if len(line) < 2:
+        return line
+    a, b = line[0], line[1]                       # the side is judged at the start, against the first bit of street
+    kx = math.cos(math.radians(a[0]))
+    vx, vy = (b[1] - a[1]) * kx, b[0] - a[0]
+    wx, wy = (signs_side_pt[1] - a[1]) * kx, signs_side_pt[0] - a[0]
+    side = 1 if vx * wy - vy * wx > 0 else -1          # left (+1) or right (-1) of the direction a → b
+    out = []
+    for i, p in enumerate(line):
+        q = line[min(i + 1, len(line) - 1)] if i < len(line) - 1 else p
+        r = line[i - 1] if i > 0 else p
+        u, w = (q if i < len(line) - 1 else p), (r if i > 0 else p)
+        ex, ey = (u[1] - w[1]) * kx, u[0] - w[0]
+        n = math.hypot(ex, ey) or 1
+        nx, ny = -ey / n * side, ex / n * side            # unit normal toward the signs
+        out.append((p[0] + ny * meters / 111320, p[1] + nx * meters / (111320 * kx)))
     return out
 
 
@@ -216,7 +334,13 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     t0 = time.time()
     rows, off = [], 0
-    sel = "order_number,side_of_street,sign_description,sign_x_coord,sign_y_coord,arrow_direction,distance_from_intersection"
+    sel = "order_number,side_of_street,on_street,sign_description,sign_x_coord,sign_y_coord,arrow_direction,distance_from_intersection"
+    roads = None
+    if os.path.exists(PBF):
+        try:
+            roads = Roads(PBF)
+        except Exception as e:
+            print("  no OSM streets:", str(e)[:120], flush=True)
     while True:
         page = get({"$select": sel, "$where": "record_type='Current'", "$order": "order_number", "$limit": 50000, "$offset": off})
         rows += page
@@ -246,14 +370,15 @@ def main():
         arrow = None
         if "<->" not in txt and ("-->" in txt or "<--" in txt or "ARROW" in txt):
             arrow = ARROW.get((r.get("arrow_direction") or "").strip())
-        faces[(r.get("order_number"), r.get("side_of_street", ""))].append(
+        faces[(r.get("order_number"), r.get("side_of_street", ""), r.get("on_street", ""))].append(
             {"pt": (lat, lon), "d": round(dft), "arrow": arrow, "rules": [ru + [short(d)] for ru in rules]})
     print(f"{len(rows):,} signs, {len(faces):,} block faces; rules read from {parsed:,} signs ({skipped:,} not parking rules / unreadable)", flush=True)
 
     tiles = defaultdict(lambda: {"r": [], "f": [], "_i": {}})
     kept = 0
-    for (_, side), signs in faces.items():
-        for (la1, lo1), (la2, lo2), rules in segments(signs, side):
+    for (_, side, street), signs in faces.items():
+        for line, rules in segments(signs, side, roads, street):
+            la1, lo1 = line[0]; la2, lo2 = line[-1]
             key = f"t_{math.floor((la1 + la2) / 2 / TILE) * TILE:.2f}_{math.floor((lo1 + lo2) / 2 / TILE) * TILE:.2f}"
             T = tiles[key]
             idx = []
@@ -263,7 +388,8 @@ def main():
                     T["_i"][k] = len(T["r"])
                     T["r"].append(ru)
                 idx.append(T["_i"][k])
-            T["f"].append([round(la1, 5), round(lo1, 5), round(la2, 5), round(lo2, 5), idx])
+            flat = [round(v, 5) for p in line for v in p]       # [lat, lon, lat, lon, ...] along the curb
+            T["f"].append(flat + [idx])
             kept += 1
     for key, T in tiles.items():
         with open(os.path.join(OUT, key + ".json"), "w") as fh:
