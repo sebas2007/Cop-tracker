@@ -126,7 +126,7 @@ class Police:
 
 
 # ---------------------------------------------------------------- Gemini (the final say)
-def gemini(img_bytes, key):
+def _gemini_only(img_bytes, key):
     mime = "image/png" if img_bytes[:4] == b"\x89PNG" else "image/jpeg"
     body = json.dumps({
         "contents": [{"parts": [{"inline_data": {"mime_type": mime, "data": base64.b64encode(img_bytes).decode()}},
@@ -181,6 +181,76 @@ def gemini(img_bytes, key):
         return {"verdict": v, "confidence": max(0, min(100, int(o.get("confidence") or 0))),
                 "note": str(o.get("note") or "")[:160], "boxes": gb, "model": m}, None
     return None, "Gemini busy" if busy else "no Gemini model available"
+
+
+# ---------------------------------------------------------------- backups when Gemini's free quota runs out
+# GitHub Models: free, and needs no key of its own (the workflow's GITHUB_TOKEN with "models: read").
+# Groq: free too, only used if a GROQ_API_KEY secret exists. Both speak the OpenAI chat format.
+ALT = [p for p in [
+    ("github", "https://models.github.ai/inference/chat/completions", os.environ.get("GITHUB_TOKEN", "").strip(),
+     ["openai/gpt-4.1-mini", "openai/gpt-4o-mini", "openai/gpt-4.1", "openai/gpt-4o"]),
+    ("groq", "https://api.groq.com/openai/v1/chat/completions", os.environ.get("GROQ_API_KEY", "").strip(),
+     ["qwen/qwen3.6-27b", "meta-llama/llama-4-scout-17b-16e-instruct", "meta-llama/llama-4-maverick-17b-128e-instruct"]),
+] if p[2]]
+
+
+def _openai_like(img_bytes):
+    mime = "image/png" if img_bytes[:4] == b"\x89PNG" else "image/jpeg"
+    msg = [{"role": "user", "content": [
+        {"type": "text", "text": PROMPT + '\nAnswer with JSON only: {"verdict": "police|emergency|none|unclear", "confidence": 0-100, '
+                                          '"note": "...", "boxes": [{"box_2d": [ymin, xmin, ymax, xmax]}]} with box numbers 0-1000.'},
+        {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{base64.b64encode(img_bytes).decode()}"}}]}]
+    for name, url, tok, models in ALT:
+        for m in models:
+            if f"{name}:{m}" in _dead:
+                continue
+            body = {"model": m, "messages": msg, "temperature": 0.1, "max_tokens": 600}
+            if name == "github":
+                body["response_format"] = {"type": "json_object"}
+            try:
+                raw = get(url, timeout=60, data=json.dumps(body).encode(),
+                          headers={"Content-Type": "application/json", "Authorization": f"Bearer {tok}"})
+                text = json.loads(raw)["choices"][0]["message"]["content"] or ""
+                o = json.loads(re.search(r"\{[\s\S]*\}", text).group(0))
+            except urllib.error.HTTPError as e:
+                print(f"  {name} {m}: HTTP {e.code}")
+                _dead.add(f"{name}:{m}")       # not available / quota used / too big: next one
+                continue
+            except Exception as e:
+                print(f"  {name} {m}: {str(e)[:60]}")
+                continue
+            v = o.get("verdict") if o.get("verdict") in ("police", "emergency", "none", "unclear") else "unclear"
+            gb = []
+            for x in o.get("boxes") or []:
+                try:
+                    y0, x0, y1, x1 = [max(0, min(1000, float(t))) / 1000 for t in (x.get("box_2d") or [])[:4]]
+                    if x1 - x0 > .005 and y1 - y0 > .005:
+                        gb.append((1.0, (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0))
+                except Exception:
+                    pass
+            try:
+                conf = max(0, min(100, int(o.get("confidence") or 0)))
+            except Exception:
+                conf = 0
+            return {"verdict": v, "confidence": conf, "note": str(o.get("note") or "")[:160], "boxes": gb, "model": f"{name}:{m}"}, None
+    return None, "backups busy"
+
+
+def gemini(img_bytes, key):
+    """Gemini first (best answers + boxes); if it's out of free checks, GitHub Models, then Groq."""
+    err = "no Gemini model available"
+    if key:
+        ans, err = _gemini_only(img_bytes, key)
+        if ans:
+            return ans, None
+        if err and not ("busy" in err or "no Gemini" in err):
+            return None, err
+    if ALT:
+        ans, e2 = _openai_like(img_bytes)
+        if ans:
+            return ans, None
+    return None, err
+
 
 
 # ---------------------------------------------------------------- the picture the AI saw, with a box around each match
@@ -558,7 +628,7 @@ def main():
         print(f"YOLO fallback: {len(rows)} unconfirmed matches. {save(rows)}. Took {time.time() - t0:.0f}s.")
         return
 
-    if not key:
+    if not key and not ALT:
         for s, cam, _, _ in flagged:
             print(f"  {s:.2f}  {cam[2]}")
         sys.exit("GEMINI_API_KEY isn't set: nothing was checked or saved.")
@@ -591,7 +661,7 @@ def main():
     # This is how real-world training data piles up even when YOLO flags nothing (before, almost no labels were ever saved).
     taught = teach_pol = 0
     teach_left = teach_budget()
-    if key and not gem_out and TEACH > 0 and teach_left > 0:
+    if (key or ALT) and not gem_out and TEACH > 0 and teach_left > 0:
         done = {f[1][3] for f in flagged}
         near = sorted((x for x in scored if x[1][3] not in done and x[0] >= 0.03), key=lambda x: -x[0])[:max(0, TEACH - 1)]
         rest = [x for x in scored if x[1][3] not in done and x not in near]

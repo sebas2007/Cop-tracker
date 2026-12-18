@@ -5863,7 +5863,7 @@ async function ttRoutes(from, pts, hd) {
   if (!ttOK() || pts.length !== 1 || C.noHwy || C.noToll) return [];
   N.tt.n++; store.set("ttUse", N.tt);
   const z = pts[0], r = await ttFetch(`routing/1/calculateRoute/${from[0].toFixed(5)},${from[1].toFixed(5)}:${z[0].toFixed(5)},${z[1].toFixed(5)}/json`,
-    `traffic=true&routeRepresentation=polyline&maxAlternatives=1&computeTravelTimeFor=all${hd != null ? "&vehicleHeading=" + Math.round((hd + 360) % 360) : ""}`, 12000);
+    `traffic=true&routeRepresentation=polyline&sectionType=traffic&maxAlternatives=1&computeTravelTimeFor=all${hd != null ? "&vehicleHeading=" + Math.round((hd + 360) % 360) : ""}`, 12000);
   if (!r.ok) return [];
   const j = await r.json().catch(() => ({})), out = [];
   for (const t of (j.routes || []).slice(0, 2)) {
@@ -5873,7 +5873,7 @@ async function ttRoutes(from, pts, hd) {
       const [x] = await osrmOnly(from, [...via, z], hd, { via: true });
       const s = t.summary || {};
       if (!x || (s.lengthInMeters > 0 && x.dist > s.lengthInMeters * 1.08 + 300)) continue;   // the points landed on the wrong side of a divided road (a loop): skip
-      x.src = "tt";
+      x._secs = t.sections; x._P = P; x.src = "tt"; x.jams = ttJamSegs(t.sections, P, x); x.jamT = Date.now();
       if (s.travelTimeInSeconds > 0 && Math.abs(s.lengthInMeters - x.dist) < x.dist * .08 + 300) { x.ttSec = s.travelTimeInSeconds; x.tt = Math.max(0, s.trafficDelayInSeconds || 0); x.ttLive = true; }
       out.push(x);
     } catch {}
@@ -6059,16 +6059,45 @@ function etaLeft(nv) {
   return plan * adj;
 }
 function ttOK() { const d = new Date().toDateString(); if (N.tt.d !== d) N.tt = { d, n: 0 }; return ttOn() && N.tt.n < (C.ttCap || 200); }
+/* v221: traffic drawn ON the route (yellow / orange / red / dark red for closed), like Apple and Google Maps.
+   TomTom's traffic sections are matched onto our own route line, in meters along it. */
+function ttJamSegs(secs, P, r) {
+  const idx = r.idx || (r.idx = new RIdx(r.geom)), out = [];
+  for (const s of secs || []) {
+    if (s.sectionType !== "TRAFFIC") continue;
+    const p0 = P[s.startPointIndex], p1 = P[s.endPointIndex]; if (!p0 || !p1) continue;
+    const a = idx.near(p0), b = a && idx.near(p1, a.along); if (!a || !b || a.d > 60 || b.d > 60 || b.along - a.along < 25) continue;
+    const closed = s.simpleCategory === "ROAD_CLOSURE", mag = s.magnitudeOfDelay || 1;
+    out.push({ a: a.along, b: b.along, m: closed ? 4 : Math.min(3, Math.max(1, mag === 4 ? 3 : mag)), d: s.delayInSeconds || 0 });
+  }
+  return out;
+}
+async function ttJamRefresh() {                       // while navigating: fresh traffic for the rest of the route every ~4 min
+  const nv = N.nav; if (!nv || !S.me || !ttOK() || nv.r.jamBusy) return;
+  const g = nv.r.geom, cum = nv.r.idx.c, i0 = Math.max(0, cum.findIndex(c => c >= nv.trav)), rest = g.slice(i0); if (rest.length < 2) return;
+  nv.r.jamBusy = true; nv.r.jamT = Date.now(); N.tt.n++; store.set("ttUse", N.tt);
+  try {
+    const step = Math.max(1, Math.ceil(rest.length / 120)), pts = [S.me, ...rest.filter((_, i) => i % step === 0 || i === rest.length - 1)], z = rest[rest.length - 1];
+    const res = await ttFetch(`routing/1/calculateRoute/${S.me[0].toFixed(5)},${S.me[1].toFixed(5)}:${z[0]},${z[1]}/json`, `traffic=true&routeRepresentation=polyline&sectionType=traffic&computeTravelTimeFor=all`,
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ supportingPoints: pts.map(p => ({ latitude: p[0], longitude: p[1] })) }) });
+    if (!res.ok || N.nav !== nv) return;
+    const rt = (await res.json()).routes?.[0]; if (!rt) return;
+    const P = (rt.legs || []).flatMap(l => l.points || []).map(p => [p.latitude, p.longitude]);
+    nv.r.jams = ttJamSegs(rt.sections, P, nv.r).filter(j => j.b > nv.trav - 50); RL.jk = "";
+    dmRoute();
+  } catch {} finally { nv.r.jamBusy = false; }
+}
 async function ttTraffic(r) {                       // live traffic delay for THIS exact route (rebuilt from our points)
   if (!ttOK()) return;
   const g = r.geom, step = Math.max(1, Math.ceil(g.length / 120)), pts = g.filter((_, i) => i % step === 0 || i === g.length - 1);
   const a = g[0], z = g[g.length - 1];
   N.tt.n++; store.set("ttUse", N.tt);
   try {
-    const res = await ttFetch(`routing/1/calculateRoute/${a[0]},${a[1]}:${z[0]},${z[1]}/json`, `traffic=true&routeRepresentation=summaryOnly&computeTravelTimeFor=all`,
+    const res = await ttFetch(`routing/1/calculateRoute/${a[0]},${a[1]}:${z[0]},${z[1]}/json`, `traffic=true&routeRepresentation=polyline&sectionType=traffic&computeTravelTimeFor=all`,
       { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ supportingPoints: pts.map(p => ({ latitude: p[0], longitude: p[1] })) }) });
     if (!res.ok) return;
-    const s = (await res.json()).routes?.[0]?.summary; if (!s) return;
+    const rt = (await res.json()).routes?.[0], s = rt?.summary; if (!s) return;
+    try { r.jams = ttJamSegs(rt.sections, (rt.legs || []).flatMap(l => l.points || []).map(p => [p.latitude, p.longitude]), r); r.jamT = Date.now(); } catch {}
     // TomTom's own "delay from traffic right now". (Its total time minus OSRM's time also counted TomTom simply being slower on
     // small streets, which showed up as fake traffic: 3 extra minutes on a 3-minute campus drive)
     r.tt = Math.max(0, Number.isFinite(s.trafficDelayInSeconds) ? s.trafficDelayInSeconds : s.travelTimeInSeconds - (s.noTrafficTravelTimeInSeconds ?? s.travelTimeInSeconds)); r.ttLive = true;
@@ -6093,7 +6122,8 @@ async function planTo(f) {
     const [rs, tr] = await Promise.all([osrm(from, tripPts(), hd0, true), ttRoutes(from, tripPts(), hd0).catch(() => [])]);
     for (const t of tr) {                                   // TomTom's choice: a new option, or live timing for one we already have
       const same = rs.find(r => sameRoute(r, t));
-      if (same) { if (t.ttSec && !same.ttSec) { same.ttSec = t.ttSec; same.tt = t.tt; same.ttLive = true; } }
+      if (same) { if (t.ttSec && !same.ttSec) { same.ttSec = t.ttSec; same.tt = t.tt; same.ttLive = true; }
+        if (t.jams?.length && !same.jams?.length) { same.jams = ttJamSegs(t._secs, t._P, same); same.jamT = Date.now(); } }
       else rs.push(t);
     }
     rankRoutes(rs);
@@ -6403,6 +6433,7 @@ function navUpdate() {
   renderHud();
   dmRoute();
   if (Date.now() - N.lastCheck > 5 * 6e4) checkBetter();
+  if (ttOn() && Date.now() - (nv.r.jamT || 0) > 4 * 6e4) ttJamRefresh();
 }
 async function reroute(changed) {
   N.lastReroute = Date.now(); N.off = 0; if (!S.me || N.rerouting) return;
@@ -6449,7 +6480,7 @@ function dmRoute(force) {
   try {
     if (!map.getStyle()) return;
     if (!map.getSource("route")) {
-      for (const id of ["route", "routefar", "turnarrow", "turnhead"]) map.addSource(id, { type: "geojson", data: FC() });
+      for (const id of ["route", "routefar", "turnarrow", "turnhead", "routejam"]) map.addSource(id, { type: "geojson", data: FC() });
       const before = map.getStyle().layers.find(l => l.type === "symbol")?.id, L = { "line-cap": "round", "line-join": "round" };
       for (const src of ["routefar", "route"]) {
         // route: dark edge, blue body, a soft lighter stripe down the middle (looks rounded), widths follow the zoom; lighter glow on phones (blur costs battery)
@@ -6459,6 +6490,10 @@ function dmRoute(force) {
         map.addLayer({ id: src + "-line", type: "line", source: src, layout: L, paint: { "line-color": "#3f7bff", "line-width": Z(5.5, 11.5, 23) } }, before);
         map.addLayer({ id: src + "-hi", type: "line", source: src, layout: L, paint: { "line-color": "#9dbcff", "line-width": Z(1.4, 3.2, 6.5), "line-opacity": .55, "line-blur": 1 } }, before);
       }
+      { const Z = (a, b, c) => ["interpolate", ["exponential", 1.4], ["zoom"], 12, a, 16, b, 19, c];
+        map.addLayer({ id: "routejam-line", type: "line", source: "routejam", layout: L, paint: { "line-width": Z(5.5, 11.5, 23),
+          "line-color": ["match", ["get", "m"], 1, "#f5b301", 2, "#ff7a1a", 3, "#e5273a", "#7a0d1c"] } }, before);
+        map.addLayer({ id: "routejam-hi", type: "line", source: "routejam", layout: L, paint: { "line-color": "#fff", "line-width": Z(1.2, 2.6, 5), "line-opacity": .28, "line-blur": 1 } }, before); }
       arrowImg();
       map.addLayer({ id: "turnarrow-case", type: "line", source: "turnarrow", layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": "#0b2a6b", "line-width": ["interpolate", ["linear"], ["zoom"], 13, 5, 17, 11] } }, before);
       map.addLayer({ id: "turnarrow-line", type: "line", source: "turnarrow", layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": "#fff", "line-width": ["interpolate", ["linear"], ["zoom"], 13, 2.5, 17, 6.5] } }, before);
@@ -6467,7 +6502,7 @@ function dmRoute(force) {
       RL.a = RL.far = -1e9; RL.turnKey = ""; RL.key = null;
     }
     const nv = N.nav?.r?.geom?.length > 1 && N.nav.r.idx ? N.nav : null;
-    if (!nv) { if (RL.key !== "") { RL.key = ""; for (const id of ["route", "routefar", "turnarrow", "turnhead"]) setSrc(id, FC()); } return; }
+    if (!nv) { if (RL.key !== "") { RL.key = ""; RL.jk = ""; for (const id of ["route", "routefar", "turnarrow", "turnhead", "routejam"]) setSrc(id, FC()); } return; }
     const g = nv.r.geom, cum = nv.r.idx.c, total = cum[cum.length - 1];
     let a = POSE.curA;
     if (a == null) a = nv.trav || 0;
@@ -6477,6 +6512,10 @@ function dmRoute(force) {
     const far = Math.min(total, Math.floor(a / 1500) * 1500 + 2500);
     if (force || far !== RL.far) { RL.far = far; setSrc("routefar", far < total ? LINE(routeSlice(g, cum, far, total)) : FC()); }
     if (force || Math.abs(a - RL.a) > 6) { RL.a = a; setSrc("route", LINE(routeSlice(g, cum, a, far))); }   // 6 m: hidden under the car icon
+    const J = nv.r.jams || [], jk = key + "|" + (nv.r.jamT || 0) + "|" + J.length;
+    if (force || jk !== RL.jk || Math.abs(a - (RL.ja ?? -1e9)) > 15) { RL.jk = jk; RL.ja = a;
+      setSrc("routejam", { type: "FeatureCollection", features: J.filter(j => j.b > a + 5).map(j => ({ type: "Feature", properties: { m: j.m },
+        geometry: { type: "LineString", coordinates: routeSlice(g, cum, Math.max(a, j.a), Math.min(total, j.b)) } })).filter(f => f.geometry.coordinates.length > 1) }); }
     // white arrows for the next two real turns (within 2 km), drawn along the road through the turn
     const st = nv.r.steps, next = [];
     for (let k = 0; k < st.length && next.length < 2; k++) {

@@ -30,6 +30,7 @@ on:
 
 permissions:
   contents: read
+  models: read
 
 concurrency:
   group: camwatch-${{ github.event.inputs.mode || 'gemini' }}     # a manual YOLO scan doesn't wait behind the regular watch
@@ -55,6 +56,8 @@ jobs:
       - name: Watch the cameras
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           CAMWATCH_MODE: ${{ github.event.inputs.mode || 'gemini' }}
