@@ -1626,7 +1626,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v228";
+const APP_VERSION = "v229";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1956,6 +1956,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  229: ["🅿️ Parking lines come back if the map reloads, and the legend says how many curbs are in view"],
   228: ["🅿️ Parking lines now follow the real street (curves included) and sit on the side of the street their signs are on; each sign only colors the stretch its arrow covers"],
   227: ["🅿️ New: Parking in NYC. Tap the P button at the top: every side of every block turns green (park now), amber (a no-parking rule starts within the hour) or red (no parking now), for today's day and time. Tap a line to read its signs"],
   226: ["🤖 ☰ → Scan report: zooms to every camera the AI flagged and opens its picture. AI finds are pink “Detected by AI” bubbles, and Scout tells you when you're coming up on one"],
@@ -4260,7 +4261,8 @@ function pkStatus(rules, d = new Date()) {
 }
 const pkClock = m => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? ":" + String(mm).padStart(2, "0") : ""} ${h < 12 ? "AM" : "PM"}`; };
 async function pkLoad() {
-  if (!PKG.on || map.getZoom() < 13.5) return;
+  if (!PKG.on) return;
+  if (map.getZoom() < 13.5) { $("#pkNote").textContent = "· zoom in to see curbs"; return; }
   try { if (!PKG.idx) { const j = await (await fetch(PK_URL + "index.json", { cache: "no-cache" })).json(); PKG.idx = { tile: j.tile || .02, has: new Set(j.tiles || []) }; } }
   catch { $("#pkNote").textContent = "· parking data not ready yet"; return; }
   const b = map.getBounds(), T = PKG.idx.tile, want = [];
@@ -4269,17 +4271,20 @@ async function pkLoad() {
   if (!PKG.idx.has.size) return;
   $("#pkNote").textContent = Object.keys(PKG.tiles).length || want.length ? "· check the sign" : "· NYC only for now";
   await Promise.all(want.slice(0, 12).map(async k => { PKG.busy.add(k);
-    try { PKG.tiles[k] = await (await fetch(PK_URL + k + ".json")).json(); } catch {} PKG.busy.delete(k); }));
-  if (want.length) pkDraw();
+    try { const r = await fetch(PK_URL + k + ".json", { cache: "no-cache" }); if (r.ok) PKG.tiles[k] = await r.json(); else PKG.idx.has.delete(k); } catch {} PKG.busy.delete(k); }));
+  pkDraw();
 }
 function pkDraw() {
-  if (!map.getSource?.("parking")) return;
+  if (!map.getSource?.("parking")) { pkLayer(); if (!map.getSource?.("parking")) return; }   // the map style reloaded (or wasn't ready when parking turned on)
+  try { if (map.getLayoutProperty("parking", "visibility") !== (PKG.on ? "visible" : "none")) map.setLayoutProperty("parking", "visibility", PKG.on ? "visible" : "none"); } catch {}
   const d = new Date(), feats = [];
   if (PKG.on) for (const k in PKG.tiles) { const t = PKG.tiles[k];
     t.f.forEach((f, i) => { const rules = f[f.length - 1].map(j => t.r[j]).filter(Boolean), st = pkStatus(rules, d), co = [];
       for (let j = 0; j + 1 < f.length - 1; j += 2) co.push([f[j + 1], f[j]]);          // [lat, lon, lat, lon, ..., rules] → the curb's shape
       feats.push({ type: "Feature", properties: { c: st.c, k, i }, geometry: { type: "LineString", coordinates: co } }); }); }
   map.getSource("parking").setData({ type: "FeatureCollection", features: feats });
+  if (PKG.on) { const b = map.getBounds(), n = feats.filter(f => b.contains(f.geometry.coordinates[0])).length;
+    $("#pkNote").textContent = map.getZoom() < 14 ? "· zoom in to see curbs" : n ? `· ${n} curbs · check the sign` : Object.keys(PKG.tiles).length ? "· no city signs on these blocks" : "· NYC only for now"; }
 }
 function pkLayer() {
   if (!styleOK || map.getSource("parking")) return;
