@@ -177,6 +177,24 @@ def montgomery(since):
                    f"crash_date_time >= '{since:%Y-%m-%d}T00:00:00' AND latitude IS NOT NULL", row, (38.9, -77.6, 39.4, -76.85))
 
 
+def mdstops(since):
+    """Montgomery County MD police traffic stops (every ticket/warning, with where and when): the most direct public record of
+    where officers actually sit and stop drivers. Several charges in one stop are one row here. Weighted like 3 crashes."""
+    since = max(since, dt.date.today() - dt.timedelta(days=200))
+    seen = set()
+    def row(a):
+        k = (a["date_of_stop"][:10], a.get("time_of_stop"), a["latitude"][:7], a["longitude"][:8])
+        if k in seen:
+            return None
+        seen.add(k)
+        d = dt.date.fromisoformat(a["date_of_stop"][:10]); hh = int((a.get("time_of_stop") or "x")[:2])
+        return (float(a["latitude"]), float(a["longitude"]), hh, d.weekday() >= 5, 4, (a.get("location") or "").title()[:60], "Montgomery County", d.isoformat())
+    return socrata("https://data.montgomerycountymd.gov/resource/4mse-ku6q.json",
+                   "date_of_stop,time_of_stop,latitude,longitude,location",
+                   f"date_of_stop >= '{since:%Y-%m-%d}T00:00:00' AND latitude > 38", row, (38.9, -77.6, 39.4, -76.85),
+                   order="date_of_stop, seq_id")
+
+
 DC = "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Public_Safety_WebMercator/MapServer/24/query"
 ET = ZoneInfo("America/New_York")
 
@@ -311,7 +329,8 @@ def sightings(since):
 
 
 SOURCES = [("Police seen", sightings, 2000), ("Indianapolis", indy, 3000), ("NYC", nyc, 3500), ("New York State", nystate, 5000), ("Chicago", chicago, 3000),
-           ("Austin", austin, 1500), ("San Francisco", sanfran, 1200), ("Montgomery Co MD", montgomery, 1500), ("Washington DC", washdc, 1500)]
+           ("Austin", austin, 1500), ("San Francisco", sanfran, 1200), ("Montgomery Co MD", montgomery, 1500), ("Washington DC", washdc, 1500),
+           ("Montgomery Co MD stops", mdstops, 1500)]
 
 
 def build(rows):
@@ -325,7 +344,8 @@ def build(rows):
             c = cells[k] = {"lat": 0.0, "lon": 0.0, "n": 0, "w": 0.0, "wk": [0] * 24, "we": [0] * 24, "names": {}, "n30": 0, "n7": 0, "span": span}
         # recent crashes count more (police patterns shift: new speed traps, construction, a new shift plan). Half-life ~4 months.
         # Real police sightings (cites == 3 from sightings()) count like 6 crashes.
-        wgt = (0.4 + 1.2 * 0.5 ** (max(0, ago) / 120)) * (6 if city == "" and cites == 3 else 1)
+        # Police traffic stops (cites == 4) are direct evidence too: like 3 crashes.
+        wgt = (0.4 + 1.2 * 0.5 ** (max(0, ago) / 120)) * (6 if city == "" and cites == 3 else 3 if cites == 4 else 1)
         (c["we"] if weekend else c["wk"])[hr] += wgt
         c["n"] += 1
         c["n30"] += ago < 30
@@ -389,7 +409,7 @@ def evaluate(rows, sight, top=0.05, hold=28):
 def run():
     """Download every source, rebuild hotspots.json. Returns a status line; one city failing doesn't stop the others."""
     since = dt.date.today() - dt.timedelta(days=DAYS)
-    rows, parts, errors, cells, sight_rows = [], [], [], [], []
+    rows, parts, errors, cells, sight_rows, stop_rows = [], [], [], [], [], []
     try:                                                  # the last published file: fallback for a source that fails today
         prev = json.loads(HOT.read_text()).get("cells") or []
     except (OSError, ValueError):
@@ -403,12 +423,14 @@ def run():
             span = max(1.0, (new - old).days / 30.44)            # months of data this city actually has
             rr = [(*x, (new - dt.date.fromisoformat(x[7])).days if x[7] else 999, span) for x in r]
             cc = [c + [name] for c in build(rr)[:cap]]           # busiest spots first; last field = which source
+            if fn is mdstops:
+                stop_rows = [x for x in rr if x[8] < 28]      # the last 4 weeks of stops also test the police predictions
             if fn is not sightings:
                 rows += rr
             else:
                 sight_rows = rr
             cells += cc
-            parts.append(f"{name} {len(r):,} crashes → {len(cc):,} spots")
+            parts.append(f"{name} {len(r):,} {'stops' if fn is mdstops else 'reports' if fn is sightings else 'crashes'} → {len(cc):,} spots")
         except Exception as e:                           # keep going with the other cities, and keep this one's last good spots
             kept = [c for c in prev if len(c) > 8 and c[8] == name]
             cells += kept
@@ -423,7 +445,7 @@ def run():
                "fields": ["lat", "lon", "street", "city", "weekday_by_hour", "weekend_by_hour", "avg_weight", "per_month,last_30_days,last_7_days", "source"],
                "cells": cells})
     try:                                                  # the accuracy check, kept with its history for the admin page
-        ev = evaluate(rows, sight_rows)
+        ev = evaluate(rows, sight_rows + stop_rows)
         if ev:
             ev["at"] = now
             ef = DATA / "pred_eval.json"
