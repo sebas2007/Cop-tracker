@@ -71,15 +71,55 @@ def get(url, timeout=20, data=None, headers=None):
 
 
 # ---------------------------------------------------------------- cameras
-def load_cams():
+def load_cams(tiles=None):
     cams = []
-    for t in TILES:
+    for t in (tiles or TILES):
         try:
             cams += [c for c in json.loads(get(f"https://raw.githubusercontent.com/{REPO}/data/tc/{t.strip()}.json"))
                      if len(c) >= 6 and c[3]]
         except Exception as e:
             print(f"  tile {t}: skipped ({e})")
     return cams                       # each: [lat, lon, name, image_url, video_url, source]
+
+
+def tiles_around(pts, pad=0.15):
+    """the 2° camera tiles that cover these points (with a little margin)"""
+    out = set()
+    for la, lo in pts:
+        for dla in (-pad, 0, pad):
+            for dlo in (-pad, 0, pad):
+                out.add(f"{math.floor((la + dla) / 2)}_{math.floor((lo + dlo) / 2)}")
+    return sorted(out)
+
+
+ROTATE = int(os.environ.get("CAMWATCH_ROTATE", "1500"))   # cameras from the rest of the US added to each scheduled run
+
+
+def rotating_batch():
+    """The rest of the country, a slice per run: the other camera tiles are cut into batches of ~ROTATE cameras and each
+    scheduled run (every 15 min) takes the next one, so every US city gets checked every few hours, not only NYC/LI/Indy."""
+    try:
+        idx = json.loads(get(f"https://raw.githubusercontent.com/{REPO}/data/tc/index.json"))["tiles"]
+    except Exception as e:
+        print(f"  no camera index: {e}")
+        return []
+    home = {t.strip() for t in TILES}
+    batches, cur, n = [], [], 0
+    for t, c in sorted(idx.items()):
+        if t in home or not c:
+            continue
+        cur.append(t)
+        n += c
+        if n >= ROTATE:
+            batches.append(cur)
+            cur, n = [], 0
+    if cur:
+        batches.append(cur)
+    if not batches:
+        return []
+    k = int(time.time() // 900) % len(batches)
+    print(f"  + rest of the US: batch {k + 1}/{len(batches)} ({', '.join(batches[k])})")
+    return load_cams(batches[k])
 
 
 def grab(cam):
@@ -565,8 +605,22 @@ def main():
     t0 = time.time()
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     model = Police(MODEL)
-    cams = load_cams()
     raw_near = (os.environ.get("CAMWATCH_NEAR") or "").strip()
+    pts_any = []
+    try:                                          # a scan from the app: load the camera tiles where you are, anywhere in the US
+        if raw_near.startswith("R:"):
+            pts_any = [tuple(map(float, p.split(","))) for p in raw_near[2:].split("|")[0].split(";") if p]
+        elif len(raw_near.split(",")) == 3:
+            pts_any = [tuple(map(float, raw_near.split(",")[:2]))]
+    except ValueError:
+        pts_any = []
+    if pts_any:
+        mi_ = float(raw_near.split("|")[1]) if raw_near.startswith("R:") else float(raw_near.split(",")[2])
+        cams = load_cams(tiles_around(pts_any, pad=min(1.0, mi_ / 69 + 0.05)))
+    else:
+        cams = load_cams()
+        if ROTATE > 0:
+            cams += rotating_batch()
     if raw_near.startswith("R:"):                 # "R:lat,lon;lat,lon;…|miles": only cameras along your route (from the app while navigating)
         try:
             pts_s, mi = raw_near[2:].split("|")
