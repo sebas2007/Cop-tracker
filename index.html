@@ -1629,7 +1629,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v241";
+const APP_VERSION = "v242";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1959,6 +1959,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  242: ["🛣️ Routes now come straight from TomTom's live-traffic routing with its own turn-by-turn (no more rebuilding it, which often threw the highway route away and left you the local-roads one). Reroutes ask TomTom too, so a reroute can't drop you onto slow local roads"],
   241: ["🧭 The recommended route is never clearly slower than the fastest: police, cameras and crash spots only break near-ties (at most 3 min or 10% slower, a bit more only to avoid live police). After a reroute the new time includes live traffic right away"],
   240: ["🧭 Turning around now wins when it's 2+ minutes faster (it had to be 25% faster, so you could get a 32-min route the long way instead of 23 by turning around)"],
   239: ["🚗 Which-car picker: one car per row with its full name (no more cut-off names), and room for all your cars", "🚗 Started a trip on CarPlay before opening the phone app: the phone now shows the same trip"],
@@ -6164,31 +6165,47 @@ async function osrmOnly(from, pts, hd, o = {}) {
 /* ---- the traffic-aware option: TomTom picks the roads with today's real speeds and live traffic (it knows a 55 mph highway
    beats lights on local streets), then OSRM drives the same roads so the turn-by-turn works the same as every other route ---- */
 async function ttRoutes(from, pts, hd) {
-  if (!ttOK() || pts.length !== 1 || C.noHwy || C.noToll) return [];
+  if (!ttOK() || pts.length > 6 || C.noHwy || C.noToll) return [];
   N.tt.n++; store.set("ttUse", N.tt);
-  const z = pts[0], r = await ttFetch(`routing/1/calculateRoute/${from[0].toFixed(5)},${from[1].toFixed(5)}:${z[0].toFixed(5)},${z[1].toFixed(5)}/json`,
-    `traffic=true&routeRepresentation=polyline&sectionType=traffic&maxAlternatives=1&computeTravelTimeFor=all${hd != null ? "&vehicleHeading=" + Math.round((hd + 360) % 360) : ""}`, 12000);
+  const path = [from, ...pts].map(p => `${(+p[0]).toFixed(5)},${(+p[1]).toFixed(5)}`).join(":");
+  const r = await ttFetch(`routing/1/calculateRoute/${path}/json`,
+    `traffic=true&routeRepresentation=polyline&sectionType=traffic&instructionsType=coded&language=en-US&computeTravelTimeFor=all${pts.length === 1 ? "&maxAlternatives=2" : ""}${hd != null ? "&vehicleHeading=" + Math.round((hd + 360) % 360) : ""}`, 12000);
   if (!r.ok) return [];
-  const j = await r.json().catch(() => ({})), out = [];
-  for (const t of (j.routes || []).slice(0, 2)) {
-    const P = (t.legs || []).flatMap(l => l.points || []).map(p => [p.latitude, p.longitude]); if (P.length < 4) continue;
-    const via = [], brs = []; for (let k = 1; k <= 7; k++) { const i = Math.floor(P.length * k / 8); via.push(P[i]);
-      brs.push(i > 0 && i < P.length - 1 ? bearing(P[i - 1], P[i + 1]) : null); }
-    try {
-      const [x] = await osrmOnly(from, [...via, z], hd, { via: true, brs });
-      const s = t.summary || {};
-      if (!x || (s.lengthInMeters > 0 && x.dist > s.lengthInMeters * 1.03 + 150)) continue;   // the points landed on the wrong side of a divided road (a loop): skip
-      // A drive-through point that landed on the wrong road makes a loop round the block (left, right, right, back) or a jog.
-      // Those add too little distance to catch by length, so: every part of the route must lie on TomTom's own line.
-      { const ti = new RIdx(P), st = Math.max(1, Math.floor(x.geom.length / 400)); let off = false;
-        for (let i = 0; i < x.geom.length && !off; i += st) { const q = ti.near(x.geom[i]); if (!q || q.d > 45) off = true; }
-        if (off) continue; }
-      x._secs = t.sections; x._P = P; x.src = "tt"; x.jams = ttJamSegs(t.sections, P, x); x.jamT = Date.now();
-      if (s.travelTimeInSeconds > 0 && Math.abs(s.lengthInMeters - x.dist) < x.dist * .08 + 300) { x.ttSec = s.travelTimeInSeconds; x.tt = Math.max(0, s.trafficDelayInSeconds || 0); x.ttLive = true; }
-      out.push(x);
-    } catch {}
-  }
-  return out;
+  const j = await r.json().catch(() => ({}));
+  return (j.routes || []).slice(0, 3).map(parseTT).filter(Boolean);
+}
+/* TomTom's route with its OWN turn-by-turn (live-traffic routing, like Waze/Google). Before, TomTom's route was re-drawn by OSRM
+   through 7 points; when that didn't match it was thrown away, so the traffic-aware highway route often vanished and you got
+   the no-traffic local-roads route. Now the route you drive is exactly the one TomTom picked with today's traffic. */
+const TT_MAN = { DEPART: ["depart", ""], ARRIVE: ["arrive", ""], ARRIVE_LEFT: ["arrive", "left"], ARRIVE_RIGHT: ["arrive", "right"],
+  WAYPOINT_REACHED: ["arrive", ""], WAYPOINT_LEFT: ["arrive", "left"], WAYPOINT_RIGHT: ["arrive", "right"],
+  STRAIGHT: ["new name", "straight"], FOLLOW: ["continue", "straight"], SWITCH_PARALLEL_ROAD: ["continue", "straight"], SWITCH_MAIN_ROAD: ["continue", "straight"],
+  KEEP_LEFT: ["fork", "slight left"], KEEP_RIGHT: ["fork", "slight right"], BEAR_LEFT: ["turn", "slight left"], BEAR_RIGHT: ["turn", "slight right"],
+  TURN_LEFT: ["turn", "left"], TURN_RIGHT: ["turn", "right"], SHARP_LEFT: ["turn", "sharp left"], SHARP_RIGHT: ["turn", "sharp right"],
+  MAKE_UTURN: ["turn", "uturn"], TRY_MAKE_UTURN: ["turn", "uturn"], MOTORWAY_EXIT_LEFT: ["off ramp", "slight left"], MOTORWAY_EXIT_RIGHT: ["off ramp", "slight right"],
+  ENTRANCE_RAMP: ["on ramp", "straight"], TAKE_FERRY: ["notification", "straight"] };
+function parseTT(t) {
+  const legs = t.legs || [], P = legs.flatMap((l, i) => (l.points || []).slice(i ? 1 : 0)).map(p => [p.latitude, p.longitude]);
+  if (P.length < 2) return null;
+  const sm = t.summary || {}, ins = t.guidance?.instructions || [], steps = [], legEnds = [];
+  let acc = 0; for (const l of legs) { acc += l.summary?.lengthInMeters || 0; legEnds.push(acc); }
+  const legAt = off => { const i = legEnds.findIndex(e => off < e - 1); return i < 0 ? legEnds.length - 1 : i; };
+  ins.forEach((m, i) => {
+    let [type, mod] = TT_MAN[m.maneuver] || ["turn", "straight"];
+    const ang = m.turnAngleInDecimalDegrees || 0, side = ang > 20 ? "right" : ang < -20 ? "left" : "straight";
+    if (/^ENTER_(MOTORWAY|FREEWAY|HIGHWAY)$/.test(m.maneuver)) [type, mod] = ["on ramp", side === "straight" ? "straight" : "slight " + side];
+    else if (m.maneuver === "TAKE_EXIT") [type, mod] = ["off ramp", ang < 0 ? "slight left" : "slight right"];
+    else if (/^ROUNDABOUT/.test(m.maneuver)) [type, mod] = ["roundabout", "straight"];
+    const nx = ins[i + 1], start = m.routeOffsetInMeters || 0, end = nx ? nx.routeOffsetInMeters : (sm.lengthInMeters || start);
+    const nums = m.roadNumbers || [];
+    steps.push({ type, mod, exit: m.roundaboutExitNumber, name: (m.street || "").split("/")[0].trim(), ref: nums[0] || "", dest: m.signpostText || "", exits: m.exitNumber || "",
+      lanes: null, start, dist: Math.max(0, end - start), dur: Math.max(0, (nx ? nx.travelTimeInSeconds : sm.travelTimeInSeconds) - (m.travelTimeInSeconds || 0)), leg: legAt(start) });
+  });
+  if (!steps.length) return null;
+  const x = { geom: P, steps, legEnds, dist: sm.lengthInMeters || 0, dur: Math.max(60, (sm.travelTimeInSeconds || 0) - Math.max(0, sm.trafficDelayInSeconds || 0)), tolls: [],
+    src: "tt", ttSec: sm.travelTimeInSeconds, tt: Math.max(0, sm.trafficDelayInSeconds || 0), ttLive: true, _secs: t.sections, _P: P };
+  try { x.jams = ttJamSegs(t.sections, P, x); x.jamT = Date.now(); } catch {}
+  return x;
 }
 
 /* ---- Valhalla (free, openstreetmap.de): real "avoid highways / tolls" and a shortest-distance mode ---- */
@@ -6757,7 +6774,12 @@ function navUpdate() {
 async function reroute(changed) {
   N.lastReroute = Date.now(); N.off = 0; if (!S.me || N.rerouting) return;
   N.rerouting = true; if (!changed) sayNav("Rerouting");             // say it now, not after the new route arrives
-  try { const rs = rankRoutes(await osrm(S.me, tripPts(), S.heading, false, true));
+  try {
+    const ttP = ttOK() ? Promise.race([ttRoutes(S.me, tripPts(), (S.speed || 0) > 4 ? S.heading : null).catch(() => []), new Promise(ok => setTimeout(() => ok([]), 4500))]) : Promise.resolve([]);
+    const [os, tr] = await Promise.all([osrm(S.me, tripPts(), S.heading, false, true), ttP]);
+    // with TomTom's live answer in hand, the no-traffic options only win if they're clearly faster even after typical traffic (+20%)
+    if (tr.length) os.forEach(r => { if (!r.ttSec) r.dur *= 1.2; });
+    const rs = rankRoutes([...tr, ...os.filter(o => !tr.some(t => sameRoute(t, o)))]);
     if (!N.nav) return;
     startNav(rs[0], true); if (N.nav?.r) { N.nav.r.jamT = 0; setTimeout(() => { try { ttJamRefresh(); } catch {} }, 1500); }   // live traffic for the new route now, so its time is real
     toast("info", changed ? "Route updated" : "Rerouted", `${fmtDur(rs[0].eta)} to ${esc(N.dest.name)}${N.stops.length ? ` · ${N.stops.length} stop${N.stops.length > 1 ? "s" : ""}` : ""}`, 3000); }
