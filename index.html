@@ -1627,7 +1627,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v235";
+const APP_VERSION = "v236";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1957,6 +1957,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  236: ["🏎️ The speeding voice now also says how much time the speed saves (to your destination, or every 10 miles)"],
   235: ["⛽ Low gas popup: small, one recommended station with price, distance, extra time and what a fill-up costs, and three choices: Add to route · Other stations · No thanks (also in CarPlay after the next Xcode update)"],
   234: ["⛽ Gas: each drive now counts its real fuel (speed, stop-and-go, idling), and when you fill up you can type the gallons and price from the pump: Scout learns your real MPG, tank and price, so range, cost and the low-fuel warning get accurate", "⛽ Low fuel comes earlier on a long trip (when the rest of the trip needs more than you have), with a station on your route", "🌱 A gas driving score after each drive: hard starts, hard stops, idling, fast driving, and what they cost", "🛣️ No more loops around a block or little jogs on the traffic-aware route"],
   233: ["🔀 Faster route offer: the green Switch button is no longer hidden under Report police, and CarPlay can switch too (after the next Xcode update)"],
@@ -3695,7 +3696,9 @@ function speedWatch() {
   const toGo = N.info?.rem > 800 ? N.info.rem / 1609.34 : 10, [sv, xc] = spdExtra(toGo, mph, S.limit);
   const worth = sv > 1 ? `${N.info?.rem > 800 ? "To your destination" : "Every 10 mi"} it saves ${fmtSec(sv)}${xc >= .05 ? ` and costs ~${usd(xc)} more ${car()?.ev ? "charging" : "gas"}` : ""}` : "";
   toast(cop || pr ? "cop" : "warn", `${over} over the limit (${S.limit}${S.limitEst ? "?" : ""} mph)`, [why, worth].filter(Boolean).join(" · ") || "Slow down", cop || pr ? 7000 : 5000);
-  if (C.voice) say(cop ? `Slow down. Police reported ${fmtMiTxt(cop.d)} ahead.` : pr ? "Slow down. Police are often here at this hour." : `You're ${over} over the limit.`);
+  const sayT = sv < 60 ? `${Math.max(5, Math.round(sv / 5) * 5)} seconds` : sv < 90 ? "about a minute" : `about ${Math.round(sv / 60)} minutes`;
+  const gain = sv > 1 ? ` That saves ${sayT} ${N.info?.rem > 800 ? "to your destination" : "every 10 miles"}.` : "";
+  if (C.voice) say(cop ? `Slow down. Police reported ${fmtMiTxt(cop.d)} ahead.` : pr ? "Slow down. Police are often here at this hour." : `You're ${over} over the limit.${gain}`);
   if (cop || pr) beep("cam");
 }
 setInterval(speedWatch, 1000);
