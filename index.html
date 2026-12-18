@@ -8950,7 +8950,9 @@ async function yoloStart(auto, around) {
   try { const tok = await sbAuth(); const me = S.me || center(), r = await fetch(`${SB_URL}/functions/v1/yoloscan`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" },
       body: JSON.stringify(rc ? { route: rc.pts, mi: .35 } : around ? { lat: around[0], lon: around[1], mi: 6 } : { lat: me[0], lon: me[1], mi: 25 }) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { if (!auto) toast("warn", "YOLO scan didn't start", esc(j.error || (r.status === 404 ? "Deploy the yoloscan function in Supabase first" : "HTTP " + r.status)), 6000); return; }
+    if (!r.ok) { if (!auto) toast("warn", "YOLO scan didn't start", esc(j.error || (r.status === 404 ? "Deploy the yoloscan function in Supabase first" : "HTTP " + r.status)), 6000);
+      YS.lastErr = { status: r.status, msg: String(j.error || "") }; return; }
+    YS.lastErr = null;
     YS.since = Date.now() - 60000; YS.until = Date.now() + 20 * 6e4; YS.t0 = Date.now(); YS.id = j.scan || null; YS.st = YS.gh = null; YS.ghAt = 0; YS.hide = !!auto; YS.auto = !!auto; YS.route = !!rc;
     store.set("yoloScan", { since: YS.since, until: YS.until, t0: YS.t0, id: YS.id });
     // CarPlay's scan pill follows EVERY scan (started on the phone, from the car or by the route watch). Before, only a scan
@@ -8986,8 +8988,10 @@ async function carYolo() {
   CY.id++; set("run", { n: 0, rows: [], route: !!N.nav });
   let center = null;
   if (!N.nav && S.me) { const h = (S.speed || 0) > 3 && S.heading != null ? S.heading : null; center = h != null ? ftMove(S.me, h, 3.5) : S.me; }
+  YS.lastErr = null;
   await yoloStart(true, center);
-  if (!(YS.until > Date.now())) set("fail");
+  // not started: "too soon / daily limit" (429) is a wait, not a failure; the car screen says which
+  if (!(YS.until > Date.now())) { const e = YS.lastErr; set(e?.status === 429 ? "wait" : "fail", { txt: e?.msg || "" }); }
 }
 async function yoloFinish(failed) {
   const key = (YS.id || "") + "@" + YS.since;               // several checks can finish at once (timer + reopening the app): one banner only
