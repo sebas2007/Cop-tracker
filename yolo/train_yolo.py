@@ -267,6 +267,9 @@ if __name__ == "__main__":
         if not folders:
             status("failed", reason="Roboflow downloads failed")
             sys.exit("no dataset downloaded")
+        if prev.exists():                             # keep what last week's model learned instead of starting over
+            os.environ["YOLO_BASE"] = str(prev)
+            print("Building on last week's model")
     elif prev.exists() and n_app >= 40:
         # no Roboflow key: keep improving last week's model with the real camera pictures alone (a shorter fine-tune)
         folders = []
