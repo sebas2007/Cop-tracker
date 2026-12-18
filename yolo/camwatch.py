@@ -589,12 +589,23 @@ def main():
     print(f"{len(cams)} cameras, {len(frames)} pictures in {time.time() - t0:.0f}s")
 
     flagged, seen, scored = [], set(), []
+    # A picture identical to last run's (frozen or "camera offline" feeds, cameras that didn't update in 15 min) was already
+    # checked: skip it. This keeps the run well inside its 14-minute limit as the camera list grows.
+    seen_file = HERE / ".seen.json"
+    try:                                   # only the regular watch skips; a scan someone asked for checks everything
+        before = set(json.loads(seen_file.read_text())) if MODE == "gemini" and not os.environ.get("CAMWATCH_NEAR") else set()
+    except Exception:
+        before = set()
+    same = 0
     for n, (cam, b) in enumerate(frames, 1):
         progress("yolo", n, len(frames), len(flagged))
         h = hashlib.md5(b).hexdigest()
         if h in seen:                      # the same camera listed by two sources
             continue
         seen.add(h)
+        if h in before:
+            same += 1
+            continue
         img = cv2.imdecode(np.frombuffer(b, np.uint8), cv2.IMREAD_COLOR)
         if img is None:
             continue
@@ -603,7 +614,13 @@ def main():
             scored.append((model.top, cam, b))
         if dets:
             flagged.append((max(d[0] for d in dets), cam, b, dets))
+    try:
+        if MODE == "gemini" and not os.environ.get("CAMWATCH_NEAR"):
+            seen_file.write_text(json.dumps(sorted(seen)))
+    except Exception:
+        pass
     flagged.sort(key=lambda x: -x[0])
+    print(f"{same} pictures unchanged since last run (skipped)")
     print(f"YOLO flagged {len(flagged)} pictures at >= {CONF:.2f} ({time.time() - t0:.0f}s)")
 
     if MODE == "yolo":                     # YOLO only: no Gemini; saved as 'yolo' (unchecked), never as 'police'

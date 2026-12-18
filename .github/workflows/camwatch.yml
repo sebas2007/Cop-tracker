@@ -53,6 +53,13 @@ jobs:
 
       - run: pip install -q -r yolo/camwatch-requirements.txt
 
+      - name: Pictures seen last run (unchanged ones are skipped)
+        uses: actions/cache@v4
+        with:
+          path: yolo/.seen.json
+          key: camwatch-seen-${{ github.run_id }}
+          restore-keys: camwatch-seen-
+
       - name: Watch the cameras
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
