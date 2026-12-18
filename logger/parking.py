@@ -268,10 +268,10 @@ class Roads:
 
     def __init__(self, path):
         import osmium
-        self.ways, self.grid = [], defaultdict(list)
+        self.ways, self.grid, self.kind, self.nids = [], defaultdict(list), [], []
         self.loc, self.adj, self.node_names = {}, defaultdict(list), defaultdict(set)   # the street graph, by OSM node
         hw = re.compile(r"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|primary_link|secondary_link|tertiary_link|trunk_link)$")
-        ways, loc, adj, nn = self.ways, self.loc, self.adj, self.node_names
+        ways, loc, adj, nn, kinds, nids = self.ways, self.loc, self.adj, self.node_names, self.kind, self.nids
 
         class H(osmium.SimpleHandler):
             def way(self, w):
@@ -291,6 +291,8 @@ class Roads:
                     return
                 wi = len(ways)
                 ways.append((names, pts))
+                kinds.append(h)
+                nids.append(ids)
                 for k in range(len(ids)):
                     nn[ids[k]] |= names
                     if k:
@@ -533,6 +535,87 @@ def offset_line(line, signs_side_pt, meters=5.0):
     return out
 
 
+FILL = {"primary", "secondary", "tertiary", "unclassified", "residential", "living_street"}
+
+
+def fill_gaps(roads, drawn, sign_cells):
+    """Every curb the signs don't cover, on NYC streets with parking: no posted rule → green ("no signs on record").
+    Walks each street both sides every 5 m; a stretch of 12 m+ with no drawn curb nearby becomes a piece.
+    Skipped: corners (10 m round an intersection), the median side of divided roads, and streets with no NYC signs nearby
+    (New Jersey / Nassau in the download box, parks)."""
+    CY, CX = 0.000027, 0.000036                  # ~3 m cells
+    cov = set()
+    for line in drawn:
+        for i in range(len(line) - 1):
+            a, b = line[i], line[i + 1]
+            n = max(1, int(dist(a, b) / 2))
+            for k in range(n + 1):
+                q = (a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n)
+                cov.add((int(q[0] / CY), int(q[1] / CX)))
+
+    def covered(q):
+        y, x = int(q[0] / CY), int(q[1] / CX)
+        return any((y + dy, x + dx) in cov for dy in (-1, 0, 1) for dx in (-1, 0, 1))
+
+    def median(q, names, wi):                     # another carriageway of the same road right there
+        cy, cx = int(q[0] / roads.CELL), int(q[1] / roads.CELL)
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                for wj, sj in roads.grid.get((cy + dy, cx + dx), ()):
+                    if wj == wi or not (roads.ways[wj][0] & names):
+                        continue
+                    pts = roads.ways[wj][1]
+                    r, _ = project(q, pts[sj], pts[sj + 1])
+                    if dist(q, r) < 7:
+                        return True
+        return False
+
+    out = []
+    for wi, (names, pts) in enumerate(roads.ways):
+        if roads.kind[wi] not in FILL or not names:
+            continue
+        if (int(pts[0][0] / 0.01), int(pts[0][1] / 0.01)) not in sign_cells and (int(pts[-1][0] / 0.01), int(pts[-1][1] / 0.01)) not in sign_cells:
+            continue
+        ids = roads.nids[wi]
+        run, cum = [], [0.0]
+        for i in range(len(pts) - 1):
+            cum.append(cum[-1] + dist(pts[i], pts[i + 1]))
+        L = cum[-1]
+        if L < 15:
+            continue
+        corners = [cum[i] for i, nid in enumerate(ids) if len(roads.adj[nid]) >= 3]
+        kx = math.cos(math.radians(pts[0][0]))
+        for side in (1, -1):
+            gaps, start, last = [], None, None
+            s_ = 5.0
+            seg = 0
+            while s_ < L - 2:
+                while seg < len(pts) - 2 and cum[seg + 1] < s_:
+                    seg += 1
+                a, b = pts[seg], pts[seg + 1]
+                t = (s_ - cum[seg]) / ((cum[seg + 1] - cum[seg]) or 1)
+                c = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+                vx, vy = (b[1] - a[1]) * kx, b[0] - a[0]
+                nrm = math.hypot(vx, vy) or 1
+                q = (c[0] + vx / nrm * side * 5 / 111320, c[1] - vy / nrm * side * 5 / (111320 * kx))
+                ok = not any(abs(s_ - cc) < 10 for cc in corners) and not covered(q) and not median(q, names, wi)
+                if ok and start is None:
+                    start = s_
+                if not ok and start is not None:
+                    gaps.append((start, last))
+                    start = None
+                last = s_
+                s_ += 5.0
+            if start is not None:
+                gaps.append((start, last))
+            for g0, g1 in gaps:
+                if g1 - g0 >= 12:
+                    piece = cut(pts, g0 - 2.5, g1 + 2.5)
+                    if len(piece) >= 2:
+                        out.append(shift(piece, side, 5.0))         # side +1 = left of the way's direction, as sampled
+    return out
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     t0 = time.time()
@@ -580,28 +663,45 @@ def main():
     tiles = defaultdict(lambda: {"r": [], "f": [], "_i": {}})
     kept = 0
     whole = 0
+    drawn = []
     for (_, side, street, frm, to), signs in faces.items():
         got = None
         try:
             got = face_pieces(signs, side, roads, street, frm, to)
-        except Exception as e:
+        except Exception:
             pass
         if got:
             whole += 1
-        for line, rules in (got or segments(signs, side, roads, street)):
-            la1, lo1 = line[0]; la2, lo2 = line[-1]
-            key = f"t_{math.floor((la1 + la2) / 2 / TILE) * TILE:.2f}_{math.floor((lo1 + lo2) / 2 / TILE) * TILE:.2f}"
-            T = tiles[key]
-            idx = []
-            for ru in rules:
-                k = json.dumps(ru)
-                if k not in T["_i"]:
-                    T["_i"][k] = len(T["r"])
-                    T["r"].append(ru)
-                idx.append(T["_i"][k])
-            flat = [round(v, 5) for p in line for v in p]       # [lat, lon, lat, lon, ...] along the curb
-            T["f"].append(flat + [idx])
-            kept += 1
+        drawn += got or segments(signs, side, roads, street)
+    sign_cells = set()
+    for signs in faces.values():
+        for s_ in signs:
+            sign_cells.add((int(s_["pt"][0] / 0.01), int(s_["pt"][1] / 0.01)))
+    filled = []
+    if roads is not None:
+        t1 = time.time()
+        filled = fill_gaps(roads, [ln for ln, _ in drawn], sign_cells)
+        print(f"  {len(filled):,} curbs with no signs on record filled in ({time.time() - t1:.0f}s)", flush=True)
+
+    def add(line, rules):
+        nonlocal kept
+        la1, lo1 = line[0]; la2, lo2 = line[-1]
+        key = f"t_{math.floor((la1 + la2) / 2 / TILE) * TILE:.2f}_{math.floor((lo1 + lo2) / 2 / TILE) * TILE:.2f}"
+        T = tiles[key]
+        idx = []
+        for ru in rules:
+            k = json.dumps(ru)
+            if k not in T["_i"]:
+                T["_i"][k] = len(T["r"])
+                T["r"].append(ru)
+            idx.append(T["_i"][k])
+        flat = [round(v, 5) for p in line for v in p]       # [lat, lon, lat, lon, ...] along the curb
+        T["f"].append(flat + [idx])
+        kept += 1
+    for line, rules in drawn:
+        add(line, rules)
+    for line in filled:
+        add(line, [])
     for key, T in tiles.items():
         with open(os.path.join(OUT, key + ".json"), "w") as fh:
             json.dump({"r": T["r"], "f": T["f"]}, fh, separators=(",", ":"))

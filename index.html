@@ -1626,7 +1626,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v230";
+const APP_VERSION = "v231";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1956,6 +1956,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  231: ["🅿️ No more blank curbs: every street side in NYC is now red or green. Curbs with no signs on record show green (normal parking); tap one to see"],
   230: ["🅿️ Parking rebuilt: each block is drawn corner to corner along the real street, split at every sign pole, so far fewer missing or misplaced curbs. Signs read better too: \"8:30-10AM\", \"THURS\", summer-only rules, \"EXCEPT TRUCKS\" no longer misread as days"],
   229: ["🅿️ Parking lines come back if the map reloads, and the legend says how many curbs are in view"],
   228: ["🅿️ Parking lines now follow the real street (curves included) and sit on the side of the street their signs are on; each sign only colors the stretch its arrow covers"],
@@ -4301,7 +4302,7 @@ function pkLayer() {
     const head = st.c === "r" ? `🚫 No parking now` : st.c === "a" ? `⚠️ OK now · ${PK_KIND[st.why[0]].toLowerCase()} from ${pkClock(st.why[2])}` : `✅ You can park now${st.why ? " · " + (st.why[0] === 3 ? "pay the meter" : "time limit") : ""}`;
     const list = rules.filter(r => !seen.has(r[4]) && seen.add(r[4])).map(r => `<div style="margin-top:4px">🪧 ${esc(r[4])}</div>`).join("");
     popup.setLngLat(e.lngLat).setHTML(`<b>${head}</b>${st.c === "r" ? `<br><span style="color:#fca5a5">${esc(PK_KIND[st.why[0]])} until ${pkClock(st.why[3] % 1440)}</span>` : ""}
-      <div style="font-size:12px;color:var(--dim);margin-top:4px">Signs on this side of the block:</div>${list}
+      <div style="font-size:12px;color:var(--dim);margin-top:4px">${list ? "Signs on this side of the block:" : "No parking signs on record for this curb: normal street parking (watch for hydrants and driveways)."}</div>${list}
       <small style="display:block;color:var(--dim);margin-top:6px">From NYC DOT's sign list. Hydrants, driveways and crosswalks aren't in it: always check the sign.</small>`).addTo(map); });
 }
 function pkSet(on) {
