@@ -208,12 +208,23 @@ def _openai_like(img_bytes):
             if name == "github":
                 body["response_format"] = {"type": "json_object"}
             try:
+                # a real User-Agent: Groq's Cloudflare front door answers 403 to "Python-urllib"
                 raw = get(url, timeout=60, data=json.dumps(body).encode(),
-                          headers={"Content-Type": "application/json", "Authorization": f"Bearer {tok}"})
-                text = json.loads(raw)["choices"][0]["message"]["content"] or ""
+                          headers={"Content-Type": "application/json", "Accept": "application/json", "Authorization": f"Bearer {tok}",
+                                   "User-Agent": "scout-camwatch/1.0 (+https://github.com/sebas2007/Cop-tracker)"})
+                try:
+                    text = json.loads(raw)["choices"][0]["message"]["content"] or ""
+                except Exception:
+                    print(f"  {name} {m}: unexpected answer {raw[:120]!r}")
+                    _dead.add(f"{name}:{m}")
+                    continue
                 o = json.loads(re.search(r"\{[\s\S]*\}", text).group(0))
             except urllib.error.HTTPError as e:
-                print(f"  {name} {m}: HTTP {e.code}")
+                try:
+                    why = e.read()[:120]
+                except Exception:
+                    why = b""
+                print(f"  {name} {m}: HTTP {e.code} {why!r}")
                 _dead.add(f"{name}:{m}")       # not available / quota used / too big: next one
                 continue
             except Exception as e:
