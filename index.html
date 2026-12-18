@@ -1618,7 +1618,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v219";
+const APP_VERSION = "v220";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1739,10 +1739,14 @@ setTimeout(ttShared, 2000); setInterval(ttShared, 5 * 6e4);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(ttShared, 1000); });
 // TomTom request: straight to TomTom with your key, or through the server with the shared one
 function ttURL(path, q) { return C.ttKey ? `https://api.tomtom.com/${path}?key=${encodeURIComponent(C.ttKey)}&${q}` : `${SB_URL}/functions/v1/tomtom?op=api&path=${encodeURIComponent(path)}&q=${encodeURIComponent(q)}`; }
-async function ttFetch(path, q, ms = 15000) {
-  if (C.ttKey) return fetch(ttURL(path, q), { signal: AbortSignal.timeout(ms) });
+// third argument: a timeout in ms, or fetch options ({ method, headers, body }). Before, ttTraffic passed options here, which
+// threw (AbortSignal.timeout({…})), so live traffic NEVER re-timed a route: every ETA and route choice ran without it.
+async function ttFetch(path, q, opt = 15000) {
+  const o = typeof opt === "number" ? { ms: opt } : { ms: 15000, ...opt }, init = { signal: AbortSignal.timeout(o.ms) };
+  if (o.method) { init.method = o.method; init.body = o.body; init.headers = { ...(o.headers || {}) }; }
+  if (C.ttKey) return fetch(ttURL(path, q), init);
   const tok = await sbAuth(); TTS.tok = tok;
-  return fetch(ttURL(path, q), { headers: { apikey: SB_KEY, Authorization: "Bearer " + tok }, signal: AbortSignal.timeout(ms) });
+  return fetch(ttURL(path, q), { ...init, headers: { ...(init.headers || {}), apikey: SB_KEY, Authorization: "Bearer " + tok } });
 }
 /* live traffic colors from TomTom (free key). Tiles stop at zoom 14 and get stretched above that, to stay well inside the free daily limit. */
 function ttLayer(before) {
@@ -1944,6 +1948,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  220: ["🛣️ Better routes: live traffic now really times every route option (a bug had switched it off), a traffic-aware TomTom route is offered as an option, and crash hotspots / cameras can no longer push you onto clearly slower local roads", "🔮 Predictions learn from real police sightings (reports + camera AI) and weigh recent months more"],
   219: ["🚙 Adding a car: waits long enough for the backup car lookup (it was cut off at 12 seconds)"],
   218: ["🚗 With CarPlay (or the Drive shortcut), Drive mode now starts once you actually drive off, not while you're parked", "🚙 Adding a car works again (the backup car lookup was down)"],
   217: ["🚗 CarPlay (next app update): icons get little speech bubbles (Cop likely, Speed cam, Red light cam, Plate cam…), the scan button shows its progress and result in a pill at the top, and scan finds show on the car map"],
@@ -5777,9 +5782,10 @@ function parseOSRM(rt) {
   return { geom, steps, legEnds, dist: rt.distance, dur: rt.duration, tolls: [...tolls] };
 }
 const tripPts = () => [...N.stops.map(s => [s.lat, s.lon]), [N.dest.lat, N.dest.lon]];
-async function osrmOnly(from, pts, hd) {
+async function osrmOnly(from, pts, hd, o = {}) {
   const all = [from, ...pts];
-  let url = `${OSRM}${all.map(p => p[1].toFixed(6) + "," + p[0].toFixed(6)).join(";")}?alternatives=${pts.length > 1 ? "false" : "3"}&steps=true&geometries=geojson&overview=full`;
+  let url = `${OSRM}${all.map(p => p[1].toFixed(6) + "," + p[0].toFixed(6)).join(";")}?alternatives=${pts.length > 1 || o.via ? "false" : "3"}&steps=true&geometries=geojson&overview=full`;
+  if (o.via) url += `&waypoints=0;${all.length - 1}`;                // the points between are "drive through here", not stops
   if (hd != null) url += `&bearings=${Math.round((hd + 360) % 360)},60${";".repeat(pts.length)}`;
   // the free server can hang or answer "too many requests": give up after 7 s, and try once more after a short pause
   let j;
@@ -5791,6 +5797,30 @@ async function osrmOnly(from, pts, hd) {
   }
   if (j?.code !== "Ok" || !j.routes?.length) throw new Error(j?.message || "No route");
   return j.routes.map(parseOSRM);
+}
+
+/* ---- the traffic-aware option: TomTom picks the roads with today's real speeds and live traffic (it knows a 55 mph highway
+   beats lights on local streets), then OSRM drives the same roads so the turn-by-turn works the same as every other route ---- */
+async function ttRoutes(from, pts, hd) {
+  if (!ttOK() || pts.length !== 1 || C.noHwy || C.noToll) return [];
+  N.tt.n++; store.set("ttUse", N.tt);
+  const z = pts[0], r = await ttFetch(`routing/1/calculateRoute/${from[0].toFixed(5)},${from[1].toFixed(5)}:${z[0].toFixed(5)},${z[1].toFixed(5)}/json`,
+    `traffic=true&routeRepresentation=polyline&maxAlternatives=1&computeTravelTimeFor=all${hd != null ? "&vehicleHeading=" + Math.round((hd + 360) % 360) : ""}`, 12000);
+  if (!r.ok) return [];
+  const j = await r.json().catch(() => ({})), out = [];
+  for (const t of (j.routes || []).slice(0, 2)) {
+    const P = (t.legs || []).flatMap(l => l.points || []).map(p => [p.latitude, p.longitude]); if (P.length < 4) continue;
+    const via = []; for (let k = 1; k <= 7; k++) via.push(P[Math.floor(P.length * k / 8)]);
+    try {
+      const [x] = await osrmOnly(from, [...via, z], hd, { via: true });
+      const s = t.summary || {};
+      if (!x || (s.lengthInMeters > 0 && x.dist > s.lengthInMeters * 1.08 + 300)) continue;   // the points landed on the wrong side of a divided road (a loop): skip
+      x.src = "tt";
+      if (s.travelTimeInSeconds > 0 && Math.abs(s.lengthInMeters - x.dist) < x.dist * .08 + 300) { x.ttSec = s.travelTimeInSeconds; x.tt = Math.max(0, s.trafficDelayInSeconds || 0); x.ttLive = true; }
+      out.push(x);
+    } catch {}
+  }
+  return out;
 }
 
 /* ---- Valhalla (free, openstreetmap.de): real "avoid highways / tolls" and a shortest-distance mode ---- */
@@ -5935,7 +5965,11 @@ function scoreRoute(r) {
   const base = pref === "traffic" ? r.eta + r.traffic * 2 + hazDelay          // dodge slowdowns even if the clean road is a bit longer
     : pref === "fuel" ? r.eta * .3 + r.gal * 2400                            // 0.1 gal ~ worth 4 min
     : r.eta;
-  r.score = base + r.cops.reduce((a, x) => a + conf(x.p), 0) * P[0] + r.cams.length * P[1] + r.hot * P[2] + hazDelay * .5;
+  // Cameras and crash hotspots only nudge the choice. Before, every hotspot cell added 20 s with no limit, so a long highway
+  // (Sunrise Hwy has dozens of crash cells) lost to slower local streets. Now that nudge is capped at ~8% of the trip time
+  // (Balanced), so the app never sends you on a clearly slower road just to dodge statistics. Live cops still count fully.
+  const soft = Math.min(r.cams.length, 10) * P[1] + Math.min(r.hot, 12) * P[2], cap = pref === "avoid" ? Infinity : r.eta * .08 + 45;
+  r.score = base + r.cops.reduce((a, x) => a + conf(x.p), 0) * P[0] + Math.min(soft, cap) + hazDelay * .5;
   return r;
 }
 
@@ -5997,13 +6031,19 @@ async function planTo(f) {
   $("#routeList").innerHTML = `<div class="rload"><i></i>Finding the best routes…</div>`; $("#goBtn").disabled = true; $("#rCount").textContent = "";
   clearPlan();
   try {
-    const from = N.from ? [N.from.lat, N.from.lon] : S.me || ref(), rs = await osrm(from, tripPts(), !N.from && S.speed > 4 && !S.sim ? S.heading : null, true);
+    const from = N.from ? [N.from.lat, N.from.lon] : S.me || ref(), hd0 = !N.from && S.speed > 4 && !S.sim ? S.heading : null;
+    const [rs, tr] = await Promise.all([osrm(from, tripPts(), hd0, true), ttRoutes(from, tripPts(), hd0).catch(() => [])]);
+    for (const t of tr) {                                   // TomTom's choice: a new option, or live timing for one we already have
+      const same = rs.find(r => sameRoute(r, t));
+      if (same) { if (t.ttSec && !same.ttSec) { same.ttSec = t.ttSec; same.tt = t.tt; same.ttLive = true; } }
+      else rs.push(t);
+    }
     rankRoutes(rs);
     N.routes = rs; renderRoutes();
     // load cameras along every option, then re-rank so camera counts are right
     Promise.all(rs.map(r => { const seen = new Set(), t = []; for (let i = 0; i < r.geom.length; i += 3) { const k = tKey(Math.floor(r.geom[i][0] / CT), Math.floor(r.geom[i][1] / CT)); if (!seen.has(k)) { seen.add(k); t.push(k.split(":").map(Number)); } } return t; }))
       .then(all => loadTiles([...new Map(all.flat().map(t => [tKey(...t), t])).values()].slice(0, 120))).then(n => { if (n > 0 && N.routes === rs && !N.nav) { rankRoutes(rs); renderRoutes(); } }).catch(() => {});
-    if (ttOn()) { await Promise.all(rs.slice(0, C.routePref === "traffic" ? 4 : 3).map(ttTraffic)); if (N.routes === rs) { rankRoutes(rs); renderRoutes(); } }
+    if (ttOn()) { await Promise.all(rs.filter(r => !r.ttSec).slice(0, C.routePref === "traffic" ? 4 : 3).map(ttTraffic)); if (N.routes === rs) { rankRoutes(rs); renderRoutes(); } }
   } catch (e) { $("#routeList").innerHTML = `<div class="rload">Couldn't find a route. ${esc(e.message || "")}</div>`; }
 }
 function renderRoutes() {

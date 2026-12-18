@@ -34,7 +34,7 @@ async function offFor(uid: string): Promise<string[]> {           // services sw
   if (OFFS.size > 5000) OFFS.clear(); OFFS.set(uid, { at: Date.now(), k }); return k;
 }
 // ---- end switches ----
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "GET, OPTIONS" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const J = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const PATHS = [/^routing\/1\/calculateRoute\/[-0-9.,:]+\/json$/, /^traffic\/services\/5\/incidentDetails$/];
 const API_DAY = 400, TILE_DAY = 4000, SEARCH_USER_DAY = 25;   // per person per day by default (Admin → Usage can change them; shared key: stay in the free plan)
@@ -105,7 +105,13 @@ Deno.serve(async (req) => {
     if (!PATHS.some(p => p.test(path))) return J({ error: "not allowed" }, 400);
     const t = await take(uid, Number(L.tomtom_api) || API_DAY); if (t === "daily limit") return J({ error: "Daily live-traffic limit reached. It resets tomorrow." }, 429);
     q.delete("key"); q.set("key", key);
-    const r = await fetch(`https://api.tomtom.com/${path}?${q}`, { signal: AbortSignal.timeout(14000) });
+    // routing with supportingPoints (the app re-times ITS route with live traffic) is a POST with a small JSON body
+    let init: RequestInit = { signal: AbortSignal.timeout(14000) };
+    if (req.method === "POST" && path.startsWith("routing/")) {
+      const body = await req.text(); if (body.length > 60000) return J({ error: "too big" }, 413);
+      init = { ...init, method: "POST", headers: { "Content-Type": "application/json" }, body };
+    }
+    const r = await fetch(`https://api.tomtom.com/${path}?${q}`, init);
     return new Response(await r.text(), { status: r.status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
   }
   return J({ error: "op?" }, 400);
