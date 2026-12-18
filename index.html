@@ -56,6 +56,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 .demo .live::before{content:"DEMO";font-size:10px;font-weight:800;letter-spacing:.1em;color:#000;background:var(--warn);padding:2px 6px;border-radius:5px}
 .ib{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;flex:none;transition:transform .15s,background .2s}
 .ib:active{transform:scale(.92)}
+#parkBtn.on{background:#1d4ed8;color:#fff}
+.pklegend{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 78px);z-index:30;display:none;gap:10px;align-items:center;padding:6px 12px;border-radius:14px;font-size:12px;font-weight:700;white-space:nowrap}
+body.parking .pklegend{display:flex}.pklegend i{display:inline-block;width:16px;height:4px;border-radius:2px;margin-right:4px;vertical-align:middle}
 .ib svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ib.on{color:#fff;background:var(--accent);border-color:transparent}
 
@@ -1454,6 +1457,7 @@ body.ftnav.ckcock .fckpit{display:block}
     <div class="live" id="live"><i></i><span id="liveT">Loading</span></div>
   </div>
   <button class="ib glass" id="searchBtn" title="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
+  <button class="ib glass" id="parkBtn" title="Parking (NYC)" aria-label="Parking"><b style="font:800 20px/1 system-ui">P</b></button>
   <button class="ib glass" id="locBtn" title="Track me"><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg></button>
 </div>
 
@@ -1603,6 +1607,8 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="ddet" id="dDet"></div>
 </section>
 
+<div class="pklegend glass" id="pkLegend"><span><i style="background:#22c55e"></i>Park now</span><span><i style="background:#f59e0b"></i>Ends soon</span><span><i style="background:#ef4444"></i>No parking</span><span id="pkNote" style="color:var(--dim);font-weight:600"></span></div>
+
 <!-- route menu -->
 <section class="nmenu glass" id="nmenu">
   <div class="phead"><div style="min-width:0"><h2 class="g" id="mTitle" style="font-size:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Route</h2><div id="mSub" style="color:var(--dim);font-size:14px;margin-top:2px"></div></div><button class="xbtn" id="menuX">✕</button></div>
@@ -1620,7 +1626,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v226";
+const APP_VERSION = "v227";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1950,6 +1956,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  227: ["🅿️ New: Parking in NYC. Tap the P button at the top: every side of every block turns green (park now), amber (a no-parking rule starts within the hour) or red (no parking now), for today's day and time. Tap a line to read its signs"],
   226: ["🤖 ☰ → Scan report: zooms to every camera the AI flagged and opens its picture. AI finds are pink “Detected by AI” bubbles, and Scout tells you when you're coming up on one"],
   225: ["🔍 CarPlay shows the camera-scan progress for every scan, also ones started on the phone or by the route watch"],
   224: ["📸 Speed camera, red light camera, plate reader and “police often here” alerts only for spots on YOUR road: no more side streets or service roads next to it, and no school-zone cameras while you're on the highway"],
@@ -4228,6 +4235,76 @@ document.addEventListener("visibilitychange", () => { if (S.drive || S.autoDrive
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S.watch === null && !S.sim && store.get("loc.ok", 0) && (S.drive || FR.groups?.length)) startLocate(true); });
 function stopLocate() { if (S.watch !== null) navigator.geolocation.clearWatch(S.watch); S.watch = null; S.me = S.heading = S.speed = null;
   $("#locBtn").classList.remove("on"); meM && meM.remove(); meM = null; render(); }
+/* ---------- Parking (NYC): the P button ----------
+   NYC DOT's parking signs, one line per side of each block (logger/parking.py → the `parking` branch). Each line is colored
+   for RIGHT NOW from its signs' days and hours, and re-colored every minute: green = you can park now, amber = a no-parking
+   rule starts within the hour, red = no parking now. It's its own layer (thin lines along the curb, only when zoomed in),
+   so it doesn't mix with the traffic colors. Not in the data: hydrants (15 ft), driveways, crosswalks: always check the sign. */
+const PKG = { on: !!store.get("parkOn", false), idx: null, tiles: {}, busy: new Set() };
+const PK_URL = `https://raw.githubusercontent.com/${YOLO_REPO}/parking/`;
+const PK_KIND = ["No stopping", "No standing", "No parking", "Metered", "Time limit"];
+function pkActive(r, d) {                       // r = [kind, daysMask (bit 0 = Sunday), start min, end min, text]
+  const dow = d.getDay(), m = d.getHours() * 60 + d.getMinutes(), on = k => (r[1] >> k) & 1;
+  if (r[2] < r[3]) return !!on(dow) && m >= r[2] && m < r[3];
+  return (!!on(dow) && m >= r[2]) || (!!on((dow + 6) % 7) && m < r[3]);      // overnight (11PM-7AM)
+}
+function pkStatus(rules, d = new Date()) {
+  const bans = rules.filter(r => r[0] <= 2);
+  const now = bans.find(r => pkActive(r, d));
+  if (now) return { c: "r", why: now };
+  const soon = new Date(d.getTime() + 60 * 6e4), next = bans.find(r => pkActive(r, soon));
+  if (next) return { c: "a", why: next };
+  const meter = rules.find(r => r[0] >= 3 && pkActive(r, d));
+  return { c: "g", why: meter || null };
+}
+const pkClock = m => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? ":" + String(mm).padStart(2, "0") : ""} ${h < 12 ? "AM" : "PM"}`; };
+async function pkLoad() {
+  if (!PKG.on || map.getZoom() < 13.5) return;
+  try { if (!PKG.idx) { const j = await (await fetch(PK_URL + "index.json", { cache: "no-cache" })).json(); PKG.idx = { tile: j.tile || .02, has: new Set(j.tiles || []) }; } }
+  catch { $("#pkNote").textContent = "· parking data not ready yet"; return; }
+  const b = map.getBounds(), T = PKG.idx.tile, want = [];
+  for (let la = Math.floor(b.getSouth() / T) * T; la <= b.getNorth(); la += T)
+    for (let lo = Math.floor(b.getWest() / T) * T; lo <= b.getEast(); lo += T) { const k = `t_${la.toFixed(2)}_${lo.toFixed(2)}`; if (PKG.idx.has.has(k) && !PKG.tiles[k] && !PKG.busy.has(k)) want.push(k); }
+  if (!PKG.idx.has.size) return;
+  $("#pkNote").textContent = Object.keys(PKG.tiles).length || want.length ? "· check the sign: hydrants & driveways aren't in the data" : "· NYC only for now";
+  await Promise.all(want.slice(0, 12).map(async k => { PKG.busy.add(k);
+    try { PKG.tiles[k] = await (await fetch(PK_URL + k + ".json")).json(); } catch {} PKG.busy.delete(k); }));
+  if (want.length) pkDraw();
+}
+function pkDraw() {
+  if (!map.getSource?.("parking")) return;
+  const d = new Date(), feats = [];
+  if (PKG.on) for (const k in PKG.tiles) { const t = PKG.tiles[k];
+    for (const f of t.f) { const rules = f[4].map(i => t.r[i]).filter(Boolean), st = pkStatus(rules, d);
+      feats.push({ type: "Feature", properties: { c: st.c, k, i: t.f.indexOf(f) }, geometry: { type: "LineString", coordinates: [[f[1], f[0]], [f[3], f[2]]] } }); } }
+  map.getSource("parking").setData({ type: "FeatureCollection", features: feats });
+}
+function pkLayer() {
+  if (!styleOK || map.getSource("parking")) return;
+  map.addSource("parking", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  const before = ["route-glow", "route-case", "routefar-glow", "cops"].find(id => map.getLayer(id));
+  map.addLayer({ id: "parking", type: "line", source: "parking", minzoom: 14, layout: { "line-cap": "round", visibility: PKG.on ? "visible" : "none" },
+    paint: { "line-color": ["match", ["get", "c"], "r", "#ef4444", "a", "#f59e0b", "#22c55e"],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 14, 1.6, 16, 3.5, 18, 6], "line-opacity": .92 } }, before);
+  map.on("click", "parking", e => { const p = e.features[0].properties, t = PKG.tiles[p.k], f = t?.f[p.i]; if (!f) return;
+    const rules = f[4].map(i => t.r[i]).filter(Boolean), st = pkStatus(rules), seen = new Set();
+    const head = st.c === "r" ? `🚫 No parking now` : st.c === "a" ? `⚠️ OK now · ${PK_KIND[st.why[0]].toLowerCase()} from ${pkClock(st.why[2])}` : `✅ You can park now${st.why ? " · " + (st.why[0] === 3 ? "pay the meter" : "time limit") : ""}`;
+    const list = rules.filter(r => !seen.has(r[4]) && seen.add(r[4])).map(r => `<div style="margin-top:4px">🪧 ${esc(r[4])}</div>`).join("");
+    popup.setLngLat(e.lngLat).setHTML(`<b>${head}</b>${st.c === "r" ? `<br><span style="color:#fca5a5">${esc(PK_KIND[st.why[0]])} until ${pkClock(st.why[3] % 1440)}</span>` : ""}
+      <div style="font-size:12px;color:var(--dim);margin-top:4px">Signs on this side of the block:</div>${list}
+      <small style="display:block;color:var(--dim);margin-top:6px">From NYC DOT's sign list. Hydrants, driveways and crosswalks aren't in it: always check the sign.</small>`).addTo(map); });
+}
+function pkSet(on) {
+  PKG.on = on; store.set("parkOn", on); document.body.classList.toggle("parking", on); $("#parkBtn").classList.toggle("on", on);
+  pkLayer(); try { map.setLayoutProperty("parking", "visibility", on ? "visible" : "none"); } catch {}
+  if (on) { if (map.getZoom() < 15 && S.me) map.easeTo({ center: [S.me[1], S.me[0]], zoom: 16, duration: 700 }); else if (map.getZoom() < 14) map.easeTo({ zoom: 15.5, duration: 600 });
+    pkLoad(); pkDraw(); toast("info", "🅿️ Parking", "Green: park now · Amber: a rule starts within the hour · Red: no parking. Tap a line for the signs.", 4500); }
+}
+$("#parkBtn").onclick = () => pkSet(!PKG.on);
+map.on("moveend", () => { if (PKG.on) pkLoad(); });
+map.on("style.load", () => { setTimeout(() => { pkLayer(); if (PKG.on) { pkDraw(); pkLoad(); } }, 300); });
+setInterval(() => { if (PKG.on && !document.hidden) pkDraw(); }, 60000);   // the time changes: re-color (Sunday, street cleaning…)
+if (PKG.on) setTimeout(() => pkSet(true), 1500);
 $("#locBtn").onclick = () => { unlockAudio(); stopSim(); S.watch !== null ? (S.drive || stopLocate()) : startLocate(); };
 
 /* ---------- settings UI ---------- */
