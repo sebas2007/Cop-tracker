@@ -39,6 +39,9 @@ jobs:
           pip install --quiet torch torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install --quiet ultralytics roboflow onnx onnxruntime
 
+      - name: Last week's model (to build on)
+        run: curl -sfL -o yolo/prev_police.pt "https://raw.githubusercontent.com/${{ github.repository }}/model/police.pt" || echo "no earlier model yet"
+
       - name: Train
         env:
           ROBOFLOW_KEY: ${{ secrets.ROBOFLOW_KEY }}
@@ -50,12 +53,14 @@ jobs:
         run: python yolo/train_yolo.py
 
       - name: Save the model with this run
+        if: ${{ hashFiles('yolo/out/police.onnx') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: police-detector
           path: yolo/out/
 
       - name: Publish to the model branch
+        if: ${{ hashFiles('yolo/out/police.onnx') != '' }}
         run: |
           cd yolo/out
           git init -q -b model
@@ -66,7 +71,7 @@ jobs:
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" model
 
       - name: Use it in the camera watch (only if it's better)
-        if: ${{ github.event_name == 'schedule' || github.event.inputs.install == 'yes' }}
+        if: ${{ hashFiles('yolo/out/police.onnx') != '' && (github.event_name == 'schedule' || github.event.inputs.install == 'yes') }}
         run: |
           better=$(python -c "import json;print(json.load(open('yolo/out/report.json')).get('better'))")
           echo "better than the current model on your answers: $better"

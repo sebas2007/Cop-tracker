@@ -190,7 +190,32 @@ def score(onnx_path, test, conf=0.4):
             "points": caught * 2 - flagged}            # missing a cop costs more than a false alarm
 
 
-def train(data_yaml, stats, epochs, imgsz, hours, base="yolov8n.pt"):
+def status(state, **kw):
+    """Where training stands, for the admin page (Supabase app_config 'train_status')."""
+    base, key = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_SERVICE_KEY", "")
+    run = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{os.environ.get('GITHUB_REPOSITORY', '')}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}"
+    v = {"state": state, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "run": run, **kw}
+    print("status:", json.dumps(v)[:400])
+    if not (base and key):
+        return
+    import urllib.request
+    try:
+        urllib.request.urlopen(urllib.request.Request(f"{base}/rest/v1/app_config", method="POST", data=json.dumps([{"k": "train_status", "v": v}]).encode(),
+                                                      headers={"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json",
+                                                               "Prefer": "resolution=merge-duplicates,return=minimal"}), timeout=20).read()
+        hist = urllib.request.urlopen(urllib.request.Request(f"{base}/rest/v1/app_config?k=eq.train_history&select=v",
+                                                             headers={"apikey": key, "Authorization": f"Bearer {key}"}), timeout=20).read()
+        h = (json.loads(hist) or [{}])[0].get("v") or []
+        if state in ("done", "failed", "skipped"):
+            h = ([v] + [x for x in h if x.get("run") != run])[:40]
+            urllib.request.urlopen(urllib.request.Request(f"{base}/rest/v1/app_config", method="POST", data=json.dumps([{"k": "train_history", "v": h}]).encode(),
+                                                          headers={"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json",
+                                                                   "Prefer": "resolution=merge-duplicates,return=minimal"}), timeout=20).read()
+    except Exception as e:
+        print("status not saved:", str(e)[:100])
+
+
+def train(data_yaml, stats, epochs, imgsz, hours, base=os.environ.get("YOLO_BASE", "yolo11s.pt")):
     from ultralytics import YOLO
     OUT.mkdir(exist_ok=True)
     m = YOLO(base)
@@ -223,6 +248,7 @@ def train(data_yaml, stats, epochs, imgsz, hours, base="yolov8n.pt"):
         rep["better"] = None                          # nothing of yours to compare on yet
     (OUT / "report.json").write_text(json.dumps(rep, indent=2))
     print(json.dumps(rep, indent=2))
+    status("done", report={k: v for k, v in rep.items() if k != "how_to_read"})
 
 
 if __name__ == "__main__":
@@ -230,20 +256,38 @@ if __name__ == "__main__":
     epochs = int(os.environ.get("EPOCHS", "40"))
     imgsz = int(os.environ.get("IMGSZ", "512"))
     hours = float(os.environ.get("HOURS", "4.5"))
+    status("running", epochs=epochs, imgsz=imgsz)
+    prev = ROOT / "prev_police.pt"                    # last week's trained model (from the model branch), if there is one
+    applabels, test = fetch_labels()
+    n_app = len(list((applabels / "labels").glob("*.txt"))) // 3 if applabels else 0
     if os.environ.get("SMOKE_DATA"):                 # test run without Roboflow (any YOLO dataset folder)
         folders = [Path(os.environ["SMOKE_DATA"])]
-    else:
-        if not key:
-            sys.exit("ROBOFLOW_KEY is not set (free key: roboflow.com → Settings → API Keys)")
+    elif key:
         folders = download(key)
         if not folders:
+            status("failed", reason="Roboflow downloads failed")
             sys.exit("no dataset downloaded")
+    elif prev.exists() and n_app >= 40:
+        # no Roboflow key: keep improving last week's model with the real camera pictures alone (a shorter fine-tune)
+        folders = []
+        os.environ["YOLO_BASE"] = str(prev)
+        epochs = min(epochs, 25)
+        print(f"No ROBOFLOW_KEY: fine-tuning last week's model on {n_app} real camera labels")
+    else:
+        status("skipped", reason="Add the ROBOFLOW_KEY secret (free) for the first full training", app_labels=n_app,
+               needs="Repo → Settings → Secrets → Actions → ROBOFLOW_KEY")
+        print("No ROBOFLOW_KEY and no earlier model to build on: nothing to train yet (not an error).")
+        sys.exit(0)
     extra = ROOT / "extra" if (ROOT / "extra" / "images").exists() else None
-    applabels, test = fetch_labels()
     if applabels:
         folders = [*folders, applabels]
     data_yaml, stats = merge(folders, extra)
     stats["_test"] = test
-    if stats["police_boxes"] < (1 if os.environ.get("SMOKE_DATA") else 20):
+    if stats["police_boxes"] < (1 if os.environ.get("SMOKE_DATA") or not key else 20):
+        status("failed", reason=f"only {stats['police_boxes']} police boxes", data={k: v for k, v in stats.items() if k != "_test"})
         sys.exit(f"only {stats['police_boxes']} police boxes found: check the dataset list")
-    train(data_yaml, stats, epochs, imgsz, hours)
+    try:
+        train(data_yaml, stats, epochs, imgsz, hours, base=os.environ.get("YOLO_BASE", "yolo11s.pt"))
+    except Exception as e:
+        status("failed", reason=str(e)[:200])
+        raise

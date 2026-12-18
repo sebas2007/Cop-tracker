@@ -36,6 +36,7 @@ import onnxruntime as ort
 
 HERE = Path(__file__).resolve().parent
 MODEL = HERE / "police.onnx"
+MODEL_TAG = hashlib.md5(MODEL.read_bytes()).hexdigest()[:8] if MODEL.exists() else ""   # which model version ran (admin page)
 REPO = os.environ.get("GITHUB_REPOSITORY", "sebas2007/Cop-tracker")
 TILES = os.environ.get("CAMWATCH_TILES", "20_-36,20_-37,20_-38,19_-44").split(",")   # NYC + Long Island, Indianapolis
 MODE = (os.environ.get("CAMWATCH_MODE") or "gemini").strip().lower()                 # "gemini" (normal) or "yolo" (YOLO only)
@@ -53,7 +54,14 @@ Is a POLICE vehicle visible? Count it if you see: a marked police car or SUV, po
 or a traffic stop (a car pulled over with a police vehicle behind it). Also notice other emergency scenes (fire truck, ambulance, crash with responders).
 Ordinary white cars/SUVs, taxis, buses, city/utility vehicles are NOT police.
 If the picture is too dark, blurry, tiny, frozen, a "camera offline" card, or the road is too far to judge, say "unclear".
-Answer ONLY with JSON: {"verdict": "police" | "emergency" | "none" | "unclear", "confidence": 0-100, "note": "one short sentence, max 18 words, saying what and where in the picture"}"""
+Also give a tight box around EACH police vehicle you count, as box_2d [ymin, xmin, ymax, xmax] scaled 0-1000 (empty list if none).
+Answer ONLY with JSON: {"verdict": "police" | "emergency" | "none" | "unclear", "confidence": 0-100, "note": "one short sentence, max 18 words, saying what and where in the picture", "boxes": [{"box_2d": [ymin, xmin, ymax, xmax]}]}"""
+# Gemini models to try, in order. Each has its own free daily quota, so when one is used up the next one answers.
+# (The 2.5 models were retired in late 2026: kept last in case a key still has them.)
+GEMINI_MODELS = ["gemini-3.6-flash", "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.6-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"]
+TEACH = int(os.environ.get("CAMWATCH_TEACH", "3"))        # extra pictures per run that Gemini labels for training (YOLO's near-misses + 1 random)
+TEACH_PER_DAY = int(os.environ.get("CAMWATCH_TEACH_DAY", "80"))
+_dead = set()                                             # models that said "not found" / "used up" this run: don't ask them again
 
 
 def get(url, timeout=20, data=None, headers=None):
@@ -101,7 +109,9 @@ class Police:
         pad[top:top + nh, left:left + nw] = cv2.resize(img, (nw, nh), interpolation=cv2.INTER_LINEAR)
         x = pad[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255.0      # BGR -> RGB, NCHW
         out = self.s.run(None, {self.inp: x})[0][0]                                  # (4 + classes, 8400)
-        boxes, scores = out[:4].T, out[4:].max(0)
+        # police class only (class 0; 1 = ordinary car). Before, the best of BOTH classes counted, so plain cars could pass as police
+        boxes, scores = out[:4].T, (out[4] if out.shape[0] > 5 else out[4:].max(0))
+        self.top = float(scores.max()) if scores.size else 0.0                   # the best police score anywhere (for near-misses)
         keep = scores >= CONF
         boxes, scores = boxes[keep], scores[keep]
         if not len(scores):
@@ -124,19 +134,28 @@ def gemini(img_bytes, key):
         "generationConfig": {"temperature": 0.1, "maxOutputTokens": 2048, "responseMimeType": "application/json",
                              "responseSchema": {"type": "OBJECT", "properties": {
                                  "verdict": {"type": "STRING", "enum": ["police", "emergency", "none", "unclear"]},
-                                 "confidence": {"type": "INTEGER"}, "note": {"type": "STRING"}},
+                                 "confidence": {"type": "INTEGER"}, "note": {"type": "STRING"},
+                                 "boxes": {"type": "ARRAY", "items": {"type": "OBJECT", "properties": {"box_2d": {"type": "ARRAY", "items": {"type": "INTEGER"}}}}}},
                                  "required": ["verdict", "confidence", "note"]}},
     }).encode()
     busy = False
-    for m in dict.fromkeys(x for x in [os.environ.get("GEMINI_MODEL"), "gemini-3.6-flash", "gemini-2.5-flash",
-                                       "gemini-2.5-flash-lite"] if x):
+    for m in dict.fromkeys(x for x in [os.environ.get("GEMINI_MODEL"), *GEMINI_MODELS] if x and x not in _dead):
         try:
             raw = get(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent", timeout=60,
                       data=body, headers={"Content-Type": "application/json", "x-goog-api-key": key})
         except urllib.error.HTTPError as e:
-            if e.code in (400, 404):
+            if e.code in (400, 403, 404):
+                _dead.add(m)               # this model isn't there for this key: skip it for the rest of the run
                 continue
-            if e.code in (429, 500, 503):
+            if e.code == 429:
+                try:
+                    daily = b"PerDay" in e.read() or True
+                except Exception:
+                    daily = True
+                _dead.add(m)               # its quota is used up: the next model has its own
+                busy = True
+                continue
+            if e.code in (500, 503):
                 busy = True
                 continue
             return None, f"Gemini HTTP {e.code}"
@@ -149,8 +168,16 @@ def gemini(img_bytes, key):
         except Exception:
             return {"verdict": "unclear", "confidence": 0, "note": "unreadable answer"}, None
         v = o.get("verdict") if o.get("verdict") in ("police", "emergency", "none", "unclear") else "unclear"
+        gb = []                                                   # Gemini's own boxes → YOLO format (cx, cy, w, h, 0-1)
+        for x in o.get("boxes") or []:
+            try:
+                y0, x0, y1, x1 = [max(0, min(1000, float(t))) / 1000 for t in (x.get("box_2d") or [])[:4]]
+                if x1 - x0 > .005 and y1 - y0 > .005:
+                    gb.append((1.0, (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0))
+            except Exception:
+                pass
         return {"verdict": v, "confidence": max(0, min(100, int(o.get("confidence") or 0))),
-                "note": str(o.get("note") or "")[:160]}, None
+                "note": str(o.get("note") or "")[:160], "boxes": gb, "model": m}, None
     return None, "Gemini busy" if busy else "no Gemini model available"
 
 
@@ -379,9 +406,15 @@ def calibrate(pairs):
     return {"t": thr, "p": p, "n": n, "total": total, "bins": bins, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
 
 
-def save_training(b, dets, police, budget):
-    """A Gemini-checked picture + YOLO's boxes → yolo_labels (police / not), stored for good under camsnaps/labels/."""
+def save_training(b, dets, police, budget, src="gemini", gboxes=None):
+    """A Gemini-checked picture → yolo_labels (police / not), stored for good under camsnaps/labels/.
+    Police: Gemini's own boxes when it gave some (they're where the police car really is), else YOLO's.
+    Not police: YOLO's boxes (the look-alike it was fooled by), or none (a plain 'nothing here' picture)."""
     lab = "police" if police else "not"
+    if police and gboxes:
+        dets = gboxes
+    if police and not dets:
+        return
     if budget.get(lab, 0) <= 0:
         return
     base, key = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_SERVICE_KEY", "")
@@ -398,7 +431,7 @@ def save_training(b, dets, police, budget):
         return
     raw = f"{base}/storage/v1/object/public/camsnaps/{name}"
     if sb("POST", "yolo_labels", [{"label": lab, "raw": raw, "boxes": [[round(float(v), 4) for v in d] for d in dets],
-                                   "conf": int(round(dets[0][0] * 100)), "kept": True}]):
+                                   "conf": int(round(dets[0][0] * 100)) if dets else 0, "kept": True, "src": src}]):
         budget[lab] -= 1
 
 
@@ -483,7 +516,7 @@ def main():
             progress("download", i, len(cams))
     print(f"{len(cams)} cameras, {len(frames)} pictures in {time.time() - t0:.0f}s")
 
-    flagged, seen = [], set()
+    flagged, seen, scored = [], set(), []
     for n, (cam, b) in enumerate(frames, 1):
         progress("yolo", n, len(frames), len(flagged))
         h = hashlib.md5(b).hexdigest()
@@ -494,6 +527,8 @@ def main():
         if img is None:
             continue
         dets = [d for d in model(img) if d[3] * d[4] <= MAX_BOX]
+        if not dets and len(scored) < 4000:
+            scored.append((model.top, cam, b))
         if dets:
             flagged.append((max(d[0] for d in dets), cam, b, dets))
     flagged.sort(key=lambda x: -x[0])
@@ -543,13 +578,39 @@ def main():
         answered += 1
         if ans["verdict"] in ("police", "none") and ans["confidence"] >= 60:     # a clear answer: teach + calibrate YOLO with it
             pairs.append((s, ans["verdict"] == "police"))
-            save_training(b, dets, ans["verdict"] == "police", budget)
+            save_training(b, dets, ans["verdict"] == "police", budget, "gemini", ans.get("boxes"))
         print(f"  {s:.2f}  {cam[2]}: {ans['verdict']} {ans['confidence']}%  {ans['note']}")
         hit = ans["verdict"] in ("police", "emergency")
         rows.append({"url": cam[3], "lat": cam[0], "lon": cam[1], "name": str(cam[2])[:80], "verdict": ans["verdict"],
                      "conf": ans["confidence"], "note": ans["note"], "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                      **pics(b, dets, cam[3], hit)})
         time.sleep(7)                      # stay under the free tier's per-minute limit
+    # ---- teaching: YOLO's near-misses (best police score just under the bar) and one random picture, labeled by Gemini.
+    # This is how real-world training data piles up even when YOLO flags nothing (before, almost no labels were ever saved).
+    taught = teach_pol = 0
+    teach_left = teach_budget()
+    if key and not gem_out and TEACH > 0 and teach_left > 0:
+        done = {f[1][3] for f in flagged}
+        near = sorted((x for x in scored if x[1][3] not in done and x[0] >= 0.03), key=lambda x: -x[0])[:max(0, TEACH - 1)]
+        rest = [x for x in scored if x[1][3] not in done and x not in near]
+        pick = near + ([rest[int(time.time()) % len(rest)]] if rest else [])
+        for sc, cam, b in pick[:min(TEACH, teach_left)]:
+            ans, err = gemini(b, key)
+            if err:
+                print(f"  teach {cam[2]}: {err}")
+                break
+            taught += 1
+            if ans["verdict"] in ("police", "none") and ans["confidence"] >= 60:
+                pol = ans["verdict"] == "police"
+                save_training(b, [], pol, budget, "teach", ans.get("boxes"))
+                pairs.append((sc, pol))
+                if pol:                    # a real cop YOLO missed: it goes on the map like any other confirmed one
+                    teach_pol += 1
+                    rows.append({"url": cam[3], "lat": cam[0], "lon": cam[1], "name": str(cam[2])[:80], "verdict": "police",
+                                 "conf": ans["confidence"], "note": ans["note"], "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                                 **pics(b, ans.get("boxes") or [], cam[3], True)})
+            print(f"  teach {sc:.2f}  {cam[2]}: {ans['verdict']} {ans['confidence']}%  {ans['note']}")
+            time.sleep(5)
     if gem_out or (not answered and flagged):   # Gemini ran out of free checks: don't go blind. The strong YOLO matches it didn't get to
         done_urls = {r["url"] for r in rows}     # still alert, clearly marked as unconfirmed (the app shows an "may be wrong" warning)
         fb = yolo_fallback([f for f in flagged if f[1][3] not in done_urls], cal=update_cal(pairs) or load_cal())
@@ -560,7 +621,18 @@ def main():
         update_cal(pairs)
     keep_labeled()
     cleanup_snaps()
-    print(f"Gemini confirmed {cops} police of {answered} checked. {save(rows)}. Took {time.time() - t0:.0f}s.")
+    res = save(rows)
+    sb("POST", "camwatch_runs", [{"mode": MODE, "cams": len(cams), "frames": len(frames), "flagged": len(flagged), "checked": answered,
+                                  "police": cops, "taught": taught, "teach_police": teach_pol,
+                                  "labels": sum(LABELS_PER_DAY.values()) - sum(budget.values()), "gemini_out": bool(gem_out),
+                                  "secs": int(time.time() - t0), "model": MODEL_TAG, "note": res[:120]}])
+    print(f"Gemini confirmed {cops} police of {answered} checked, taught {taught} ({teach_pol} police). {res}. Took {time.time() - t0:.0f}s.")
+
+
+def teach_budget():
+    day = time.strftime("%Y-%m-%d", time.gmtime())
+    r = sb("GET", f"yolo_labels?src=eq.teach&created_at=gte.{day}T00:00:00Z&select=id&limit=500")
+    return max(0, TEACH_PER_DAY - len(r or []))
 
 
 if __name__ == "__main__":
