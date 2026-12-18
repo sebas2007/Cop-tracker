@@ -1629,7 +1629,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v240";
+const APP_VERSION = "v241";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1959,6 +1959,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  241: ["🧭 The recommended route is never clearly slower than the fastest: police, cameras and crash spots only break near-ties (at most 3 min or 10% slower, a bit more only to avoid live police). After a reroute the new time includes live traffic right away"],
   240: ["🧭 Turning around now wins when it's 2+ minutes faster (it had to be 25% faster, so you could get a 32-min route the long way instead of 23 by turning around)"],
   239: ["🚗 Which-car picker: one car per row with its full name (no more cut-off names), and room for all your cars", "🚗 Started a trip on CarPlay before opening the phone app: the phone now shows the same trip"],
   238: ["🚧 Old hazards are gone: closures and road work only show (and only change your route) while they're really happening. 511 work with hours (\"9 PM to 5 AM\", \"Mon-Fri\") shows only during those hours, driver reports expire within a day or two, and a closure only reroutes you when it's clearly happening now and on your road", "🚦 Traffic on your route refreshes every 2.5 minutes instead of 4"],
@@ -6295,6 +6296,13 @@ function rankRoutes(rs) {
   const fastest = Math.min(...rs.map(r => r.eta));
   for (const r of rs) if (r.eta > fastest * 1.6) r.score += (r.eta - fastest * 1.6) * 3;   // never pick a crazy detour
   rs.sort((a, b) => a.score - b.score);
+  // The recommended route is never clearly slower than the fastest one: police, cameras, crash spots and closures only break
+  // near-ties. At most 3 min (or 10% of the trip) slower, +2 min more only if it really avoids live police reports.
+  const pref = C.routePref || "bal", fr = rs.reduce((a, b) => b.eta < a.eta ? b : a, rs[0]);
+  if (rs.length > 1 && pref !== "avoid" && pref !== "fuel" && rs[0] !== fr) {
+    const allow = Math.max(180, fastest * .1) + (rs[0].cops.length < fr.cops.length ? 120 : 0);
+    if (rs[0].eta > fastest + allow) { rs.splice(rs.indexOf(fr), 1); rs.unshift(fr); }
+  }
   return rs;
 }
 
@@ -6751,7 +6759,8 @@ async function reroute(changed) {
   N.rerouting = true; if (!changed) sayNav("Rerouting");             // say it now, not after the new route arrives
   try { const rs = rankRoutes(await osrm(S.me, tripPts(), S.heading, false, true));
     if (!N.nav) return;
-    startNav(rs[0], true); toast("info", changed ? "Route updated" : "Rerouted", `${fmtDur(rs[0].eta)} to ${esc(N.dest.name)}${N.stops.length ? ` · ${N.stops.length} stop${N.stops.length > 1 ? "s" : ""}` : ""}`, 3000); }
+    startNav(rs[0], true); if (N.nav?.r) { N.nav.r.jamT = 0; setTimeout(() => { try { ttJamRefresh(); } catch {} }, 1500); }   // live traffic for the new route now, so its time is real
+    toast("info", changed ? "Route updated" : "Rerouted", `${fmtDur(rs[0].eta)} to ${esc(N.dest.name)}${N.stops.length ? ` · ${N.stops.length} stop${N.stops.length > 1 ? "s" : ""}` : ""}`, 3000); }
   catch { N.lastReroute = Date.now() - 11000; }                         // didn't get a route: try again in ~4 s, not 15
   finally { N.rerouting = false; }
 }
@@ -6760,7 +6769,8 @@ async function checkBetter() {                       // free OSRM check; TomTom 
   try {
     const rs = rankRoutes(await osrm(S.me, tripPts(), S.heading));
     const frac = (nv.r.dist - nv.trav) / nv.r.dist, curScore = nv.r.score * frac, best = rs[0];
-    if (ttOn() && best.score < curScore + 120) { await ttTraffic(best); scoreRoute(best); }
+    // the rival is timed with live traffic too before it's offered: a no-traffic time looks faster than it is (32 vs 23 min)
+    if (ttOn() && best.score < curScore + 120 && !best.ttSec) { await ttTraffic(best); scoreRoute(best); }
     if (best.score < curScore - 120 && !sameRoute(best, { ...nv.r, dist: nv.r.dist - nv.trav })) { const save = Math.max(1, Math.round((curScore - best.score) / 60));
       if (C.betterRoute === "auto") { startNav(best, true); toast("info", "Better route found", `Switched automatically · saves about ${save} min`, 5000); beep("info"); say("Found a better route"); }
       else if (!N.declined || Date.now() - N.declined > 10 * 6e4 || save >= 5) offerRoute(best, save); }
