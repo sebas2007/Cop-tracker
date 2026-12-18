@@ -438,7 +438,12 @@ def sb(method, path, body=None, prefer="return=minimal"):
         t = urllib.request.urlopen(req, timeout=30).read()
         return json.loads(t) if t else True
     except Exception as e:
-        print(f"  supabase {path.split('?')[0]}: {str(e)[:120]}")
+        why = ""
+        try:                                   # Supabase says what was wrong (a missing column, a bad value): show it
+            why = " · " + e.read().decode()[:200]
+        except Exception:
+            pass
+        print(f"  supabase {path.split('?')[0]}: {str(e)[:120]}{why}")
         return None
 
 
@@ -502,7 +507,7 @@ def save_training(b, dets, police, budget, src="gemini", gboxes=None):
     except Exception:
         return
     raw = f"{base}/storage/v1/object/public/camsnaps/{name}"
-    if sb("POST", "yolo_labels", [{"label": lab, "raw": raw, "boxes": [[round(float(v), 4) for v in d] for d in dets],
+    if sb("POST", "yolo_labels", [{"url": raw, "label": lab, "raw": raw, "boxes": [[round(float(v), 4) for v in d] for d in dets],
                                    "conf": int(round(dets[0][0] * 100)) if dets else 0, "kept": True, "src": src}]):
         budget[lab] -= 1
 
