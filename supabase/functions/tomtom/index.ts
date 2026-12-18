@@ -96,8 +96,9 @@ Deno.serve(async (req) => {
     if (![z, x, y].every(Number.isInteger) || z < 6 || z > 14) return new Response("bad tile", { status: 400, headers: CORS });
     const d = new Date().toDateString(), t = tiles.get(uid) || { d, n: 0 }; if (t.d !== d) { t.d = d; t.n = 0; }
     if (++t.n > (Number(L.tomtom_tiles) || TILE_DAY)) return new Response("daily limit", { status: 429, headers: CORS }); tiles.set(uid, t);
-    const r = await fetch(`https://api.tomtom.com/traffic/map/4/tile/flow/relative0-dark/${z}/${x}/${y}.png?key=${encodeURIComponent(key)}&thickness=6`);
-    if (!r.ok) console.log("tomtom tile upstream", r.status);
+    const r = await fetch(`https://api.tomtom.com/traffic/map/4/tile/flow/relative0-dark/${z}/${x}/${y}.png?key=${encodeURIComponent(key)}`);
+    // (was "&thickness=6": TomTom only allows thickness on some styles, so every tile came back 400 and the traffic layer stayed empty)
+    if (!r.ok) { console.log("tomtom tile upstream", r.status, (await r.text()).slice(0, 160)); return new Response("tile error", { status: r.status, headers: CORS }); }
     return new Response(r.body, { status: r.status, headers: { ...CORS, "Content-Type": r.headers.get("content-type") || "image/png", "Cache-Control": "public, max-age=300" } });
   }
   if (op === "api") {
