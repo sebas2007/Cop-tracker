@@ -1948,7 +1948,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
-  221: ["🛣️ Traffic on your route line, like Apple Maps: yellow = slow, orange = heavy, red = stopped, dark red = closed. It refreshes every 4 minutes while you navigate, and the top bar says how far until the next slowdown", "🚓 “Likely” police spots are steadier and smarter: they no longer flicker on and off as you drive, change smoothly through the hour, ignore one-off reports at odd hours, get a boost from fresh police reports and AI camera sightings nearby, fade once you pass them, and “strong” now means the same thing across your whole area. Your Predict-tab filter no longer changes Drive predictions"],
+  221: ["🌃 Drive mode map: roads are easier to read at night (highways warm, big roads brighter, lighter street names)", "🛣️ Traffic on your route line, like Apple Maps: yellow = slow, orange = heavy, red = stopped, dark red = closed. It refreshes every 4 minutes while you navigate, and the top bar says how far until the next slowdown", "🚓 “Likely” police spots are steadier and smarter: they no longer flicker on and off as you drive, change smoothly through the hour, ignore one-off reports at odd hours, get a boost from fresh police reports and AI camera sightings nearby, fade once you pass them, and “strong” now means the same thing across your whole area. Your Predict-tab filter no longer changes Drive predictions"],
   220: ["🛣️ Better routes: live traffic now really times every route option (a bug had switched it off), a traffic-aware TomTom route is offered as an option, and crash hotspots / cameras can no longer push you onto clearly slower local roads", "🔮 Predictions learn from real police sightings (reports + camera AI) and weigh recent months more"],
   219: ["🚙 Adding a car: waits long enough for the backup car lookup (it was cut off at 12 seconds)"],
   218: ["🚗 With CarPlay (or the Drive shortcut), Drive mode now starts once you actually drive off, not while you're parked", "🚙 Adding a car works again (the backup car lookup was down)"],
@@ -3278,7 +3278,7 @@ function setDrive(on) {
     store.set("parked", { lat: S.me[0], lon: S.me[1], t: Date.now(), auto: true }); setTimeout(parkMark, 300); }
   if (on && !S.sim) setTimeout(() => backupNag("drive"), 2500);
   setTimeout(aiChip, 50); if (on) setTimeout(() => aiWatch(true), 4000);
-  S.drive = on; document.body.classList.toggle("drive", on); document.body.classList.remove("paused", "canreport", "menu", "trip");
+  S.drive = on; document.body.classList.toggle("drive", on); setTimeout(() => { try { roadLook(); } catch {} }, 0); document.body.classList.remove("paused", "canreport", "menu", "trip");
   const safe = fn => { try { fn(); } catch (e) { console.warn("drive toggle step failed", e); } };   // one failing step must never trap you in Drive mode
   if (!on && wasDriving) { safe(finishTrip); if (FR.shareOn) safe(stopShare); }
   safe(drawPred);
@@ -3545,7 +3545,25 @@ function apply3D() {
     } else if (DM.getLayer("bld3d")) DM.removeLayer("bld3d");
   } catch (e) { console.warn("3D", e); }
   try { addPois(); poisUp(); } catch (e) { console.warn("pois", e); }
+  try { roadLook(); } catch (e) { console.warn("roads", e); }
   if (C.radar) addRadar();
+}
+/* v221: in Drive mode the dark base map's roads were nearly as dark as the ground, so at night (or in sun glare) you couldn't
+   read the road network around your route. Now roads get an Apple-Maps-like night look: highways warm, big roads brighter,
+   street names lighter. Turning Drive mode off puts the original colors back. */
+const RDLK = { on: null, orig: {} };
+function roadLook() {
+  const want = !!(S.drive && C.theme !== "sat"), st = map.getStyle(); if (!st) return;
+  if (RDLK.on === want && RDLK.style === st.sprite + st.layers.length) return;
+  RDLK.on = want; RDLK.style = st.sprite + st.layers.length;
+  const C1 = ["match", ["get", "class"], "motorway", "#8a7650", "trunk", "#7a6d52", "primary", "#5d6272", "secondary", "#535867", "tertiary", "#4a4e5b", "minor", "#3f434e", "service", "#363944", "#3f434e"];
+  for (const l of st.layers) {
+    const sl = l["source-layer"]; if (sl !== "transportation" && sl !== "transportation_name") continue;
+    const prop = l.type === "line" ? "line-color" : l.type === "symbol" ? "text-color" : null; if (!prop) continue;
+    if (l.type === "line" && /case|casing|rail|path|ferry|aeroway|tunnel/i.test(l.id)) continue;
+    if (!(l.id in RDLK.orig)) RDLK.orig[l.id] = map.getPaintProperty(l.id, prop) ?? null;
+    try { map.setPaintProperty(l.id, prop, want ? (l.type === "line" ? C1 : "#c3c9d6") : RDLK.orig[l.id]); } catch {}
+  }
 }
 /* Place dots (like Google Maps): zoom in and food, gas, grocery, etc. show as colored dots; tap one for its page */
 const POI_C = { restaurant: "#ff8a3d", fast_food: "#ff8a3d", cafe: "#ff8a3d", ice_cream: "#ff8a3d", bar: "#f472b6", pub: "#f472b6",
