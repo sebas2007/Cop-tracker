@@ -49,9 +49,14 @@ async function epa(path: string) {
   const r = await fetch(EPA + path, { headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0 (compatible; Scout/1.0; +https://sebas2007.github.io/Cop-tracker/)" }, signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error("fueleconomy.gov " + r.status); return r.json();
 }
-let epaDownAt = 0;                                          // fueleconomy.gov answered with an error: use the backup for 10 minutes
+let epaDownAt = 0, epaFails = 0;                             // fueleconomy.gov failing: use the backup for 10 minutes
 const epaUp = () => Date.now() - epaDownAt > 6e5;
-async function epaTry(path: string) { if (!epaUp()) throw new Error("fueleconomy.gov down"); try { return await epa(path); } catch (e) { if (/ 5\d\d|timed out|abort/i.test(String(e))) epaDownAt = Date.now(); throw e; } }
+// one slow answer among the ~33 years asked at once used to mark the EPA "down" and leave a make with no models: now it takes 4 in a row
+async function epaTry(path: string) { if (!epaUp()) throw new Error("fueleconomy.gov down");
+  try { const v = await epa(path); epaFails = 0; return v; } catch (e) { if (/ 5\d\d|timed out|abort/i.test(String(e)) && ++epaFails >= 4) { epaDownAt = Date.now(); epaFails = 0; } throw e; } }
+async function pool<T>(items: T[], n: number, f: (x: T) => Promise<void>) {     // at most n requests at a time (33 at once got throttled)
+  let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) await f(items[i++]); }));
+}
 
 // ---- backup when fueleconomy.gov is down: car names from the government's NHTSA list (vPIC), MPG and tank from Gemini ----
 const VPIC = "https://vpic.nhtsa.dot.gov/api/vehicles/";
@@ -62,10 +67,14 @@ async function vpic(path: string) {
 // the brands people actually drive in the US (vPIC also lists trailer and kit makers by the thousand)
 const BRANDS = ["Acura","Alfa Romeo","Aston Martin","Audi","Bentley","BMW","Buick","Cadillac","Chevrolet","Chrysler","Dodge","Ferrari","Fiat","Fisker","Ford","Genesis","GMC","Honda","Hummer","Hyundai","Infiniti","Jaguar","Jeep","Kia","Lamborghini","Land Rover","Lexus","Lincoln","Lotus","Lucid","Maserati","Mazda","McLaren","Mercedes-Benz","Mercury","Mini","Mitsubishi","Nissan","Plymouth","Polestar","Pontiac","Porsche","Ram","Rivian","Rolls-Royce","Saab","Saturn","Scion","Smart","Subaru","Suzuki","Tesla","Toyota","Volkswagen","Volvo"];
 async function backupModels(make: string) {
-  const now = new Date().getFullYear(), by = new Map<string, number[]>();
-  await Promise.all(Array.from({ length: now + 2 - 1995 }, (_, i) => now + 1 - i).map(async y => {
-    for (const t of ["car", "mpv", "truck"]) { try { for (const x of await vpic(`GetModelsForMakeYear/make/${encodeURIComponent(make)}/modelyear/${y}/vehicletype/${t}`)) {
-      const m = String(x.Model_Name ?? "").trim(); if (!m) continue; if (!by.has(m)) by.set(m, []); if (!by.get(m)!.includes(y)) by.get(m)!.push(y); } } catch { /* skip */ } } }));
+  const now = new Date().getFullYear(), by = new Map<string, number[]>(), end = Date.now() + 20000;
+  const years = Array.from({ length: now + 2 - 1995 }, (_, i) => now + 1 - i);
+  await pool(years, 6, async y => { if (Date.now() > end) return;
+    try { for (const x of await vpic(`GetModelsForMakeYear/make/${encodeURIComponent(make)}/modelyear/${y}`)) {
+      const m = String(x.Model_Name ?? "").trim(); if (!m) continue; if (!by.has(m)) by.set(m, []); if (!by.get(m)!.includes(y)) by.get(m)!.push(y); } } catch { /* skip */ } });
+  if (!by.size) {                                     // still nothing: every model the maker ever had, in one request (years unknown: all offered)
+    try { for (const x of await vpic(`GetModelsForMake/${encodeURIComponent(make)}`)) { const m = String(x.Model_Name ?? "").trim(); if (m && !by.has(m)) by.set(m, years.slice()); } } catch { /* nothing */ }
+  }
   return [...by.entries()].map(([m, ys]) => ({ m, ys: ys.sort((p, q) => q - p) })).sort((p, q) => p.m.localeCompare(q.m));
 }
 async function geminiCar(year: number, make: string, model: string) {         // MPG, fuel, EV range and tank for one car, when the EPA list is down
@@ -141,9 +150,12 @@ Deno.serve(async req => {
       const mk = String(b.make ?? ""); if (!/^[\w%.+\- ]{1,40}$/.test(mk)) return out({ error: "bad make" }, 400);
       const models = await remember("ms:" + mk, 864e5, async () => {
         const now = new Date().getFullYear(), years = Array.from({ length: now + 2 - 1995 }, (_, i) => now + 1 - i), by = new Map<string, number[]>();
-        if (epaUp()) await Promise.all(years.map(async y => { try { for (const x of arr((await epaTry(`menu/model?year=${y}&make=${encodeURIComponent(mk)}`) as any)?.menuItem)) {
-          const k = String(x.value); if (!by.has(k)) by.set(k, []); by.get(k)!.push(y); } } catch { /* that year not published yet */ } }));
-        if (!by.size) return await backupModels(mk);          // fueleconomy.gov down: the NHTSA list
+        let ok = 0;
+        if (epaUp()) await pool(years, 8, async y => { try { const items = arr((await epaTry(`menu/model?year=${y}&make=${encodeURIComponent(mk)}`) as any)?.menuItem); ok++;
+          for (const x of items) { const k = String(x.value); if (!by.has(k)) by.set(k, []); by.get(k)!.push(y); } } catch { /* that year not published yet */ } });
+        if (!by.size || ok < years.length / 2) {                 // fueleconomy.gov down or answering only part: add the NHTSA list
+          for (const { m, ys } of await backupModels(mk)) if (!by.has(m)) by.set(m, ys);
+        }
         return [...by.entries()].map(([m, ys]) => ({ m, ys: ys.sort((p, q) => q - p) })).sort((p, q) => p.m.localeCompare(q.m));
       });
       return out({ models });
