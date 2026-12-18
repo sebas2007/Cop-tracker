@@ -650,7 +650,8 @@ def main():
         for r in rows:
             print(f"  {r['conf']}%  {r['name']}")
         res = save(rows)
-        progress("done", len(rows), len(rows), len(rows), end=True, failed=res.startswith("Supabase HTTP"))
+        # total = how many camera pictures were checked (the app shows "found : scanned", e.g. 1:2)
+        progress("done", len(rows), len(frames), len(rows), end=True, failed=res.startswith("Supabase HTTP"))
         print(f"YOLO-only scan: {len(rows)} matches. {res}. Took {time.time() - t0:.0f}s.")
         return
 

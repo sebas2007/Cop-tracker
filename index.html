@@ -8966,9 +8966,10 @@ async function yoloFinish(failed) {
   const key = (YS.id || "") + "@" + YS.since;               // several checks can finish at once (timer + reopening the app): one banner only
   if (YS.doneKey === key) return; YS.doneKey = key;
   const rows = (await rpc("ai_yolo_since", { p_since: new Date(YS.since).toISOString() }).catch(() => null)) || []; yoloDraw(rows);
+  const camsScanned = YS.st?.stage === "done" ? +(YS.st.total || 0) : 0;          // for CarPlay's "1:2" (found : camera pictures scanned)
   if (YS.id) rpc("yolo_seen", { p_id: YS.id }).catch(() => {});             // seen in the app: no push needed
   YS.until = 0; store.set("yoloScan", null); YS.st = null; yoloBar();            // the result toast takes the bar's place
-  if (CY.st === "run") { CY = { ...CY, st: failed ? "fail" : "done", at: Date.now(), n: rows.length,
+  if (CY.st === "run") { CY = { ...CY, st: failed ? "fail" : "done", at: Date.now(), n: rows.length, cams: camsScanned,
     rows: rows.slice(0, 20).map(r => ({ lat: r.lat, lon: r.lon, name: r.name || r.street || "", conf: Math.round((r.conf || 0) * 100) })) }; nativeSync(true); }
   if (failed) toast("warn", "YOLO scan failed", "Check the Camera watch run on GitHub (Actions tab)", 6000);
   else if (rows.length && YS.auto) { const rc = rows.length; toast("cop", `🔍 YOLO: ${rc} possible police on your route`, "Tap to see " + (rc > 1 ? "them" : "it") + ". Not double-checked.", 10000, () => yoloShow(rows)); try { say?.(`Possible police on your route, ${rc > 1 ? rc + " spots" : "one spot"}. Not confirmed.`); } catch {} }
