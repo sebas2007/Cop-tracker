@@ -1629,7 +1629,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v239";
+const APP_VERSION = "v240";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1959,6 +1959,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  240: ["🧭 Turning around now wins when it's 2+ minutes faster (it had to be 25% faster, so you could get a 32-min route the long way instead of 23 by turning around)"],
   239: ["🚗 Which-car picker: one car per row with its full name (no more cut-off names), and room for all your cars", "🚗 Started a trip on CarPlay before opening the phone app: the phone now shows the same trip"],
   238: ["🚧 Old hazards are gone: closures and road work only show (and only change your route) while they're really happening. 511 work with hours (\"9 PM to 5 AM\", \"Mon-Fri\") shows only during those hours, driver reports expire within a day or two, and a closure only reroutes you when it's clearly happening now and on your road", "🚦 Traffic on your route refreshes every 2.5 minutes instead of 4"],
   237: ["🚗 CarPlay arrival card: gas cost and driving score of the drive (after the next Xcode update)"],
@@ -6274,7 +6275,8 @@ async function osrm(from, pts, hd, full, fast) {
   }
   if (turnOK && rs.length) {                    // only keep a turn-around route if it really saves something
     const fw = rs.filter(r => !r.uturn), best = fw.length ? Math.min(...fw.map(r => r.dur)) : Infinity;
-    rs = rs.filter(r => !r.uturn || r.dur < best * .75 - 30); }
+    rs = rs.filter(r => !r.uturn || r.dur < best - 120); }       // (its ~45 s to turn around is already added) 2+ min faster: offer it
+    // before: it had to be 25% faster, so a 23-min turn-around lost to a 32-min "keep going" and you got the long way round
   if (!rs.length) throw (got.find(g => g.status === "rejected")?.reason || new Error("No route"));
   if (C.noHwy) { const ok = rs.filter(r => r.hwy !== true); if (ok.length) rs = ok; }
   const out = []; for (const r of rs) if (!out.some(o => sameRoute(o, r))) out.push(r);
