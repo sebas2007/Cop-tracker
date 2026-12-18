@@ -149,30 +149,68 @@ SIDE = {"N": 0, "E": 90, "S": 180, "W": 270}
 ARROW = {"North": 0, "East": 90, "South": 180, "West": 270, "N": 0, "E": 90, "S": 180, "W": 270}
 
 
-def line_for(pts, side, arrows):
-    """Two ends of the block face (the two signs farthest apart), moved ~4 m toward the curb side so both sides of a
-    street show. One sign only: 30 m along its arrow."""
-    if len(pts) >= 2:
-        a = max(pts, key=lambda p: dist(p, pts[0]))
-        b = max(pts, key=lambda p: dist(p, a))
-        if dist(a, b) < 8 or dist(a, b) > 450:
-            return None
-    else:
-        ar = next((ARROW[x] for x in arrows if x in ARROW), None)
-        if ar is None:
-            return None
-        a = pts[0]
-        b = move(a[0], a[1], 30, ar)
-    if side in SIDE:
-        a, b = move(a[0], a[1], 4, SIDE[side]), move(b[0], b[1], 4, SIDE[side])
-    return a, b
+def bearing(a, b):
+    y = math.sin(math.radians(b[1] - a[1])) * math.cos(math.radians(b[0]))
+    x = math.cos(math.radians(a[0])) * math.sin(math.radians(b[0])) - math.sin(math.radians(a[0])) * math.cos(math.radians(b[0])) * math.cos(math.radians(b[1] - a[1]))
+    return (math.degrees(math.atan2(y, x)) + 360) % 360
+
+
+def ang(a, b):
+    return abs((a - b + 540) % 360 - 180)
+
+
+def segments(signs, side):
+    """One block face → curb pieces between its sign poles, each with the rules that cover it.
+    In NYC a sign rules the curb from the sign in its arrow's direction up to the next sign, so:
+      · signs sorted along the block (distance from the intersection)
+      · a one-way arrow (-->) covers the piece on that side of the pole only; <-> (or no arrow) covers both sides
+      · a piece no sign covers has no posted rule (parking allowed, the app shows it green)
+    Before, every rule on the block colored the WHOLE block, so one "No standing anytime -->" at a corner or one bus stop
+    turned the entire block red (56% of NYC was red on a Friday morning)."""
+    poles = defaultdict(lambda: {"pt": None, "rules": [], "dirs": []})
+    for s_ in signs:
+        P = poles[s_["d"]]
+        P["pt"] = s_["pt"]
+        P["dirs"].append((s_["arrow"], s_["rules"]))
+    order = sorted(poles)
+    if len(order) < 2:
+        return []
+    pts = [poles[d]["pt"] for d in order]
+    face = bearing(pts[0], pts[-1])
+    n = len(order)
+    cover = [[] for _ in range(n - 1)]                # piece i lies between pole i and pole i+1
+    for i, d in enumerate(order):
+        for arrow, rules in poles[d]["dirs"]:
+            fwd = back = True
+            if arrow is not None:                     # one-way arrow: which side of the pole it points to
+                fwd = ang(arrow, face) < 90
+                back = not fwd
+            if fwd and i < n - 1:
+                cover[i] += rules
+            if back and i > 0:
+                cover[i - 1] += rules
+    out = []
+    off = SIDE.get(side)
+    for i in range(n - 1):
+        a, b = pts[i], pts[i + 1]
+        L = dist(a, b)
+        if L < 3 or L > 300:
+            continue
+        if off is not None:
+            a, b = move(a[0], a[1], 4, off), move(b[0], b[1], 4, off)
+        uniq = []
+        for r in cover[i]:
+            if r not in uniq:
+                uniq.append(r)
+        out.append((a, b, uniq))
+    return out
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
     t0 = time.time()
     rows, off = [], 0
-    sel = "order_number,side_of_street,sign_description,sign_x_coord,sign_y_coord,arrow_direction"
+    sel = "order_number,side_of_street,sign_description,sign_x_coord,sign_y_coord,arrow_direction,distance_from_intersection"
     while True:
         page = get({"$select": sel, "$where": "record_type='Current'", "$order": "order_number", "$limit": 50000, "$offset": off})
         rows += page
@@ -180,59 +218,53 @@ def main():
         if len(page) < 50000:
             break
         off += 50000
-    faces = defaultdict(lambda: {"pts": [], "rules": [], "arrows": [], "side": ""})
+    faces = defaultdict(list)
     parsed = skipped = 0
     for r in rows:
         try:
             x, y = float(r["sign_x_coord"]), float(r["sign_y_coord"])
+            dft = float(r.get("distance_from_intersection") or "nan")
         except Exception:
             continue
-        if x < 900000 or y < 100000:
+        if x < 900000 or y < 100000 or dft != dft:
             continue
         lat, lon = ny2263(x, y)
-        f = faces[(r.get("order_number"), r.get("side_of_street", ""))]
-        f["pts"].append((lat, lon))
-        f["side"] = r.get("side_of_street", "")
-        if r.get("arrow_direction"):
-            f["arrows"].append(r["arrow_direction"])
         d = r.get("sign_description") or ""
         rules = parse(d)
         if rules:
             parsed += 1
-            for ru in rules:
-                f["rules"].append(ru + [short(d)])
         else:
             skipped += 1
+        txt = d.upper()
+        # arrow: the compass field when it's a one-way arrow; "<->" in the text = both ways; nothing = both ways
+        arrow = None
+        if "<->" not in txt and ("-->" in txt or "<--" in txt or "ARROW" in txt):
+            arrow = ARROW.get((r.get("arrow_direction") or "").strip())
+        faces[(r.get("order_number"), r.get("side_of_street", ""))].append(
+            {"pt": (lat, lon), "d": round(dft), "arrow": arrow, "rules": [ru + [short(d)] for ru in rules]})
     print(f"{len(rows):,} signs, {len(faces):,} block faces; rules read from {parsed:,} signs ({skipped:,} not parking rules / unreadable)", flush=True)
 
     tiles = defaultdict(lambda: {"r": [], "f": [], "_i": {}})
     kept = 0
-    for (_, side), f in faces.items():
-        if not f["rules"]:
-            continue
-        ln = line_for(f["pts"], side, f["arrows"])
-        if not ln:
-            continue
-        (la1, lo1), (la2, lo2) = ln
-        key = f"t_{math.floor((la1 + la2) / 2 / TILE) * TILE:.2f}_{math.floor((lo1 + lo2) / 2 / TILE) * TILE:.2f}"
-        T = tiles[key]
-        idx = []
-        for ru in f["rules"]:
-            k = json.dumps(ru)
-            if k not in T["_i"]:
-                T["_i"][k] = len(T["r"])
-                T["r"].append(ru)
-            i = T["_i"][k]
-            if i not in idx:
-                idx.append(i)
-        T["f"].append([round(la1, 5), round(lo1, 5), round(la2, 5), round(lo2, 5), idx])
-        kept += 1
+    for (_, side), signs in faces.items():
+        for (la1, lo1), (la2, lo2), rules in segments(signs, side):
+            key = f"t_{math.floor((la1 + la2) / 2 / TILE) * TILE:.2f}_{math.floor((lo1 + lo2) / 2 / TILE) * TILE:.2f}"
+            T = tiles[key]
+            idx = []
+            for ru in rules:
+                k = json.dumps(ru)
+                if k not in T["_i"]:
+                    T["_i"][k] = len(T["r"])
+                    T["r"].append(ru)
+                idx.append(T["_i"][k])
+            T["f"].append([round(la1, 5), round(lo1, 5), round(la2, 5), round(lo2, 5), idx])
+            kept += 1
     for key, T in tiles.items():
         with open(os.path.join(OUT, key + ".json"), "w") as fh:
             json.dump({"r": T["r"], "f": T["f"]}, fh, separators=(",", ":"))
     with open(os.path.join(OUT, "index.json"), "w") as fh:
-        json.dump({"t": int(time.time()), "tile": TILE, "faces": kept, "tiles": sorted(tiles)}, fh, separators=(",", ":"))
-    print(f"wrote {kept:,} block faces in {len(tiles)} tiles in {time.time() - t0:.0f}s", flush=True)
+        json.dump({"t": int(time.time()), "tile": TILE, "pieces": kept, "tiles": sorted(tiles)}, fh, separators=(",", ":"))
+    print(f"wrote {kept:,} curb pieces in {len(tiles)} tiles in {time.time() - t0:.0f}s", flush=True)
 
 
 if __name__ == "__main__":

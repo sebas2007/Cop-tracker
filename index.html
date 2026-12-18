@@ -57,7 +57,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 .ib{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;flex:none;transition:transform .15s,background .2s}
 .ib:active{transform:scale(.92)}
 #parkBtn.on{background:#1d4ed8;color:#fff}
-.pklegend{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 78px);z-index:30;display:none;gap:10px;align-items:center;padding:6px 12px;border-radius:14px;font-size:12px;font-weight:700;white-space:nowrap}
+.pklegend{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 150px);z-index:30;display:none;gap:10px;align-items:center;padding:6px 12px;border-radius:14px;font-size:12px;font-weight:700;white-space:nowrap}
 body.parking .pklegend{display:flex}.pklegend i{display:inline-block;width:16px;height:4px;border-radius:2px;margin-right:4px;vertical-align:middle}
 .ib svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ib.on{color:#fff;background:var(--accent);border-color:transparent}
@@ -4266,7 +4266,7 @@ async function pkLoad() {
   for (let la = Math.floor(b.getSouth() / T) * T; la <= b.getNorth(); la += T)
     for (let lo = Math.floor(b.getWest() / T) * T; lo <= b.getEast(); lo += T) { const k = `t_${la.toFixed(2)}_${lo.toFixed(2)}`; if (PKG.idx.has.has(k) && !PKG.tiles[k] && !PKG.busy.has(k)) want.push(k); }
   if (!PKG.idx.has.size) return;
-  $("#pkNote").textContent = Object.keys(PKG.tiles).length || want.length ? "· check the sign: hydrants & driveways aren't in the data" : "· NYC only for now";
+  $("#pkNote").textContent = Object.keys(PKG.tiles).length || want.length ? "· check the sign" : "· NYC only for now";
   await Promise.all(want.slice(0, 12).map(async k => { PKG.busy.add(k);
     try { PKG.tiles[k] = await (await fetch(PK_URL + k + ".json")).json(); } catch {} PKG.busy.delete(k); }));
   if (want.length) pkDraw();
