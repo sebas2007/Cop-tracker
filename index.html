@@ -584,9 +584,10 @@ body.placepeek .search{opacity:0;pointer-events:none}body.placepeek #sheet,body.
 .ftrow b{display:block;font-size:16px;font-weight:650}
 .ftrow span{display:block;font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62vw}
 .ftsep{height:1px;background:var(--line);margin-left:48px}
-.offer{position:fixed;left:12px;right:12px;bottom:calc(var(--sb) + 150px);z-index:40;border-radius:20px;padding:14px 14px 16px;display:flex;align-items:center;gap:12px;
+.offer{position:fixed;left:12px;right:12px;bottom:calc(var(--hudh,130px) + 24px + var(--sb));z-index:845;border-radius:20px;padding:14px 14px 16px;display:flex;align-items:center;gap:12px;
   transform:translateY(30px) scale(.96);opacity:0;pointer-events:none;transition:transform .35s var(--ease),opacity .25s;overflow:hidden;max-width:520px;margin:auto}
 .offering .offer{transform:none;opacity:1;pointer-events:auto}
+.offering .repfab,.offering .recenter{opacity:0;pointer-events:none}   /* the switch button sat under "report police": hidden for the 15 s offer */
 .offer .ot{flex:1;min-width:0}.offer .ot b{display:block;font-size:16px;color:#34d399}.offer .ot span{font-size:13px;color:var(--dim)}
 .offer .ob{display:flex;gap:8px}.offer button{border:0;border-radius:14px;padding:11px 14px;font:700 15px inherit;color:#fff;background:rgba(255,255,255,.12)}
 .offer button.yes{background:#16a34a}
@@ -1626,7 +1627,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v232";
+const APP_VERSION = "v233";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1956,6 +1957,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  233: ["🔀 Faster route offer: the green Switch button is no longer hidden under Report police, and CarPlay can switch too (after the next Xcode update)"],
   232: ["🛣️ On highways like the Grand Central the speed limit sticks to the highway, not the service road or the street over it, and no more red light camera alerts from the streets beside it (phone and CarPlay)"],
   231: ["🅿️ No more blank curbs: every street side in NYC is now red or green. Curbs with no signs on record show green (normal parking); tap one to see"],
   230: ["🅿️ Parking rebuilt: each block is drawn corner to corner along the real street, split at every sign pole, so far fewer missing or misplaced curbs. Signs read better too: \"8:30-10AM\", \"THURS\", summer-only rules, \"EXCEPT TRUCKS\" no longer misread as days"],
@@ -6742,11 +6744,13 @@ function offerRoute(r, save) {
   requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transition = "transform 15s linear"; bar.style.transform = "scaleX(0)"; }));
   clearTimeout(N.offerTm); N.offerTm = setTimeout(() => closeOffer(false), 15000);
   beep("info"); say(`Faster route available. Saves ${save} minutes`);
+  if (IS_APP) nativeSync(true);
 }
 function closeOffer(take) {
   clearTimeout(N.offerTm); const o = N.offer; N.offer = null; document.body.classList.remove("offering"); setSrc("offer", FC());
   if (take && o && N.nav) { startNav(o.r, true); toast("info", "Switched route", `Saves about ${o.save} min`, 3000); }
   else if (o) N.declined = Date.now();
+  if (IS_APP) nativeSync(true);
 }
 $("#offerYes").onclick = () => closeOffer(true);
 $("#offerNo").onclick = () => closeOffer(false);
@@ -7315,6 +7319,7 @@ function nativeSync(force) {
       haz: liveHaz().filter(h => h.lat != null && near(h.lat, h.lon, 40)).slice(0, 150)
         .map(h => ({ id: String(h.id), lat: h.lat, lon: h.lon, type: h.type || "", sub: h.sub || "", street: h.street || "" })),
       wx: nav ? (RWX.bad || []) : [], road: WX.bad || "", wxCode: WX.code ?? null,
+      offer: N.offer ? { id: N.offer.t, save: N.offer.save, eta: Math.round(N.offer.r.eta || 0), left: Math.max(0, Math.round(15 - (Date.now() - N.offer.t) / 1000)) } : null,
       school: [...SCH.values()].flat().filter(x => near(x.lat, x.lon, 3)).slice(0, 40).map(x => ({ lat: x.lat, lon: x.lon, name: x.name || "School" })),
       // friends who are driving now (the car screen shows them and can follow one), and who the phone is following
       fr: (FR.live || []).filter(f => f.lat != null && f.id !== "eta" && !frWithMe(f)).slice(0, 20).map(f => { const o = frFix(f), age = Date.now() - (o?.fix?.t || 0);
@@ -7407,6 +7412,7 @@ window.scoutNativeCommand = async d => {
       N.stops = []; N.from = null; await planTo(d.dest);
       if (N.routes?.[N.sel || 0] && !N.nav) $("#goBtn").click();
     } else if (d.type === "end") { if (N.nav) { stopSim(); endNav(); } }
+    else if (d.type === "offer") { if (N.offer && (!d.id || d.id === N.offer.t)) closeOffer(!!d.take); nativeSync(true); }   // CarPlay: switch to the faster route (or keep)
     else if (d.type === "stop" && d.place) { if (N.nav) { N.stops.unshift(d.place); reroute(true); } }
     else if (d.type === "voice" && /^(on|alerts|off)$/.test(d.mode || "")) {     // CarPlay's voice button: the same three choices as the phone's
       C.voice = d.mode !== "off"; C.navVoice = d.mode === "on"; saveC(); try { $("#hudVoice").innerHTML = voiceIco(); renderSettings(); } catch {} nativeSync(true); }
