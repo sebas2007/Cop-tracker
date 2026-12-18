@@ -404,7 +404,9 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .pfuel{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0}.pfuel div{flex:1;min-width:72px;background:#1b1e26;border-radius:12px;padding:8px 10px;text-align:center;border:1px solid transparent}
 .pfuel div.mine{border-color:#3b9eff}.pfuel b{display:block;font-size:17px}.pfuel b small{font-size:11px;color:var(--dim)}.pfuel span{font-size:11.5px;color:var(--dim)}
 .carrow{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.carrow:last-of-type{border-bottom:0}
-#fuelAsk .carpk .ttbtn:not(.ok){background:#262a35!important;color:#e8eaf0!important}.carpk .ttbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;height:52px!important;line-height:1.2}.carpk small{font-size:11px;font-weight:500;opacity:.8}
+#fuelAsk .carpk .ttbtn:not(.ok){background:#262a35!important;color:#e8eaf0!important}.fabtns.carpk{display:flex;flex-direction:column;gap:6px;max-height:min(46vh,340px);overflow-y:auto}   /* one car per row: full names, room for every car */
+.carpk .ttbtn{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;width:100%;height:auto!important;min-height:50px;padding:10px 14px!important;line-height:1.25;text-align:left}
+.carpk .ttbtn b{white-space:normal;overflow-wrap:anywhere;font-size:15px}.carpk small{font-size:12px;font-weight:500;opacity:.8;white-space:nowrap;flex:none}
 .carsw{display:flex;align-items:center;gap:8px;margin:12px 0 0;padding:0;background:none;border:0;color:var(--text);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
 .carsw .lic{width:18px;height:18px;color:#3b9eff}.carsw span{color:#8fb2ff;font-weight:500;margin-left:4px}
 .toast.tap{cursor:pointer}.toast.tap span b{color:#8fb2ff;font-weight:600}
@@ -1627,7 +1629,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v238";
+const APP_VERSION = "v239";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1957,6 +1959,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  239: ["🚗 Which-car picker: one car per row with its full name (no more cut-off names), and room for all your cars", "🚗 Started a trip on CarPlay before opening the phone app: the phone now shows the same trip"],
   238: ["🚧 Old hazards are gone: closures and road work only show (and only change your route) while they're really happening. 511 work with hours (\"9 PM to 5 AM\", \"Mon-Fri\") shows only during those hours, driver reports expire within a day or two, and a closure only reroutes you when it's clearly happening now and on your road", "🚦 Traffic on your route refreshes every 2.5 minutes instead of 4"],
   237: ["🚗 CarPlay arrival card: gas cost and driving score of the drive (after the next Xcode update)"],
   236: ["🏎️ The speeding voice now also says how much time the speed saves (to your destination, or every 10 miles)"],
@@ -6005,7 +6008,7 @@ function addFuelStop(s, noRoute) {
 function carPick() {                              // "Which car are you driving?" — one tap
   if (CARS.list.length < 2) return; fuelAsk(null); const el = $("#fuelAsk"); clearTimeout(el._t);
   el.innerHTML = `<div class="facard"><div class="fah">${ic("car")}<div><b>Which car are you driving?</b><span>Used for fuel left, gas stops and costs</span></div></div>
-    <div class="fabtns carpk">${CARS.list.map((c, i) => `<button class="ttbtn${i === CARS.act ? " ok" : ""}" data-fa="pick" data-i="${i}"><b>${esc((c.make + " " + c.model.replace(/\b(\d?Dr|2WD|4WD|AWD|FWD|RWD)\b/g, "")).replace(/\s+/g, " ").trim().slice(0, 18))}</b><small>${esc(String(c.year))} · ${lvlTxt(c)}</small></button>`).join("")}</div></div>`;
+    <div class="fabtns carpk">${CARS.list.map((c, i) => `<button class="ttbtn${i === CARS.act ? " ok" : ""}" data-fa="pick" data-i="${i}"><b>${esc((c.make + " " + c.model.replace(/\b(\d?Dr|2WD|4WD|AWD|FWD|RWD)\b/g, "")).replace(/\s+/g, " ").trim())}</b><small>${esc(String(c.year))} · ${lvlTxt(c)}</small></button>`).join("")}</div></div>`;
   requestAnimationFrame(() => el.classList.add("on")); el._t = setTimeout(() => el.classList.remove("on"), 12000);
 }
 document.addEventListener("click", e => { if (e.target.closest("[data-carsw]")) { e.stopPropagation(); carPick(); } });
