@@ -1627,7 +1627,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v237";
+const APP_VERSION = "v238";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1957,6 +1957,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  238: ["🚧 Old hazards are gone: closures and road work only show (and only change your route) while they're really happening. 511 work with hours (\"9 PM to 5 AM\", \"Mon-Fri\") shows only during those hours, driver reports expire within a day or two, and a closure only reroutes you when it's clearly happening now and on your road", "🚦 Traffic on your route refreshes every 2.5 minutes instead of 4"],
   237: ["🚗 CarPlay arrival card: gas cost and driving score of the drive (after the next Xcode update)"],
   236: ["🏎️ The speeding voice now also says how much time the speed saves (to your destination, or every 10 miles)"],
   235: ["⛽ Low gas popup: small, one recommended station with price, distance, extra time and what a fill-up costs, and three choices: Add to route · Other stations · No thanks (also in CarPlay after the next Xcode update)"],
@@ -2429,8 +2430,52 @@ const hzName = h => HZSUB[h.sub] || HZ[h.type]?.name || "Hazard";
 const NYE = { ev: [], pol: [], t: 0, off: false };
 // old entries are hidden everywhere (closures + road work after 30 days, crashes after 12 h, other hazards after 3 days) (map, alerts, routes): we can't tell if they're still real,
 // and real long-term closures are already in the road map the routes come from
-const staleHaz = h => { if (!h.pub) return false; const age = Date.now() - h.pub;
-  return h.type === "ROAD_CLOSED" || ROADWORK(h) ? age > 30 * 864e5 : h.type === "ACCIDENT" ? age > 12 * 3600e3 : age > 3 * 864e5; };   // crashes: 12 h, other hazards: 3 days
+/* Is a hazard really happening RIGHT NOW? 511 keeps listing planned work for weeks ("nightly 9 PM to 5 AM"), and reports that come
+   through the Waze feed linger after the road reopens. Before, closures counted for 30 days, so the map, the alerts and even the
+   route choice reacted to closures that were long gone.
+   · a time window in the text ("9:00 PM to 5:00 AM", "Mon-Fri") → only inside that window
+   · reported by drivers (Waze feed): crashes 3 h, closures 36 h, other hazards 8 h
+   · official (511 / state DOT): crashes 8 h; unplanned closures 3 days; planned work with no hours given 7 days; others 2 days
+   · TomTom's live incidents are current by definition */
+const HZ_T = "(\\d{1,2}(?::\\d{2})?\\s*(?:[ap]\\.?\\s?m\\.?)?|noon|midnight)";
+const HZ_SPAN = new RegExp(HZ_T + "\\s*(?:to|-|–|until|thru|through|and)\\s*" + HZ_T, "i");
+const hzMin = (t, ref) => { t = t.toLowerCase().replace(/[\s.]/g, ""); if (t === "noon") return 720; if (t === "midnight") return 0;
+  const m = t.match(/^(\d{1,2})(?::?(\d{2}))?(am|pm)?$/); if (!m) return null; let h = +m[1] % 12; const ap = m[3] || ref; if (!ap) return null; if (ap === "pm") h += 12; return h * 60 + (+m[2] || 0); };
+function hzWindow(txt) {
+  const m = (txt || "").match(HZ_SPAN); if (!m) return null;
+  const endAp = (m[2].toLowerCase().match(/[ap]/) || [])[0], e = hzMin(m[2]); let s = hzMin(m[1], endAp ? endAp + "m" : null);
+  if (s == null || e == null || s === e) return null;
+  if (!/[ap]\.?\s?m|noon|midnight/i.test(m[1]) && s > e && e >= 720) s = hzMin(m[1], "am");      // "8:30-10 AM"
+  const T = txt.toLowerCase(); let days = 0;
+  const D = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+  const r = T.match(/\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*\.?\s*(?:-|–|to|through|thru)\s*(sun|mon|tue|wed|thu|fri|sat)/);
+  if (r) { let i = D.indexOf(r[1]); const j = D.indexOf(r[2]); for (let k = 0; k < 7; k++) { days |= 1 << i; if (i === j) break; i = (i + 1) % 7; } }
+  else if (/weeknight|weekday/.test(T)) days = 0b0111110; else if (/weekend/.test(T)) days = 0b1000001;
+  else for (let i = 0; i < 7; i++) if (new RegExp("\\b" + D[i] + "(day|s)?\\b").test(T)) days |= 1 << i;
+  return { s, e, days: days || 127 };
+}
+function hzInWindow(w, d = new Date()) {
+  const dow = d.getDay(), m = d.getHours() * 60 + d.getMinutes(), on = k => (w.days >> k) & 1;
+  return w.s < w.e ? !!on(dow) && m >= w.s && m < w.e : (!!on(dow) && m >= w.s) || (!!on((dow + 6) % 7) && m < w.e);
+}
+function hazNow(h) {
+  if (h.src === "tt" || h.tt) return true;
+  const age = h.pub ? Date.now() - h.pub : 0, H = 3600e3, drivers = /waze/i.test(h.src || "") || h.user;
+  if (h.type === "ACCIDENT") return age < (drivers ? 3 : 8) * H;
+  const w = hzWindow(h.desc || h.city); if (w) return hzInWindow(w);
+  if (drivers) return age < (h.type === "ROAD_CLOSED" ? 36 : 8) * H;
+  if (h.type === "ROAD_CLOSED" || ROADWORK(h)) return age < (h.planned ? 7 * 24 : 72) * H;
+  return age < 48 * H;
+}
+/* Strong enough to steer your route away: closures only when they're clearly happening now (a time window that's on now, or
+   reported in the last day). A planned closure 511 lists for weeks with no hours never reroutes you. */
+function hazRoutes(h) {
+  if (!hazNow(h)) return false; if (h.type !== "ROAD_CLOSED") return true;
+  if (h.src === "tt" || h.tt) return true;
+  const w = hzWindow(h.desc || h.city); if (w) return true;               // its hours say it's closed right now
+  return h.pub && Date.now() - h.pub < 24 * 3600e3 && !h.planned;
+}
+const staleHaz = h => !hazNow(h);
 const liveHaz = () => [...(S.live?.hazards || []).filter(h => Date.now() - h.pub < 3 * 3600e3), ...(ttFresh() ? S.tt.hazards : []), ...(C.hazards !== false ? NYE.ev : [])].filter(h => !staleHaz(h));
 /* 511NY live incidents (crashes, disabled cars, closures, roadwork) for New York, Long Island first. Needs the "ny511" function. */
 async function loadNy511(force) {
@@ -2456,7 +2501,7 @@ async function loadNy511(force) {
     NYE.pol = j.ev.filter(e => e.type === "POLICE").map(e => ({ id: e.id, lat: e.lat, lon: e.lon, street: e.road, city: e.desc.slice(0, 60),
       sub: "POLICE_VISIBLE", pub: Date.now(), since: Math.min(e.pub, Date.now()), ny: true, thumbs: 0, src: e.src }));
     NYE.ev = j.ev.filter(e => e.type !== "POLICE" && (!e.planned || /clos/i.test(e.desc))).map(e => ({ id: e.id, lat: e.lat, lon: e.lon, type: e.type, sub: e.sub, street: e.road + (e.dir ? " " + e.dir : ""),
-      city: e.desc.replace(/^[^:]*:\s*/, "").slice(0, 90), pub: Math.min(e.pub, Date.now()), thumbs: 0, src: e.src || "511" }));
+      city: e.desc.replace(/^[^:]*:\s*/, "").slice(0, 90), desc: e.desc, planned: !!e.planned, pub: Math.min(e.pub, Date.now()), thumbs: 0, src: e.src || "511" }));
     try { drawMap(); render(); } catch {}
   } catch {}
 }
@@ -6274,7 +6319,7 @@ function scoreRoute(r) {
     if (on / k >= .5) r.jam += j.delay * Math.min(1, on / k); }
   // closures/road work there over 30 days are left out: the road map already knows about long-term closures (and old 511 entries are often stale)
   r.haz = liveHaz().filter(h => h.type !== "HAZARD" || /CONSTRUCTION|LANE_CLOSED|CAR_STOPPED/.test(h.sub))
-    .filter(h => !((h.type === "ROAD_CLOSED" || ROADWORK(h)) && h.pub && Date.now() - h.pub > 30 * 864e5)).map(h => ({ h, n: hit(h.lat, h.lon, 40) })).filter(x => x.n);
+    .filter(hazRoutes).map(h => ({ h, n: hit(h.lat, h.lon, h.type === "ROAD_CLOSED" ? 25 : 40) })).filter(x => x.n);   // a closure on the cross street 30 m away isn't on your route
   const hazDelay = r.haz.reduce((a, { h }) => a + (h.type === "ROAD_CLOSED" ? 1200 : h.type === "ACCIDENT" ? 240 : 60), 0);       // for picking the route only
   r.traffic = (r.tt != null ? r.tt : r.jam) + (r.tt != null ? 0 : r.haz.reduce((a, { h }) => a + (h.type === "ACCIDENT" ? 120 : h.type === "ROAD_CLOSED" ? 0 : 30), 0));   // the ETA: no made-up time for closures            // TomTom traffic delay beats our estimate when we have it
   r.eta = r.ttSec || (etaBase(r) + r.traffic);
@@ -6694,7 +6739,7 @@ function navUpdate() {
   renderHud();
   dmRoute();
   if (Date.now() - N.lastCheck > 5 * 6e4) checkBetter();
-  if (ttOn() && Date.now() - (nv.r.jamT || 0) > 4 * 6e4) ttJamRefresh();
+  if (ttOn() && Date.now() - (nv.r.jamT || 0) > 2.5 * 6e4) ttJamRefresh();
 }
 async function reroute(changed) {
   N.lastReroute = Date.now(); N.off = 0; if (!S.me || N.rerouting) return;
