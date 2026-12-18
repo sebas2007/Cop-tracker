@@ -107,11 +107,16 @@ def dc():
 
 def philly():
     j = getj("https://phl.carto.com/api/v2/sql?q=SELECT+*+FROM+red_light_camera_locations&format=geojson")
-    out = []
-    for f in j.get("features") or []:
+    out, feats = [], j.get("features") or []
+    print(f"  philadelphia: {len(feats)} rows" + (f", fields {sorted((feats[0].get('properties') or {}).keys())}" if feats else ""), flush=True)
+    for f in feats:
         g, a = f.get("geometry") or {}, f.get("properties") or {}
-        if g.get("type") != "Point": continue
-        p = ok(g["coordinates"][1], g["coordinates"][0])
+        if g.get("type") == "Point":
+            p = ok(g["coordinates"][1], g["coordinates"][0])
+        else:                                        # some rows carry their position only as columns
+            la = next((a[k] for k in a if re.fullmatch(r"lat(itude)?|y", k, re.I)), None)
+            lo = next((a[k] for k in a if re.fullmatch(r"lng|lon(gitude)?|x", k, re.I)), None)
+            p = ok(la, lo)
         if not p: continue
         label = first(a, r"intersection|location|street|name") or "Red light camera"
         out.append([p[0], p[1], "red", dir_of(first(a, r"dir|approach|bound")), "", 0, "philadelphia", label[:80]])
