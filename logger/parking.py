@@ -194,7 +194,13 @@ def segments(signs, side):
     for i in range(n - 1):
         a, b = pts[i], pts[i + 1]
         L = dist(a, b)
-        if L < 3 or L > 300:
+        # Only pieces that really run along the street: drawn as straight lines between poles, so
+        #  · not too long (a long gap is usually a curve or a park edge: the straight line would cut across the park)
+        #  · pointing the same way as the block (on a curved road the pieces bend away: leave them out rather than draw
+        #    them through buildings or a park)
+        #  · as long on the map as the city's own measure along the curb says (signs mixed up between blocks don't match)
+        along = abs(order[i + 1] - order[i]) * 0.3048
+        if L < 3 or L > 160 or ang(bearing(a, b), face) > 20 or abs(L - along) > max(15, along * 0.35):
             continue
         if off is not None:
             a, b = move(a[0], a[1], 4, off), move(b[0], b[1], 4, off)
