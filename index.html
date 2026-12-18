@@ -1627,7 +1627,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v233";
+const APP_VERSION = "v234";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1957,6 +1957,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  234: ["⛽ Gas: each drive now counts its real fuel (speed, stop-and-go, idling), and when you fill up you can type the gallons and price from the pump: Scout learns your real MPG, tank and price, so range, cost and the low-fuel warning get accurate", "⛽ Low fuel comes earlier on a long trip (when the rest of the trip needs more than you have), with a station on your route", "🌱 A gas driving score after each drive: hard starts, hard stops, idling, fast driving, and what they cost", "🛣️ No more loops around a block or little jogs on the traffic-aware route"],
   233: ["🔀 Faster route offer: the green Switch button is no longer hidden under Report police, and CarPlay can switch too (after the next Xcode update)"],
   232: ["🛣️ On highways like the Grand Central the speed limit sticks to the highway, not the service road or the street over it, and no more red light camera alerts from the streets beside it (phone and CarPlay)"],
   231: ["🅿️ No more blank curbs: every street side in NYC is now red or green. Curbs with no signs on record show green (normal parking); tap one to see"],
@@ -3710,6 +3711,7 @@ setInterval(() => { const T = DRV.cur; if (!T || S.sim || !S.limit || S.speed ==
   if (SPX.t0 !== T.t0) { SPX.t0 = T.t0; SPX.saved = 0; SPX.usd = 0; }
   const mph = S.speed * 2.237; if (mph < S.limit + 3) return;
   const [sv, u] = spdExtra(S.speed / 1609.34, mph, S.limit); SPX.saved += sv; SPX.usd += u; }, 1000);
+const fbLine = f => f ? `<span class="tspd">⛽ Gas driving score <b>${f.score}</b>/100 · about <b>${f.mpg} MPG</b>${f.waste >= .02 ? ` · ~${usd(f.usd)} wasted` : ""}${f.tips.length ? "<br><small>" + f.tips.slice(0, 2).map(esc).join(" · ") + "</small>" : ""}</span>` : "";
 const spdLine = x => x && x.s >= 10 ? `<span class="tspd">🏎️ Speeding saved <b>${fmtSec(x.s)}</b>${x.u >= .01 ? ` and cost about <b>${usd(x.u)}</b> extra` : ""}</span>` : "";
 
 /* ===================== split the cost with friends ===================== */
@@ -5541,7 +5543,16 @@ function placeMark(f) { PMK?.remove(); PMK = null; if (!f) return;
 const CARS = Object.assign({ list: [], act: 0 }, store.get("cars", {}));
 const saveCars = () => store.set("cars", CARS);
 const car = () => CARS.list[CARS.act] || CARS.list[0] || null;
-const carMpg = c => c && !c.ev ? (c.comb || c.hwy || C.mpg || 30) : (C.mpg || 30);
+// your car's real MPG: the EPA number corrected by what your own fill-ups showed (c.cal = gallons really used ÷ gallons estimated)
+const carMpg = c => c && !c.ev ? (c.comb || c.hwy || C.mpg || 30) / (c.cal || 1) : (C.mpg || 30);
+/* MPG at a speed, from the car's EPA city and highway numbers: city below ~25 mph, highway at 50–55, and about 6% worse for every
+   5 mph over 55 (drag). Stop-and-go and idling are counted separately in the drive. */
+function mpgAt(c, mph) {
+  const comb = c.comb || C.mpg || 30, city = c.city || comb * .88, hwy = c.hwy || comb * 1.12;
+  let m = mph <= 25 ? city : mph < 50 ? city + (hwy - city) * (mph - 25) / 25 : hwy;
+  if (mph > 55) m *= Math.max(.55, 1 - .06 * (mph - 55) / 5);
+  return m;
+}
 const carGrade = c => /premium/i.test(c?.fuel || "") ? "premium" : /diesel/i.test(c?.fuel || "") ? "diesel" : /e85/i.test(c?.fuel || "") ? "e85" : "regular";
 const carRange = c => !c ? null : c.ev ? Math.round((c.range || 250) * (c.level ?? 1)) : Math.round((c.tank || 13) * carMpg(c) * (c.level ?? 1));
 const lvlTxt = c => { const l = c.level ?? 1; if (c.ev) return Math.round(l * 100) + "% battery";
@@ -5566,10 +5577,33 @@ async function tankLookup(v, opt) { try { const j = await fuelApi({ op: "tank", 
 // cars added before the lookup existed: fix the guessed tank size once, quietly
 setTimeout(async () => { let ch = false; for (const c of CARS.list) if (!c.ev && !c.tankSrc) { const g = await tankLookup(c, c.opt || ""); c.tankSrc = g ? "ai" : "guess"; if (g) { c.tank = g; ch = true; } else c.tankSrc = "guess"; }
   if (ch) { saveCars(); const el = $("#carList"); if (el) el.innerHTML = carsHTML(); } }, 6000);
-function carDrove(mi) {                          // every finished drive uses some fuel
+function carDrove(mi, gal) {                     // every finished drive uses some fuel
   const c = car(); if (!c || !(mi > 0)) return;
   if (c.odo != null) c.odo = Math.round((c.odo + mi) * 10) / 10;     // the odometer moves with your drives
-  c.level = Math.max(0, (c.level ?? 1) - (c.ev ? mi / (c.range || 250) : mi / ((c.tank || 13) * carMpg(c)))); saveCars();
+  if (c.ev) c.level = Math.max(0, (c.level ?? 1) - mi / (c.range || 250));
+  else {
+    const g = gal > 0 && gal < mi ? gal : mi / (c.comb || C.mpg || 30);           // estimated from the EPA numbers (speeds, stops, idling)
+    c.since = { mi: (c.since?.mi || 0) + mi, gal: (c.since?.gal || 0) + g };        // since the last fill-up: checked against the pump
+    c.level = Math.max(0, (c.level ?? 1) - g * (c.cal || 1) / (c.tank || 13));
+  }
+  saveCars();
+}
+/* A fill-up with the gallons the pump showed: the real MPG since the last full tank, and the correction for every estimate after it */
+function learnFill(c, gal, ppg) {
+  const out = [];
+  if (ppg >= 1 && ppg <= 12) { const P = store.get("prices", {}); P[carGrade(c)] = { p: ppg, t: Date.now() }; store.set("prices", P); if (carGrade(c) === "regular") store.set("lastPrice", ppg); out.push(`$${ppg.toFixed(2)}/gal saved`); }
+  if (gal > 0.5) {
+    const S0 = c.since || {};
+    if (gal > (c.tank || 13) * 1.02 && gal < 45) { c.tank = Math.round((gal + .5) * 10) / 10; c.tankSrc = "pump"; out.push(`tank is at least ${c.tank} gal`); }
+    if (S0.gal > 2 && S0.mi > 40) {                                              // enough driving since the last fill to learn from
+      const k = Math.max(.6, Math.min(1.6, gal / S0.gal));
+      c.cal = c.cal ? Math.round((c.cal * .6 + k * .4) * 1000) / 1000 : Math.round(k * 1000) / 1000;
+      c.real = Math.round(S0.mi / gal * 10) / 10; c.fills = (c.fills || 0) + 1;
+      out.push(`you got ${c.real} MPG on that tank (EPA says ${c.comb || "?"})`);
+    }
+  }
+  c.since = { mi: 0, gal: 0 };
+  saveCars(); return out;
 }
 function setLevel(c, l) { if (!c) return; c.level = Math.max(0, Math.min(1, l)); c.levelT = Date.now(); saveCars(); const el = $("#carList"); if (el) el.innerHTML = carsHTML(); }
 
@@ -5683,6 +5717,15 @@ function fuelAsk(where) {
   const c = car(); if (!c) return; let el = $("#fuelAsk");
   if (!el) { el = document.createElement("div"); el.id = "fuelAsk"; document.body.appendChild(el);
     el.addEventListener("click", e => { const c = car(), b = e.target.closest("button"); if (!b || !c) return;
+      if (b.dataset.fa === "full" && !c.ev) {             // gas: what the pump said teaches the app your real MPG and price
+        setLevel(c, 1); const sm = el.querySelector(".fasome"); sm.dataset.mode = "fill"; sm.classList.add("on");
+        sm.innerHTML = `<input type="number" inputmode="decimal" step="0.001" min="0" max="45" placeholder="Gallons pumped (e.g. 11.4)" id="faGal"><input type="number" inputmode="decimal" step="0.01" min="0" max="12" placeholder="$ per gallon" id="faPpg"><button class="ttbtn ok" data-fa="fillsave">Save</button>`;
+        el.querySelector(".fabtns").innerHTML = `<button class="ttbtn" data-fa="no">Skip</button>`;
+        el.querySelector(".fah span").textContent = "Filled up. From the pump: gallons and price (optional). It teaches Scout your real MPG, so range, cost and when to fill up are right.";
+        $("#faGal")?.focus(); return; }
+      if (b.dataset.fa === "fillsave") { const g = parseFloat($("#faGal")?.value), pp = parseFloat($("#faPpg")?.value);
+        const said = learnFill(c, g, pp); setLevel(c, 1);
+        toast("info", "Filled up", `~${carRange(c)} mi of range${said.length ? " · " + said.join(" · ") : ""}`, 5000); el.classList.remove("on"); return; }
       if (b.dataset.fa === "full") { setLevel(c, 1);
         if (c.ev ? c.rangeSrc !== "range" : c.tankSrc !== "range") { const sm = el.querySelector(".fasome"); sm.dataset.mode = "range"; sm.classList.add("on");
           sm.querySelector("input").placeholder = "Range your car shows now (optional)"; el.querySelector(".fabtns").innerHTML = `<button class="ttbtn" data-fa="no">Skip</button>`;
@@ -5960,7 +6003,10 @@ async function fuelWatch() {
   if (md() !== "drive") return;
   const c = car(); if (!c || !S.me || (!S.sim && (!S.fixT || Date.now() - S.fixT > 6e4))) return;
   // low on gas / charge: a popup with ONE recommended station (on your route if you're navigating, else nearby)
-  if (carRange(c) < (c.ev ? 30 : 40)) lowFuel(c); else if (carRange(c) > (c.ev ? 45 : 60)) { LF.shown = 0; $("#lowFuelBtn")?.remove(); }
+  // when to fill up: under ~15% of a full tank (at least 40 mi), or sooner when the rest of your trip needs more than you have + 25 mi
+  const full = c.ev ? (c.range || 250) : (c.tank || 13) * carMpg(c), reserve = Math.max(c.ev ? 30 : 40, full * .15), rng = carRange(c);
+  const tripLeft = N.nav?.r ? Math.max(0, (N.nav.r.dist - (N.nav.trav || 0)) / 1609.34) : 0;
+  if (rng < reserve || (tripLeft > 0 && rng < tripLeft + 25 && rng < full * .4)) lowFuel(c); else if (rng > reserve * 1.5 && !(tripLeft > 0 && rng < tripLeft + 35)) { LF.shown = 0; $("#lowFuelBtn")?.remove(); }
   if (S.sim || (S.speed ?? 0) > 1.3) { FW.at = null; return; }      // gas-station stops: real drives only
   if (!FW.at || meters(FW.at, S.me) > 40) { FW.at = S.me.slice(); FW.since = Date.now(); return; }
   if (Date.now() - FW.since < 75e3 || FW.busy || $("#fuelAsk.on")) return;
@@ -6039,7 +6085,10 @@ async function osrmOnly(from, pts, hd, o = {}) {
   const all = [from, ...pts];
   let url = `${OSRM}${all.map(p => p[1].toFixed(6) + "," + p[0].toFixed(6)).join(";")}?alternatives=${pts.length > 1 || o.via ? "false" : "3"}&steps=true&geometries=geojson&overview=full`;
   if (o.via) url += `&waypoints=0;${all.length - 1}`;                // the points between are "drive through here", not stops
-  if (hd != null) url += `&bearings=${Math.round((hd + 360) % 360)},60${";".repeat(pts.length)}`;
+  if (o.brs) {      // drive-through points with the way the road goes there: each lands on the right side of a divided road, in the right direction
+    url += `&bearings=${hd != null ? Math.round((hd + 360) % 360) + ",60" : ""};${o.brs.map(b => b == null ? "" : Math.round((b + 360) % 360) + ",35").join(";")};`;
+    url += `&radiuses=unlimited;${o.brs.map(() => "30").join(";")};unlimited`;
+  } else if (hd != null) url += `&bearings=${Math.round((hd + 360) % 360)},60${";".repeat(pts.length)}`;
   // the free server can hang or answer "too many requests": give up after 7 s, and try once more after a short pause
   let j;
   for (let t = 0; t < 2; t++) {
@@ -6063,11 +6112,17 @@ async function ttRoutes(from, pts, hd) {
   const j = await r.json().catch(() => ({})), out = [];
   for (const t of (j.routes || []).slice(0, 2)) {
     const P = (t.legs || []).flatMap(l => l.points || []).map(p => [p.latitude, p.longitude]); if (P.length < 4) continue;
-    const via = []; for (let k = 1; k <= 7; k++) via.push(P[Math.floor(P.length * k / 8)]);
+    const via = [], brs = []; for (let k = 1; k <= 7; k++) { const i = Math.floor(P.length * k / 8); via.push(P[i]);
+      brs.push(i > 0 && i < P.length - 1 ? bearing(P[i - 1], P[i + 1]) : null); }
     try {
-      const [x] = await osrmOnly(from, [...via, z], hd, { via: true });
+      const [x] = await osrmOnly(from, [...via, z], hd, { via: true, brs });
       const s = t.summary || {};
-      if (!x || (s.lengthInMeters > 0 && x.dist > s.lengthInMeters * 1.08 + 300)) continue;   // the points landed on the wrong side of a divided road (a loop): skip
+      if (!x || (s.lengthInMeters > 0 && x.dist > s.lengthInMeters * 1.03 + 150)) continue;   // the points landed on the wrong side of a divided road (a loop): skip
+      // A drive-through point that landed on the wrong road makes a loop round the block (left, right, right, back) or a jog.
+      // Those add too little distance to catch by length, so: every part of the route must lie on TomTom's own line.
+      { const ti = new RIdx(P), st = Math.max(1, Math.floor(x.geom.length / 400)); let off = false;
+        for (let i = 0; i < x.geom.length && !off; i += st) { const q = ti.near(x.geom[i]); if (!q || q.d > 45) off = true; }
+        if (off) continue; }
       x._secs = t.sections; x._P = P; x.src = "tt"; x.jams = ttJamSegs(t.sections, P, x); x.jamT = Date.now();
       if (s.travelTimeInSeconds > 0 && Math.abs(s.lengthInMeters - x.dist) < x.dist * .08 + 300) { x.ttSec = s.travelTimeInSeconds; x.tt = Math.max(0, s.trafficDelayInSeconds || 0); x.ttLive = true; }
       out.push(x);
@@ -6524,6 +6579,7 @@ function showTrip(tr, name) {
   $("#tripNote").textContent = `🏆 Drive score ${score}/100${hard ? ` · ${hard} hard brake${hard > 1 ? "s" : ""}` : " · smooth driving"}. ` + (tr.reroutes ? `Rerouted ${tr.reroutes} time${tr.reroutes > 1 ? "s" : ""} to keep you on the best route.` : tr.haz.size ? `Passed ${tr.haz.size} reported hazard${tr.haz.size > 1 ? "s" : ""}.` : "🏁");
   const ct = costOf(tr.dist); if (ct.usd > .01) $("#tripNote").insertAdjacentHTML("afterbegin", `<span class="tcost">${car()?.ev ? "🔌" : "⛽"} This drive cost about <b>${usd(ct.usd)}</b> (${ct.amt.toFixed(ct.amt < 1 ? 2 : 1)} ${ct.unit})${splitBtn(ct.usd, tr.dist, name, car()?.ev)}</span>`);
   if (DRV.cur && SPX.t0 === DRV.cur.t0) $("#tripNote").insertAdjacentHTML("afterbegin", spdLine({ s: SPX.saved, u: SPX.usd }));
+  if (DRV.cur) $("#tripNote").insertAdjacentHTML("beforeend", fbLine(driveFeedback(DRV.cur, car())));
   document.body.classList.add("trip");
   const h = store.get("trips", []); h.unshift({ t: Date.now(), name, mi: +tr.dist.toFixed(1), min: mins, top: tr.top, cops: tr.cops.size }); store.set("trips", h.slice(0, 50));
 }
@@ -6935,7 +6991,18 @@ function trackDrive() {
   }
   // trip log (stays on this phone)
   const T = DRV.cur ||= { t0: now, t1: now, mi: 0, cops: [], hard: 0, path: [], to: "" };
-  if (L && now - L.t < 15000) { const dm = meters([L.lat, L.lon], S.me); if (dm < 400 && sp > 1.5) T.mi += dm / 1609.34; if (day.hard > (T._h ?? day.hard)) T.hard++; }
+  if (L && now - L.t < 15000) { const dm = meters([L.lat, L.lon], S.me); if (dm < 400 && sp > 1.5) T.mi += dm / 1609.34; if (day.hard > (T._h ?? day.hard)) T.hard++;
+    // fuel for this stretch: miles ÷ the MPG at this speed; idling ~0.3 gal an hour; a hard start or stop wastes a little extra
+    const c = car(), dt = (now - L.t) / 1000;
+    if (c && !c.ev) {
+      if (dm < 400 && sp > 1.5) T.gal = (T.gal || 0) + dm / 1609.34 / mpgAt(c, (sp + L.sp) / 2 * 2.237);
+      else if (sp < .5) { T.gal = (T.gal || 0) + .3 * dt / 3600; T.idle = (T.idle || 0) + dt; }
+    }
+    const acc = (sp - L.sp) / Math.max(dt, .5);
+    if (sp > 3 && acc > 3 && now - (T._accT || 0) > 4000) { T.acc = (T.acc || 0) + 1; T._accT = now; if (c && !c.ev) T.gal = (T.gal || 0) + .006; }   // hard start
+    if (L.sp > 6 && -acc > 3.8 && c && !c.ev && now - (T._brkT || 0) > 4000) { T._brkT = now; T.gal = (T.gal || 0) + .004; }               // the speed you braked away
+    if (sp * 2.237 > 75) T.fast = (T.fast || 0) + dt;                                                                                 // seconds over 75 mph
+  }
   // top speed: only counts if two readings in a row agree, so one GPS glitch can't make it 140 mph
   if (L && now - L.t < 6000 && Math.abs(sp - L.sp) < 6) T.top = Math.max(T.top || 0, Math.min(sp, L.sp));
   T._h = day.hard; T.t1 = now; if (N.dest?.name) T.to = N.dest.name; if (S.sim) T.demo = true;
@@ -6947,6 +7014,20 @@ function trackDrive() {
   for (const p of livePolice()) if (meters(S.me, [p.lat, p.lon]) < 200) { if (!day.cops.includes(p.id)) day.cops.push(p.id); if (!T.cops.includes(p.id)) T.cops.push(p.id); }   // cops you drove past
   const keys = Object.keys(DRV.days).sort(); while (keys.length > 70) delete DRV.days[keys.shift()];
   store.set("drv", DRV);
+}
+/* How you drove, for your gas: hard starts, hard stops, idling and fast highway driving, and what they cost.
+   Score 100 = smooth. Each hard start/stop per mile and each minute over 75 mph takes points off. */
+function driveFeedback(T, c) {
+  if (!T || T.mi < 1 || !c || c.ev) return null;
+  const hs = T.acc || 0, hb = T.hard || 0, idleMin = (T.idle || 0) / 60, fastMin = (T.fast || 0) / 60;
+  const score = Math.max(0, Math.min(100, Math.round(100 - (hs + hb) / T.mi * 25 - fastMin * 1.5 - Math.max(0, idleMin - 5) * .8)));
+  const smoothGal = T.mi / mpgAt(c, 40), used = (T.gal || smoothGal) * (c.cal || 1), waste = Math.max(0, used - smoothGal * (c.cal || 1) - .3 * (T.idle || 0) / 3600 * (c.cal || 1));
+  const tips = [];
+  if (hs >= 2) tips.push(`${hs} hard starts: ease off the gas pedal from a stop`);
+  if (hb >= 2) tips.push(`${hb} hard stops: coast earlier toward red lights`);
+  if (fastMin >= 3) tips.push(`${Math.round(fastMin)} min over 75 mph: 65 uses about 15% less gas`);
+  if (idleMin >= 5) tips.push(`${Math.round(idleMin)} min idling: about ${(.3 * idleMin / 60).toFixed(2)} gal`);
+  return { score, mpg: Math.round(T.mi / used * 10) / 10, waste: Math.round(waste * 100) / 100, usd: Math.round(waste * gasPrice(c) * 100) / 100, tips };
 }
 function myStats() {
   const wk = weekKey(), days = Object.entries(DRV.days);
@@ -7373,7 +7454,7 @@ function carFuelOut(nav) {
   const st = s => ({ name: s.name || "", addr: s.addr || "", lat: s.lat, lon: s.lon, pr: s.pr ?? null, toMi: s.toMi ?? null, detMin: s.detMin ?? 0, off: s.off ?? 0,
     reach: s.reach !== false, leftMi: s.leftMi ?? null, save: s.save || 0, rec: !!s.rec, free: s.free ?? null, kw: s.kw || 0, inMi: s.inMi ?? null, arrivePct: s.arrivePct ?? null });
   return { cars: CARS.list.map(x => [x.year, x.make, x.model].filter(Boolean).join(" ")), act: CARS.list.indexOf(c), ev: !!c.ev, lvl: lvlTxt(c), range: rg,
-    low: rg < 40, need: tripLeft != null && rg < tripLeft + 15, tripLeft: tripLeft != null ? Math.round(tripLeft) : null, grade: GRADE[carGrade(c)] || "",
+    low: rg < Math.max(c.ev ? 30 : 40, (c.ev ? (c.range || 250) : (c.tank || 13) * carMpg(c)) * .15), need: tripLeft != null && rg < tripLeft + 25, tripLeft: tripLeft != null ? Math.round(tripLeft) : null, grade: GRADE[carGrade(c)] || "",
     busy: CPF.busy, err: CPF.err, t: CPF.t, onRoute: CPF.key.startsWith("r"), list: CPF.list.map(st), plan: (CPF.plan?.stops || []).map(st), planErr: CPF.plan?.err || "" };
 }
 async function carFuelLookup(force) {
@@ -7637,10 +7718,12 @@ function finishTrip(late) {
     sbAuth().then(tok => fetch(`${SB_URL}/functions/v1/notify`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(body) })).catch(() => {});
   }
   if (T && T.mi >= .2) {
-    if (!T.demo) { carDrove(T.mi); careRemind(); }
-    const ct = costOf(T.mi);
+    if (!T.demo) { carDrove(T.mi, T.gal); careRemind(); }
+    const ct = costOf(T.mi), cc = car();
+    if (cc && !cc.ev && T.gal > 0) { ct.amt = T.gal * (cc.cal || 1); ct.usd = ct.amt * gasPrice(cc); }          // the drive's own speeds, stops and idling
+    T.fb = driveFeedback(T, cc);
     const trip = { cost: Math.round(ct.usd * 100) / 100, amt: Math.round(ct.amt * 100) / 100, unit: ct.unit, t0: T.t0, t1: T.t1, mi: Math.round(T.mi * 10) / 10, cops: (T.cops || []).length, hard: T.hard || 0, to: T.to || "", top: Math.round((T.top || 0) * 2.237), path: Array.isArray(T.path) ? T.path : [], demo: !!T.demo,
-      spd: SPX.t0 === T.t0 && SPX.saved >= 10 ? { s: Math.round(SPX.saved), u: Math.round(SPX.usd * 100) / 100 } : undefined };
+      spd: SPX.t0 === T.t0 && SPX.saved >= 10 ? { s: Math.round(SPX.saved), u: Math.round(SPX.usd * 100) / 100 } : undefined, fb: T.fb };
     DRV.trips.unshift(trip); DRV.trips.length = Math.min(DRV.trips.length, 80);
     // phone storage is small: keep full detail for the newest 15 drives, a lighter path for older ones (the full copy is in your account)
     DRV.trips.forEach((t, i) => { if (i >= 15 && t.path?.length > 150) { const k = Math.ceil(t.path.length / 150); t.path = t.path.filter((_, j) => j % k === 0 || j === t.path.length - 1); } });
@@ -7684,7 +7767,7 @@ async function loadServerDrives() {
   } catch {}
 }
 function allDrives() {
-  const loc = DRV.trips.map((t, i) => ({ k: "l" + i, cost: t.cost ?? null, amt: t.amt, unit: t.unit, t0: t.t0, t1: t.t1, mi: t.mi, top: t.top || 0, to: t.to, cops: t.cops || 0, hard: t.hard || 0, src: t.demo ? "demo" : "app", sid: t.sid, spd: t.spd }));
+  const loc = DRV.trips.map((t, i) => ({ k: "l" + i, cost: t.cost ?? null, amt: t.amt, unit: t.unit, t0: t.t0, t1: t.t1, mi: t.mi, top: t.top || 0, to: t.to, cops: t.cops || 0, hard: t.hard || 0, src: t.demo ? "demo" : "app", sid: t.sid, spd: t.spd, fb: t.fb }));
   const seen = new Set(loc.map(x => x.sid).filter(Boolean));
   const srv = DV.server.filter(d => !seen.has(d.id) && !loc.some(x => Math.abs(x.t0 - Date.parse(d.t0)) < 90000))
     .map(d => ({ k: "s" + d.id, t0: Date.parse(d.t0), t1: Date.parse(d.t1), mi: d.mi, top: d.top_mph || 0, to: d.to_name, cops: d.cops || 0, hard: d.hard || 0, src: d.src }));
@@ -7769,7 +7852,7 @@ async function openDrive(k) {
   $("#dDet").innerHTML = `<div style="color:var(--dim);font-size:13px;margin:-4px 2px 10px">${dt.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })} · ${dt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} – ${new Date(d.t1).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${d.src === "ot" ? " · recorded by OwnTracks" : ""}</div>
     <div class="dstat"><div><b>${(+d.mi).toFixed(1)}</b><span>miles</span></div><div><b>${fmtDur(mins * 60)}</b><span>time</span></div><div><b>${avg || "–"}</b><span>avg mph</span></div>
       <div><b>${d.top || "–"}</b><span>top mph</span></div><div><b>${smooth}</b><span>smoothness</span></div><div><b>${d.cops || 0}</b><span>cops passed</span></div></div>
-    ${(() => { const c0 = d.cost != null ? { usd: d.cost, amt: d.amt, unit: d.unit || "gal" } : costOf(+d.mi || 0); return c0.usd > .01 ? `<div class="dcost">${c0.unit === "kWh" ? "🔌" : "⛽"} This drive cost about <b>${usd(c0.usd)}</b>${c0.amt ? ` · ${(+c0.amt).toFixed(c0.amt < 1 ? 2 : 1)} ${c0.unit}` : ""}${d.cost == null ? " (estimated)" : ""}${splitBtn(c0.usd, d.mi, d.to, c0.unit === "kWh")}${d.spd?.s >= 10 ? `<br>🏎️ Speeding saved ${fmtSec(d.spd.s)}${d.spd.u >= .01 ? `, cost ~${usd(d.spd.u)} extra` : ""}` : ""}</div>` : ""; })()}
+    ${(() => { const c0 = d.cost != null ? { usd: d.cost, amt: d.amt, unit: d.unit || "gal" } : costOf(+d.mi || 0); return c0.usd > .01 ? `<div class="dcost">${c0.unit === "kWh" ? "🔌" : "⛽"} This drive cost about <b>${usd(c0.usd)}</b>${c0.amt ? ` · ${(+c0.amt).toFixed(c0.amt < 1 ? 2 : 1)} ${c0.unit}` : ""}${d.cost == null ? " (estimated)" : ""}${splitBtn(c0.usd, d.mi, d.to, c0.unit === "kWh")}${d.spd?.s >= 10 ? `<br>🏎️ Speeding saved ${fmtSec(d.spd.s)}${d.spd.u >= .01 ? `, cost ~${usd(d.spd.u)} extra` : ""}` : ""}${d.fb ? "<br>" + fbLine(d.fb) : ""}</div>` : ""; })()}
     ${speeds.length ? `<div class="dleg">slow<i></i>fast</div>` : ""}
     ${over ? `<div style="font-size:12.5px;color:#fb923c;margin:-4px 2px 10px">⚠️ ${over} stretch${over > 1 ? "es" : ""} at 75+ mph</div>` : ""}
     <div class="dbtns"><button class="pri" id="dPlay">▶ Replay</button><button id="dFit">Fit</button><button class="red" id="dDel">Delete</button></div>`;
