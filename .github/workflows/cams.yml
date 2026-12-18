@@ -28,15 +28,25 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Start from last week's files (a source that's down this week keeps its old list instead of vanishing)
+        run: |
+          mkdir -p pub
+          for f in ny.json us.json missed.txt; do curl -sfL -o pub/$f "https://raw.githubusercontent.com/${{ github.repository }}/cams/$f" || rm -f pub/$f; done
+          ls -la pub
       - name: Get the roads (OpenStreetMap, New York)
+        id: osm
+        continue-on-error: true
         run: |
           sudo apt-get -qq update && sudo apt-get -qq install -y osmium-tool > /dev/null
           pip -q install osmium
-          curl -sSfL --retry 6 --retry-delay 20 --retry-all-errors -o ny.osm.pbf https://download.geofabrik.de/north-america/us/new-york-latest.osm.pbf
+          curl -sSfL --retry 6 --retry-delay 20 --retry-all-errors -o ny.osm.pbf https://download.geofabrik.de/north-america/us/new-york-latest.osm.pbf \
+            || curl -sSfL --retry 4 --retry-delay 20 --retry-all-errors -o ny.osm.pbf https://download.openstreetmap.fr/extracts/north-america/us/new_york-latest.osm.pbf
           osmium extract -b -74.28,40.48,-73.40,40.93 ny.osm.pbf -o box.osm.pbf --overwrite
           osmium tags-filter box.osm.pbf w/highway -o ny-roads.osm.pbf --overwrite
           ls -la ny-roads.osm.pbf
       - name: Build camera list
+        if: steps.osm.outcome == 'success'
+        continue-on-error: true
         run: python logger/cams_build.py pub
       - name: Other US cities (Chicago, DC, Philadelphia, New Orleans open data)
         continue-on-error: true
