@@ -1627,7 +1627,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v234";
+const APP_VERSION = "v235";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1957,6 +1957,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  235: ["⛽ Low gas popup: small, one recommended station with price, distance, extra time and what a fill-up costs, and three choices: Add to route · Other stations · No thanks (also in CarPlay after the next Xcode update)"],
   234: ["⛽ Gas: each drive now counts its real fuel (speed, stop-and-go, idling), and when you fill up you can type the gallons and price from the pump: Scout learns your real MPG, tank and price, so range, cost and the low-fuel warning get accurate", "⛽ Low fuel comes earlier on a long trip (when the rest of the trip needs more than you have), with a station on your route", "🌱 A gas driving score after each drive: hard starts, hard stops, idling, fast driving, and what they cost", "🛣️ No more loops around a block or little jogs on the traffic-aware route"],
   233: ["🔀 Faster route offer: the green Switch button is no longer hidden under Report police, and CarPlay can switch too (after the next Xcode update)"],
   232: ["🛣️ On highways like the Grand Central the speed limit sticks to the highway, not the service road or the street over it, and no more red light camera alerts from the streets beside it (phone and CarPlay)"],
@@ -5986,16 +5987,21 @@ function lowFuelBtn(c) {                                       // small pulsing 
   if (!b) { b = document.createElement("button"); b.id = "lowFuelBtn"; b.onclick = () => lowFuelCard(car()); document.body.appendChild(b); }
   b.innerHTML = `${ic(c.ev ? "plug" : "fuel")}<span>${carRange(c)} mi</span>`; b.className = c.ev ? "ev" : "";
 }
+function fillCost(c, pr) {                                    // what filling the tank costs here: the gallons it takes × the price
+  if (!c || c.ev) return null; const gal = (c.tank || 13) * (1 - (c.level ?? .5)), p = pr || gasPrice(c);
+  return gal > .5 ? { usd: gal * p, gal } : null;
+}
 function lowFuelCard(c, first) {
-  const ev = !!c.ev, s = LF.pick, mi = carRange(c);
+  const ev = !!c.ev, s = LF.pick, mi = carRange(c), fc = !ev && s ? fillCost(c, s.pr) : null;
   if (first) { try { unlockAudio(); beep("warn"); navigator.vibrate?.([200, 100, 200]); } catch {} say?.(ev ? `Battery low. About ${mi} miles left.` : `Low on gas. About ${mi} miles left.`); }
-  boxOpen(`<div class="mbh"><div class="t"><b>${ev ? "🔋 Battery is low" : "⛽ Your gas is low"}</b><span>About ${mi} mi left${N.nav ? " · on your route" : ""}</span></div><button class="x" onclick="boxClose()">✕</button></div>
-    ${s ? `<div class="lfrec"><small>${ev ? "We recommend this charger" : "We recommend this station"}</small><b>${esc(s.name || (ev ? "Charger" : "Gas station"))}</b>
-      <span>${!ev && s.pr ? `<em>$${s.pr.toFixed(2)}</em> · ` : ""}${ev && s.kw ? `${Math.round(s.kw)} kW${s.free ? ` · ${s.free} free` : ""} · ` : ""}${s.toMi != null ? s.toMi.toFixed(1) + " mi" + (N.nav ? " ahead" : " away") : ""}${s.detMin > 1 && N.nav ? ` · +${s.detMin} min` : ""}</span></div>
-      <div class="fabtns"><button class="ttbtn" id="lfGo">${N.nav ? "Add as a stop" : "Go there"}</button><button class="ttbtn sec" id="lfMore">See other ${ev ? "chargers" : "stations"}</button></div>`
-    : `<p class="mnote">${LF.busy ? "Finding the best station…" : "Couldn't load stations right now."}</p><div class="fabtns"><button class="ttbtn" id="lfMore">Find ${ev ? "chargers" : "gas"}</button></div>`}`);
+  // small: what you need to decide in one look, and three choices (like the car screen)
+  const info = s ? [!ev && s.pr ? `<em>$${s.pr.toFixed(2)}</em>` : "", ev && s.kw ? `${Math.round(s.kw)} kW${s.free ? ` · ${s.free} free` : ""}` : "",
+    s.toMi != null ? s.toMi.toFixed(1) + " mi" + (N.nav ? " ahead" : "") : "", s.detMin > 1 && N.nav ? `+${s.detMin} min` : "", fc ? `fill ~${usd(fc.usd)}` : ""].filter(Boolean).join(" · ") : "";
+  boxOpen(`<div class="mbh"><div class="t"><b>${ev ? "🔋 Battery low" : "⛽ Gas low"} · ${mi} mi left</b><span>${s ? esc(s.name || (ev ? "Charger" : "Gas station")) + " · " + info : LF.busy ? "Finding the best station…" : "Couldn't load stations right now"}</span></div></div>
+    <div class="fabtns">${s ? `<button class="ttbtn ok" id="lfGo">${N.nav ? "Add to route" : "Go there"}</button>` : ""}<button class="ttbtn" id="lfMore">${ev ? "Other chargers" : "Other stations"}</button><button class="ttbtn sec" id="lfNo">No thanks</button></div>`);
   $("#lfGo")?.addEventListener("click", () => { boxClose(); if (N.nav) addFuelStop(s); else planTo({ name: s.name || "Gas", lat: s.lat, lon: s.lon }); });
   $("#lfMore")?.addEventListener("click", () => { boxClose(); openFuel(N.nav ? "route" : "near"); });
+  $("#lfNo")?.addEventListener("click", () => boxClose());
 }
 /* ---- watcher: stopped at a gas station? low on fuel while navigating? ---- */
 const FW = { at: null, since: 0, busy: false, asked: null, askedT: 0 };
@@ -7452,10 +7458,11 @@ function carFuelOut(nav) {
   const c = car(); if (!c) return { cars: [] };
   const r = nav?.r, tripLeft = r ? Math.max(0, (r.dist - nav.trav) / 1609) : null, rg = carRange(c);
   const st = s => ({ name: s.name || "", addr: s.addr || "", lat: s.lat, lon: s.lon, pr: s.pr ?? null, toMi: s.toMi ?? null, detMin: s.detMin ?? 0, off: s.off ?? 0,
-    reach: s.reach !== false, leftMi: s.leftMi ?? null, save: s.save || 0, rec: !!s.rec, free: s.free ?? null, kw: s.kw || 0, inMi: s.inMi ?? null, arrivePct: s.arrivePct ?? null });
+    reach: s.reach !== false, leftMi: s.leftMi ?? null, save: s.save || 0, rec: !!s.rec, free: s.free ?? null, kw: s.kw || 0, inMi: s.inMi ?? null, arrivePct: s.arrivePct ?? null,
+    fill: !c.ev ? Math.round(fillCost(c, s.pr)?.usd || 0) || null : null });
   return { cars: CARS.list.map(x => [x.year, x.make, x.model].filter(Boolean).join(" ")), act: CARS.list.indexOf(c), ev: !!c.ev, lvl: lvlTxt(c), range: rg,
     low: rg < Math.max(c.ev ? 30 : 40, (c.ev ? (c.range || 250) : (c.tank || 13) * carMpg(c)) * .15), need: tripLeft != null && rg < tripLeft + 25, tripLeft: tripLeft != null ? Math.round(tripLeft) : null, grade: GRADE[carGrade(c)] || "",
-    busy: CPF.busy, err: CPF.err, t: CPF.t, onRoute: CPF.key.startsWith("r"), list: CPF.list.map(st), plan: (CPF.plan?.stops || []).map(st), planErr: CPF.plan?.err || "" };
+    busy: CPF.busy, err: CPF.err, t: CPF.t, onRoute: CPF.key.startsWith("r"), list: CPF.list.map(st), pick: LF.pick ? st(LF.pick) : null, plan: (CPF.plan?.stops || []).map(st), planErr: CPF.plan?.err || "" };
 }
 async function carFuelLookup(force) {
   const c = car(), ev = !!c?.ev, r = N.nav ? N.nav.r : null, key = (r ? "r" + Math.round(r.dist) : "n") + (ev ? "e" : "g");
