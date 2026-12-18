@@ -1948,7 +1948,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
-  221: ["🚓 “Likely” police spots are steadier and smarter: they no longer flicker on and off as you drive, change smoothly through the hour, ignore one-off reports at odd hours, get a boost from fresh police reports and AI camera sightings nearby, fade once you pass them, and “strong” now means the same thing across your whole area. Your Predict-tab filter no longer changes Drive predictions"],
+  221: ["🛣️ Traffic on your route line, like Apple Maps: yellow = slow, orange = heavy, red = stopped, dark red = closed. It refreshes every 4 minutes while you navigate, and the top bar says how far until the next slowdown", "🚓 “Likely” police spots are steadier and smarter: they no longer flicker on and off as you drive, change smoothly through the hour, ignore one-off reports at odd hours, get a boost from fresh police reports and AI camera sightings nearby, fade once you pass them, and “strong” now means the same thing across your whole area. Your Predict-tab filter no longer changes Drive predictions"],
   220: ["🛣️ Better routes: live traffic now really times every route option (a bug had switched it off), a traffic-aware TomTom route is offered as an option, and crash hotspots / cameras can no longer push you onto clearly slower local roads", "🔮 Predictions learn from real police sightings (reports + camera AI) and weigh recent months more"],
   219: ["🚙 Adding a car: waits long enough for the backup car lookup (it was cut off at 12 seconds)"],
   218: ["🚗 With CarPlay (or the Drive shortcut), Drive mode now starts once you actually drive off, not while you're parked", "🚙 Adding a car works again (the backup car lookup was down)"],
@@ -3209,6 +3209,12 @@ async function updateLimit() {
   limBusy = false; renderHud();
 }
 /* "Next stop: Shell · 25 min" under the arrival time when the route has stops */
+function jamAheadTxt() {                       // "slow traffic in 1.2 mi" from the traffic drawn on the route
+  const nv = N.nav, J = nv?.r?.jams; if (!J?.length) return "";
+  const j = J.filter(x => x.b > nv.trav + 30 && x.a - nv.trav < 8047).sort((x, y) => x.a - y.a)[0]; if (!j) return "";
+  const c = ["", "#f5b301", "#ff7a1a", "#ff4d5e", "#ff4d5e"][j.m], w = ["", "Slow traffic", "Heavy traffic", "Stopped traffic", "Road closed"][j.m];
+  const at = j.a - nv.trav; return ` · <span style="color:${c}">${w} ${at <= 0 ? "now" : "in " + fmtMiTxt(at / 1609.34)}${j.d >= 60 ? " +" + Math.round(j.d / 60) + " min" : ""}</span>`;
+}
 function nextStopTxt(i) {
   const r = N.nav?.r; if (!r || !N.stops?.length || !r.idx) return "";
   const key = N.stops.map(s => s.lat + "," + s.lon).join("|") + ":" + r.dist;
@@ -3235,7 +3241,7 @@ function renderHud() {
   cam.classList.toggle("hot", !!nm && nm.d <= C.camDist);
   if (N.nav && N.info) { const i = N.info;
     $("#hTop").innerHTML = `${fmtArr(i.left)}<small>arrival</small>`;
-    $("#hSub").innerHTML = `${S.sim ? `<span style="color:var(--dim)">Demo ${S.simFast || 2}× · </span>` : ""}<b>${fmtDur(i.left)}</b> · ${(i.rem / 1609.34).toFixed(1)} mi${i.cops ? ` · <span style="color:#ff8a90">${i.cops} cop${i.cops > 1 ? "s" : ""} ahead</span>` : ""}${i.cams ? ` · <span style="color:var(--cam)">${i.cams} cam</span>` : ""}${nextStopTxt(i)}`; }
+    $("#hSub").innerHTML = `${S.sim ? `<span style="color:var(--dim)">Demo ${S.simFast || 2}× · </span>` : ""}<b>${fmtDur(i.left)}</b> · ${(i.rem / 1609.34).toFixed(1)} mi${i.cops ? ` · <span style="color:#ff8a90">${i.cops} cop${i.cops > 1 ? "s" : ""} ahead</span>` : ""}${i.cams ? ` · <span style="color:var(--cam)">${i.cams} cam</span>` : ""}${jamAheadTxt()}${nextStopTxt(i)}`; }
   else if (!me) { $("#hTop").textContent = "Finding GPS…"; $("#hSub").textContent = "Allow location to start"; }
   else if (!nc || nc.d > 50) { $("#hTop").textContent = "All clear";
     const lk = S.drive && C.pred ? predList.filter(p => p.d < 3 && p.hi).sort((a, b) => a.d - b.d)[0] : null;
