@@ -1637,7 +1637,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v253";
+const APP_VERSION = "v254";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1967,6 +1967,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  254: ["🗺 Slimmer, cleaner route line (phone and CarPlay): street names stay readable under it"],
   253: ["🔌 Tap a charger in the search: details first (strength, plugs, price, time and cost to 25 / 50 / 75 / 100%), then Directions"],
   252: ["🔌 Search \"EV charging\": fast or Level 2, price, and how long / how much to 80% for your car"],
   251: ["🔌 Charger search: price per kWh, what charging to 80% costs and takes for your car, charger strength (Level 2 / Fast / Ultra-fast) and network", "🔋 \"Charged?\" is asked when you drive away from a charger"],
@@ -7055,20 +7056,20 @@ function dmRoute(force) {
       for (const src of ["routefar", "route"]) {
         // route: dark edge, blue body, a soft lighter stripe down the middle (looks rounded), widths follow the zoom; lighter glow on phones (blur costs battery)
         const Z = (a, b, c) => ["interpolate", ["exponential", 1.4], ["zoom"], 12, a, 16, b, 19, c];
-        map.addLayer({ id: src + "-glow", type: "line", source: src, layout: L, paint: { "line-color": "#3d7bff", "line-width": Z(14, 28, 46), "line-opacity": LOWPOW ? .16 : .24, "line-blur": LOWPOW ? 5 : 9 } }, before);
-        map.addLayer({ id: src + "-case", type: "line", source: src, layout: L, paint: { "line-color": "#0a2560", "line-width": Z(8, 16, 30) } }, before);
-        map.addLayer({ id: src + "-line", type: "line", source: src, layout: L, paint: { "line-color": "#3f7bff", "line-width": Z(5.5, 11.5, 23) } }, before);
-        map.addLayer({ id: src + "-hi", type: "line", source: src, layout: L, paint: { "line-color": "#9dbcff", "line-width": Z(1.4, 3.2, 6.5), "line-opacity": .55, "line-blur": 1 } }, before);
+        map.addLayer({ id: src + "-glow", type: "line", source: src, layout: L, paint: { "line-color": "#3d7bff", "line-width": Z(9, 16, 26), "line-opacity": LOWPOW ? .08 : .12, "line-blur": LOWPOW ? 4 : 6 } }, before);
+        map.addLayer({ id: src + "-case", type: "line", source: src, layout: L, paint: { "line-color": "#123a8c", "line-width": Z(5.5, 10, 17) } }, before);
+        map.addLayer({ id: src + "-line", type: "line", source: src, layout: L, paint: { "line-color": "#3f7bff", "line-width": Z(3.8, 7.5, 13) } }, before);
+        map.addLayer({ id: src + "-hi", type: "line", source: src, layout: L, paint: { "line-color": "#9dbcff", "line-width": Z(1, 2, 3.5), "line-opacity": .4, "line-blur": .6 } }, before);
       }
       { const Z = (a, b, c) => ["interpolate", ["exponential", 1.4], ["zoom"], 12, a, 16, b, 19, c];
-        map.addLayer({ id: "routejam-line", type: "line", source: "routejam", layout: L, paint: { "line-width": Z(5.5, 11.5, 23),
+        map.addLayer({ id: "routejam-line", type: "line", source: "routejam", layout: L, paint: { "line-width": Z(3.8, 7.5, 13),
           "line-color": ["match", ["get", "m"], 1, "#f5b301", 2, "#ff7a1a", 3, "#e5273a", "#7a0d1c"] } }, before);
-        map.addLayer({ id: "routejam-hi", type: "line", source: "routejam", layout: L, paint: { "line-color": "#fff", "line-width": Z(1.2, 2.6, 5), "line-opacity": .28, "line-blur": 1 } }, before); }
+        map.addLayer({ id: "routejam-hi", type: "line", source: "routejam", layout: L, paint: { "line-color": "#fff", "line-width": Z(1, 2, 3.5), "line-opacity": .25, "line-blur": .6 } }, before); }
       arrowImg();
-      map.addLayer({ id: "turnarrow-case", type: "line", source: "turnarrow", layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": "#0b2a6b", "line-width": ["interpolate", ["linear"], ["zoom"], 13, 5, 17, 11] } }, before);
-      map.addLayer({ id: "turnarrow-line", type: "line", source: "turnarrow", layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": "#fff", "line-width": ["interpolate", ["linear"], ["zoom"], 13, 2.5, 17, 6.5] } }, before);
+      map.addLayer({ id: "turnarrow-case", type: "line", source: "turnarrow", layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": "#0b2a6b", "line-width": ["interpolate", ["linear"], ["zoom"], 13, 4, 17, 8.5] } }, before);
+      map.addLayer({ id: "turnarrow-line", type: "line", source: "turnarrow", layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": "#fff", "line-width": ["interpolate", ["linear"], ["zoom"], 13, 2, 17, 5] } }, before);
       map.addLayer({ id: "turnhead", type: "symbol", source: "turnhead", layout: { "icon-image": "turnhead", "icon-rotate": ["get", "b"], "icon-rotation-alignment": "map",
-        "icon-pitch-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-size": ["interpolate", ["linear"], ["zoom"], 13, .35, 17, .95] } });
+        "icon-pitch-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-size": ["interpolate", ["linear"], ["zoom"], 13, .3, 17, .78] } });
       RL.a = RL.far = -1e9; RL.turnKey = ""; RL.key = null;
     }
     const nv = N.nav?.r?.geom?.length > 1 && N.nav.r.idx ? N.nav : null;
