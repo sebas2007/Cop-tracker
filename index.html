@@ -129,7 +129,8 @@ body.booting .drivebtn{pointer-events:none}
 }
 
 /* ---------- simple layout while driving (phones): a big speedometer bubble on the map, a calm status card, nothing else on top ---------- */
-.nmenu .mbtns{display:grid;grid-template-columns:repeat(3,1fr)}      /* (a later ".mbtns{display:flex}" for other boxes squeezed the drive menu into one cut-off row) */
+.nmenu .mbtns{display:grid;grid-template-columns:repeat(3,1fr)}
+.nonavmenu .nmenu > .h3{display:none}                                /* "Turn by turn" with no route: an empty heading */      /* (a later ".mbtns{display:flex}" for other boxes squeezed the drive menu into one cut-off row) */
 @media(max-width:859px){
   .simple.drive:not(.navon) .top{transform:translateY(-140%);opacity:0;pointer-events:none}
   .simple.drive:not(.navon) .meter{display:none}
