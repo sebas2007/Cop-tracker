@@ -1640,7 +1640,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v257";
+const APP_VERSION = "v258";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1898,7 +1898,9 @@ const conf = p => Math.max(.05, Math.min(1, 1 - (Date.now() - p.pub) / (100 * 6e
 const confWord = p => { const c = conf(p); return c > .66 ? "likely there" : c > .33 ? "maybe there" : "may be gone"; };
 let FRREP = [];   // friends' own cop reports (Supabase), same shape as Waze reports
 let AIREP = [];   // "possible police" the AI camera watch saw on public traffic cameras (last 20 min)
-const livePolice = () => [...(S.live?.police || []).filter(p => C.maxAge >= 9999 || Date.now() - p.pub <= C.maxAge * 6e4), ...FRREP, ...(C.aiWatch ? AIREP : []), ...(typeof NYE === "object" ? NYE.pol : []), ...(typeof ycopReports === "function" ? ycopReports() : [])];
+const aiAns = u => { const a = store.get("aiAns", {})[String(u || "").replace(/#yolo$/, "")]; return a && Date.now() - a.t < 2 * 3600e3 ? a.a : ""; };   // your answer to an AI spot ("cop" / "not")
+const livePolice = () => [...(S.live?.police || []).filter(p => C.maxAge >= 9999 || Date.now() - p.pub <= C.maxAge * 6e4), ...FRREP,
+  ...(C.aiWatch ? AIREP.filter(p => aiAns(p.url) !== "not").map(p => aiAns(p.url) === "cop" ? { ...p, ycop: true } : p) : []), ...(typeof NYE === "object" ? NYE.pol : []), ...(typeof ycopReports === "function" ? ycopReports() : [])];
 
 /* ---------- data ---------- */
 function parseHist(h) {
@@ -1970,6 +1972,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  258: ["🚓 \"Possible police\" from the AI now has ✓ It's a cop / ✕ Not a cop buttons (on the map, in the camera view, and in CarPlay). Yes reports it for everyone nearby"],
   257: ["🔎 New search: suggestions show up as you type (your places, past searches, categories), and in the app results come from Apple Maps' own place list: far more businesses, better addresses, smarter order"],
   256: ["🔕 Scout no longer talks when it's closed or in your pocket, unless you're on a trip or in CarPlay (Settings → Talk with the app closed to turn it back on)"],
   254: ["🗺 Slimmer, cleaner route line (phone and CarPlay): street names stay readable under it"],
@@ -2353,7 +2356,7 @@ function drawMap() {
     else markers[p.id].setLngLat([p.lon, p.lat]);
     markers[p.id].getElement().classList.toggle("old", old && !p.ny); markers[p.id].getElement().classList.toggle("standing", !!p.ny || (LOWPOW && S.me && miles(S.me, [p.lat, p.lon]) > 8)); markers[p.id].getElement().style.opacity = (.35 + conf(p) * .65).toFixed(2);
     if (p.ai) { markers[p.id].getPopup().setHTML(`<b>${p.ycop ? "🚓 Police (you confirmed it)" : "🤖 Possible police"}</b><br>${p.ycop ? "YOLO spotted it, you confirmed it" : "Spotted by AI on a traffic camera"} · ${ago(p.pub) === "now" ? "just now" : ago(p.pub) + " ago"} · ${p.aiConf}% sure<br>
-      <span style="color:var(--dim)">${esc(p.street || "")}${p.note ? " · " + esc(p.note) : ""}</span><br><button class="btn" style="margin-top:6px;padding:6px 10px" data-aicam="${esc(p.url)}" data-n="${esc(p.street || "")}" data-ll="${p.lat},${p.lon}">🎥 View camera</button>`); continue; }
+      <span style="color:var(--dim)">${esc(p.street || "")}${p.note ? " · " + esc(p.note) : ""}</span><br><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${p.ycop ? "" : `<button class="ttbtn" data-aians="cop" data-u="${esc(p.yurl || p.url)}" data-ll="${p.lat},${p.lon}" data-n="${esc(p.street || "")}" style="background:#7f1d1d">✓ It's a cop</button><button class="ttbtn" data-aians="not" data-u="${esc(p.yurl || p.url)}" data-ll="${p.lat},${p.lon}">✕ Not a cop</button>`}<button class="btn" style="padding:6px 10px" data-aicam="${esc(p.url)}" data-n="${esc(p.street || "")}" data-ll="${p.lat},${p.lon}">🎥 View camera</button></div>`); continue; }
     if (p.ny) { markers[p.id].getPopup().setHTML(`<b>🚓 Police activity</b><br>${where(p)}${p.city && !/^police activity$/i.test(p.city) ? " · " + town(p) : ""}<br>
       <span style="color:var(--dim)">Posted by 511NY ${ago(p.since) === "now" ? "just now" : ago(p.since) + " ago"} · still active · from ${esc(p.src)}</span>`); continue; }
     markers[p.id].getPopup().setHTML(p.friend ? `<b>👥 ${esc(p.by)} reported police</b><br>${p.street ? esc(p.street) + " · " : ""}${ago(p.pub) === "now" ? "just now" : ago(p.pub) + " ago"}${p.thumbs ? " · " + p.thumbs + " confirmed" : ""}${p.mine ? "" : `<div class="votes"><button data-vote="${p.rid}" data-still="1" class="${p.myVote === true ? "on" : ""}">Still there</button><button data-vote="${p.rid}" data-still="0" class="${p.myVote === false ? "on" : ""}">Gone</button></div>`}`
@@ -2848,11 +2851,34 @@ async function cvAiStatus(url) {
   if (!r && frOn()) { const rows = await rpc("ai_cam_status", { p_url: url }).catch(() => null); r = rows?.[0]; }
   { const a = AIREP.find(p => p.url === url) || (typeof ycopReports === "function" ? ycopReports().find(p => p.url === url) : null); if (a && (!r || !r.snap && a.snap)) r = { ...(r || {}), verdict: "police", at: r?.at || new Date(a.pub).toISOString(), conf: a.aiConf, note: a.note, snap: a.snap }; }   // flagged by someone else's scan
   if (CV.cam?.i !== url) return;
+  const ansB = r?.verdict === "police" && !aiAns(url) ? `<div style="display:flex;gap:6px;margin-top:8px"><button class="ttbtn" data-aians="cop" data-u="${esc(url)}" data-ll="${CV.cam.lat},${CV.cam.lon}" data-n="${esc(CV.cam.n || "")}" style="background:#7f1d1d">✓ It's a cop</button><button class="ttbtn" data-aians="not" data-u="${esc(url)}" data-ll="${CV.cam.lat},${CV.cam.lon}">✕ Not a cop</button></div>`
+    : aiAns(url) === "cop" ? `<div style="margin-top:6px;color:#fca5a5">🚓 You confirmed it: reported for everyone nearby</div>` : aiAns(url) === "not" ? `<div style="margin-top:6px;color:var(--dim)">✕ You said it's not a cop</div>` : "";
   if (!r) { el.innerHTML = `<span style="color:var(--faint)">🤖 AI watch hasn't checked this camera yet. It checks the cameras nearest you every few minutes.</span>`; return; }
   const head = { police: "🚓 Possible police", emergency: "🚨 Emergency scene", none: "✓ No police seen", unclear: "🤷 Couldn't tell" }[r.verdict] || "🤷 Couldn't tell";
   el.innerHTML = `<b class="${r.verdict === "police" ? "pol" : r.verdict === "none" ? "ok" : "unc"}">${head}</b> · AI checked ${ago(tsParse(r.at)) === "now" ? "just now" : ago(tsParse(r.at)) + " ago"}${r.conf != null ? " · " + r.conf + "% sure" : ""}${r.note ? `<br><span style="color:var(--dim)">${esc(r.note)}</span>` : ""}${r.snap ? `<figure class="cvsnap"><img src="${esc(r.snap)}" alt="The picture the AI checked" loading="lazy" onerror="this.parentElement.remove()">
-    <figcaption>📸 What the AI saw at ${fmtClock(tsParse(r.at))}${/YOLO|camwatch/i.test(r.note || "") || /\/[0-9a-f]{16}\.jpg$/.test(r.snap) ? " · the red box is what it flagged" : ""}. Tap to enlarge.</figcaption></figure>` : ""}`;
+    <figcaption>📸 What the AI saw at ${fmtClock(tsParse(r.at))}${/YOLO|camwatch/i.test(r.note || "") || /\/[0-9a-f]{16}\.jpg$/.test(r.snap) ? " · the red box is what it flagged" : ""}. Tap to enlarge.</figcaption></figure>` : ""}${ansB}`;
 }
+/* "Possible police" from the AI: you can say if it really is one.
+   Yes → a real police report at that spot (everyone nearby sees it, like tapping Cop here) and the AI learns from it.
+   No → it disappears for you and the AI learns from that too. Also used by CarPlay's buttons. */
+async function aiAnswer(u, lat, lon, street, a) {
+  u = String(u || ""); const key = u.replace(/#yolo$/, ""), all = store.get("aiAns", {});
+  for (const k in all) if (Date.now() - all[k].t > 2 * 3600e3) delete all[k];
+  all[key] = { a, t: Date.now() }; store.set("aiAns", all);
+  try { popup?.remove(); } catch {}
+  const hits = store.get("yoloHits", []), h = hits.find(x => x.url === u || x.url.replace(/#yolo$/, "") === key);
+  if (h) { if (a === "cop") { h.cop = true; store.set("yoloHits", hits); } else store.set("yoloHits", hits.filter(x => x !== h)); try { yoloDraw([]); } catch {} }
+  drawMap(); try { if (CV.cam?.i) cvAiStatus(CV.cam.i); } catch {}
+  if (u) rpc("yolo_label", { p_url: h?.url || u, p_label: a === "cop" ? "police" : "not" }).catch(() => {});      // teaches the camera AI
+  if (a !== "cop") { toast("info", "✕ Not a cop", "Hidden. Thanks: the AI learns from this", 2500); return; }
+  if (!isFinite(lat) || !isFinite(lon)) return;
+  try { const id = await rpc("report_cop", { p_lat: +(+lat).toFixed(5), p_lon: +(+lon).toFixed(5), p_street: street || "" });
+    toast("cop", "🚓 Confirmed: police", (id < 0 ? "Added your confirm to the report there" : "Reported for everyone nearby") + (street ? " · " + esc(street) : ""), 3500);
+    try { loadFriendReports(); } catch {} }
+  catch (e) { toast("warn", "🚓 Marked as a cop", "Couldn't post the report: " + esc(e.message || "try again"), 4000); }
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-aians]"); if (!b) return; e.stopPropagation();
+  const [lat, lon] = (b.dataset.ll || "").split(",").map(Number); aiAnswer(b.dataset.u, lat, lon, b.dataset.n || "", b.dataset.aians); }, true);
 
 /* ===== weather on the drive bar (Open-Meteo: free, no key) ===== */
 const WXC = c => c === 0 ? ["☀️", "Clear"] : c <= 2 ? ["🌤️", "Partly cloudy"] : c === 3 ? ["☁️", "Cloudy"] : c <= 48 ? ["🌫️", "Fog"] : c <= 57 ? ["🌦️", "Drizzle"]
@@ -7975,6 +8001,7 @@ window.scoutNativeCommand = async d => {
       carSetFuel(1); }
     else if (d.type === "milesLeft" && +d.mi >= 0) { const c = car(); if (c) carSetFuel(c.ev ? +d.mi / (c.range || 250) : +d.mi / ((c.tank || 13) * carMpg(c))); }
     else if (d.type === "car" && CARS.list[+d.i]) { CARS.act = +d.i; saveCars(); const L = $("#carList"); if (L) L.innerHTML = carsHTML(); CPF.t = 0; nativeSync(true); }
+    else if (d.type === "aians") { aiAnswer(d.url || "", +d.lat, +d.lon, d.name || "", d.a === "cop" ? "cop" : "not"); }
     else if (d.type === "reported") { toast("info", "🚨 Police reported from CarPlay", "Thanks: your friends will see it", 3000); try { loadFriendReports(); } catch {} }
   } catch (e) { console.warn("scout native command", e); }
 };
@@ -9657,7 +9684,7 @@ async function yoloFinish(failed) {
   if (YS.id) rpc("yolo_seen", { p_id: YS.id }).catch(() => {});             // seen in the app: no push needed
   YS.until = 0; store.set("yoloScan", null); YS.st = null; yoloBar();            // the result toast takes the bar's place
   if (CY.st === "run") { CY = { ...CY, st: failed ? "fail" : "done", at: Date.now(), n: rows.length, cams: camsScanned,
-    rows: rows.slice(0, 20).map(r => ({ lat: r.lat, lon: r.lon, name: r.name || r.street || "", conf: Math.round((r.conf || 0) * 100),
+    rows: rows.slice(0, 20).map(r => ({ lat: r.lat, lon: r.lon, name: r.name || r.street || "", conf: Math.round((r.conf || 0) * 100), u: r.url || "",
       img: r.snap || String(r.url || "").replace(/#yolo$/, "") })) }; nativeSync(true); }     // img: the camera picture for CarPlay's Scan report
   if (failed) toast("warn", "YOLO scan failed", "Check the Camera watch run on GitHub (Actions tab)", 6000);
   else if (rows.length && YS.auto) { const rc = rows.length; toast("cop", `🔍 YOLO: ${rc} possible police on your route`, "Tap to see " + (rc > 1 ? "them" : "it") + ". Not double-checked.", 10000, () => yoloShow(rows)); try { say?.(`Possible police on your route, ${rc > 1 ? rc + " spots" : "one spot"}. Not confirmed.`); } catch {} }
