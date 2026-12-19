@@ -1629,7 +1629,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v244";
+const APP_VERSION = "v245";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1959,6 +1959,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  245: ["🚗 CarPlay: traffic on the car's map (slow roads in orange and red, and the slow parts of your route)"],
   244: ["🛣️ Route options: the first is always the fastest, the second the one that uses the least gas (when it's a different road)"],
   243: ["🛣️ \"Best for fuel\" no longer sends you down slow local roads to save a few cents: it can be at most 5 min (or 15%) slower than the fastest route"],
   242: ["🛣️ Routes now come straight from TomTom's live-traffic routing with its own turn-by-turn (no more rebuilding it, which often threw the highway route away and left you the local-roads one). Reroutes ask TomTom too, so a reroute can't drop you onto slow local roads"],
@@ -7483,6 +7484,24 @@ const IS_APP = (() => { try { if (new URLSearchParams(location.search).get("app"
    CarPlay sends back what you did there ("go", "end", "stop", "reported"). Only in the app; the website never runs this. */
 const NS = { key: "" };
 function nativeP() { try { return window.LIHEAT_NATIVE?.scout || IS_APP ? window.Capacitor?.Plugins?.LiHeatNative || null : null; } catch { return null; } }   // in the Scout app even if the scout flag is late or missing
+/* traffic for the car screen: slow roads near you (Waze + TomTom, the same as the phone's traffic layer) and the slow parts of
+   your route (TomTom). m: 1 slow (orange) · 2 heavy (red) · 3 standstill (dark red) · 4 closed. r: 1 = on your route. */
+function carTraffic(nav, near) {
+  const out = [], R = v => Math.round(v * 1e5) / 1e5;
+  const flat = (L, n) => { const st = Math.max(1, Math.ceil(L.length / n)), o = []; for (let i = 0; i < L.length; i += st) o.push(R(L[i][0]), R(L[i][1]));
+    const e = L[L.length - 1]; o.push(R(e[0]), R(e[1])); return o; };
+  const r = nav?.r;
+  if (r?.jams?.length && r.geom?.length > 1) {
+    const cd = r._cd || (r._cd = cumDist(r.geom)), t = nav.trav || 0;
+    for (const j of r.jams) { if (j.b < t) continue; const a = Math.max(j.a, t), L = [];
+      for (let i = 0; i < r.geom.length; i++) { if (cd[i] >= a && cd[i] <= j.b) L.push(r.geom[i]); if (cd[i] > j.b) { L.push(r.geom[i]); break; } }
+      if (L.length > 1) out.push({ m: Math.min(4, Math.max(1, j.m || 1)), r: 1, c: flat(L, 60) }); }
+  }
+  for (const j of allJams()) { if (!(j.line?.length > 1)) continue; const lv = j.delay < 0 ? 5 : j.level || 0; if (lv < 1) continue;
+    const mid = j.line[Math.floor(j.line.length / 2)]; if (!near(mid[0], mid[1], 15)) continue;
+    out.push({ m: lv >= 5 ? 4 : lv >= 4 ? 3 : lv >= 3 ? 2 : 1, c: flat(j.line, 40) }); if (out.length >= 150) break; }
+  return out;
+}
 function nativeSync(force) {
   const P = nativeP(); if (!P?.scoutSync) return;
   try {
@@ -7509,6 +7528,8 @@ function nativeSync(force) {
         const ct = costOf(T.mi, c); if (!c.ev && T.gal > 0) { ct.amt = T.gal * (c.cal || 1); ct.usd = ct.amt * gasPrice(c); }
         const fb = driveFeedback(T, c); return { usd: Math.round(ct.usd * 100) / 100, gal: Math.round(ct.amt * 100) / 100, score: fb?.score ?? null, mpg: fb?.mpg ?? null }; })(),
       offer: N.offer ? { id: N.offer.t, save: N.offer.save, eta: Math.round(N.offer.r.eta || 0), left: Math.max(0, Math.round(15 - (Date.now() - N.offer.t) / 1000)) } : null,
+      // traffic every 20 s (it's big): the car keeps the last one in between
+      ...(force || Date.now() - (NS.trAt || 0) > 2e4 ? (NS.trAt = Date.now(), { tr: carTraffic(nav, near) }) : {}),
       school: [...SCH.values()].flat().filter(x => near(x.lat, x.lon, 3)).slice(0, 40).map(x => ({ lat: x.lat, lon: x.lon, name: x.name || "School" })),
       // friends who are driving now (the car screen shows them and can follow one), and who the phone is following
       fr: (FR.live || []).filter(f => f.lat != null && f.id !== "eta" && !frWithMe(f)).slice(0, 20).map(f => { const o = frFix(f), age = Date.now() - (o?.fix?.t || 0);
