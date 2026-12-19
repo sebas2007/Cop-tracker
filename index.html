@@ -1699,7 +1699,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v261";
+const APP_VERSION = "v262";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1838,14 +1838,18 @@ function ttLayer(before) {
     map.addSource("ttflow", { type: "raster", tileSize: 256, minzoom: 6, maxzoom: 14, attribution: "Traffic © TomTom",
       tiles: [C.ttKey ? `https://api.tomtom.com/traffic/map/4/tile/flow/relative0-dark/{z}/{x}/{y}.png?key=${encodeURIComponent(C.ttKey)}&thickness=6`
         : `${SB_URL}/functions/v1/tomtom?op=tile&z={z}&x={x}&y={y}`] });
-    map.addLayer({ id: "ttflow", type: "raster", source: "ttflow", minzoom: 8, paint: { "raster-opacity": .85, "raster-fade-duration": 200 } }, before);
+    map.addLayer({ id: "ttflow", type: "raster", source: "ttflow", minzoom: 8, paint: { "raster-opacity": ["interpolate", ["linear"], ["zoom"], 14, .85, 15.5, 0], "raster-fade-duration": 200 } }, before);
+    // (the traffic picture only comes sharp up to zoom 14: zoomed in closer it was stretched into blurry orange bands beside the road,
+    //  so it fades out there and the sharp traffic lines drawn on the roads take over)
     syncLayers();
   } catch (e) { console.warn("traffic layer", e); }
 }
 function addData() {
   try {
     const before = map.getStyle().layers.find(l => l.type === "symbol")?.id;
-    const src = id => { if (!map.getSource(id)) map.addSource(id, id === "foltrail" ? { type: "geojson", data: D[id] || FC(), lineMetrics: true } : id === "tcams" ? { type: "geojson", data: D[id] || FC(), cluster: true, clusterMaxZoom: 12, clusterRadius: 38 } : { type: "geojson", data: D[id] || FC() }); };
+    const src = id => { if (!map.getSource(id)) map.addSource(id, id === "foltrail" ? { type: "geojson", data: D[id] || FC(), lineMetrics: true } : id === "tcams" ? { type: "geojson", data: D[id] || FC(), cluster: true, clusterMaxZoom: 12, clusterRadius: 38 }
+      // speed / red light cameras: thousands of them froze phones when zoomed out; grouped into circles like the traffic cameras
+      : id === "cams" ? { type: "geojson", data: D[id] || FC(), cluster: true, clusterMaxZoom: 12, clusterRadius: 40, clusterProperties: { red: ["+", ["get", "red"]] } } : { type: "geojson", data: D[id] || FC() }); };
     const lay = (def, top) => { if (!map.getLayer(def.id)) map.addLayer(def, top ? undefined : before); };
     ["heat", "jams", "plan", "planpts", "cams", "tcams", "alpr", "alprcone", "frroutes", "drivepath", "folroute", "foltrail"].forEach(src);
     lay({ id: "heat", type: "heatmap", source: "heat", maxzoom: 17, paint: { "heatmap-weight": ["get", "w"],
@@ -1887,7 +1891,11 @@ function addData() {
     lay({ id: "tcams", type: "circle", source: "tcams", minzoom: 8, filter: ["!", ["has", "point_count"]], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 2.5, 12, 5, 16, 9],
       "circle-color": "#3b82f6", "circle-stroke-color": "#0b1220", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 8, .8, 14, 2],
       "circle-opacity": ["interpolate", ["linear"], ["zoom"], 8, .7, 11, 1] } }, true);
-    lay({ id: "cams", type: "circle", source: "cams", minzoom: 9, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 2.5, 13, 5, 17, 9],
+    lay({ id: "cams-cl", type: "circle", source: "cams", minzoom: 6, filter: ["has", "point_count"], paint: {
+      "circle-color": ["case", [">", ["get", "red"], ["/", ["get", "point_count"], 2]], "#f43f5e", "#fbbf24"], "circle-opacity": .28,
+      "circle-radius": ["step", ["get", "point_count"], 7, 5, 10, 20, 13, 60, 17, 200, 21],
+      "circle-stroke-color": ["case", [">", ["get", "red"], ["/", ["get", "point_count"], 2]], "#f43f5e", "#fbbf24"], "circle-stroke-width": 1.5, "circle-stroke-opacity": .85 } }, true);
+    lay({ id: "cams", type: "circle", source: "cams", minzoom: 9, filter: ["!", ["has", "point_count"]], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 2.5, 13, 5, 17, 9],
       "circle-color": ["get", "c"], "circle-stroke-color": "#0d0e12", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 9, 1, 15, 2.5] } }, true);
     try { modeLayers(); } catch (e) { console.warn(e); }
     syncLayers();
@@ -1900,9 +1908,10 @@ map.on("click", "cams", e => { const f = e.features[0].properties, dw = f.dir >=
   const why = f.src === "nyc" ? `<br><small>NYC camera tickets: ${Number(f.n).toLocaleString()} in recent months, last ${esc(f.last)}</small>` : f.src === "nassau" ? "<br><small>Nassau County red-light list</small>" : "<br><small>Mapped on OpenStreetMap</small>";
   popup.setLngLat(e.lngLat).setHTML(`<b>${f.red ? "Red light camera" : "School zone speed camera"}</b>${f.lb ? "<br>" + esc(f.lb) : ""}${dw ? " · " + dw : ""}${f.max ? "<br>Limit " + esc(f.max) : ""}${why}`).addTo(map); });
 map.on("click", "plan-hit", e => { const i = +e.features[0].properties.i; if (i !== N.sel) selRoute(i, true); });
+map.on("click", "cams-cl", e => { const f = e.features[0]; map.getSource("cams").getClusterExpansionZoom(f.properties.cluster_id).then(zz => map.easeTo({ center: f.geometry.coordinates, zoom: Math.min(zz + .3, 16), duration: 600 })).catch(() => map.easeTo({ center: f.geometry.coordinates, zoom: map.getZoom() + 2, duration: 600 })); });
 map.on("click", "tcams-cl", e => { const f = e.features[0]; map.getSource("tcams").getClusterExpansionZoom(f.properties.cluster_id).then(zz => map.easeTo({ center: f.geometry.coordinates, zoom: Math.min(zz + .3, 16), duration: 600 })).catch(() => map.easeTo({ center: f.geometry.coordinates, zoom: map.getZoom() + 2 })); });
 map.on("click", "tcams", e => { e.preventDefault?.(); const f = e.features[0]; openCam({ ...f.properties, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] }); });
-["jams", "cams", "tcams", "tcams-cl", "alpr", "plan-hit"].forEach(l => { map.on("mouseenter", l, () => map.getCanvas().style.cursor = "pointer"); map.on("mouseleave", l, () => map.getCanvas().style.cursor = ""); });
+["jams", "cams", "cams-cl", "tcams", "tcams-cl", "alpr", "plan-hit"].forEach(l => { map.on("mouseenter", l, () => map.getCanvas().style.cursor = "pointer"); map.on("mouseleave", l, () => map.getCanvas().style.cursor = ""); });
 map.on("click", e => { if (!S.drive && innerWidth < 860 && sheetOpen && !document.body.classList.contains("planning")) setOpen(false); });
 /* long-press (or right-click) the map to drop a pin and get directions there */
 let lpT = null, lpPos = null;
@@ -2031,6 +2040,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  262: ["📷 Speed and red light cameras now group into circles when you zoom out (tap one to zoom in), like traffic cameras: no more freezing. CarPlay too (new app build)"],
   261: ["🚗 Cleaner Drive mode: a big speedometer on the map with the speed limit beside it, a calmer status card, and the drive menu shows all its buttons again (one was cut off)"],
   259: ["✨ Simpler home screen: a big Where to? bar, one Start driving button, Home / Work / Gas, and everything else under More (nothing removed). Want the old look? Settings → Classic layout"],
   258: ["🚓 \"Possible police\" from the AI now has ✓ It's a cop / ✕ Not a cop buttons (on the map, in the camera view, and in CarPlay). Yes reports it for everyone nearby"],
@@ -2647,10 +2657,10 @@ function isAhead(pt) {
 function syncLayers() {
   const planning = document.body.classList.contains("planning"), pred = S.pane === "predict" && !S.drive && !planning, vis = (id, on) => { try { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none"); } catch {} };
   if (md() !== "drive") {                                  // boat / fly / fish: none of the road stuff
-    for (const id of ["heat", "jams", "ttflow", "tcams", "tcams-cl", "cams", "alpr", "alprcone"]) vis(id, false);
+    for (const id of ["heat", "jams", "ttflow", "tcams", "tcams-cl", "cams", "cams-cl", "alpr", "alprcone"]) vis(id, false);
     vis("aircraft", md() === "fly" && true); try { modeVis(); } catch {} return; }
   vis("aircraft", true); try { modeVis(); } catch {}
-  vis("heat", pred || (C.heatLive && !S.drive && !planning)); vis("jams", C.traffic && !pred); vis("ttflow", C.traffic && !pred); vis("tcams", C.tcam && !pred && !planning); vis("tcams-cl", C.tcam && !pred && !planning); vis("cams", C.cams && !pred); vis("alpr", C.alpr && !pred); vis("alprcone", C.alpr && !pred);
+  vis("heat", pred || (C.heatLive && !S.drive && !planning)); vis("jams", C.traffic && !pred); vis("ttflow", C.traffic && !pred); vis("tcams", C.tcam && !pred && !planning); vis("tcams-cl", C.tcam && !pred && !planning); vis("cams", C.cams && !pred); vis("cams-cl", C.cams && !pred); vis("alpr", C.alpr && !pred); vis("alprcone", C.alpr && !pred);
   for (const id in markers) markers[id].getElement().style.display = C.cops && !pred ? "" : "none";
   for (const id in hzMarkers) hzMarkers[id].getElement().style.display = C.hazards && !pred ? "" : "none";
   if (S.copFocus) copFocus(true, true);
@@ -4274,7 +4284,7 @@ $("#mStops").onclick = e => { const b = e.target.closest("[data-rs]"); if (!b) r
 
 /* tap the "All clear / 2 cops nearby" pill: show those police reports on the map (you + them in view) */
 /* focus mode: everything but police fades for 10 s so the cops stand out; tap the map (or the pill) to end it */
-const FOCUS_LAYERS = { tcams: ["circle-opacity", "circle-stroke-opacity"], "tcams-cl": ["circle-opacity", "circle-stroke-opacity"], cams: ["circle-opacity", "circle-stroke-opacity"],
+const FOCUS_LAYERS = { tcams: ["circle-opacity", "circle-stroke-opacity"], "tcams-cl": ["circle-opacity", "circle-stroke-opacity"], cams: ["circle-opacity", "circle-stroke-opacity"], "cams-cl": ["circle-opacity", "circle-stroke-opacity"],
   alpr: ["circle-opacity", "circle-stroke-opacity"], alprcone: ["fill-opacity"], jams: ["line-opacity"], ttflow: ["raster-opacity"], aircraft: ["icon-opacity"], heat: ["heatmap-opacity"] };
 const focusSaved = {};
 function copFocus(on, reapply) {
