@@ -1355,7 +1355,7 @@ body.ftnav .fpilot.on{display:block;animation:tin .3s var(--ease)}body.ftnav.fme
 body:not(.m-drive) .yolom{display:none!important}
 .fishm.hi{background:#0e3b2a;border-color:#34d399}
 .fishfab{position:fixed;z-index:830;right:14px;bottom:calc(var(--h,208px) + 14px);height:52px;padding:0 18px 0 14px;border-radius:26px;border:0;display:none;align-items:center;gap:8px;background:linear-gradient(135deg,#0ea5e9,#22c55e);color:#fff;font-size:15px;font-weight:800;font-family:inherit;box-shadow:0 8px 24px rgba(14,165,233,.45);cursor:pointer}
-body.m-fish .fishfab{display:flex}body.m-fish.following .fishfab,body.m-fish.planning .fishfab{display:none}
+body.m-fish .fishfab{display:flex}body.simple.sheetup .fishfab{display:none}body.m-fish.following .fishfab,body.m-fish.planning .fishfab{display:none}
 @media (min-width:860px){.fishfab{bottom:14px}}
 .biteb{display:flex;align-items:center;gap:14px}.biteb .ring{width:64px;height:64px;flex:none;position:relative}.biteb .ring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px}
 .biteb ul{margin:0;padding:0;list-style:none;font-size:12.5px;color:var(--dim);line-height:1.5}
@@ -10905,9 +10905,9 @@ function flyPlane() {
 function fishPane() {
   const b = MS.bite || bite(), td = tideNow(), me = S.me || center(), col = b.s >= 70 ? "#34d399" : b.s >= 50 ? "#22d3ee" : b.s >= 35 ? "#fbbf24" : "#f87171";
   const spots = MS.hot.map(c => ({ c, d: miles(me, [c.lat, c.lon]) })).filter(x => x.d < 30).sort((x, y) => y.c.sc / (1 + x.d / 6) - x.c.sc / (1 + y.d / 6)).slice(0, 8);
-  const hero = heroHTML(b.s >= 70 ? "good" : b.s >= 50 ? "blue" : b.s >= 35 ? "warn" : "red", "🎣", `${esc(b.lvl)} bite right now`, esc(b.why[0] || ""), [
-    [b.s, "bite score"], td ? [fmtClock(td.next.t), `${td.next.k === "H" ? "high" : "low"} tide`] : ["–", "tide"], [spots.length, "likely spots"]]);
   const struct = !spots.length ? (MS.fsp || []).filter(f => /Wreck|reef|haven|pier|Fishing/i.test(f.properties?.k || "")).map(f => ({ f, d: miles(me, [f.geometry.coordinates[1], f.geometry.coordinates[0]]) })).filter(x => x.d < 20).sort((a, b) => (a.d - (/reef|haven/i.test(a.f.properties.k) ? 2 : 0)) - (b.d - (/reef|haven/i.test(b.f.properties.k) ? 2 : 0))).slice(0, 6) : [];
+  const hero = heroHTML(b.s >= 70 ? "good" : b.s >= 50 ? "blue" : b.s >= 35 ? "warn" : "red", "🎣", `${esc(b.lvl)} bite right now`, esc(b.why[0] || ""), [
+    [b.s, "bite score"], td ? [fmtClock(td.next.t), `${td.next.k === "H" ? "high" : "low"} tide`] : ["–", "tide"], [spots.length || struct.length, spots.length ? "hot spots" : "spots to try"]]);
   const structHTML = struct.length ? `<div class="mcard"><h4>Try these spots <span class="r">structure that holds fish</span></h4>${struct.map(({ f, d }) => `<button class="mrow" data-fspot="${f.geometry.coordinates[1]},${f.geometry.coordinates[0]}"><i class="mi" style="background:${/reef|haven/i.test(f.properties.k) ? "#c2410c" : /Wreck/.test(f.properties.k) ? "#b45309" : "#0369a1"}">${/Wreck/.test(f.properties.k) ? "⚓" : /reef|haven/i.test(f.properties.k) ? "🪸" : "🎣"}</i><span><b>${esc(f.properties.n || f.properties.k.split(":")[0].split(" ·")[0])}</b><small>${esc(f.properties.k)} · ${d.toFixed(1)} mi</small></span></button>`).join("")}</div>` : "";
   return hero + biteChartHTML() + structHTML + `<div class="mchips"><button data-mx="reload">↻ Reload</button></div><div class="mcard"><h4>Bite right now</h4><div class="biteb"><div class="ring"><svg viewBox="0 0 36 36" width="64" height="64"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.2" stroke-dashoffset="${94.2 * (1 - b.s / 100)}" transform="rotate(-90 18 18)"/></svg><b>${b.s}</b></div>
       <ul><li><b style="color:${col}">${b.lvl}</b></li>${b.why.slice(0, 5).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
