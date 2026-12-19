@@ -1637,7 +1637,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v255";
+const APP_VERSION = "v256";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -3221,7 +3221,12 @@ function beep(kind) {
     o.connect(g).connect(actx.destination); o.start(t); o.stop(t + .16); });
 }
 /* spoken turn-by-turn (its own switch: directions can talk while alerts stay quiet). iOS needs one tap first: unlockAudio warms it up */
-function sayNav(t) { if (!C.navVoice || !window.speechSynthesis || !t) return; const u = new SpeechSynthesisUtterance(t); u.rate = 1.02; speechSynthesis.cancel(); speechSynthesis.speak(u); }
+/* Scout iPhone app: while the app runs the trip (and CarPlay), the app itself speaks the turns and the police and camera
+   alerts, so the page stays quiet then. Otherwise both voices talk over each other. The page asks the app every 2 seconds;
+   an older app build that can't answer changes nothing. */
+const NVO = { t: 0, nav: false, cp: false };
+function appTalks() { return Date.now() - NVO.t < 10000 && (NVO.nav || NVO.cp || !!N.nav); }
+function sayNav(t) { if (!C.navVoice || !window.speechSynthesis || !t || appTalks()) return; const u = new SpeechSynthesisUtterance(t); u.rate = 1.02; speechSynthesis.cancel(); speechSynthesis.speak(u); }
 function say(t) { if (!C.voice || !window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(t); u.rate = 1.05; speechSynthesis.cancel(); speechSynthesis.speak(u); }
 function toast(kind, title, sub, ms = 5000, onTap) {
   const ico = ic({ cop: "cop", cam: "cam", info: "check", warn: "bang", haz: "hazard" }[kind] || "info");
@@ -3277,7 +3282,7 @@ function checkAlerts() {
     const d = miles(S.me, [p.lat, p.lon]);
     if (d <= C.radius && !S.alerted[p.id] && (d < .3 || isAhead([p.lat, p.lon]))) { S.alerted[p.id] = 1;
       toast("cop", `Police ${d.toFixed(1)} mi ${isAhead([p.lat, p.lon]) ? "ahead" : "away"}`, `${where(p)}${isHid(p) ? " · hidden" : ""} · ${ago(p.pub)} ago · ${confWord(p)}`, 7000); beep("cop");
-      say(`Police reported, ${d.toFixed(1)} miles away, on ${p.street || "your area"}`); try { navigator.vibrate?.([200, 100, 200]); } catch {} }
+      if (!appTalks()) say(`Police reported, ${d.toFixed(1)} miles away, on ${p.street || "your area"}`); try { navigator.vibrate?.([200, 100, 200]); } catch {} }
   }
   if (C.alertCams && C.cams) for (const c of S.cams) {
     const d = miles(S.me, [c.lat, c.lon]), k = c.lat.toFixed(4) + c.lon.toFixed(4);
@@ -3285,7 +3290,7 @@ function checkAlerts() {
     const wrongWay = c.dir != null && S.heading != null && (S.speed || 0) > 3 && Math.abs((((S.heading - c.dir) % 360) + 540) % 360 - 180) > 70;
     if (d <= C.camDist && !wrongWay && Date.now() - (S.camAlerted[k] || 0) > 10 * 6e4 && camOnMyRoad(c, d)) { S.camAlerted[k] = Date.now();
       const nm = c.kind === "red" ? "Red light camera" : c.src === "nyc" ? "School zone speed camera" : "Speed camera";
-      toast("cam", `${nm} ahead`, `${Math.round(d * 5280 / 50) * 50} ft${c.max ? " · limit " + esc(c.max) : ""}`); beep("cam"); say(nm + " ahead"); }
+      toast("cam", `${nm} ahead`, `${Math.round(d * 5280 / 50) * 50} ft${c.max ? " · limit " + esc(c.max) : ""}`); beep("cam"); if (!appTalks()) say(nm + " ahead"); }
   }
   if (C.alertAlpr && C.alpr) for (const c of S.alpr) {
     const d = miles(S.me, [c.lat, c.lon]), k = "a" + c.lat.toFixed(4) + c.lon.toFixed(4);
@@ -7835,6 +7840,8 @@ function pendFillAsk() { const c = car(); if (c?.pendCharge && !document.hidden 
   fuelAsk(c.pendFill.where || null); setTimeout(() => { const el = $("#fuelAsk"), b = el?.querySelector('[data-fa="full"]'); if (b) { const l = c.level; b.click(); c._lvl0 = l;
     const sp = el.querySelector(".fah span"); if (sp) sp.textContent = `You filled up${c.pendFill?.where ? " at " + c.pendFill.where : ""} from the car screen. Gallons and price from the pump or receipt (optional): it teaches Scout your real MPG.`; } }, 50); }
 document.addEventListener("visibilitychange", () => setTimeout(pendFillAsk, 1500)); setTimeout(pendFillAsk, 5000);
+if (IS_APP) setInterval(() => { const P = nativeP(); if (!P?.scoutInfo) return;
+  P.scoutInfo().then(r => { NVO.t = Date.now(); NVO.nav = !!r?.navigating; NVO.cp = !!r?.carplay; }).catch(() => {}); }, 2000);
 if (IS_APP) { setInterval(() => nativeSync(), 4000); document.addEventListener("visibilitychange", () => nativeSync(true)); setTimeout(() => nativeSync(true), 2500); }
 /* CarPlay → page */
 window.scoutNativeCommand = async d => {
