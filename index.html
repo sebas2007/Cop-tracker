@@ -9730,7 +9730,7 @@ function modeLayers() {
     lay({ id: "m-ifr", type: "raster", source: "m-ifr", paint: { "raster-opacity": ["interpolate", ["linear"], ["zoom"], 12.3, 1, 13.4, 0.18], "raster-fade-duration": 0 } });
     lay({ id: "m-tfr-fill", type: "fill", source: "m-tfr", paint: { "fill-color": "#ef4444", "fill-opacity": .16 } });
     lay({ id: "m-tfr-line", type: "line", source: "m-tfr", paint: { "line-color": "#ef4444", "line-width": 2.2, "line-dasharray": [2, 1.4] } });
-    lay({ id: "m-fhot", type: "heatmap", source: "m-fhot", maxzoom: 16, paint: { "heatmap-weight": ["get", "w"], "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 8, 10, 12, 26, 15, 50],
+    lay({ id: "m-fhot", type: "heatmap", source: "m-fhot", maxzoom: 16, paint: { "heatmap-weight": ["get", "w"], "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 8, 16, 12, 42, 15, 80],
       "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 8, 1.2, 14, 2.6], "heatmap-opacity": .8,
       "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(0,0,0,0)", .2, "#0e7490", .5, "#22d3ee", .8, "#34d399", 1, "#fde047"] } });
     lay({ id: "m-anc-f", type: "fill", source: "m-anc", paint: { "fill-color": "#fbbf24", "fill-opacity": .12 } }, true);
