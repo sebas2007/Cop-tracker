@@ -640,6 +640,12 @@ body.placepeek .search{opacity:0;pointer-events:none}body.placepeek #sheet,body.
 .mhs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}.mhs div{background:rgba(0,0,0,.18);border-radius:14px;padding:9px 10px}
 .mhs b{display:block;font-size:19px;font-weight:800;letter-spacing:-.02em}.mhs span{display:block;font-size:11.5px;color:var(--dim);margin-top:2px}
 body.light .mhs div{background:rgba(255,255,255,.55)}
+.bitec{display:flex;align-items:flex-end;gap:3px;height:96px;padding-top:6px}
+.bitec .bb{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
+.bitec .bb i{display:block;width:100%;border-radius:4px 4px 2px 2px;opacity:.55}.bitec .bb.best i{opacity:1;box-shadow:0 0 10px rgba(52,211,153,.5)}
+.bitec .bb.now::after{content:"";position:absolute;top:0;bottom:14px;left:50%;width:2px;background:#fff;opacity:.7}
+.bitec .bb span{position:absolute;bottom:-16px;font-size:10px;color:var(--dim);white-space:nowrap}
+.bitec{margin-bottom:18px}
 .evsort{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:8px 0 4px}.evsort::-webkit-scrollbar{display:none}
 .evsort button{flex:none;height:34px;padding:0 13px;border-radius:17px;border:0;background:rgba(255,255,255,.08);color:var(--dim);font:inherit;font-size:13.5px;font-weight:650}
 .evsort button.on{background:var(--accent);color:#fff}
@@ -1774,7 +1780,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v266";
+const APP_VERSION = "v267";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -2191,6 +2197,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  267: ["🎣 Fish mode: a glow on the map shows where to fish (recent catches + wrecks, reefs and piers that hold fish), a Best times today chart, and spots to try"],
   266: ["✨ Boat, Fly, Fish and Transit panels open with one big answer at the top: good to go or not, flight conditions, the bite, or your next train", "⚡ Scout opens faster: it starts from the saved copy and updates in the background"],
   265: ["🔀 Switch modes in one tap: 🚗 ⛵ ✈️ 🎣 🚆 at the top of the bottom card", "⛵✈️🎣🚆 Boat, Fly, Fish and Transit get the same simple screen: a search bar, one main button, quick buttons and More"],
   264: ["🌓 Light mode and Auto (follows your phone), plus Large text: Settings → Look", "🔎 Search inside Settings", "⛽ Gas stations show prices and sort by Best, Closest or Cheapest", "🚨 Everyone can report police while driving", "🔔 A soft chime when you go over the speed limit", "👋 A new intro tour (Settings → Replay the welcome)"],
@@ -5493,7 +5500,7 @@ const SM_ITEMS = () => md() !== "drive" ? [
 /* (Switching modes from More closes the panel, so the new mode's card shows) */
 function simpleMenu() {
   const el = $("#smenu");
-  el.innerHTML = `<div class="smc"><div class="smh"><b>More</b><button class="xbtn" data-smx>✕</button></div>` + SM_ITEMS().map(([h, list]) => `<h4>${h}</h4><div class="smg"${list.length === 4 ? ' style="grid-template-columns:repeat(4,1fr)"' : ""}>` +
+  el.innerHTML = `<div class="smc"><div class="smh"><b>More <small style="font-size:12px;color:var(--dim);font-weight:600">${APP_VERSION}</small></b><button class="xbtn" data-smx>✕</button></div>` + SM_ITEMS().map(([h, list]) => `<h4>${h}</h4><div class="smg"${list.length === 4 ? ' style="grid-template-columns:repeat(4,1fr)"' : ""}>` +
     list.map(([k, i, t, sub]) => `<button data-sm="${k}">${i}<span>${t}</span>${sub ? `<small>${sub}</small>` : ""}</button>`).join("") + `</div>`).join("") + `</div>`;
   el.classList.add("on");
 }
@@ -10641,7 +10648,7 @@ function fishPredict() {
     c.lat += r.lat; c.lon += r.lon; c.n++; c.sc += w; if (r.n > 0) c.sp[r.species] = (c.sp[r.species] || 0) + r.n; c.last = Math.max(c.last, r.t); cells.set(k, c);
   }
   MS.hot = [...cells.values()].map(c => ({ ...c, lat: c.lat / c.n, lon: c.lon / c.n, top: Object.entries(c.sp).sort((a, b) => b[1] - a[1])[0]?.[0] || null })).filter(c => c.sc > .4).sort((a, b) => b.sc - a.sc);
-  setSrc("m-fhot", FC(MS.hot.map(c => ({ type: "Feature", properties: { w: Math.min(1, c.sc / 6) }, geometry: { type: "Point", coordinates: [c.lon, c.lat] } }))));
+  fishHeat();
   const keep = new Set(), top = MS.hot.slice(0, 12), best = top[0]?.sc || 1;
   for (const c of top) { const id = c.lat.toFixed(4) + "," + c.lon.toFixed(4); keep.add(id);
     if (!MS.fishM[id]) { const e = document.createElement("div"); e.className = "fishm"; e.onclick = ev => { ev.stopPropagation(); fishSpotCard(c); };
@@ -10694,7 +10701,7 @@ async function fspCell(cx, cy) {
 async function loadFishSpots(force) {
   if (map.getZoom() < 9.5) return; const b = map.getBounds(), bb = [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].map((v, i) => (i < 2 ? Math.floor(v * 20) : Math.ceil(v * 20)) / 20), key = bb.join(",");
   if (MS.busy.fsp || (!force && key === MS.fspKey)) return; MS.busy.fsp = true; MS.fspKey = key;
-  const show = F => { const all = [...F, ...(MS.fspOsm || [])]; MS.fsp = all; setSrc("m-fsp", FC(all)); };
+  const show = F => { const all = [...F, ...(MS.fspOsm || [])]; MS.fsp = all; setSrc("m-fsp", FC(all)); fishHeat(); };
   try {
     const x0 = Math.floor(b.getWest() / .2), x1 = Math.floor(b.getEast() / .2), y0 = Math.floor(b.getSouth() / .2), y1 = Math.floor(b.getNorth() / .2), jobs = [];
     if ((x1 - x0 + 1) * (y1 - y0 + 1) <= 12) for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) jobs.push(fspCell(x, y).catch(() => []));
@@ -10713,6 +10720,37 @@ async function loadFishSpots(force) {
 }
 /* bite score 0–100: dawn/dusk, moving tide, falling pressure, moon phase, not too windy, plus hot reports nearby */
 function moonPhase(d = new Date()) { const syn = 29.530588853, k = ((d.getTime() / 864e5 - 10962.25) % syn + syn) % syn; return k / syn; }   // 0 = new, .5 = full (epoch 2000-01-06)
+/* "Where to fish" map: a glow over the places most likely to hold fish right now: spots where people caught fish lately
+   (Scout's catch reports, the strongest sign), plus what fish gather around (NOAA wrecks, fish havens and artificial reefs,
+   fishing piers and structures). Brighter = better. It gets stronger or weaker with the bite score. */
+function fishHeat() {
+  const k = f => String(f.properties?.k || ""), pts = [];
+  for (const c of MS.hot || []) pts.push([c.lon, c.lat, Math.min(1.6, .35 + c.sc / 4)]);
+  for (const f of MS.fsp || []) { const kk = k(f), g = f.geometry?.coordinates; if (!g) continue;
+    const w = /reef|haven/i.test(kk) ? .75 : /Wreck/.test(kk) ? .6 : /pier|Fishing structure|fishing/i.test(kk) ? .5 : /ramp|Marina/i.test(kk) ? .12 : .3; pts.push([g[0], g[1], w]); }
+  const b = (MS.bite || bite()).s, mul = .55 + b / 140;
+  setSrc("m-fhot", FC(pts.map(([lo, la, w]) => ({ type: "Feature", properties: { w: Math.min(1, w * mul) }, geometry: { type: "Point", coordinates: [lo, la] } }))));
+}
+/* the bite at any hour today (light, tide movement, moon; wind and pressure only count for the next few hours) */
+function biteAt(t) {
+  const me = seaSpot(); let s = 30;
+  const sun = sunPos(me[0], me[1], new Date(t)); if (sun.el > -6 && sun.el < 10) s += 22; else if (sun.el > 45) s -= 6; else if (sun.el < -6) s -= 4;
+  const H = MS.tide?.hilo || []; const nx = H.find(x => x.t > t), pv = [...H].reverse().find(x => x.t <= t);
+  if (nx && pv) { const since = (t - pv.t) / 36e5, to = (nx.t - t) / 36e5; s += since > .7 && to > .7 ? 18 : 2; }
+  const ph = moonPhase(), dn = Math.min(ph, 1 - ph), df = Math.abs(ph - .5); if (dn < .1 || df < .1) s += 10;
+  const w = MS.wx; if (t - Date.now() < 6 * 36e5 && t > Date.now() - 36e5) { if (w?.p6 != null) s += w.p6 < -.6 && w.p6 > -4 ? 14 : w.p6 > 2 ? -6 : 5; if (w?.wind != null) s += w.wind > 20 ? -15 : w.wind >= 5 && w.wind <= 14 ? 5 : 0; }
+  return Math.max(5, Math.min(98, Math.round(s)));
+}
+/* today's chart: the bite hour by hour, with the best window called out */
+function biteChartHTML() {
+  const d0 = new Date(); d0.setMinutes(0, 0, 0); const start = d0.getTime() - 2 * 36e5, hrs = Array.from({ length: 20 }, (_, i) => start + i * 36e5), v = hrs.map(biteAt);
+  let bi = 0, bs = -1; for (let i = 0; i < v.length - 1; i++) { const x = v[i] + v[i + 1]; if (hrs[i] >= Date.now() - 36e5 && x > bs) { bs = x; bi = i; } }
+  const col = x => x >= 70 ? "#34d399" : x >= 50 ? "#22d3ee" : x >= 35 ? "#fbbf24" : "#f87171", now = Date.now();
+  const lab = t => new Date(t).toLocaleTimeString([], { hour: "numeric" }).replace(/\s?(AM|PM)/, m => m.trim()[0].toLowerCase());
+  return `<div class="mcard"><h4>Best times today <span class="r">best ${lab(hrs[bi])}–${lab(hrs[bi] + 2 * 36e5)}</span></h4>
+    <div class="bitec">${v.map((x, i) => `<div class="bb${i === bi || i === bi + 1 ? " best" : ""}${now >= hrs[i] && now < hrs[i] + 36e5 ? " now" : ""}"><i style="height:${Math.max(6, x)}%;background:${col(x)}"></i><span>${i % 3 === 0 ? lab(hrs[i]) : ""}</span></div>`).join("")}</div>
+    <p class="mnote">From sunrise / sunset light, the tide moving, the moon and the weather. The glow on the map shows <b>where</b>: brighter = more fish lately or structure that holds them.</p></div>`;
+}
 function bite() {
   const me = seaSpot(), why = []; let s = 30;
   const sun = sunPos(me[0], me[1]); if (sun.el > -6 && sun.el < 10) { s += 22; why.push("🌅 Dawn / dusk light"); } else if (sun.el > 45) { s -= 6; why.push("☀️ High sun: fish go deeper"); }
@@ -10869,7 +10907,9 @@ function fishPane() {
   const spots = MS.hot.map(c => ({ c, d: miles(me, [c.lat, c.lon]) })).filter(x => x.d < 30).sort((x, y) => y.c.sc / (1 + x.d / 6) - x.c.sc / (1 + y.d / 6)).slice(0, 8);
   const hero = heroHTML(b.s >= 70 ? "good" : b.s >= 50 ? "blue" : b.s >= 35 ? "warn" : "red", "🎣", `${esc(b.lvl)} bite right now`, esc(b.why[0] || ""), [
     [b.s, "bite score"], td ? [fmtClock(td.next.t), `${td.next.k === "H" ? "high" : "low"} tide`] : ["–", "tide"], [spots.length, "likely spots"]]);
-  return hero + `<div class="mchips"><button data-mx="reload">↻ Reload</button></div><div class="mcard"><h4>Bite right now</h4><div class="biteb"><div class="ring"><svg viewBox="0 0 36 36" width="64" height="64"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.2" stroke-dashoffset="${94.2 * (1 - b.s / 100)}" transform="rotate(-90 18 18)"/></svg><b>${b.s}</b></div>
+  const struct = !spots.length ? (MS.fsp || []).filter(f => /Wreck|reef|haven|pier|Fishing/i.test(f.properties?.k || "")).map(f => ({ f, d: miles(me, [f.geometry.coordinates[1], f.geometry.coordinates[0]]) })).filter(x => x.d < 20).sort((a, b) => (a.d - (/reef|haven/i.test(a.f.properties.k) ? 2 : 0)) - (b.d - (/reef|haven/i.test(b.f.properties.k) ? 2 : 0))).slice(0, 6) : [];
+  const structHTML = struct.length ? `<div class="mcard"><h4>Try these spots <span class="r">structure that holds fish</span></h4>${struct.map(({ f, d }) => `<button class="mrow" data-fspot="${f.geometry.coordinates[1]},${f.geometry.coordinates[0]}"><i class="mi" style="background:${/reef|haven/i.test(f.properties.k) ? "#c2410c" : /Wreck/.test(f.properties.k) ? "#b45309" : "#0369a1"}">${/Wreck/.test(f.properties.k) ? "⚓" : /reef|haven/i.test(f.properties.k) ? "🪸" : "🎣"}</i><span><b>${esc(f.properties.n || f.properties.k.split(":")[0].split(" ·")[0])}</b><small>${esc(f.properties.k)} · ${d.toFixed(1)} mi</small></span></button>`).join("")}</div>` : "";
+  return hero + biteChartHTML() + structHTML + `<div class="mchips"><button data-mx="reload">↻ Reload</button></div><div class="mcard"><h4>Bite right now</h4><div class="biteb"><div class="ring"><svg viewBox="0 0 36 36" width="64" height="64"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.2" stroke-dashoffset="${94.2 * (1 - b.s / 100)}" transform="rotate(-90 18 18)"/></svg><b>${b.s}</b></div>
       <ul><li><b style="color:${col}">${b.lvl}</b></li>${b.why.slice(0, 5).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
       ${td ? `<p class="mnote">Next ${td.next.k === "H" ? "high" : "low"} tide ${fmtClock(td.next.t)} (${esc(MS.tide.name)})</p>` : ""}</div>
     <div class="mcard"><h4>Species</h4><div class="spchips" data-spf>${["all", ...SPECIES].map(s => `<button class="${MS.sp === s ? "on" : ""}" data-v="${esc(s)}">${s === "all" ? "All fish" : esc(s)}</button>`).join("")}</div></div>
