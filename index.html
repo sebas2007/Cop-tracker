@@ -106,7 +106,8 @@ body.booting .drivebtn{pointer-events:none}
   .simple.m-drive .sbar svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
   .simple.m-drive .sbar span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .simple.m-drive .sbar i{width:9px;height:9px;border-radius:5px;background:#22c55e;flex:none}
-  .simple.m-drive .sbar i.off{background:#f59e0b}
+  .simple.m-drive .sbar i.warn{background:var(--warn)}.simple.m-drive .sbar i.bad{background:var(--red)}
+  .simple.m-drive .sbar i{box-shadow:0 0 0 9px transparent}
   .simple.m-drive:not(.sheetup) .sheet{transform:translateY(115%)}
   .simple.m-drive .shome{display:block;position:fixed;z-index:650;left:10px;right:10px;bottom:calc(10px + var(--sb));padding:12px;border-radius:24px;transition:transform .4s var(--ease),opacity .3s}
   .simple.m-drive.sheetup .shome,.simple.drive .shome,.simple.searching .shome,.simple.planning .shome,.simple.navon .shome,.simple.placeon .shome,.simple.drive .sbar,.simple.searching .sbar,.simple.planning .sbar,.simple.navon .sbar{transform:translateY(160%);opacity:0;pointer-events:none}
@@ -1678,7 +1679,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v259";
+const APP_VERSION = "v260";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -5270,7 +5271,13 @@ $("#smenu").addEventListener("click", e => { const el = $("#smenu"); const b = e
   if (k === "report") return runShortcut("report");
   if (k === "scan") { setPane("settings"); setOpen(true); setTimeout(() => { const sb = $("#yoloBtn") || $('[data-lock="yolo"]'); sb?.scrollIntoView({ block: "center" }); sb?.click(); }, 450); return; }
   setPane(k); setOpen(true); });
-setInterval(() => { const d = $("#sbDot"), l = $("#live"); if (d && l) d.classList.toggle("off", /off|err|stale|warn/.test(l.className)); }, 3000);
+/* the dot in the search bar = the old "Connected" light: green live, amber a bit late, red disconnected. Tap it for the details (red: retries) */
+function sbDot() { const d = $("#sbDot"), l = $("#live"); if (!d || !l) return; d.classList.toggle("warn", l.classList.contains("warn")); d.classList.toggle("bad", l.classList.contains("bad")); }
+setInterval(sbDot, 2000);
+$("#sbDot").addEventListener("click", e => { e.stopPropagation(); const l = $("#live"), t = $("#liveT")?.textContent || "";
+  const bad = l?.classList.contains("bad");
+  toast("info", bad ? "🔴 " + t : l?.classList.contains("warn") ? "🟡 " + t : "🟢 " + t, bad ? "Trying again now…" : "Police, cameras and traffic data", 3000);
+  if (bad) { if (typeof MAPFAIL !== "undefined" && MAPFAIL) location.reload(); else loadLive().then(() => loadHist()).catch(() => {}).finally(sbDot); } });
 
 /* home-screen shortcuts: open the app straight into one thing (Android long-press menu; iPhone via the Shortcuts app) */
 const SHORTS = [["drive", "🚗", "Start a drive"], ["home", "🏠", "Navigate home"], ["trainhome", "🚆", "Next train home"], ["train", "🚉", "Trains near me"],
