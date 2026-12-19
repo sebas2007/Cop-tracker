@@ -117,7 +117,7 @@ body.booting .drivebtn{pointer-events:none}
   .simple .sbar i{box-shadow:0 0 0 9px transparent}
   .simple:not(.sheetup) .sheet{transform:translateY(115%)}
   .simple.sheetup .meter{opacity:0;pointer-events:none}      /* it poked out over the open panel */
-  .simple .shome{display:block;position:fixed;z-index:650;left:10px;right:10px;bottom:calc(10px + var(--sb));padding:12px;border-radius:24px;transition:transform .4s var(--ease),opacity .3s}
+  .simple .shome{display:block;position:fixed;z-index:650;left:0;right:0;bottom:0;padding:12px 12px calc(10px + var(--sb));border-radius:26px 26px 0 0;border-bottom:0;transition:transform .4s var(--ease),opacity .3s}
   .simple.sheetup .shome,.simple.drive .shome,.simple.searching .shome,.simple.planning .shome,.simple.navon .shome,.simple.placeon .shome,.simple.drive .sbar,.simple.searching .sbar,.simple.planning .sbar,.simple.navon .sbar{transform:translateY(160%);opacity:0;pointer-events:none}
   .simple.drive .sbar,.simple.searching .sbar,.simple.planning .sbar,.simple.navon .sbar,.simple.ftnav .sbar,.simple.ckon .sbar{transform:translateY(-160%)}
   .shgo{width:100%;height:58px;border:0;border-radius:17px;background:var(--accent);color:#fff;font:inherit;font-size:19px;font-weight:750;display:flex;align-items:center;justify-content:center;gap:10px}
@@ -1171,6 +1171,7 @@ body.nosignal .nosig{display:block}
 .maplibregl-popup-tip{border-top-color:rgba(20,22,28,.96)!important;border-bottom-color:rgba(20,22,28,.96)!important}
 .maplibregl-ctrl-attrib{background:rgba(0,0,0,.4)!important;font-size:9px}.maplibregl-ctrl-attrib a{color:#777!important}
 .maplibregl-ctrl-attrib-button{filter:invert(1);opacity:.4}
+@media(max-width:859px){.simple .maplibregl-ctrl-bottom-left,.simple .maplibregl-ctrl-bottom-right{bottom:calc(var(--h,208px) + 2px)}}   /* the map's credits stay above the bottom card */
 .sheet.dragging,.plan.dragging{transition:none!important}
 /* ===== modes: drive / boat / fly / fish ===== */
 .status h1 .ver{cursor:pointer;padding:3px 6px;margin-left:4px;border-radius:8px;background:rgba(255,255,255,.06);-webkit-tap-highlight-color:transparent}
@@ -5231,7 +5232,7 @@ map.on("moveend", () => { if (!S.me) render(); clearTimeout(camMoveT); camMoveT 
 /* sheet: tap or drag the handle */
 let sheetOpen = false;
 function setOpen(o) { sheetOpen = !!o; document.body.classList.toggle("sheetup", !!o);
-  document.documentElement.style.setProperty("--h", o === "full" ? "88vh" : o ? "min(68vh, 580px)" : document.body.classList.contains("simple") && innerWidth < 860 ? "210px" : "208px"); }
+  document.documentElement.style.setProperty("--h", o === "full" ? "88vh" : o ? "min(68vh, 580px)" : document.body.classList.contains("simple") && innerWidth < 860 ? "calc(204px + var(--sb))" : "208px"); }
 /* drag the panel with your finger: from the top area anywhere, or swipe down when the list is at the top */
 (() => {
   const sh = $("#sheet"); let d = null;
