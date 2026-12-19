@@ -39,11 +39,15 @@ self.addEventListener("fetch", e => {
   const req = e.request; if (req.method !== "GET") return;
   const u = new URL(req.url);
   if (u.origin === location.origin && /version\.json$/.test(u.pathname)) return;        // update check: always the network
+  if (u.origin === location.origin && u.searchParams.has("check")) return;                 // the page comparing versions: always the network
   if (req.mode === "navigate" || (u.origin === location.origin && /\.(html|webmanifest|png)$|\/$/.test(u.pathname))) {
     e.respondWith((async () => {
       const saved = async () => (await caches.match(req, { ignoreSearch: true })) || (await caches.match(self.registration.scope, { ignoreSearch: true }));
       const net = fetch(req).then(async r => { if (r.ok) { const c = await caches.open(SHELL); await c.put(req.mode === "navigate" ? self.registration.scope : req, r.clone()); } return r; });
       const have = await saved();
+      // Faster start: open the saved copy right away and fetch the new one in the background for next time (before: it waited
+      // up to 4 s for the whole app to download on every launch). "Tap to update" (?v=…) still waits for the new version.
+      if (have && req.mode === "navigate" && !u.searchParams.has("v")) { e.waitUntil(net.catch(() => {})); return have; }
       if (!have) { try { return await net; } catch { return Response.error(); } }   // nothing saved: wait as long as the internet needs
       try { return await Promise.race([net, new Promise((_, no) => setTimeout(() => no(new Error("slow")), 4000))]); }
       catch { return have; }

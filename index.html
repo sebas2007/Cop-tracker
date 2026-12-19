@@ -631,6 +631,15 @@ body.placepeek .search{opacity:0;pointer-events:none}body.placepeek #sheet,body.
 @keyframes tpop{from{transform:scale(0)}}
 .tdraw{stroke-dasharray:400;stroke-dashoffset:400}.tslide.on .tdraw{animation:tdraw 1.6s var(--ease) forwards}.tslide.on .tdraw.t2{animation-delay:.25s}.tslide.on .tdraw.t3{animation-delay:1.2s}@keyframes tdraw{to{stroke-dashoffset:0}}
 .ttag{opacity:0}.tslide.on .ttag{animation:tpill .6s 1.4s var(--ease) forwards}
+.mhero{border-radius:22px;padding:16px 16px 14px;margin:4px 0 12px;background:linear-gradient(135deg,rgba(148,163,184,.2),rgba(148,163,184,.08));border:1px solid rgba(255,255,255,.08)}
+.mhero.good{background:linear-gradient(135deg,rgba(52,211,153,.28),rgba(16,185,129,.08))}.mhero.warn{background:linear-gradient(135deg,rgba(251,191,36,.3),rgba(245,158,11,.08))}
+.mhero.red{background:linear-gradient(135deg,rgba(255,59,69,.32),rgba(225,29,72,.08))}.mhero.blue{background:linear-gradient(135deg,rgba(61,123,255,.32),rgba(37,99,235,.08))}
+.mhero.purple{background:linear-gradient(135deg,rgba(217,70,239,.3),rgba(168,85,247,.08))}
+.mh1{display:flex;gap:12px;align-items:center}.mh1>i{font-style:normal;font-size:34px;line-height:1}.mh1 b{display:block;font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.mh1 span{display:block;font-size:13.5px;color:var(--dim);margin-top:3px;line-height:1.35}
+.mhs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}.mhs div{background:rgba(0,0,0,.18);border-radius:14px;padding:9px 10px}
+.mhs b{display:block;font-size:19px;font-weight:800;letter-spacing:-.02em}.mhs span{display:block;font-size:11.5px;color:var(--dim);margin-top:2px}
+body.light .mhs div{background:rgba(255,255,255,.55)}
 .evsort{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:8px 0 4px}.evsort::-webkit-scrollbar{display:none}
 .evsort button{flex:none;height:34px;padding:0 13px;border-radius:17px;border:0;background:rgba(255,255,255,.08);color:var(--dim);font:inherit;font-size:13.5px;font-weight:650}
 .evsort button.on{background:var(--accent);color:#fff}
@@ -1764,7 +1773,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v265";
+const APP_VERSION = "v266";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -2181,6 +2190,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  266: ["✨ Boat, Fly, Fish and Transit panels open with one big answer at the top: good to go or not, flight conditions, the bite, or your next train", "⚡ Scout opens faster: it starts from the saved copy and updates in the background"],
   265: ["🔀 Switch modes in one tap: 🚗 ⛵ ✈️ 🎣 🚆 at the top of the bottom card", "⛵✈️🎣🚆 Boat, Fly, Fish and Transit get the same simple screen: a search bar, one main button, quick buttons and More"],
   264: ["🌓 Light mode and Auto (follows your phone), plus Large text: Settings → Look", "🔎 Search inside Settings", "⛽ Gas stations show prices and sort by Best, Closest or Cheapest", "🚨 Everyone can report police while driving", "🔔 A soft chime when you go over the speed limit", "👋 A new intro tour (Settings → Replay the welcome)"],
   263: ["🔌 EV chargers: sort by ✨ Best, Closest, Cheapest or Fastest. Each one shows if it fits your plug (Settings → Your charging plug), who can use it, live free plugs, and if it worked for other drivers", "✓ / ✕ \"It worked / Didn't work\" on any charger warns every Scout driver; more fast chargers farther out are included"],
@@ -10774,12 +10784,20 @@ function renderModePaneIn(p, m, el) {
   el.dataset.tm = "";
   el.innerHTML = `<div class="mpane${m === "fly" ? " flyx" : ""}">${(m === "boat" ? (p === "m1" ? boatPane : boatTrip) : m === "fly" ? (p === "m1" ? flyPane : flyFlight) : (p === "m1" ? fishPane : fishLog))()}</div>`;
 }
+/* the big summary at the top of each mode's main panel: one answer you can read at a glance, then the details */
+function heroHTML(tone, icon, title, sub, stats) {
+  return `<div class="mhero ${tone}"><div class="mh1"><i>${icon}</i><div><b>${title}</b>${sub ? `<span>${sub}</span>` : ""}</div></div>${stats?.length ? `<div class="mhs">${stats.filter(Boolean).map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join("")}</div>` : ""}</div>`;
+}
 function modeUi() { modeMeter(); if (S.pane === "m1" || S.pane === "m2") renderModePane(S.pane); }
 function boatPane() {
   const w = MS.wx, v = boatVerdict(), T = MS.tide, td = tideNow(), z = MS.zone, chart = (C.mChart || {}).boat !== false;
   const ais = MS.ais.filter(x => x.lat != null).map(x => ({ x, d: nmi(center(), [x.lat, x.lon]) })).sort((a, b) => a.d - b.d).slice(0, 8);
-  return `<div class="mchips"><button data-mx="reload">↻ Reload</button><button data-mx="depth" class="${C.mDepth !== false ? "on" : ""}">🌊 Depths</button><button data-mx="draft">⛵ Draft ${C.draft || 3} ft</button><button data-mx="chart" class="${chart ? "on" : ""}">🗺️ Nautical chart</button>${chart ? `<button data-mx="cstyle">${(C.mChart || {}).style === "paper" ? "📜 Paper look (slow)" : "⚡ Fast chart"}</button>` : ""}${MS.aisSetup ? `<button data-mx="ais" class="${C.mAis !== false ? "on" : ""}">🚢 Boats (AIS)</button>` : ""}<button data-mx="radar" class="${C.radar ? "on" : ""}">🌧 Radar</button></div>
-    ${v ? `<div class="${v.lvl === "red" ? "mwarn red" : v.lvl === "warn" ? "mwarn" : "mgood"}"><b>${esc(v.t)}</b><br>${esc(v.s)}</div>` : ""}
+  const tone = !v ? "" : v.lvl === "red" ? "red" : v.lvl === "warn" ? "warn" : "good";
+  const hero = heroHTML(tone, !v ? "🌊" : v.lvl === "red" ? "⚠️" : v.lvl === "warn" ? "🌬️" : "⛵", esc(v ? v.t : "Loading marine weather…"), v ? esc(v.s) : "", w ? [
+    [`${Math.round(w.wind || 0)}<small style="font-size:12px"> kt</small>`, `wind ${cmp(w.dir)}${w.gust > w.wind + 3 ? " · G" + Math.round(w.gust) : ""}`],
+    [w.wave != null ? w.wave.toFixed(1) + `<small style="font-size:12px"> ft</small>` : "–", "waves"],
+    td ? [`${td.rising ? "↑" : "↓"} ${fmtClock(td.next.t)}`, `${td.next.k === "H" ? "high" : "low"} tide`] : [w.sst != null ? Math.round(w.sst) + "°" : Math.round(w.temp ?? 0) + "°", w.sst != null ? "water" : "air"]] : []);
+  return hero + `<div class="mchips"><button data-mx="reload">↻ Reload</button><button data-mx="depth" class="${C.mDepth !== false ? "on" : ""}">🌊 Depths</button><button data-mx="draft">⛵ Draft ${C.draft || 3} ft</button><button data-mx="chart" class="${chart ? "on" : ""}">🗺️ Nautical chart</button>${chart ? `<button data-mx="cstyle">${(C.mChart || {}).style === "paper" ? "📜 Paper look (slow)" : "⚡ Fast chart"}</button>` : ""}${MS.aisSetup ? `<button data-mx="ais" class="${C.mAis !== false ? "on" : ""}">🚢 Boats (AIS)</button>` : ""}<button data-mx="radar" class="${C.radar ? "on" : ""}">🌧 Radar</button></div>
     ${outlookHTML()}
     <div class="mcard"><h4>Conditions <span class="r">${w ? "updated " + fmtClock(w.t) : ""}</span></h4>${w ? `<div class="mgrid">
       <div><b>${Math.round(w.wind || 0)} kt</b><span>wind ${cmp(w.dir)}${w.gust > w.wind + 3 ? ", gusts " + Math.round(w.gust) : ""}</span></div>
@@ -10811,7 +10829,14 @@ function flyPane() {
   const fc = (C.mChart || {}).fly || "sec", me = S.me || center();
   const near = MS.apts.filter(a => a.lat != null).map(a => ({ a, d: nmi(me, [a.lat, a.lon]) })).sort((x, y) => x.d - y.d).slice(0, 10);
   const tfrN = (MS.tfr || []).filter(f => { try { const c = f.geometry.type === "Polygon" ? f.geometry.coordinates[0][0] : f.geometry.coordinates[0][0][0]; return miles(me, [c[1], c[0]]) < 60; } catch { return false; } }).length;
-  return `${ftWxBtn()}<div class="mchips">${[["map", "VFR map"], ["sec", "Sectional"], ["tac", "Terminal (TAC)"], ["ifr", "IFR Low"], ["none", "No chart"]].map(([k, l]) => `<button data-fc="${k}" class="${fc === k ? "on" : ""}">${l}</button>`).join("")}<button data-mx="radar" class="${C.radar ? "on" : ""}">🌧 Radar</button></div>
+  const a0 = near[0]?.a, cat = a0?.fltCat || "";
+  const hero = a0 ? heroHTML({ VFR: "good", MVFR: "blue", IFR: "red", LIFR: "purple" }[cat] || "", { VFR: "☀️", MVFR: "⛅", IFR: "🌫️", LIFR: "🌫️" }[cat] || "✈️",
+      `${esc(a0.icaoId)} is ${cat || "reporting"}`, esc((a0.name || "").split(",")[0]) + (near[0].d != null ? ` · ${fmtNm(near[0].d)} away` : ""), [
+      [a0.wspd === 0 ? "Calm" : `${a0.wdir === "VRB" ? "VRB" : a0.wdir != null ? deg3(a0.wdir) : ""} ${a0.wspd ?? "–"}${a0.wgst ? "G" + a0.wgst : ""}`, "wind (kt)"],
+      [a0.temp != null ? Math.round(a0.temp) + "°C" : "–", "temp"],
+      [tfrN ? `⛔ ${tfrN}` : "0", "TFRs nearby"]])
+    : heroHTML("", "✈️", MS.aptSetup === false ? "Airport weather isn't set up" : "Loading airport weather…", "Zoom the map to an area to see nearby airports", []);
+  return hero + `${ftWxBtn()}<div class="mchips">${[["map", "VFR map"], ["sec", "Sectional"], ["tac", "Terminal (TAC)"], ["ifr", "IFR Low"], ["none", "No chart"]].map(([k, l]) => `<button data-fc="${k}" class="${fc === k ? "on" : ""}">${l}</button>`).join("")}<button data-mx="radar" class="${C.radar ? "on" : ""}">🌧 Radar</button></div>
     ${tfrN ? `<div class="mwarn red"><b>⛔ ${tfrN} TFR${tfrN > 1 ? "s" : ""} within 60 mi</b> (red on the map). Check NOTAMs before you fly.</div>` : ""}
     <div class="mcard"><h4>Airports nearby <span class="r">tap one for details</span></h4>
       ${MS.aptSetup === false ? `<p class="mnote">Deploy the <b>aviation</b> edge function in Supabase (no key needed) to load airport weather.</p>`
@@ -10841,7 +10866,9 @@ function flyPlane() {
 function fishPane() {
   const b = MS.bite || bite(), td = tideNow(), me = S.me || center(), col = b.s >= 70 ? "#34d399" : b.s >= 50 ? "#22d3ee" : b.s >= 35 ? "#fbbf24" : "#f87171";
   const spots = MS.hot.map(c => ({ c, d: miles(me, [c.lat, c.lon]) })).filter(x => x.d < 30).sort((x, y) => y.c.sc / (1 + x.d / 6) - x.c.sc / (1 + y.d / 6)).slice(0, 8);
-  return `<div class="mchips"><button data-mx="reload">↻ Reload</button></div><div class="mcard"><h4>Bite right now</h4><div class="biteb"><div class="ring"><svg viewBox="0 0 36 36" width="64" height="64"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.2" stroke-dashoffset="${94.2 * (1 - b.s / 100)}" transform="rotate(-90 18 18)"/></svg><b>${b.s}</b></div>
+  const hero = heroHTML(b.s >= 70 ? "good" : b.s >= 50 ? "blue" : b.s >= 35 ? "warn" : "red", "🎣", `${esc(b.lvl)} bite right now`, esc(b.why[0] || ""), [
+    [b.s, "bite score"], td ? [fmtClock(td.next.t), `${td.next.k === "H" ? "high" : "low"} tide`] : ["–", "tide"], [spots.length, "likely spots"]]);
+  return hero + `<div class="mchips"><button data-mx="reload">↻ Reload</button></div><div class="mcard"><h4>Bite right now</h4><div class="biteb"><div class="ring"><svg viewBox="0 0 36 36" width="64" height="64"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.2" stroke-dashoffset="${94.2 * (1 - b.s / 100)}" transform="rotate(-90 18 18)"/></svg><b>${b.s}</b></div>
       <ul><li><b style="color:${col}">${b.lvl}</b></li>${b.why.slice(0, 5).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
       ${td ? `<p class="mnote">Next ${td.next.k === "H" ? "high" : "low"} tide ${fmtClock(td.next.t)} (${esc(MS.tide.name)})</p>` : ""}</div>
     <div class="mcard"><h4>Species</h4><div class="spchips" data-spf>${["all", ...SPECIES].map(s => `<button class="${MS.sp === s ? "on" : ""}" data-v="${esc(s)}">${s === "all" ? "All fish" : esc(s)}</button>`).join("")}</div></div>
@@ -11092,7 +11119,13 @@ function trAlertsHTML() {
 function trDepPane() {
   if (!TR.stops) { trRefresh(); return `<div class="rload"><i></i>Loading train and bus lines…</div>`; }
   const near = trNear();
-  return `<div class="mchips"><button data-tx="city">📍 ${esc(TR.ci.name)} ▾</button><button data-tx="reload">↻ Reload</button><button data-tx="bus" class="${C.tBus !== false ? "on" : ""}">🚌 Bus lines</button><button data-tx="plan">🧭 Plan a trip</button></div>
+  const s0 = near[0]?.s, B0 = s0 && TR.boards?.[s0[0]], x0 = B0?.v?.[0];
+  const hero = s0 ? (() => { const mm = x0 ? (x0.live ? x0.lm : x0.m) : null, inm = mm != null ? Math.round(mm - nyParts().m) : null;
+      return heroHTML(x0 ? (inm <= 5 ? "warn" : "blue") : "", trIco(s0[4]), x0 ? `${inm <= 0 ? "Leaving now" : "Next in " + inm + " min"}` : esc(s0[1]),
+        x0 ? `${esc(s0[1])} → ${esc(trName(x0.to) || "")}${x0.live && x0.delay >= 2 ? ` · ${x0.delay} min late` : x0.live ? " · on time" : ""}` : "Loading times…", [
+        [near[0].d < .2 ? Math.round(near[0].d * 5280 / 10) * 10 + "<small style=\"font-size:12px\"> ft</small>" : near[0].d.toFixed(1) + "<small style=\"font-size:12px\"> mi</small>", "to the station"],
+        x0 ? [fmtM(mm), "departs"] : null, [near.length, "stations near"]]); })() : "";
+  return hero + `<div class="mchips"><button data-tx="city">📍 ${esc(TR.ci.name)} ▾</button><button data-tx="reload">↻ Reload</button><button data-tx="bus" class="${C.tBus !== false ? "on" : ""}">🚌 Bus lines</button><button data-tx="plan">🧭 Plan a trip</button></div>
     ${near.length ? near.map(({ s, d }) => `<div class="mcard tst"><h4><button class="tsth" data-tst="${s[0]}">${trIco(s[4])} ${esc(s[1])}</button><span class="r">${d < .2 ? Math.round(d * 5280 / 10) * 10 + " ft" : d.toFixed(1) + " mi"}</span></h4>
       ${s[4] === "s" ? `<div class="tlines">${s[5].map(l => trBullet(l, TR.lcol["s:" + l])).join("")}</div>` : ""}${trBoardHTML(s, TR.boards?.[s[0]])}</div>`).join("")
       : `<div class="emptyx"><div class="ei">🚉</div><b>No stations near here</b><p>${trNYC() ? "Move the map to Long Island or New York City, or plan a trip." : `Move the map closer to ${esc(TR.ci.name)}'s ${esc(trLab("s"))} lines, or plan a trip.`}</p></div>`}
