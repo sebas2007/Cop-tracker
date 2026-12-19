@@ -1637,7 +1637,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v255";
+const APP_VERSION = "v256";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1967,6 +1967,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  256: ["🔕 Scout no longer talks when it's closed or in your pocket, unless you're on a trip or in CarPlay (Settings → Talk with the app closed to turn it back on)"],
   254: ["🗺 Slimmer, cleaner route line (phone and CarPlay): street names stay readable under it"],
   253: ["🔌 Tap a charger in the search: details first (strength, plugs, price, time and cost to 25 / 50 / 75 / 100%), then Directions"],
   252: ["🔌 Search \"EV charging\": fast or Level 2, price, and how long / how much to 80% for your car"],
@@ -3222,7 +3223,8 @@ function beep(kind) {
 }
 /* spoken turn-by-turn (its own switch: directions can talk while alerts stay quiet). iOS needs one tap first: unlockAudio warms it up */
 function sayNav(t) { if (!C.navVoice || !window.speechSynthesis || !t) return; const u = new SpeechSynthesisUtterance(t); u.rate = 1.02; speechSynthesis.cancel(); speechSynthesis.speak(u); }
-function say(t) { if (!C.voice || !window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(t); u.rate = 1.05; speechSynthesis.cancel(); speechSynthesis.speak(u); }
+function quietNow() { return document.hidden && !N.nav && !C.bgVoice && !(Date.now() - (S.cpAt || 0) < 10 * 6e4); }   // closed / locked, no trip, no CarPlay
+function say(t) { if (!C.voice || !window.speechSynthesis || quietNow()) return; const u = new SpeechSynthesisUtterance(t); u.rate = 1.05; speechSynthesis.cancel(); speechSynthesis.speak(u); }
 function toast(kind, title, sub, ms = 5000, onTap) {
   const ico = ic({ cop: "cop", cam: "cam", info: "check", warn: "bang", haz: "hazard" }[kind] || "info");
   const t = document.createElement("div"); t.className = `toast glass ${kind}`;
@@ -4528,6 +4530,7 @@ function renderSettings() { setTimeout(svcLoad, 50); setTimeout(rbLoad, 60);
     ${IS_APP ? TOG("liveAct", "📱", "rgba(48,209,88,.18)", "Live Activity", "Next turn, arrival and police ahead on the Lock Screen and in the Dynamic Island") : ""}
     ${TOG("navVoice", "🧭", "rgba(10,132,255,.2)", "Spoken directions", "Says each turn while you navigate (\"In half a mile, turn left…\")")}
     ${TOG("voice", "🗣️", "rgba(139,92,246,.2)", "Voice callouts", "Reads alerts out loud while driving")}
+    ${IS_APP ? TOG("bgVoice", "🔕", "rgba(139,92,246,.2)", "Talk with the app closed", "Off: Scout only talks with CarPlay, during a trip, or with Scout open on screen") : ""}
   </div>
   <div class="h3"><span>My cars</span></div>
   <div class="group"><div class="set col"><div class="top2"><div class="ic" style="background:rgba(59,158,255,.16)">🚗</div><div class="lb"><b>Your cars</b><span>Up to 3. Tap the circle to pick which one you're driving. Used for gas prices, the best stop and fuel left.</span></div></div>
@@ -7722,7 +7725,7 @@ function nativeSync(force) {
     const me = S.me, nav = N.nav, near = (lat, lon, km) => !me || meters(me, [lat, lon]) < km * 1000;
     const r6 = x => Math.round(x * 1e6) / 1e6, PL0 = PL();
     const o = { visible: !document.hidden, limit: (C.speedLimit && S.limit) || null,
-      settings: { navVoice: C.navVoice !== false, voice: !!C.voice, alertCops: C.alertCops !== false, alertCams: C.alertCams !== false && C.cams !== false,
+      settings: { navVoice: C.navVoice !== false, voice: !!C.voice, bgVoice: !!C.bgVoice, alertCops: C.alertCops !== false, alertCams: C.alertCams !== false && C.cams !== false,
         radius: +C.radius || 2, camDist: +C.camDist || .3, liveActivity: C.liveAct !== false },
       cops: livePolice().filter(p => p.lat != null && near(p.lat, p.lon, 80)).slice(0, 200)
         .map(p => ({ id: String(p.id), lat: p.lat, lon: p.lon, street: p.street || "", pub: p.pub || 0, friend: !!p.friend, rid: p.rid || null })),
