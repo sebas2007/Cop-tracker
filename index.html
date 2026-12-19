@@ -99,20 +99,27 @@ body.booting .drivebtn{pointer-events:none}
    Off in Settings → "Classic layout" brings back the old screen. ---------- */
 .sbar,.shome,.smenu{display:none}
 @media(max-width:859px){
-  .simple.m-drive .top .status,.simple.m-drive #searchBtn,.simple.m-drive .drivebtn{display:none}
-  .simple.m-drive .top{justify-content:flex-end;left:auto}
-  .simple.m-drive .sbar{display:flex;position:fixed;z-index:610;top:calc(12px + var(--st));left:12px;right:124px;height:48px;border-radius:16px;align-items:center;gap:10px;
+  .simple .top .status,.simple #searchBtn,.simple .drivebtn{display:none}
+  .simple .top{justify-content:flex-end;left:auto}
+  .simple:not(.m-drive) #parkBtn{display:none}.simple:not(.m-drive) .sbar{right:68px}
+  .simple.ftnav .shome,.simple.fmenu .shome,.simple.ckon .shome,.simple.ftnav .sbar,.simple.ckon .sbar{transform:translateY(160%);opacity:0;pointer-events:none}
+  .shmodes{display:flex;gap:4px;padding:3px;margin-bottom:10px;border-radius:15px;background:rgba(255,255,255,.06)}
+  .shmodes button{flex:1;height:38px;border-radius:12px;font-size:19px;display:flex;align-items:center;justify-content:center;gap:5px;color:var(--dim);transition:background .2s}
+  .shmodes button b{font-size:12.5px;font-weight:700;display:none}
+  .shmodes button.on{background:var(--card3);color:var(--text)}.shmodes button.on b{display:inline}
+  body.light .shmodes{background:rgba(0,0,0,.05)}
+  .simple .sbar{display:flex;position:fixed;z-index:610;top:calc(12px + var(--st));left:12px;right:124px;height:48px;border-radius:16px;align-items:center;gap:10px;
     padding:0 14px;font-size:17px;font-weight:600;color:var(--dim);cursor:pointer;transition:transform .4s var(--ease),opacity .3s}
-  .simple.m-drive .sbar svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
-  .simple.m-drive .sbar span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .simple.m-drive .sbar i{width:9px;height:9px;border-radius:5px;background:#22c55e;flex:none}
-  .simple.m-drive .sbar i.warn{background:var(--warn)}.simple.m-drive .sbar i.bad{background:var(--red)}
-  .simple.m-drive .sbar i{box-shadow:0 0 0 9px transparent}
-  .simple.m-drive:not(.sheetup) .sheet{transform:translateY(115%)}
-  .simple.m-drive.sheetup .meter{opacity:0;pointer-events:none}      /* it poked out over the open panel */
-  .simple.m-drive .shome{display:block;position:fixed;z-index:650;left:10px;right:10px;bottom:calc(10px + var(--sb));padding:12px;border-radius:24px;transition:transform .4s var(--ease),opacity .3s}
-  .simple.m-drive.sheetup .shome,.simple.drive .shome,.simple.searching .shome,.simple.planning .shome,.simple.navon .shome,.simple.placeon .shome,.simple.drive .sbar,.simple.searching .sbar,.simple.planning .sbar,.simple.navon .sbar{transform:translateY(160%);opacity:0;pointer-events:none}
-  .simple.drive .sbar,.simple.searching .sbar,.simple.planning .sbar,.simple.navon .sbar{transform:translateY(-160%)}
+  .simple .sbar svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+  .simple .sbar span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .simple .sbar i{width:9px;height:9px;border-radius:5px;background:#22c55e;flex:none}
+  .simple .sbar i.warn{background:var(--warn)}.simple .sbar i.bad{background:var(--red)}
+  .simple .sbar i{box-shadow:0 0 0 9px transparent}
+  .simple:not(.sheetup) .sheet{transform:translateY(115%)}
+  .simple.sheetup .meter{opacity:0;pointer-events:none}      /* it poked out over the open panel */
+  .simple .shome{display:block;position:fixed;z-index:650;left:10px;right:10px;bottom:calc(10px + var(--sb));padding:12px;border-radius:24px;transition:transform .4s var(--ease),opacity .3s}
+  .simple.sheetup .shome,.simple.drive .shome,.simple.searching .shome,.simple.planning .shome,.simple.navon .shome,.simple.placeon .shome,.simple.drive .sbar,.simple.searching .sbar,.simple.planning .sbar,.simple.navon .sbar{transform:translateY(160%);opacity:0;pointer-events:none}
+  .simple.drive .sbar,.simple.searching .sbar,.simple.planning .sbar,.simple.navon .sbar,.simple.ftnav .sbar,.simple.ckon .sbar{transform:translateY(-160%)}
   .shgo{width:100%;height:58px;border:0;border-radius:17px;background:var(--accent);color:#fff;font:inherit;font-size:19px;font-weight:750;display:flex;align-items:center;justify-content:center;gap:10px}
   .shgo:active,.shrow button:active,.smenu button:active{transform:scale(.97)}
   .shrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
@@ -1596,10 +1603,7 @@ body.ftnav.ckcock .fckpit{display:block}
 </div>
 
 <div class="sbar glass" id="sbar" role="button" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Where to?</span><i id="sbDot"></i></div>
-<div class="shome glass" id="shome">
-  <button class="shgo" id="shGo">🚗 Start driving</button>
-  <div class="shrow"><button data-sh="home">🏠<span>Home</span></button><button data-sh="work">💼<span>Work</span></button><button data-sh="gas">⛽<span id="shGas">Gas</span></button><button data-sh="menu">☰<span>More</span></button></div>
-</div>
+<div class="shome glass" id="shome"></div>
 <div class="smenu" id="smenu"></div>
 <button class="drivebtn glass" id="driveBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-4"/><path d="M7 16h10"/></svg>Drive</button>
 
@@ -1760,7 +1764,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v264";
+const APP_VERSION = "v265";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -2177,6 +2181,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  265: ["🔀 Switch modes in one tap: 🚗 ⛵ ✈️ 🎣 🚆 at the top of the bottom card", "⛵✈️🎣🚆 Boat, Fly, Fish and Transit get the same simple screen: a search bar, one main button, quick buttons and More"],
   264: ["🌓 Light mode and Auto (follows your phone), plus Large text: Settings → Look", "🔎 Search inside Settings", "⛽ Gas stations show prices and sort by Best, Closest or Cheapest", "🚨 Everyone can report police while driving", "🔔 A soft chime when you go over the speed limit", "👋 A new intro tour (Settings → Replay the welcome)"],
   263: ["🔌 EV chargers: sort by ✨ Best, Closest, Cheapest or Fastest. Each one shows if it fits your plug (Settings → Your charging plug), who can use it, live free plugs, and if it worked for other drivers", "✓ / ✕ \"It worked / Didn't work\" on any charger warns every Scout driver; more fast chargers farther out are included"],
   262: ["📷 Speed and red light cameras now group into circles when you zoom out (tap one to zoom in), like traffic cameras: no more freezing. CarPlay too (new app build)"],
@@ -5215,7 +5220,7 @@ map.on("moveend", () => { if (!S.me) render(); clearTimeout(camMoveT); camMoveT 
 /* sheet: tap or drag the handle */
 let sheetOpen = false;
 function setOpen(o) { sheetOpen = !!o; document.body.classList.toggle("sheetup", !!o);
-  document.documentElement.style.setProperty("--h", o === "full" ? "88vh" : o ? "min(68vh, 580px)" : document.body.classList.contains("simple") && md() === "drive" && innerWidth < 860 ? "160px" : "208px"); }
+  document.documentElement.style.setProperty("--h", o === "full" ? "88vh" : o ? "min(68vh, 580px)" : document.body.classList.contains("simple") && innerWidth < 860 ? "210px" : "208px"); }
 /* drag the panel with your finger: from the top area anywhere, or swipe down when the list is at the top */
 (() => {
   const sh = $("#sheet"); let d = null;
@@ -5441,18 +5446,39 @@ $("#nowCard").onclick = e => { if (e.target.closest("#nowBtn")) NOW.go?.(); };
 setInterval(nowTick, 20000); setTimeout(nowTick, 2500);
 
 /* ---------- simple layout: the search bar, the big Start driving button, quick buttons, and the More menu ---------- */
-function simpleOn() { const on = C.classic !== true; document.body.classList.toggle("simple", on); try { setOpen(sheetOpen); } catch {} }
+function simpleOn() { const on = C.classic !== true; document.body.classList.toggle("simple", on); try { shomeDraw(); setOpen(sheetOpen); } catch {} }
+/* the bottom card, for each mode: the mode switch (always one tap away), the main thing to do there, and quick buttons */
+const SH_MODE = {
+  drive: { go: ["🚗", "Start driving", "drive"], quick: () => [["home", "🏠", "Home"], ["work", "💼", "Work"], car()?.ev ? ["gas", "🔌", "Charge"] : ["gas", "⛽", "Gas"]], ph: "Where to?" },
+  boat: { go: ["🌊", "Marine forecast", "m1"], quick: () => [["m2", "🧭", "Trip"], ["friends", "👥", "Friends"], ["settings", "⚙️", "Boat"]], ph: "Search a place, marina or inlet" },
+  fly: { go: ["🌤️", "Airport weather", "m1"], quick: () => [["m2", "🛫", "Flight"], ["friends", "👥", "Friends"], ["settings", "⚙️", "Plane"]], ph: "Airport or place (KFRG, JFK…)" },
+  fish: { go: ["🎣", "Fishing spots", "m1"], quick: () => [["m2", "📓", "My log"], ["friends", "👥", "Friends"], ["settings", "⚙️", "Fishing"]], ph: "Search a spot, pier or beach" },
+  transit: { go: ["🚆", "Departures", "m1"], quick: () => [["m2", "🗺️", "Plan a trip"], ["friends", "👥", "Friends"], ["settings", "⚙️", "Transit"]], ph: "Station or address" },
+};
+function shomeDraw() {
+  const m = md(), d = SH_MODE[m] || SH_MODE.drive, el = $("#shome"); if (!el) return;
+  el.innerHTML = `<div class="shmodes">${Object.entries(MODES).map(([k, [i, n]]) => `<button data-shm="${k}" class="${k === m ? "on" : ""}" aria-label="${n}">${i}<b>${n}</b></button>`).join("")}</div>
+    <button class="shgo" data-sh="go">${d.go[0]} ${d.go[1]}</button>
+    <div class="shrow">${d.quick().map(([k, i, t]) => `<button data-sh="${k}">${i}<span>${t}</span></button>`).join("")}<button data-sh="menu">☰<span>More</span></button></div>`;
+  const ph = $("#sbar span"); if (ph) ph.textContent = d.ph;
+}
 $("#sbar").onclick = () => { unlockAudio?.(); openSearch(); };
-$("#shGo").onclick = () => { unlockAudio?.(); setDrive(true); };
-$("#shome").addEventListener("click", e => { const b = e.target.closest("[data-sh]"); if (!b) return; const k = b.dataset.sh, P = PL();
+$("#shome").addEventListener("click", e => {
+  const mb = e.target.closest("[data-shm]"); if (mb) { if (mb.dataset.shm !== md()) { applyMode(mb.dataset.shm); setOpen(false); shomeDraw(); } return; }
+  const b = e.target.closest("[data-sh]"); if (!b) return; const k = b.dataset.sh, P = PL(), m = md();
   if (k === "menu") return simpleMenu();
+  if (k === "go") { const g = (SH_MODE[m] || SH_MODE.drive).go[2]; if (g === "drive") { unlockAudio?.(); setDrive(true); } else { setPane(g); setOpen(true); } return; }
   if (k === "gas") return openFuel("near", car()?.ev ? "ev" : "gas");
+  if (k === "m2" || k === "friends" || k === "settings") { setPane(k); setOpen(true); return; }
   const f = P[k]; if (f) { N.stops = []; N.from = null; planTo(slim(f)); } else { openSearch(); startPick(k); } });
-const SM_ITEMS = () => [
+const SM_ITEMS = () => md() !== "drive" ? [
+  [MODES[md()][1], [["m1", (SH_MODE[md()] || {}).go?.[0] || "📍", MTABS[md()]?.[0] || "Main"], ["m2", "🧭", MTABS[md()]?.[1] || "Plan"], ["friends", "👥", "Friends"], ["settings", "⚙️", "Settings"]]],
+  ["Switch mode", Object.entries(MODES).filter(([k]) => k !== md()).map(([k, [i, n]]) => ["m:" + k, i, n])]] : [
   ["Driving", [["live", "🚨", "Police reports", "Live, near you"], ["predict", "🔮", "Predict", "Where cops usually are"], ["traffic", "🚦", "Traffic", "Jams & incidents"],
     ["friends", "👥", "Friends", "Share drives, groups"], ["park", "🅿️", "Parking", "Street rules"], ["fuel", car()?.ev ? "🔌" : "⛽", car()?.ev ? "Charging" : "Gas prices", "Cheapest near you"],
     ["report", "📣", "Report police", "Here, now"], ["scan", "🤖", "Camera scan", "AI checks cameras"], ["settings", "⚙️", "Settings", "Alerts, car, account"]]],
   ["Other modes", [["m:boat", "⛵", "Boat"], ["m:fly", "✈️", "Fly"], ["m:fish", "🎣", "Fish"], ["m:transit", "🚆", "Transit"]]]];
+/* (Switching modes from More closes the panel, so the new mode's card shows) */
 function simpleMenu() {
   const el = $("#smenu");
   el.innerHTML = `<div class="smc"><div class="smh"><b>More</b><button class="xbtn" data-smx>✕</button></div>` + SM_ITEMS().map(([h, list]) => `<h4>${h}</h4><div class="smg"${list.length === 4 ? ' style="grid-template-columns:repeat(4,1fr)"' : ""}>` +
@@ -5462,7 +5488,7 @@ function simpleMenu() {
 $("#smenu").addEventListener("click", e => { const el = $("#smenu"); const b = e.target.closest("[data-sm]");
   if (!b) { if (e.target === el || e.target.closest("[data-smx]")) el.classList.remove("on"); return; }
   el.classList.remove("on"); const k = b.dataset.sm;
-  if (k.startsWith("m:")) return applyMode(k.slice(2));
+  if (k.startsWith("m:")) { applyMode(k.slice(2)); setOpen(false); return; }
   if (k === "park") return $("#parkBtn").click();
   if (k === "fuel") return openFuel("near", car()?.ev ? "ev" : "gas");
   if (k === "report") return runShortcut("report");
@@ -9517,7 +9543,7 @@ function applyMode(m, quiet) {
   if (m !== "fly") flyOff(); else if (typeof FT !== "undefined" && FT.on) setTimeout(() => { try { ftNavPaint(); } catch {} }, 0);
   syncLayers(); modeLayers(); modeRefresh(true); render(); try { applyCar(); } catch {}
   if (m !== was) setTimeout(mapKick, 0);
-  try { setOpen(sheetOpen); } catch {}           // the simple layout's shorter bottom area is only for Drive
+  try { shomeDraw(); setOpen(sheetOpen); } catch {}
   if (m !== "drive" && store.get("loc.ok", 0) && S.watch === null) { try { startLocate(true); } catch {} }
   if (!quiet) toast("info", `${MODES[m][0]} ${MODES[m][1]} mode`, { drive: "Cops, cameras, traffic and navigation", boat: "Nautical charts, marine weather, tides and boats nearby",
     fly: "Sectional charts, airport weather, weight & balance", fish: "Fishing spots, bite times and catch reports", transit: "LIRR, subway and bus lines, live train times and a trip planner" }[m], 2600);
