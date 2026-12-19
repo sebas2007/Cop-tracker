@@ -128,6 +128,25 @@ body.booting .drivebtn{pointer-events:none}
   .smenu .smg button small{font-size:11px;color:var(--dim);font-weight:500}
 }
 
+/* ---------- simple layout while driving (phones): a big speedometer bubble on the map, a calm status card, nothing else on top ---------- */
+.nmenu .mbtns{display:grid;grid-template-columns:repeat(3,1fr)}      /* (a later ".mbtns{display:flex}" for other boxes squeezed the drive menu into one cut-off row) */
+@media(max-width:859px){
+  .simple.drive:not(.navon) .top{transform:translateY(-140%);opacity:0;pointer-events:none}
+  .simple.drive:not(.navon) .meter{display:none}
+  .simple.drive .hud{grid-template-columns:1fr auto auto;padding:12px 12px 12px 16px;border-radius:26px;overflow:visible}
+  .simple.drive .hud .hspd{position:absolute;left:4px;top:-104px;width:92px;height:92px;border-radius:50%;background:rgba(16,17,23,.94);
+    box-shadow:0 10px 30px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.08);padding:6px}
+  .simple.drive .hud .hspd .v b{font-size:32px}.simple.drive .hud .hspd .v span{font-size:10px}
+  .simple.drive .hud .hspd.over{box-shadow:0 0 0 3px #ff3b45,0 10px 30px rgba(0,0,0,.45)}
+  .simple.drive .slim{left:108px;bottom:calc(var(--hudh,124px) + 30px + var(--sb))}
+  .simple.drive .hmid .h1{font-size:26px}
+  .simple.drive .hmid .h2{font-size:14px}
+  .simple.drive .hb{width:50px;height:50px}
+  .simple.drive .hchips{gap:8px;padding-top:2px}
+  .simple.drive .hchips .ftag{font-size:13px;padding:6px 10px;border-radius:12px}
+  .simple.drive .hchip{min-width:44px;height:36px;border-radius:12px}
+}
+
 /* ---------- sheet ---------- */
 .sheet{position:fixed;z-index:700;left:0;right:0;bottom:0;height:var(--h,208px);border-radius:26px 26px 0 0;
   padding:0 16px calc(10px + var(--sb));display:flex;flex-direction:column;transition:height .5s cubic-bezier(.22,1.08,.36,1),transform .45s var(--ease);border-bottom:0}
@@ -1679,7 +1698,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v260";
+const APP_VERSION = "v261";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -2011,6 +2030,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  261: ["🚗 Cleaner Drive mode: a big speedometer on the map with the speed limit beside it, a calmer status card, and the drive menu shows all its buttons again (one was cut off)"],
   259: ["✨ Simpler home screen: a big Where to? bar, one Start driving button, Home / Work / Gas, and everything else under More (nothing removed). Want the old look? Settings → Classic layout"],
   258: ["🚓 \"Possible police\" from the AI now has ✓ It's a cop / ✕ Not a cop buttons (on the map, in the camera view, and in CarPlay). Yes reports it for everyone nearby"],
   257: ["🔎 New search: suggestions show up as you type (your places, past searches, categories), and in the app results come from Apple Maps' own place list: far more businesses, better addresses, smarter order"],
