@@ -1637,7 +1637,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v254";
+const APP_VERSION = "v255";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -7745,6 +7745,7 @@ function nativeSync(force) {
       // traffic every 20 s (it's big): the car keeps the last one in between
       ...(force || Date.now() - (NS.trAt || 0) > 2e4 ? (NS.trAt = Date.now(), { tr: carTraffic(nav, near) }) : {}),
       fill: FILLQ.q && Date.now() - FILLQ.q.id < 8 * 6e4 ? FILLQ.q : null,
+      car: (() => { const c = car(); return c ? { ev: !!c.ev, mpg: Math.round(carMpg(c) * 10) / 10, gp: gasPrice(c), kwh100: c.ev ? evKwh100(c) : 0, kp: C.kwhPrice || .2 } : null })(),   // route costs on the car screen
       school: [...SCH.values()].flat().filter(x => near(x.lat, x.lon, 3)).slice(0, 40).map(x => ({ lat: x.lat, lon: x.lon, name: x.name || "School" })),
       // friends who are driving now (the car screen shows them and can follow one), and who the phone is following
       fr: (FR.live || []).filter(f => f.lat != null && f.id !== "eta" && !frWithMe(f)).slice(0, 20).map(f => { const o = frFix(f), age = Date.now() - (o?.fix?.t || 0);
