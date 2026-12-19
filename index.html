@@ -5824,7 +5824,7 @@ function evCompat(f) {
 function evAccess(f) {
   const d = f.evd || {}, h = String(d.hours || ""), fac = String(d.facility || "");
   if (d.temp) return { bad: true, txt: "Temporarily out of service" };
-  if (/DEALER/i.test(fac)) return { warn: true, txt: "At a dealership" + (h && !/24 hours/i.test(h) ? " · " + h : "") };
+  if (/DEALER/i.test(fac) || /\b(acura|honda|toyota|nissan|ford|chevrolet|chevy|kia|hyundai|subaru|volkswagen|vw|bmw|mercedes|audi|lexus|infiniti|mazda|volvo|jeep|dodge|chrysler|buick|gmc|cadillac|lincoln|genesis|mitsubishi)\b.*\b(of|motors?|auto)\b|\b(motors|auto group|dealership)\b/i.test(f.name || "")) return { warn: true, txt: "At a dealership" + (h && !/24 hours/i.test(h) ? " · " + h : "") };
   if (d.restricted || /customer|guest|resident|employee|tenant|patron/i.test(h)) return { warn: true, txt: /guest|hotel/i.test(h + fac) ? "Hotel guests only" : "Customers only" };
   if (/CALL/i.test(d.detail) || /call ahead|call for/i.test(h)) return { warn: true, txt: "Call ahead" };
   if (h && !/24 hours|24\/7/i.test(h)) return { warn: false, txt: h.slice(0, 40) };
