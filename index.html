@@ -1433,6 +1433,7 @@ body.ftnav.ckcock .fckpit{display:block}
 .nosig{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 118px);z-index:840;background:rgba(20,22,30,.94);color:#fff;padding:9px 14px;border-radius:14px;font:600 14px/1.3 system-ui;box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:88vw;text-align:center}
 .nosig b{color:#fbbf24}
 .dashmpg{display:flex;align-items:center;gap:8px;font-size:12px;opacity:.9;margin:4px 0}.dashmpg small{opacity:.6}.dashmpg input{width:70px;padding:4px 6px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit}
+.fct{color:#7dd3fc;font-size:11.5px}
 .fafull{display:flex;align-items:center;gap:6px;font-size:12.5px;opacity:.85;flex-basis:100%}
 </style>
 </head>
@@ -1633,7 +1634,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v249";
+const APP_VERSION = "v250";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1963,6 +1964,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  250: ["🔋 EVs: charge time to 25 / 50 / 75 / 100% at every charger, your real range and kWh per mile learned from your charges, and cold weather counted", "🎙 CarPlay voice: shows \"I hear you\" as soon as you talk, then \"Searching…\""],
   249: ["⛽ CarPlay: after \"Filled up\", pick the gallons from a short list (or say them) right at the pump"],
   248: ["⛽ More accurate MPG: city and highway learned separately, cold weather counted, partial fill-ups OK, and you can type your car's average MPG in My cars", "🚗 CarPlay asks \"Filled up?\" at the pump too"],
   247: ["🅿️ Parking layer now covers San Francisco street cleaning (day, hours and which weeks of the month)"],
@@ -5628,14 +5630,47 @@ function tempK() {
   return t < 20 ? .82 : t < 32 ? .88 : t < 45 ? .94 : t > 95 ? .95 : 1;
 }
 const carGrade = c => /premium/i.test(c?.fuel || "") ? "premium" : /diesel/i.test(c?.fuel || "") ? "diesel" : /e85/i.test(c?.fuel || "") ? "e85" : "regular";
-const carRange = c => !c ? null : c.ev ? Math.round((c.range || 250) * (c.level ?? 1)) : Math.round((c.tank || 13) * carMpg(c) * (c.level ?? 1));
+const carRange = c => !c ? null : c.ev ? Math.round(evRange(c) * (c.level ?? 1)) : Math.round((c.tank || 13) * carMpg(c) * (c.level ?? 1));
+/* ===== EVs: real range and kWh/mi learned from your charges, cold weather, and charge times per 25% ===== */
+// cold hits EVs harder (battery heating, cabin heat): ~-12% under 45°F, -22% under 32°F, -30% under 20°F; A/C over 95°F -10%
+function evTempK() { const t = WX.tAt && Date.now() - WX.tAt < 3 * 3600e3 ? WX.tF : null; return t == null ? 1 : t < 20 ? .70 : t < 32 ? .78 : t < 45 ? .88 : t > 95 ? .90 : 1; }
+const evRange = c => (c.range || 250) / (c.ecal || 1) * evTempK();                 // a full battery, in miles, for you, today
+const evKwh100 = c => c.kwhReal || c.kwh100 || 30;
+const evBatt = c => c.batt || Math.round((c.range || 250) * (c.kwh100 || 30) / 100);   // usable kWh
+const evDcMax = c => c.dcKw || (evBatt(c) > 70 ? 150 : evBatt(c) > 50 ? 120 : 75);   // what the car itself can take (DC fast)
+const evAcMax = c => c.acKw || 7.6;                                                   // its onboard charger (Level 2)
+/* minutes to charge from → to (0…1) at a charger of `kw`: limited by the car, slower as it fills (DC tapers past ~50% and a lot past 80%) */
+function chargeMins(c, kw, from, to) {
+  const B = evBatt(c), dc = kw > 22, P = Math.max(1.4, Math.min(kw || 7, dc ? evDcMax(c) : evAcMax(c))); let t = 0;
+  for (let x = Math.max(0, from); x < to - 1e-6; x += .01) { const f = dc ? (x < .5 ? 1 : x < .8 ? .7 : x < .9 ? .4 : .22) : (x < .92 ? 1 : .55); t += B * .01 / (P * f * .9) * 60; }
+  return t;
+}
+const chargeSteps = (c, kw) => { const l = c.level ?? .5; return [.25, .5, .75, 1].filter(t => t > l + .02).map(t => [t, chargeMins(c, kw, l, t)]); };
+const fmtMins = m => m < 60 ? `${Math.max(1, Math.round(m))} min` : `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, "0")}`;
+const chargeTxt = (c, kw) => chargeSteps(c, kw).map(([t, m]) => `${t * 100}%: ${fmtMins(m)}`).join(" · ");
+/* A charge with what you know: battery % when you plugged in and now, kWh added and the total $ (all optional but the end %).
+   Teaches: your real range (vs. Scout's estimate since the last charge), real kWh per 100 mi, battery size, your $/kWh. */
+function learnCharge(c, o) {
+  const out = [], S0 = o.since || c.since || {}, st = o.start, en = Math.max(.05, Math.min(1, o.end ?? 1)), prev = o.prevEnd ?? c.lastEnd;
+  if (st != null && prev != null && S0.mi > 15 && S0.pct > .05) { const used = prev - st;
+    if (used > .03) { const k = Math.max(.6, Math.min(1.6, used / S0.pct)); c.ecal = Math.round((c.ecal ? c.ecal * .6 + k * .4 : k) * 1000) / 1000;
+      out.push(`real range ~${Math.round((c.range || 250) / c.ecal)} mi on a full battery`);
+      c.kwhReal = Math.round(used * evBatt(c) / S0.mi * 1000) / 10; out.push(`${c.kwhReal} kWh per 100 mi (${(100 / c.kwhReal).toFixed(1)} mi/kWh)`); } }
+  if (o.kwh > 1 && st != null && en - st > .15) { const cap = o.kwh * .9 / (en - st);
+    if (cap > 15 && cap < 220) { c.batt = Math.round(c.batt ? c.batt * .6 + cap * .4 : cap); out.push(`battery ~${c.batt} kWh usable`); } }
+  if (o.kwh > 1 && st != null && o.mins > 5 && en - st > .1) { const kw = o.kwh / (o.mins / 60); if (kw > 25) c.dcSeen = Math.max(c.dcSeen || 0, Math.round(kw)); }
+  if (o.usd > 0 && o.kwh > 1) { const p = o.usd / o.kwh; if (p > .03 && p < 1.5) { C.kwhPrice = Math.round(p * 1000) / 1000; saveC(); out.push(`$${p.toFixed(2)}/kWh saved`); } }
+  c.level = en; c.levelT = Date.now(); c.lastEnd = en; c.charges = (c.charges || 0) + 1;
+  if (!o.since) c.since = { mi: 0, pct: 0 };
+  saveCars(); return out;
+}
 const lvlTxt = c => { const l = c.level ?? 1; if (c.ev) return Math.round(l * 100) + "% battery";
   return l > .9 ? "full tank" : l > .65 ? "about 3/4 tank" : l > .4 ? "about 1/2 tank" : l > .18 ? "about 1/4 tank" : "almost empty"; };
 /* what a drive costs: miles ÷ your car's MPG × the latest gas price seen (or a typical price); EVs: kWh × $/kWh */
 const PRICE0 = { regular: 3.2, midgrade: 3.65, premium: 4.0, diesel: 3.8, e85: 2.8 };
 function gasPrice(c = car()) { const g = carGrade(c), P = store.get("prices", {}); return P[g]?.p && Date.now() - P[g].t < 14 * 864e5 ? P[g].p : g === "regular" ? store.get("lastPrice", PRICE0.regular) : PRICE0[g]; }
 function costOf(mi, c = car()) { if (!(mi > 0)) return { usd: 0, amt: 0, unit: "gal" };
-  if (c?.ev) { const kwh = mi * (c.kwh100 || 30) / 100; return { usd: kwh * (C.kwhPrice || .2), amt: kwh, unit: "kWh" }; }
+  if (c?.ev) { const kwh = mi * evKwh100(c) / 100 / evTempK(); return { usd: kwh * (C.kwhPrice || .2), amt: kwh, unit: "kWh" }; }
   const gal = mi / carMpg(c); return { usd: gal * gasPrice(c), amt: gal, unit: "gal" }; }
 const usd = v => "$" + (v < 100 ? v.toFixed(2) : Math.round(v).toLocaleString());
 const GRADE = { regular: "Regular", midgrade: "Midgrade", premium: "Premium", diesel: "Diesel", e85: "E85" };
@@ -5654,7 +5689,9 @@ setTimeout(async () => { let ch = false; for (const c of CARS.list) if (!c.ev &&
 function carDrove(mi, gal, galH = 0) {           // every finished drive uses some fuel (galH: the part burned at highway speed)
   const c = car(); if (!c || !(mi > 0)) return;
   if (c.odo != null) c.odo = Math.round((c.odo + mi) * 10) / 10;     // the odometer moves with your drives
-  if (c.ev) c.level = Math.max(0, (c.level ?? 1) - mi / (c.range || 250));
+  if (c.ev) { const est = mi / (c.range || 250) / evTempK();                     // share of a full battery this drive used (before your correction)
+    c.since = { mi: (c.since?.mi || 0) + mi, pct: (c.since?.pct || 0) + est };
+    c.level = Math.max(0, (c.level ?? 1) - est * (c.ecal || 1)); }
   else {
     const g = gal > 0 && gal < mi ? gal : mi / (c.comb || C.mpg || 30);           // estimated from the EPA numbers (speeds, stops, idling)
     const gh = Math.min(g, galH > 0 ? galH : 0);
@@ -5703,7 +5740,7 @@ function weekGas() {                              // rough money spent on gas th
 }
 function carsHTML() {
   const rows = CARS.list.map((c, i) => `<div class="carrow${i === CARS.act ? " on" : ""}"><button class="carpick" data-car="${i}" aria-label="Use this car"><i></i></button>
-    <div class="carinfo"><b>${esc(c.year + " " + c.make + " " + c.model)}</b><span>${c.ev ? `${c.range || "?"} mi range · ${c.kwh100 || "?"} kWh/100 mi` : `${carMpg(c)} mpg · ${esc(GRADE[carGrade(c)])} · ${c.tank || 13} gal tank`}</span>
+    <div class="carinfo"><b>${esc(c.year + " " + c.make + " " + c.model)}</b><span>${c.ev ? `${Math.round(evRange(c))} mi range${c.ecal ? " (yours)" : ""} · ${evKwh100(c)} kWh/100 mi${c.batt ? ` · ${c.batt} kWh battery` : ""}` : `${carMpg(c)} mpg · ${esc(GRADE[carGrade(c)])} · ${c.tank || 13} gal tank`}</span>
     <span class="carlvl"><i style="width:${Math.round((c.level ?? 1) * 100)}%"></i></span><span>${lvlTxt(c)} · ~${carRange(c)} mi left</span>
     ${c.ev ? "" : `<label class="dashmpg">Your car's average MPG <small>(trip computer)</small><input type="number" inputmode="decimal" step="0.1" min="5" max="150" data-cardash="${i}" placeholder="e.g. 27.4" value="${c.dash || ""}"></label>`}
     ${(() => { const d = careDue(c)[0]; return `<button class="care${d?.due ? " due" : ""}" data-carcare="${i}">🔧 ${c.odo == null ? "Add maintenance reminders" : d ? d.txt : "Maintenance: all good"}</button>`; })()}</div>
@@ -5817,6 +5854,21 @@ function fuelAsk(where) {
   if (!el) { el = document.createElement("div"); el.id = "fuelAsk"; document.body.appendChild(el);
     el.addEventListener("click", e => { const c = car(), b = e.target.closest("button"); if (!b || !c) return;
       if (b.dataset.fa === "no" || b.dataset.fa === "full") FILLQ.q = null;      // answered on the phone: the car screen doesn't ask too
+      if (b.dataset.fa === "full" && c.ev) {              // EV: what you charged teaches Scout your real range, kWh/mi and $/kWh
+        c._lvl0 = c.level; const sm = el.querySelector(".fasome"); sm.dataset.mode = "charge"; sm.classList.add("on");
+        const p0 = c.pendCharge, st0 = Math.round((p0?.start ?? c.level ?? .3) * 100), en0 = Math.round((p0?.end ?? 1) * 100);
+        sm.innerHTML = `<label class="fafull">Battery % when you plugged in <input type="number" inputmode="numeric" min="0" max="100" id="evSt" value="${st0}" style="width:62px"></label>
+          <label class="fafull">Battery % now <input type="number" inputmode="numeric" min="1" max="100" id="evEn" value="${en0}" style="width:62px"></label>
+          <input type="number" inputmode="decimal" step="0.1" min="0" max="250" placeholder="kWh added (charger app or receipt)" id="evKwh">
+          <input type="number" inputmode="decimal" step="0.01" min="0" max="300" placeholder="$ total (optional)" id="evUsd">
+          <input type="number" inputmode="numeric" min="0" max="2000" placeholder="Minutes charging (optional)" id="evMin"><button class="ttbtn ok" data-fa="chgsave">Save</button>`;
+        el.querySelector(".fabtns").innerHTML = `<button class="ttbtn" data-fa="no">Skip</button>`;
+        el.querySelector(".fah span").textContent = "Charged. Only the battery % matters; kWh and $ (optional) teach Scout your real range, kWh per mile and price.";
+        return; }
+      if (b.dataset.fa === "chgsave") { const v = id => parseFloat($("#" + id)?.value), stp = v("evSt"), enp = v("evEn"), pend = c.pendCharge; delete c.pendCharge; FILLQ.q = null;
+        const said = learnCharge(c, { start: stp >= 0 && stp <= 100 ? stp / 100 : null, end: enp > 0 ? enp / 100 : 1, kwh: v("evKwh"), usd: v("evUsd"), mins: v("evMin"), since: pend?.since || null, prevEnd: pend?.prevEnd });
+        const L = $("#carList"); if (L) L.innerHTML = carsHTML();
+        toast("info", "Charged", `${lvlTxt(c)} · ~${carRange(c)} mi${said.length ? " · " + said.join(" · ") : ""}`, 6000); el.classList.remove("on"); return; }
       if (b.dataset.fa === "full" && !c.ev) {             // gas: what the pump said teaches the app your real MPG and price
         c._lvl0 = c.level; setLevel(c, 1); const sm = el.querySelector(".fasome"); sm.dataset.mode = "fill"; sm.classList.add("on");
         sm.innerHTML = `<input type="number" inputmode="decimal" step="0.001" min="0" max="45" placeholder="Gallons pumped (e.g. 11.4)" id="faGal"><input type="number" inputmode="decimal" step="0.01" min="0" max="12" placeholder="$ per gallon" id="faPpg"><label class="fafull"><input type="checkbox" id="faFull" checked> Filled to full (the pump clicked off)</label><button class="ttbtn ok" data-fa="fillsave">Save</button>`;
@@ -5937,7 +5989,7 @@ async function openFuel(mode, want) {             // mode: "route" (planned / cu
       const save = !ev && s.save > .3 ? `<span class="fsave">saves $${s.save.toFixed(2)}</span>` : "";
       return `${head}<div class="fst" data-fs="${i}"><div class="fpr">${left}</div><div class="fmid"><b>${esc(s.name)}</b>
         <span>${r ? (s.off < 120 ? "On your route" : `+${Math.max(1, s.detMin)} min detour`) : `${(s.off / 1609).toFixed(1)} mi away`}${r && s.toMi != null ? ` · in ${Math.round(s.toMi)} mi` : ""}${age ? " · " + age : ""}</span>
-        ${s.reach === false ? `<span style="color:#f87171">Too far for what's left in the tank</span>` : s.leftMi != null && s.leftMi < 30 ? `<span style="color:#fbbf24">You'd get there with ~${Math.max(0, s.leftMi)} mi left</span>` : ""}${plugs ? `<span>${esc(plugs)}</span>` : ""}<span>${tag}${save}</span></div>
+        ${s.reach === false ? `<span style="color:#f87171">Too far for what's left in the tank</span>` : s.leftMi != null && s.leftMi < 30 ? `<span style="color:#fbbf24">You'd get there with ~${Math.max(0, s.leftMi)} mi left</span>` : ""}${plugs ? `<span>${esc(plugs)}</span>` : ""}${ev && s.kw && c?.ev ? `<span class="fct">⚡ ${chargeTxt(c, s.kw)}</span>` : ""}<span>${tag}${save}</span></div>
         ${r || N.dest ? `<button class="ttbtn ok" data-fadd="${i}">Add stop</button>` : ""}</div>`; }).join("")
     + `<p class="pgoog">Prices and charger status from Google Maps; they can be a few hours old.</p>`;
   if (longTrip) fuelPlan(r).then(P => { FPLAN = P; const bx = $("#fplanBox"); if (bx) bx.innerHTML = fuelPlanHTML(P); });
@@ -6095,7 +6147,7 @@ function lowFuelCard(c, first) {
   const ev = !!c.ev, s = LF.pick, mi = carRange(c), fc = !ev && s ? fillCost(c, s.pr) : null;
   if (first) { try { unlockAudio(); beep("warn"); navigator.vibrate?.([200, 100, 200]); } catch {} say?.(ev ? `Battery low. About ${mi} miles left.` : `Low on gas. About ${mi} miles left.`); }
   // small: what you need to decide in one look, and three choices (like the car screen)
-  const info = s ? [!ev && s.pr ? `<em>$${s.pr.toFixed(2)}</em>` : "", ev && s.kw ? `${Math.round(s.kw)} kW${s.free ? ` · ${s.free} free` : ""}` : "",
+  const info = s ? [!ev && s.pr ? `<em>$${s.pr.toFixed(2)}</em>` : "", ev && s.kw ? `${Math.round(s.kw)} kW${s.free ? ` · ${s.free} free` : ""} · 80% in ${fmtMins(chargeMins(c, s.kw, c.level ?? .2, .8))}` : "",
     s.toMi != null ? s.toMi.toFixed(1) + " mi" + (N.nav ? " ahead" : "") : "", s.detMin > 1 && N.nav ? `+${s.detMin} min` : "", fc ? `fill ~${usd(fc.usd)}` : ""].filter(Boolean).join(" · ") : "";
   boxOpen(`<div class="mbh"><div class="t"><b>${ev ? "🔋 Battery low" : "⛽ Gas low"} · ${mi} mi left</b><span>${s ? esc(s.name || (ev ? "Charger" : "Gas station")) + " · " + info : LF.busy ? "Finding the best station…" : "Couldn't load stations right now"}</span></div></div>
     <div class="fabtns">${s ? `<button class="ttbtn ok" id="lfGo">${N.nav ? "Add to route" : "Go there"}</button>` : ""}<button class="ttbtn" id="lfMore">${ev ? "Other chargers" : "Other stations"}</button><button class="ttbtn sec" id="lfNo">No thanks</button></div>`);
@@ -6120,7 +6172,7 @@ async function fuelWatch() {
   if (FW.asked && meters(FW.asked, S.me) < 300 && Date.now() - FW.askedT < 30 * 6e4) return;
   FW.busy = true; FW.asked = S.me.slice(); FW.askedT = Date.now();
   try { const [la, lo] = S.me, j = await overpassRace(`[out:json][timeout:8];nwr["amenity"="${c.ev ? "charging_station" : "fuel"}"](around:70,${la.toFixed(5)},${lo.toFixed(5)});out center 3;`, null, 9000, false);
-    const e = j?.elements?.[0]; if (e) { const w = e.tags?.name || e.tags?.brand || (c.ev ? "this charger" : "this gas station"); fuelAsk(w); if (!c.ev) { FILLQ.q = { id: Date.now(), where: w, exp: Math.round((c.tank || 13) * (1 - (c.level ?? .5)) * 10) / 10 }; nativeSync(true); } } } catch {} finally { FW.busy = false; }
+    const e = j?.elements?.[0]; if (e) { const w = e.tags?.name || e.tags?.brand || (c.ev ? "this charger" : "this gas station"); fuelAsk(w); FILLQ.q = { id: Date.now(), where: w, ev: !!c.ev, exp: c.ev ? Math.round((c.level ?? .3) * 100) : Math.round((c.tank || 13) * (1 - (c.level ?? .5)) * 10) / 10 }; nativeSync(true); } } catch {} finally { FW.busy = false; }
 }
 setInterval(fuelWatch, 15000);
 function placePeek(on) { const el = $("#placeCard"); if (!el) return; el.classList.toggle("peek", on); document.body.classList.toggle("placepeek", on);
@@ -7677,7 +7729,8 @@ function carFuelOut(nav) {
   const r = nav?.r, tripLeft = r ? Math.max(0, (r.dist - nav.trav) / 1609) : null, rg = carRange(c);
   const st = s => ({ name: s.name || "", addr: s.addr || "", lat: s.lat, lon: s.lon, pr: s.pr ?? null, toMi: s.toMi ?? null, detMin: s.detMin ?? 0, off: s.off ?? 0,
     reach: s.reach !== false, leftMi: s.leftMi ?? null, save: s.save || 0, rec: !!s.rec, free: s.free ?? null, kw: s.kw || 0, inMi: s.inMi ?? null, arrivePct: s.arrivePct ?? null,
-    fill: !c.ev ? Math.round(fillCost(c, s.pr)?.usd || 0) || null : null });
+    fill: !c.ev ? Math.round(fillCost(c, s.pr)?.usd || 0) || null : null,
+    ct: c.ev && s.kw ? chargeSteps(c, s.kw).map(([t, m]) => [Math.round(t * 100), Math.round(m)]) : null });
   return { cars: CARS.list.map(x => [x.year, x.make, x.model].filter(Boolean).join(" ")), act: CARS.list.indexOf(c), ev: !!c.ev, lvl: lvlTxt(c), range: rg,
     low: rg < Math.max(c.ev ? 30 : 40, (c.ev ? (c.range || 250) : (c.tank || 13) * carMpg(c)) * .15), need: tripLeft != null && rg < tripLeft + 25, tripLeft: tripLeft != null ? Math.round(tripLeft) : null, grade: GRADE[carGrade(c)] || "",
     busy: CPF.busy, err: CPF.err, t: CPF.t, onRoute: CPF.key.startsWith("r"), list: CPF.list.map(st), pick: LF.pick ? st(LF.pick) : null, plan: (CPF.plan?.stops || []).map(st), planErr: CPF.plan?.err || "" };
@@ -7703,7 +7756,11 @@ async function carFuelLookup(force) {
   finally { CPF.busy = false; nativeSync(true); }
 }
 function carSetFuel(l) { const c = car(); if (!c) return; setLevel(c, l); nativeSync(true); }
-function pendFillAsk() { const c = car(); if (!c?.pendFill || document.hidden || $("#fuelAsk.on")) return;
+function pendFillAsk() { const c = car(); if (c?.pendCharge && !document.hidden && !$("#fuelAsk.on")) {
+    if (Date.now() - c.pendCharge.t > 3 * 864e5) { delete c.pendCharge; saveCars(); return; }
+    fuelAsk(c.pendCharge.where || null); setTimeout(() => { const el = $("#fuelAsk"), b = el?.querySelector('[data-fa="full"]'); if (b) { b.click();
+      const sp = el.querySelector(".fah span"); if (sp) sp.textContent = `You charged${c.pendCharge?.where ? " at " + c.pendCharge.where : ""} from the car screen. Check the % when you plugged in, and add kWh / $ from the charger app (optional).`; } }, 50); return; }
+  if (!c?.pendFill || document.hidden || $("#fuelAsk.on")) return;
   if (Date.now() - c.pendFill.t > 3 * 864e5) { delete c.pendFill; saveCars(); return; }
   fuelAsk(c.pendFill.where || null); setTimeout(() => { const el = $("#fuelAsk"), b = el?.querySelector('[data-fa="full"]'); if (b) { const l = c.level; b.click(); c._lvl0 = l;
     const sp = el.querySelector(".fah span"); if (sp) sp.textContent = `You filled up${c.pendFill?.where ? " at " + c.pendFill.where : ""} from the car screen. Gallons and price from the pump or receipt (optional): it teaches Scout your real MPG.`; } }, 50); }
@@ -7736,6 +7793,10 @@ window.scoutNativeCommand = async d => {
       const c = car(); if (!c || c.ev) return; const pend = c.pendFill; delete c.pendFill; FILLQ.q = null; $("#fuelAsk")?.classList.remove("on");
       const said = learnFill(c, +d.gal, NaN, true, pend?.since || null); setLevel(c, 1);
       toast("info", "⛽ Fill-up saved from CarPlay", `${(+d.gal).toFixed(1)} gal${said.length ? " · " + said.join(" · ") : ""}`, 5000); nativeSync(true); }
+    else if (d.type === "charged" && +d.pct > 0 && +d.pct <= 100) {      // EV: "charged to 80%" from the car screen; kWh/$ asked on the phone later
+      const c = car(); if (!c?.ev) return; FILLQ.q = null; $("#fuelAsk")?.classList.remove("on");
+      c.pendCharge = { since: { ...(c.since || { mi: 0, pct: 0 }) }, start: c.level ?? null, end: +d.pct / 100, prevEnd: c.lastEnd, t: Date.now(), where: d.where || "" };
+      c.since = { mi: 0, pct: 0 }; c.lastEnd = +d.pct / 100; setLevel(c, +d.pct / 100); nativeSync(true); }
     else if (d.type === "filled") { const c = car(); FILLQ.q = null;
       // filled up from the car screen: full tank now; the gallons can be typed on the phone later (asked next time you open it)
       if (c && !c.ev && d.ask) { c.pendFill = { since: { ...(c.since || { mi: 0, gal: 0 }) }, t: Date.now(), where: d.where || "" }; c.since = { mi: 0, gal: 0, galH: 0 }; saveCars(); $("#fuelAsk")?.classList.remove("on"); }
