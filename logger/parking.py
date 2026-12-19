@@ -616,6 +616,82 @@ def fill_gaps(roads, drawn, sign_cells):
     return out
 
 
+SF_URL = "https://data.sfgov.org/resource/yhqp-riqs.json"
+SF_DAY = {"sun": 0, "mon": 1, "tue": 2, "tues": 2, "wed": 3, "thu": 4, "thur": 4, "thurs": 4, "fri": 5, "sat": 6, "holiday": None}
+ORD = {1: "1st", 2: "2nd", 3: "3rd", 4: "4th", 5: "5th"}
+
+
+def sf_sweeping():
+    """San Francisco street cleaning (DataSF "Street Sweeping Schedule", yhqp-riqs): each block side with its day, hours and
+    weeks of the month → [(curb line, rules)]. Rule: [2 (no parking), daysMask, start, end, text, None, weeksMask (bit w = week w)]."""
+    rows, off = [], 0
+    while True:
+        q = urllib.parse.urlencode({"$limit": 50000, "$offset": off, "$order": ":id"})
+        page = None
+        for i in range(4):
+            try:
+                req = urllib.request.Request(SF_URL + "?" + q, headers={"User-Agent": "scout-parking"})
+                with urllib.request.urlopen(req, timeout=120) as r:
+                    page = json.loads(r.read())
+                break
+            except Exception as e:
+                print("  SF retry", i, str(e)[:100], flush=True)
+                time.sleep(10 * (i + 1))
+        if page is None:
+            break
+        rows += page
+        if len(page) < 50000:
+            break
+        off += 50000
+    faces = defaultdict(lambda: {"line": None, "rules": []})
+    for r in rows:
+        try:
+            g = r.get("line") or r.get("the_geom") or r.get("geometry") or {}
+            cs = g.get("coordinates") or []
+            if g.get("type") == "MultiLineString":
+                cs = max(cs, key=len) if cs else []
+            line = [(float(c[1]), float(c[0])) for c in cs]
+            if len(line) < 2:
+                continue
+            wd = (r.get("weekday") or r.get("fullname") or "").strip().lower().rstrip(".")
+            d = SF_DAY.get(wd, SF_DAY.get(wd[:3]))
+            if d is None:
+                continue
+            a, b = int(float(r.get("fromhour"))), int(float(r.get("tohour")))
+            weeks = 0
+            for w in range(1, 6):
+                if str(r.get(f"week{w}", "0")).strip() in ("1", "true", "True", "Y"):
+                    weeks |= 1 << w
+            if not weeks:
+                continue
+            side = (r.get("cnnrightleft") or "").strip().upper()[:1]
+            key = (r.get("cnn"), side)
+            f = faces[key]
+            if f["line"] is None or len(line) > len(f["line"]):
+                f["line"], f["side"] = line, side
+            ws = [ORD[w] for w in range(1, 6) if weeks >> w & 1]
+            txt = "NO PARKING " + f"{a % 12 or 12}{'AM' if a < 12 else 'PM'}-{b % 12 or 12}{'AM' if b < 12 or b == 24 else 'PM'} " + \
+                ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"][d] + ("" if len(ws) == 5 else " (" + " & ".join(ws) + " of the month)") + " STREET CLEANING"
+            f["rules"].append([2, 1 << d, a * 60, (b * 60) % 1440, txt, None, 0 if len(ws) == 5 else weeks])
+        except Exception:
+            continue
+    out = []
+    for (cnn, side), f in faces.items():
+        line = f["line"]
+        # the street's centerline: moved ~5 m to the side the schedule is for (L/R of the line's direction)
+        try:
+            line = shift(line, 1 if f.get("side") == "L" else -1, 5.0) if f.get("side") in ("L", "R") else line
+        except Exception:
+            pass
+        uniq = []
+        for ru in f["rules"]:
+            if ru not in uniq:
+                uniq.append(ru)
+        out.append((line, uniq))
+    print(f"  San Francisco: {len(rows):,} sweeping rows → {len(out):,} curbs", flush=True)
+    return out
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     t0 = time.time()
@@ -677,6 +753,10 @@ def main():
     for signs in faces.values():
         for s_ in signs:
             sign_cells.add((int(s_["pt"][0] / 0.01), int(s_["pt"][1] / 0.01)))
+    try:
+        drawn += sf_sweeping()                 # San Francisco street cleaning (same tiles, same colors)
+    except Exception as e:
+        print("  San Francisco skipped:", str(e)[:150], flush=True)
     filled = []
     if roads is not None:
         t1 = time.time()
