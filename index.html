@@ -1634,7 +1634,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v251";
+const APP_VERSION = "v252";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1964,6 +1964,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  252: ["🔌 Search \"EV charging\": fast or Level 2, price, and how long / how much to 80% for your car"],
   251: ["🔌 Charger search: price per kWh, what charging to 80% costs and takes for your car, charger strength (Level 2 / Fast / Ultra-fast) and network", "🔋 \"Charged?\" is asked when you drive away from a charger"],
   250: ["🔋 EVs: charge time to 25 / 50 / 75 / 100% at every charger, your real range and kWh per mile learned from your charges, and cold weather counted", "🎙 CarPlay voice: shows \"I hear you\" as soon as you talk, then \"Searching…\""],
   249: ["⛽ CarPlay: after \"Filled up\", pick the gallons from a short list (or say them) right at the pump"],
@@ -5502,7 +5503,10 @@ async function nearby(tag, label, { openOnly = false, wantRoute = false } = {}) 
     [0, async () => { const u = `${PHOTON}?q=${encodeURIComponent(words)}&${vs.map(x => `osm_tag=${k}:${x}`).join("&")}&limit=50&${ll}`;
       return fromPhoton(await getJ(u + `&bbox=${box(me, .3, .4)}`, sig, 7000), label, 1); }, false, "Photon"],     // never search the whole country
     // 3. EV chargers: the US Dept. of Energy station list (every public charger, with network and plug counts)
-    ...(tag === "amenity=charging_station" ? [[0, async () => fromNREL(await getJ(`https://developer.nlr.gov/api/alt-fuel-stations/v1/nearest.json?api_key=${NREL_KEY}&fuel_type=ELEC&status=E&access=public&radius=25&limit=60&latitude=${me[0].toFixed(4)}&longitude=${me[1].toFixed(4)}`, sig, 8000)), false, "US charger list"]] : []),
+    ...(tag === "amenity=charging_station" ? [[0, async () => { let j = null;           // through Scout's server (its own key), else the public demo key
+      try { j = await fuelApi({ op: "chargers", lat: me[0], lon: me[1] }, 9000); } catch {}
+      if (!j?.fuel_stations?.length) j = await getJ(`https://developer.nlr.gov/api/alt-fuel-stations/v1/nearest.json?api_key=${NREL_KEY}&fuel_type=ELEC&status=E&access=public&radius=25&limit=60&latitude=${me[0].toFixed(4)}&longitude=${me[1].toFixed(4)}`, sig, 8000);
+      return fromNREL(j); }, false, "US charger list"]] : []),
     // 4. at the same time: Nominatim (separate servers) searches the category ("gas station" = every fuel station), close area first
     [0, async () => { const nq = b => getJ(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=40&bounded=1&q=${encodeURIComponent(words)}&viewbox=${b.join(",")}`, sig, 7000);
       let l = fromNomi(await nq(box(me, .045, .06)), label);                     // about 3 miles around you
@@ -5516,10 +5520,26 @@ async function nearby(tag, label, { openOnly = false, wantRoute = false } = {}) 
 }
 /* US Dept. of Energy (NREL) charger list. Free. "DEMO_KEY" works for light use; a free personal key (developer.nlr.gov/signup) allows much more. */
 const NREL_KEY = "DEMO_KEY";
+/* a charger's price from its text ("$0.48 per kWh", "Free", "$2/hr"), else the network's typical price (marked ~) */
+const EV_EST = [[/tesla/i, .45], [/electrify america/i, .56], [/evgo/i, .52], [/ionna/i, .5], [/blink/i, .49], [/chargepoint/i, .35], [/shell|volta/i, .45]];
+function evPriceOf(txt, who) {
+  const t = String(txt || "").replace(/,/g, "");
+  if (/\bfree\b/i.test(t) && !/\$\s?\d/.test(t)) return { free: true, txt: "Free" };
+  let m = t.match(/\$\s?(\d+(?:\.\d+)?)\s*(?:\/|per)\s*kwh/i) || t.match(/(\d?\.\d+)\s*(?:\/|per)\s*kwh/i); if (m && +m[1] > .03 && +m[1] < 2) return { kwh: +m[1], txt: `$${(+m[1]).toFixed(2)}/kWh` };
+  m = t.match(/\$\s?(\d+(?:\.\d+)?)\s*(?:\/|per)\s*(?:hr|hour)/i); if (m) return { hr: +m[1], txt: `$${m[1]}/hr` };
+  const e = EV_EST.find(([re]) => re.test(who || "")); return e ? { kwh: e[1], est: true, txt: `~$${e[1].toFixed(2)}/kWh` } : {};
+}
 const fromNREL = j => (j?.fuel_stations || []).map(x => {
-  const plugs = [x.ev_dc_fast_num ? x.ev_dc_fast_num + " fast" : "", x.ev_level2_evse_num ? x.ev_level2_evse_num + " L2" : ""].filter(Boolean).join(", ");
   const net = (x.ev_network || "").replace(/^Non-Networked$/i, "").replace(/_/g, " ");
-  return { name: x.station_name || "Charging station", addr: [net, plugs, [x.street_address, x.city].filter(Boolean).join(", ")].filter(Boolean).join(" · "), lat: +x.latitude, lon: +x.longitude, rich: 2 }; });
+  const dc = x.ev_dc_fast_num || 0, l2 = x.ev_level2_evse_num || 0, who = (x.station_name || "") + " " + net;
+  // strength: fast (DC) or Level 2; the time to 80% for your car (a typical EV if yours runs on gas), at that network's usual power
+  const kw = dc ? (/tesla/i.test(who) ? 250 : /electrify america|ionna/i.test(who) ? 150 : /evgo/i.test(who) ? 100 : 62) : 7.2;
+  const c = car(), cc = c?.ev ? c : { range: 270, kwh100: 30, level: .3 }, lv = cc.level ?? .3;
+  const p = evPriceOf(x.ev_pricing, who), kwhNeed = Math.max(0, .8 - lv) * evBatt(cc), m80 = lv < .8 ? chargeMins(cc, kw, lv, .8) : 0;
+  const c80 = p.free ? 0 : p.kwh ? kwhNeed / .9 * p.kwh : p.hr ? p.hr * m80 / 60 : null;
+  const strength = dc ? `Fast ×${dc}` : l2 ? `Level 2 ×${l2}` : "";
+  const cost = [p.txt || "", m80 ? `80% in ${fmtMins(m80)}${c80 != null ? " · ~" + usd(c80) : ""}` : ""].filter(Boolean).join(" · ");
+  return { name: x.station_name || "Charging station", addr: [strength, cost, net, [x.street_address, x.city].filter(Boolean).join(", ")].filter(Boolean).join(" · "), lat: +x.latitude, lon: +x.longitude, rich: 2 }; });
 $("#q").addEventListener("input", e => { const q = e.target.value.trim(); $("#sbox").classList.toggle("hasq", !!q);
   clearTimeout(sTimer); if (q.length < 2) return showRecent(); sTimer = setTimeout(() => doSearch(q), 350); });
 $("#q").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(sTimer); doSearch(e.target.value.trim()); $("#q").blur(); } });

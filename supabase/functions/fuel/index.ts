@@ -142,7 +142,7 @@ async function evExtras(list: Record<string, any>[]) {
   const key = Deno.env.get("NREL_KEY") || "DEMO_KEY";
   const ck = `nrel:${la.toFixed(2)},${lo.toFixed(2)},${Math.round(rad)}`;
   const rows = await remember(ck, 6 * 3600e3, async () => {
-    const u = `https://developer.nrel.gov/api/alt-fuel-stations/v1/nearest.json?api_key=${key}&fuel_type=ELEC&status=E&latitude=${la.toFixed(5)}&longitude=${lo.toFixed(5)}&radius=${rad.toFixed(1)}&limit=200`;
+    const u = `https://developer.nlr.gov/api/alt-fuel-stations/v1/nearest.json?api_key=${key}&fuel_type=ELEC&status=E&latitude=${la.toFixed(5)}&longitude=${lo.toFixed(5)}&radius=${rad.toFixed(1)}&limit=200`;
     const r = await fetch(u, { signal: AbortSignal.timeout(8000) }); if (!r.ok) { console.log("nrel", r.status); return []; }
     return ((await r.json()).fuel_stations ?? []).map((x: Record<string, any>) => ({ lat: x.latitude, lon: x.longitude, name: x.station_name ?? "", net: x.ev_network ?? "",
       cost: String(x.ev_pricing ?? "").slice(0, 140), dc: x.ev_dc_fast_num ?? 0, l2: x.ev_level2_evse_num ?? 0, hours: String(x.access_days_time ?? "").slice(0, 60) }));
@@ -215,6 +215,18 @@ Deno.serve(async req => {
         return { id, year: +x.year, make: x.make, model: x.model, city: num(x.city08), hwy: num(x.highway08), comb: num(x.comb08), fuel: ev ? "Electricity" : x.fuelType1 || x.fuelType || "Regular Gasoline",
           ev, phev: x.atvType === "Plug-in Hybrid", range: num(x.range) ?? num(x.rangeA), kwh100: num(x.combE), vclass: x.VClass ?? "" }; });
       return out(v);
+    }
+    if (b.op === "chargers") {                  // the search's "EV charging": the DOE list through Scout's own key (free; cached 6 h per ~2 km)
+      const uid = await approvedUid(req); if (!uid) return out(NOT_APPROVED, 403);
+      const lat = Number(b.lat), lon = Number(b.lon); if (!isFinite(lat) || !isFinite(lon)) return out({ error: "bad request" }, 400);
+      const key = Deno.env.get("NREL_KEY") || "DEMO_KEY", ck = `chg:${lat.toFixed(2)},${lon.toFixed(2)}`;
+      const list = await remember(ck, 6 * 3600e3, async () => {
+        const r = await fetch(`https://developer.nlr.gov/api/alt-fuel-stations/v1/nearest.json?api_key=${key}&fuel_type=ELEC&status=E&access=public&radius=25&limit=60&latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}`, { signal: AbortSignal.timeout(8000) });
+        if (!r.ok) { console.log("nrel chargers", r.status); return []; }
+        return ((await r.json()).fuel_stations ?? []).map((x: Record<string, any>) => ({ station_name: x.station_name, latitude: x.latitude, longitude: x.longitude, ev_network: x.ev_network,
+          ev_pricing: String(x.ev_pricing ?? "").slice(0, 140), ev_dc_fast_num: x.ev_dc_fast_num, ev_level2_evse_num: x.ev_level2_evse_num, street_address: x.street_address, city: x.city }));
+      });
+      return out({ fuel_stations: list });
     }
     if (b.op === "tank" || b.op === "stations") {
       const uid = await approvedUid(req); if (!uid) return out(NOT_APPROVED, 403);
