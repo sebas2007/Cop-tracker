@@ -1430,6 +1430,8 @@ body.ftnav.ckon .fck{display:block}body.ftnav.ck3d .fck{background:rgba(3,6,12,.
 .fckpit{display:none;position:fixed;inset:0;z-index:780;pointer-events:none}.fckpit svg{width:100%;height:100%}
 .fckpit .ckglare{position:absolute;left:0;right:0;bottom:0;height:22vh;background:linear-gradient(180deg,#111723,#05070b);border-top:3px solid #1f2937;box-shadow:0 -10px 30px rgba(0,0,0,.6)}
 body.ftnav.ckcock .fckpit{display:block}
+.nosig{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 118px);z-index:840;background:rgba(20,22,30,.94);color:#fff;padding:9px 14px;border-radius:14px;font:600 14px/1.3 system-ui;box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:88vw;text-align:center}
+.nosig b{color:#fbbf24}
 </style>
 </head>
 <body class="booting">
@@ -1629,7 +1631,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v245";
+const APP_VERSION = "v246";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1959,6 +1961,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  246: ["🧠 Arrival times learn from your own drives: the same trip at the same time of day gets your real time", "📵 No signal off the route: Scout points you back to it", "🚦 Fewer TomTom checks wasted, so live traffic lasts all day", "🚗 CarPlay traffic stays fresh with the phone locked"],
   245: ["🚗 CarPlay: traffic on the car's map (slow roads in orange and red, and the slow parts of your route)"],
   244: ["🛣️ Route options: the first is always the fastest, the second the one that uses the least gas (when it's a different road)"],
   243: ["🛣️ \"Best for fuel\" no longer sends you down slow local roads to save a few cents: it can be at most 5 min (or 15%) slower than the fastest route"],
@@ -2349,7 +2352,8 @@ const allJams = () => [...(S.demo || liveAge() <= 30 ? S.live?.jams || [] : []),
 const TTCAT = { 1: ["ACCIDENT", "ACCIDENT_MINOR"], 2: ["HAZARD", "HAZARD_WEATHER_FOG"], 3: ["HAZARD", ""], 5: ["HAZARD", "HAZARD_ON_ROAD_ICE"], 7: ["HAZARD", "HAZARD_ON_ROAD_LANE_CLOSED"],
   8: ["ROAD_CLOSED", ""], 9: ["HAZARD", "HAZARD_ON_ROAD_CONSTRUCTION"], 11: ["HAZARD", "HAZARD_WEATHER_FLOOD"], 14: ["HAZARD", "HAZARD_ON_ROAD_CAR_STOPPED"] };
 async function ttIncidents(force) {
-  if (!ttOn() || S.tt.busy || document.hidden) return;
+  // (the phone locked with CarPlay or a trip running still needs traffic: before, it stopped and the car's traffic went stale)
+  if (!ttOn() || S.tt.busy || (document.hidden && !(window.Capacitor && (N.nav || S.drive || Date.now() - (S.cpAt || 0) < 6 * 3600e3)))) return;
   const c = S.me || (() => { const m = map.getCenter(); return [m.lat, m.lng]; })();
   const every = (S.drive || S.pane === "traffic" ? 3 : 10) * 6e4, moved = !S.tt.at || miles(S.tt.at, c) > 12;
   if (!force && !moved && Date.now() - S.tt.t < every) return;
@@ -6355,7 +6359,8 @@ function scoreRoute(r) {
     .filter(hazRoutes).map(h => ({ h, n: hit(h.lat, h.lon, h.type === "ROAD_CLOSED" ? 25 : 40) })).filter(x => x.n);   // a closure on the cross street 30 m away isn't on your route
   const hazDelay = r.haz.reduce((a, { h }) => a + (h.type === "ROAD_CLOSED" ? 1200 : h.type === "ACCIDENT" ? 240 : 60), 0);       // for picking the route only
   r.traffic = (r.tt != null ? r.tt : r.jam) + (r.tt != null ? 0 : r.haz.reduce((a, { h }) => a + (h.type === "ACCIDENT" ? 120 : h.type === "ROAD_CLOSED" ? 0 : 30), 0));   // the ETA: no made-up time for closures            // TomTom traffic delay beats our estimate when we have it
-  r.eta = r.ttSec || (etaBase(r) + r.traffic);
+  r.etaRaw = r.ttSec || (etaBase(r) + r.traffic);
+  r.learnK = learnedK(!!r.ttSec); r.eta = r.etaRaw * r.learnK;          // corrected by how long this drive really takes you at this time
   r.gal = fuelGal(r);
   const pref = C.routePref || "bal", P = { fast: [0, 0, 0], traffic: [0, 0, 0], fuel: [0, 0, 0], bal: [90, 25, 20], avoid: [420, 45, 90] }[pref] || [90, 25, 20];
   const base = pref === "traffic" ? r.eta + r.traffic * 2 + hazDelay          // dodge slowdowns even if the clean road is a bit longer
@@ -6409,6 +6414,13 @@ function ttJamSegs(secs, P, r) {
     out.push({ a: a.along, b: b.along, m: closed ? 4 : Math.min(3, Math.max(1, mag === 4 ? 3 : mag)), d: s.delayInSeconds || 0 });
   }
   return out;
+}
+/* how often to re-check traffic on the rest of the route (each check uses one of the day's TomTom checks):
+   2.5 min when there's traffic on it, 5 min when the last check was clear, never in the last 3 km, and half as often once
+   70% of the day's checks are used */
+function jamEvery(nv) {
+  const left = nv.r.dist - (nv.trav || 0); if (left < 3000) return Infinity;
+  return ((nv.r.jams || []).some(j => j.b > nv.trav) ? 2.5 : 5) * 6e4 * (N.tt.n > (C.ttCap || 200) * .7 ? 2 : 1);
 }
 async function ttJamRefresh() {                       // while navigating: fresh traffic for the rest of the route every ~4 min
   const nv = N.nav; if (!nv || !S.me || !ttOK() || nv.r.jamBusy) return;
@@ -6469,7 +6481,8 @@ async function planTo(f) {
     // load cameras along every option, then re-rank so camera counts are right
     Promise.all(rs.map(r => { const seen = new Set(), t = []; for (let i = 0; i < r.geom.length; i += 3) { const k = tKey(Math.floor(r.geom[i][0] / CT), Math.floor(r.geom[i][1] / CT)); if (!seen.has(k)) { seen.add(k); t.push(k.split(":").map(Number)); } } return t; }))
       .then(all => loadTiles([...new Map(all.flat().map(t => [tKey(...t), t])).values()].slice(0, 120))).then(n => { if (n > 0 && N.routes === rs && !N.nav) { rankRoutes(rs); renderRoutes(); } }).catch(() => {});
-    if (ttOn()) { await Promise.all(rs.filter(r => !r.ttSec).slice(0, C.routePref === "traffic" ? 4 : 3).map(ttTraffic)); if (N.routes === rs) { rankRoutes(rs); renderRoutes(); } }
+    // live traffic only for options that could win (a route 35% slower than the fastest won't, even with traffic)
+    if (ttOn()) { const f0 = Math.min(...rs.map(r => r.eta)); await Promise.all(rs.filter(r => !r.ttSec && r.eta < f0 * 1.35).slice(0, C.routePref === "traffic" ? 4 : 3).map(ttTraffic)); if (N.routes === rs) { rankRoutes(rs); renderRoutes(); } }
   } catch (e) { $("#routeList").innerHTML = `<div class="rload">Couldn't find a route. ${esc(e.message || "")}</div>`; }
 }
 /* the list's order: 1st the fastest, 2nd the one burning the least gas (if it's another road), then the rest by score.
@@ -6648,7 +6661,33 @@ $("#goBtn").onclick = () => { const r = N.routes[N.sel]; if (!r) return;
   closePlan(); startNav(r); };
 
 /* ---- turn-by-turn ---- */
+/* 🧠 Your real drive times: on arrival, how long the trip really took vs. what was predicted, per trip (from → to, ~1 km) and time
+   slot (weekday/weekend × 2 h), kept separately for traffic-timed (TomTom) and not. The next ETA for that trip at that time is
+   corrected by it (after 2 trips; all your trips at that time slot count a little too). */
+const LT = Object.assign({ od: {}, g: {} }, store.get("learnT", {}));
+const ltSlot = (t = new Date()) => ((t.getDay() % 6 === 0) ? "we" : "wd") + Math.floor(t.getHours() / 2);
+const ltKey = (a, b) => a && b ? `${(+a[0]).toFixed(2)},${(+a[1]).toFixed(2)}>${(+b[0]).toFixed(2)},${(+b[1]).toFixed(2)}` : "";
+function learnedK(tt) {
+  try {
+    const from = N.from ? [N.from.lat, N.from.lon] : S.me, d = N.dest; if (!from || !d) return 1;
+    const sl = ltSlot() + (tt ? "t" : "o"), e = LT.od[ltKey(N.nav ? N.trip0?.from || from : from, [d.lat, d.lon])]?.[sl], g = LT.g[sl];
+    if (e?.n >= 2) return Math.max(.85, Math.min(1.5, e.k));
+    if (g?.n >= 4) return Math.max(.92, Math.min(1.25, 1 + (g.k - 1) * .5));
+  } catch {}
+  return 1;
+}
+function learnTrip() {
+  const T = N.trip0; N.trip0 = null;
+  if (!T || T.sim || S.sim || S.preview || T.stops || !T.from || !N.dest || !(T.raw > 240)) return;
+  const act = (Date.now() - T.t) / 1000, k = act / T.raw; if (act < 300 || k < .6 || k > 2.2) return;
+  const sl = T.slot + (T.tt ? "t" : "o"), key = ltKey(T.from, [N.dest.lat, N.dest.lon]);
+  const add = (o, w) => { const e = o[sl] || { k: 1, n: 0 }; e.k = e.n ? e.k * (1 - w) + k * w : k; e.n = Math.min(20, e.n + 1); o[sl] = e; };
+  add(LT.od[key] || (LT.od[key] = {}), .35); add(LT.g, .15);
+  const ks = Object.keys(LT.od); if (ks.length > 300) delete LT.od[ks[0]];
+  store.set("learnT", LT);
+}
 function startNav(r, quiet) {
+  if (!quiet) N.trip0 = { t: Date.now(), raw: r.etaRaw || r.eta, tt: !!r.ttSec, from: S.me?.slice(), stops: N.stops.length, sim: !!S.sim, slot: ltSlot() };
   prefetchRoute(r.geom); setTimeout(() => routeSave(r.geom, !quiet), quiet ? 500 : 3000);   // reroutes add to the saved route
   N.nav = { r, trav: 0 }; N.vo = {}; N.navT0 = Date.now(); setTimeout(() => nativeSync(true), 0); YS.autoAt = 0; N.step = -1; N.off = 0; N.jump = 0; N.pauseAt = null; N.lastCheck = Date.now(); N.lastReroute = Date.now();
   if (N.offer) closeOffer(false);
@@ -6762,7 +6801,7 @@ function navUpdate() {
     for (const c of S.cams) if (passed([c.lat, c.lon], 120)) tr.cams.add(c.lat.toFixed(4) + c.lon.toFixed(4));
     for (const h of liveHaz()) if (passed([h.lat, h.lon], 240)) tr.haz.add(h.id);
     tr.prev = S.me; }
-  if (rem < 30 && n && n.d < 60) { sayNav("You have arrived"); beep("info"); if (N.dest?.meetup && !S.sim) rpc("meetup_status_set", { p_id: N.dest.meetup, p_state: "arrived", p_eta: 0 }).catch(() => {}); stopSim(); const name = N.dest.name; endNav(); showTrip(tr, name); return; }
+  if (rem < 30 && n && n.d < 60) { sayNav("You have arrived"); beep("info"); if (N.dest?.meetup && !S.sim) rpc("meetup_status_set", { p_id: N.dest.meetup, p_state: "arrived", p_eta: 0 }).catch(() => {}); stopSim(); const name = N.dest.name; try { learnTrip(); } catch {} endNav(); showTrip(tr, name); return; }
   const cur = curStep(nv);
   if (cur !== N.step) { N.step = cur; renderBanner(cur); }
   try { navSpeak(nv, cur); } catch (e) { console.warn("voice", e); }
@@ -6783,7 +6822,7 @@ function navUpdate() {
   renderHud();
   dmRoute();
   if (Date.now() - N.lastCheck > 5 * 6e4) checkBetter();
-  if (ttOn() && Date.now() - (nv.r.jamT || 0) > 2.5 * 6e4) ttJamRefresh();
+  if (ttOn() && Date.now() - (nv.r.jamT || 0) > jamEvery(nv)) ttJamRefresh();
 }
 async function reroute(changed) {
   N.lastReroute = Date.now(); N.off = 0; if (!S.me || N.rerouting) return;
@@ -6795,10 +6834,26 @@ async function reroute(changed) {
     if (tr.length) os.forEach(r => { if (!r.ttSec) r.dur *= 1.2; });
     const rs = rankRoutes([...tr, ...os.filter(o => !tr.some(t => sameRoute(t, o)))]);
     if (!N.nav) return;
+    N.noSig = 0; $("#nosig")?.remove();
     startNav(rs[0], true); if (N.nav?.r) { N.nav.r.jamT = 0; setTimeout(() => { try { ttJamRefresh(); } catch {} }, 1500); }   // live traffic for the new route now, so its time is real
     toast("info", changed ? "Route updated" : "Rerouted", `${fmtDur(rs[0].eta)} to ${esc(N.dest.name)}${N.stops.length ? ` · ${N.stops.length} stop${N.stops.length > 1 ? "s" : ""}` : ""}`, 3000); }
-  catch { N.lastReroute = Date.now() - 11000; }                         // didn't get a route: try again in ~4 s, not 15
+  catch { N.lastReroute = Date.now() - 11000;                           // didn't get a route: try again in ~4 s, not 15
+    N.noSig = (N.noSig || 0) + 1; if (N.noSig >= 2) backToRoute(); }
   finally { N.rerouting = false; }
+}
+/* 📵 No signal and off the route: no new route can be fetched, so point back to the route you have (the nearest part of it
+   ahead of where you left it), with distance and direction, until a reroute works again. */
+function backToRoute() {
+  const nv = N.nav; if (!nv || !S.me) return;
+  const r = nv.r, g = r.geom, cum = (r.idx || (r.idx = new RIdx(g))).c; let best = null;
+  for (let i = Math.max(0, cum.findIndex(c => c >= nv.trav - 100)); i < g.length && cum[i] < nv.trav + 4000; i++) { const d = meters(S.me, g[i]); if (!best || d < best.d) best = { d, i }; }
+  if (!best) return;
+  const b = bearing(S.me, g[best.i]), rel = ((b - (S.heading || 0)) + 540) % 360 - 180;
+  const dir = Math.abs(rel) < 30 ? "ahead" : Math.abs(rel) > 150 ? "behind you" : rel > 0 ? "to your right" : "to your left";
+  const st = r.steps?.find(x => x.start <= cum[best.i] && x.start + x.dist >= cum[best.i])?.name || "your route";
+  let el = $("#nosig"); if (!el) { el = document.createElement("div"); el.id = "nosig"; el.className = "nosig"; document.body.appendChild(el); }
+  el.innerHTML = `📵 <b>No signal</b> · head back to ${esc(st)}: ${fmtMiTxt(best.d / 1609.34)} ${dir}`;
+  if (N.noSig === 2) sayNav(`No signal. Head back to ${st === "your route" ? "the route" : st}, ${dir}`);
 }
 async function checkBetter() {                       // free OSRM check; TomTom only if a rival looks close
   N.lastCheck = Date.now(); const nv = N.nav; if (!nv || !S.me) return;
