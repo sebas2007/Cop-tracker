@@ -516,6 +516,9 @@ body.placepeek .search{opacity:0;pointer-events:none}body.placepeek #sheet,body.
 .sr .pin{width:40px;height:40px;border-radius:50%;background:var(--card3);display:grid;place-items:center;flex:none;font-size:17px}
 .sr .pin.rec{background:rgba(61,123,255,.16)}
 .sr .t{flex:1;min-width:0}
+.sr.sg{padding:11px 4px}.sr.sg .t b{font-weight:500}.sr.sg .t b em{font-style:normal;font-weight:750}
+.sr .sgfill{flex:none;width:34px;height:34px;border-radius:17px;border:0;background:transparent;color:var(--dim);font-size:18px;line-height:34px}
+.sr.sg.busy .pin{animation:sgp 0.9s ease-in-out infinite alternate}@keyframes sgp{to{opacity:.35}}
 .sr .t b{display:block;font-size:16px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sr .t span{display:block;font-size:13px;color:var(--dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stag{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.05em;border-radius:5px;padding:1px 5px;margin-right:5px;vertical-align:1px}.stag.sv{background:rgba(255,69,58,.18);color:#ff8a80}.stag.pin{background:rgba(10,132,255,.2);color:#7cb8ff}.stag.rt{background:rgba(48,209,88,.18);color:#5be38a}.stag.op{background:rgba(48,209,88,.14);color:#5be38a}.stag.cl{background:rgba(255,255,255,.08);color:var(--dim)}.stag.tt{background:rgba(255,255,255,.08);color:var(--dim)}
@@ -1637,7 +1640,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v256";
+const APP_VERSION = "v257";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1967,6 +1970,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  257: ["🔎 New search: suggestions show up as you type (your places, past searches, categories), and in the app results come from Apple Maps' own place list: far more businesses, better addresses, smarter order"],
   256: ["🔕 Scout no longer talks when it's closed or in your pocket, unless you're on a trip or in CarPlay (Settings → Talk with the app closed to turn it back on)"],
   254: ["🗺 Slimmer, cleaner route line (phone and CarPlay): street names stay readable under it"],
   253: ["🔌 Tap a charger in the search: details first (strength, plugs, price, time and cost to 25 / 50 / 75 / 100%), then Directions"],
@@ -2432,7 +2436,7 @@ const ICP = {
   drop: '<path d="M12 3.8s-5.2 5.7-5.2 9.4a5.2 5.2 0 0 0 10.4 0c0-3.7-5.2-9.4-5.2-9.4z"/>', wc: '<circle cx="8" cy="5" r="1.7"/><circle cx="16" cy="5" r="1.7"/><path d="M8 8.5V20M6 8.5h4M16 8.5l-3 7h6l-3-7M16 15.5V20"/>',
   ice: '<path d="M8 11.2l4 9.8 4-9.8"/><path d="M7 11.2a5 5 0 0 1 10 0z"/>', store: '<path d="M4 9l1.6-5h12.8L20 9M4 9v11h16V9M4 9h16M10 20v-6h4v6"/>',
   spk: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>', mute: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
-  clock: '<circle cx="12" cy="12" r="8.6"/><path d="M12 7.4V12l3 2"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', bang: '<path d="M12 5v9M12 18.6v.1"/>',
+  search: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.5 15.5l4.8 4.8"/>', clock: '<circle cx="12" cy="12" r="8.6"/><path d="M12 7.4V12l3 2"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', bang: '<path d="M12 5v9M12 18.6v.1"/>',
   info: '<circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.2M12 7.8v.1"/>', home: '<path d="M4 11l8-6.5 8 6.5V20H4z"/><path d="M10 20v-5h4v5"/>',
   work: '<rect x="3.5" y="7.5" width="17" height="12" rx="2"/><path d="M9 7.5V5.5h6v2M3.5 12.5h17"/>', heli: '<path d="M3 5h18M12 5v3"/><path d="M6 12a6 4 0 0 0 12 0 6 4 0 0 0-12 0zM18 12h3.5M6 16l-1 3h14l-1-3"/>',
 };
@@ -5258,7 +5262,7 @@ $("#saved").onclick = e => {
 };
 function resRow(f, i, rec) {
   const me = ref(), d = miles(me, [f.lat, f.lon]), fav = isFav(f);
-  const k = KIND[f.kind], cz = (f.cuisine || "").split(";")[0].replace(/_/g, " "), kl = k ? k[1] + (cz && cz.length < 16 ? " · " + cz[0].toUpperCase() + cz.slice(1) : "") : "";
+  const k = KIND[f.kind], cz = (f.cuisine || "").split(";")[0].replace(/_/g, " "), kl = k ? k[1] + (cz && cz.length < 16 ? " · " + cz[0].toUpperCase() + cz.slice(1) : "") : (f.catName || "");
   const sub = [kl, f.addr].filter(Boolean).join(" · "), oh = f.oh ? ohNow(f.oh) : null;
   const tags = (f.saved ? `<em class="stag sv">${f.saved === "home" ? "HOME" : f.saved === "work" ? "WORK" : f.saved === "fav" ? "SAVED" : "RECENT"}</em>` : "")
     + (f.pin ? `<em class="stag pin">PIN</em>` : "") + (f.rt ? `<em class="stag rt">${f.rt.mi < .15 ? "RIGHT AHEAD" : f.rt.mi.toFixed(f.rt.mi < 10 ? 1 : 0) + " MI AHEAD"} · +${f.rt.min} MIN</em>` : "")
@@ -5313,13 +5317,14 @@ function multiSearch(sig, me, srcs, { empty, slowMsg, max = 30, merge = false, m
   const draw = () => {
     const generic = norm(srcs.label), keep = [];
     for (const f of all.filter(f => f.lat != null && (!maxMi || miles(me, [f.lat, f.lon]) <= maxMi)).sort((a, b) => (b.rich || 0) - (a.rich || 0)))      // richer entries (address, plugs) win
-      if (!keep.some(k => same(k, f, generic))) keep.push(f);
+      { const k = keep.find(k => same(k, f, generic)); if (!k) keep.push(f); else { k.oh ||= f.oh; k.cuisine ||= f.cuisine; if (!KIND[k.kind] && KIND[f.kind]) k.kind = f.kind; } }
     let list = keep.filter(f => !pre.some(p => samePlace(p, f)));
     if (openOnly) list = list.filter(f => !f.oh || ohNow(f.oh)?.open !== false);
     list.forEach(f => f.rt = along ? alongOf(along, f) : null);
     if (along) {
       list.sort((a, b) => (a.rt ? a.rt.min * 1.4 + a.rt.mi * .35 : 1e3 + miles(me, [a.lat, a.lon])) - (b.rt ? b.rt.min * 1.4 + b.rt.mi * .35 : 1e3 + miles(me, [b.lat, b.lon]))); }
-    else if (rank) list.sort((a, b) => (miles(me, [a.lat, a.lon]) + .4) * relOf(a, rank) - (miles(me, [b.lat, b.lon]) + .4) * relOf(b, rank));
+    else if (rank) { const apF = f => f.ap != null ? .5 + Math.min(.45, f.ap * .04) : 1;          // Apple Maps' own order counts (it knows what's popular)
+      list.sort((a, b) => (miles(me, [a.lat, a.lon]) + .4) * relOf(a, rank) * apF(a) - (miles(me, [b.lat, b.lon]) + .4) * relOf(b, rank) * apF(b)); }
     else sortNear(me, list);
     sList = [...pre, ...list].slice(0, max);
     const stat = srcs.some(x => x[3]) && left <= 0 ? `<div class="rsrc"${stats.includes("fail") ? ` data-retry="1"` : ""}>${srcs.map((x, i) => x[3] && stats[i] !== "skip" ? `${x[3]} ${stats[i] === "ok" ? "✓" : stats[i] === "none" ? "· none" : "✗"}` : "").filter(Boolean).join(" &nbsp;·&nbsp; ")}${stats.includes("fail") ? `<br><u>Tap to try again</u>` : ""}</div>` : "";
@@ -5447,7 +5452,94 @@ async function whereIs(place, sig) {        // a city / state / borough → its 
   const f = (j.features || []).find(x => (x.properties?.countrycode || "US") === "US") || j.features?.[0];
   return f ? [f.geometry.coordinates[1], f.geometry.coordinates[0]] : null;
 }
+/* ---------- Apple Maps search (in the app): free, on the phone, the same place data Apple Maps has ---------- */
+const APCAT = { Restaurant: "restaurant", Cafe: "cafe", Bakery: "cafe", GasStation: "fuel", Parking: "parking", Pharmacy: "pharmacy", EVCharger: "charging_station",
+  Hotel: "hotel", ATM: "atm", Bank: "bank", Nightlife: "bar", Brewery: "bar", Winery: "bar", Distillery: "bar", Hospital: "hospital", FoodMarket: "supermarket",
+  Restroom: "toilets", CarWash: "car_wash" };
+const apKind = c => { const k = String(c || "").replace("MKPOICategory", ""); return { kind: APCAT[k] || "", catName: k ? k.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^E V/, "EV") : "" }; };
+async function natSearch(q, me, km = 40, pick, title) {
+  const P = nativeP(); if (!P?.searchPlaces) return [];
+  const r = await Promise.race([P.searchPlaces({ q, lat: me[0], lon: me[1], km, ...(pick != null ? { pick, title } : {}) }), new Promise(ok => setTimeout(() => ok({}), 7000))]);
+  return (r?.items || []).filter(x => isFinite(x.lat) && isFinite(x.lon)).map((x, i) => ({ name: x.name || x.addr, addr: x.addr === x.name ? "" : x.addr || "", lat: +x.lat, lon: +x.lon,
+    ...apKind(x.cat), phone: x.phone || "", web: x.url || "", src: "ap", ap: i, rich: 2 })); }
+
+/* ---------- search as you type (like Apple Maps / Google Maps): your places, kinds of places, past searches, then live suggestions ----------
+   Typing no longer runs the full (slow) search on every pause: it shows suggestions in a blink; tap one, or press Search, for results. */
+let sugSeq = 0, sugList = [];
+const hlWords = (t, q) => { const w = q.toLowerCase().split(/\s+/).filter(Boolean); if (!w.length) return esc(t);
+  return t.split(/(\s+)/).map(x => { const lx = x.toLowerCase(), m = w.find(y => lx.startsWith(y)); return m ? `<em>${esc(x.slice(0, m.length))}</em>${esc(x.slice(m.length))}` : esc(x); }).join(""); };
+const hlRanges = (t, r) => { if (!r?.length) return esc(t); let o = "", at = 0; for (const [a, n] of [...r].sort((x, y) => x[0] - y[0])) { if (a < at) continue; o += esc(t.slice(at, a)) + `<em>${esc(t.slice(a, a + n))}</em>`; at = a + n; } return o + esc(t.slice(at)); };
+function catSugs(q) { const w = q.toLowerCase(); if (!w) return []; const out = [], c = catOf(q); if (c) out.push(c);
+  for (const [, tag, label] of CATQ) { if (out.length >= 2) break; if (out.some(x => x.tag === tag)) continue;
+    const keys = [label, TAGW[tag] || ""].join(" ").toLowerCase().split(/\s+/); if (keys.some(k => k.startsWith(w)) || label.toLowerCase().startsWith(w)) out.push({ tag, label }); }
+  return out; }
+function sugRender(q) {
+  const me = ref(), dist = f => { const d = miles(me, [f.lat, f.lon]); return d < .1 ? "" : (d < 10 ? d.toFixed(1) : Math.round(d)) + " mi"; };
+  $("#sres").innerHTML = sugList.map((s, i) => {
+    if (s.t === "cat") return `<div class="sr sg" data-sg="${i}"><div class="pin k">${ic(KIND[s.tag.split("|")[0].split("=")[1]]?.[0] || "search")}</div><div class="t"><b>${hlWords(s.label, q)}</b><span>Find nearby</span></div></div>`;
+    if (s.t === "q") return `<div class="sr sg" data-sg="${i}"><div class="pin">${ic(s.past ? "clock" : "search")}</div><div class="t"><b>${hlWords(s.text, q)}</b>${s.sub ? `<span>${esc(s.sub)}</span>` : ""}</div><button class="sgfill" data-fill="${i}" aria-label="Fill in">↖</button></div>`;
+    if (s.t === "ap") return `<div class="sr sg" data-sg="${i}"><div class="pin">${ic(s.query ? "search" : "pin")}</div><div class="t"><b>${hlRanges(s.title, s.hl)}</b>${s.sub ? `<span>${esc(s.sub)}</span>` : ""}</div>${s.query ? `<button class="sgfill" data-fill="${i}" aria-label="Fill in">↖</button>` : ""}</div>`;
+    const f = s.f, k = KIND[f.kind];
+    return `<div class="sr sg" data-sg="${i}"><div class="pin${f.saved ? " rec" : k ? " k" : ""}">${ic(f.saved === "home" ? "home" : f.saved === "work" ? "work" : f.saved === "recent" ? "clock" : k ? k[0] : "pin")}</div><div class="t"><b>${hlWords(f.name || "", q)}</b><span>${esc([dist(f), f.addr].filter(Boolean).join(" · "))}</span></div></div>`;
+  }).join("") + `<div class="sr sg" data-sg="go"><div class="pin">${ic("search")}</div><div class="t"><b>Search “${esc(q)}”</b><span>${searchModeNow() === "map" ? "In this map area" : "Near you"}</span></div></div>`;
+}
+async function suggest(q) {
+  const my = ++sugSeq, P = nativeP();
+  // 1. instantly: your own places, kinds of places, your past searches
+  const local = localHits(q).map(f => ({ t: "place", f })), cats = catSugs(q).map(c => ({ t: "cat", ...c }));
+  const lq = q.toLowerCase(), past = store.get("recentQ", []).filter(x => x.toLowerCase() !== lq && (x.toLowerCase().startsWith(lq) || x.toLowerCase().includes(" " + lq))).slice(0, 2).map(text => ({ t: "q", text, past: 1 }));
+  const head = [...local, ...cats, ...past];
+  sugList = head; sugRender(q);
+  if (N.pick && /^(home|work)$/.test(N.pick) && q.length < 3) return;
+  await new Promise(r => setTimeout(r, P?.searchComplete ? 70 : 170));          // a short pause so fast typing doesn't ask for every letter
+  if (my !== sugSeq) return;
+  const me = await searchAt(); if (my !== sugSeq) return;
+  let live = [];
+  try {
+    if (P?.searchComplete) {
+      const r = await Promise.race([P.searchComplete({ q, lat: me[0], lon: me[1] }), new Promise(ok => setTimeout(() => ok({}), 2500))]);
+      live = (r?.items || []).filter(x => x.title).map(x => { const sub = x.subtitle || "", query = !sub || /^(search nearby|buscar cerca)/i.test(sub);
+        return { t: "ap", i: x.i, title: x.title, sub: query ? "" : sub, hl: x.hl, query }; });
+    }
+    if (!live.length && q.length >= 2) {                         // the website (or no answer from Apple): Photon, an OpenStreetMap search made for typing
+      const j = await getJ(`${PHOTON}?q=${encodeURIComponent(q)}&limit=8&lat=${me[0].toFixed(4)}&lon=${me[1].toFixed(4)}&lang=en`, null, 3000);
+      live = fromPhoton(j).filter(f => miles(me, [f.lat, f.lon]) < 600 || /,|\d/.test(q)).map(f => ({ t: "place", f }));
+    }
+  } catch {}
+  if (my !== sugSeq) return;
+  // drop live suggestions that repeat one of your places or a category already shown
+  live = live.filter(s => !(s.t === "place" && head.some(h => h.f && samePlace(h.f, s.f))) && !(s.t === "ap" && head.some(h => (h.f?.name || h.label || h.text || "").toLowerCase() === s.title.toLowerCase())));
+  sugList = [...head, ...live].slice(0, 12); sugRender(q);
+}
+function pickPlace(f) {                    // one place chosen from the suggestions: same as tapping a search result
+  sList = [f]; $("#sres").innerHTML = resRow(f, 0); const r = $("#sres .sr"); r && r.click(); }
+function sugClick(e) {
+  const fill = e.target.closest("[data-fill]");
+  if (fill) { const s = sugList[+fill.dataset.fill]; const t = s?.text || s?.title || ""; $("#q").value = t + " "; $("#q").focus(); suggest(t); return true; }
+  const r = e.target.closest("[data-sg]"); if (!r) return false;
+  const q = $("#q").value.trim();
+  if (r.dataset.sg === "go") { sugSeq++; doSearch(q); $("#q").blur(); return true; }
+  const s = sugList[+r.dataset.sg]; if (!s) return true;
+  sugSeq++; $("#q").blur();
+  if (s.t === "cat") { $("#q").value = s.label; $$("#schips button").forEach(x => x.classList.toggle("on", x.dataset.t === s.tag)); nearby(s.tag, s.label); return true; }
+  if (s.t === "q") { $("#q").value = s.text; doSearch(s.text); return true; }
+  if (s.t === "place") { pickPlace(s.f); return true; }
+  if (s.t === "ap") {
+    $("#q").value = s.title;
+    if (s.query) { doSearch(s.title); return true; }
+    r.classList.add("busy");
+    (async () => { const me = await searchAt(); let l = [];
+      try { l = await natSearch(s.title, me, 80, s.i, s.title); } catch {}
+      if (!l.length) return doSearch(s.title + (s.sub ? ", " + s.sub.split(",").slice(-2).join(",") : ""));
+      if (l.length === 1 || relOf(l[0], s.title) <= .55) return pickPlace(l[0]);
+      sList = l; searchPins(); $("#sres").innerHTML = searchPins() + sList.map((f, i) => resRow(f, i)).join(""); })();
+    return true;
+  }
+  return true;
+}
 async function doSearch(q) {
+  sugSeq++;                                   // a late suggestion list must not cover the results
+  if (q.length >= 2 && !parseCoord(q)) store.set("recentQ", [q, ...store.get("recentQ", []).filter(x => x.toLowerCase() !== q.toLowerCase())].slice(0, 15));
   const lq = q.toLowerCase(), openOnly = /\bopen( now)?\b/.test(lq), wantRoute = ROUTEW.test(lq);
   const cat = catOf(q); if (cat) { $$("#schips button").forEach(x => x.classList.toggle("on", x.dataset.t === cat.tag)); return nearby(cat.tag, cat.label, { openOnly, wantRoute }); }
   sAbort?.abort(); sAbort = new AbortController(); const sig = sAbort.signal;
@@ -5465,11 +5557,14 @@ async function doSearch(q) {
   const ll = `lat=${me[0].toFixed(4)}&lon=${me[1].toFixed(4)}`, qq = encodeURIComponent(q), vb = box(me, .35, .45);
   const isName = q.length >= 3 && !/^\d/.test(q);              // "chipotle", "home depot" (not a street address)
   const rx = q.replace(/[.*+?^${}()|[\]\\"]/g, "\\$&").replace(/['’]/g, ".?").replace(/\s+/g, ".?");
+  const nat = !!nativeP()?.searchPlaces;
   const srcs = [
+    // Apple Maps (in the app): the same businesses, addresses and ranking Apple Maps uses
+    ...(nat ? [[0, async () => natSearch(q, me, there ? 30 : 50), false, ""]] : []),
     [0, async () => { let l = fromPhoton(await getJ(`${PHOTON}?q=${qq}&limit=15&${ll}&lang=en&bbox=${vb}`, sig, 4500));
       if (l.length < 3) l = l.concat(fromPhoton(await getJ(`${PHOTON}?q=${qq}&limit=10&${ll}&lang=en`, sig, 4500).catch(() => ({})))); return l; }],
     // places by name/brand near you (finds every Chipotle around, not just one)
-    ...(isName ? [[500, async () => fromOP(await overpassRace(`[out:json][timeout:10];nwr[~"^(name|brand)$"~"${rx}",i](around:30000,${me[0].toFixed(4)},${me[1].toFixed(4)});out center 40;`, sig, 9000), q)]] : []),
+    ...(isName ? [[nat ? 1500 : 500, async () => fromOP(await overpassRace(`[out:json][timeout:10];nwr[~"^(name|brand)$"~"${rx}",i](around:30000,${me[0].toFixed(4)},${me[1].toFixed(4)});out center 40;`, sig, 9000), q), nat ? 8 : 0]] : []),
     // backup search engine if nothing has answered after 3 s
     [2500, async () => fromNomi(await getJ(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=15&q=${qq}&viewbox=${vb[0]},${vb[3]},${vb[2]},${vb[1]}`, sig, 6000)), 4],
     // TomTom: right away for a named place somewhere else ("… in ny": its business list is far better than OpenStreetMap's for
@@ -5491,6 +5586,7 @@ const TAGW = { "amenity=restaurant|fast_food": "restaurant", "tourism=hotel|mote
   "amenity=parking": "parking", "shop=supermarket": "supermarket", "amenity=pharmacy": "pharmacy", "amenity=charging_station": "charging station" };
 const NEARC = new Map();                       // results kept 10 min: repeat searches are instant
 async function nearby(tag, label, { openOnly = false, wantRoute = false } = {}) {           // real places around you, closest first (or along your route)
+  sugSeq++;
   sAbort?.abort(); sAbort = new AbortController(); const sig = sAbort.signal;
   const ctx = routeCtx(), along = ctx && (N.nav || wantRoute) ? ctx : null;
   sList = []; searchPins(); $("#sres").innerHTML = `<div class="rload"><i></i>Finding ${esc(label.toLowerCase())} ${searchModeNow() === "map" ? "in this area" : "near you"}…</div>`;
@@ -5503,6 +5599,8 @@ async function nearby(tag, label, { openOnly = false, wantRoute = false } = {}) 
   const op = r => overpassRace(`[out:json][timeout:15];nwr${sel}(around:${r},${at});out center 150;`, sig, 11000);
   let opOK = false;
   const srcs = [
+    // 0. Apple Maps (in the app): the closest ones, with Apple's names and addresses
+    ...(nativeP()?.searchPlaces ? [[0, async () => natSearch(words, me, 25), false, "Apple Maps"]] : []),
     // 1. OpenStreetMap (most complete): 10 miles, then 25 miles if that finds only a few
     [0, async () => { let l = fromOP(await op(8000), label); opOK = true;                  // 5 miles: quick for the servers
       if (l.length < 15) l = l.concat(fromOP(await op(25000).catch(() => ({})), label));     // then 15 miles
@@ -5573,13 +5671,14 @@ function evDetail(f) {
   $("#evX").onclick = () => boxClose();
 }
 $("#q").addEventListener("input", e => { const q = e.target.value.trim(); $("#sbox").classList.toggle("hasq", !!q);
-  clearTimeout(sTimer); if (q.length < 2) return showRecent(); sTimer = setTimeout(() => doSearch(q), 350); });
+  clearTimeout(sTimer); if (!q) { sugSeq++; return showRecent(); } sAbort?.abort(); $$("#schips button").forEach(x => x.classList.remove("on")); suggest(q); });
 $("#q").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(sTimer); doSearch(e.target.value.trim()); $("#q").blur(); } });
 $("#qClr").onclick = () => { $("#q").value = ""; $("#sbox").classList.remove("hasq"); showRecent(); $("#q").focus(); };
 $("#sX").onclick = () => { N.pick = null; closeSearch(); };
 $("#schips").onclick = e => { const b = e.target.closest("[data-t]"); if (!b) return; const label = b.textContent.trim();
   $("#q").value = label; $("#sbox").classList.add("hasq"); $$("#schips button").forEach(x => x.classList.toggle("on", x === b)); nearby(b.dataset.t, label); };
 $("#sres").onclick = e => {
+  if (sugClick(e)) return;
   if (e.target.closest("[data-retry]")) { NEARC.clear(); const on = $("#schips button.on"), q = $("#q").value.trim(); if (on) nearby(on.dataset.t, on.textContent.trim()); else if (q.length >= 2) doSearch(q); return; }
   const hb = e.target.closest(".hrt");
   if (hb) { e.stopPropagation(); const on = toggleFav(sList[+hb.dataset.h]); hb.classList.toggle("on", on); hb.textContent = on ? "♥" : "♡"; return; }
@@ -5592,7 +5691,7 @@ $("#sres").onclick = e => {
     renderSaved(); renderQuick(); showRecent(); toast("info", k === "home" ? "🏠 Home saved" : "💼 Work saved", esc(f.name), 2500); return; }
   const rec = [f, ...store.get("recent", []).filter(x => x.name !== f.name || x.lat !== f.lat)].slice(0, 8); store.set("recent", rec);
   if (!N.pick && f.evd) { evDetail(f); return; }                     // a charger: its details first (price, times), then Directions
-  if (!N.pick && f.kind && KIND[f.kind]) { showPlace(f); return; }      // a business: its page (photos, reviews) first, then Directions
+  if (!N.pick && ((f.kind && KIND[f.kind]) || (f.src === "ap" && f.catName))) { showPlace(f); return; }      // a business: its page (photos, reviews) first, then Directions
   closeSearch();
   if (typeof N.pick === "string" && N.pick.startsWith("meetup:")) { const code = N.pick.slice(7); N.pick = null;
     rpc("create_meetup", { p_group: code, p_name: f.name, p_lat: f.lat, p_lon: f.lon }).then(() => { toast("info", "Meetup set", esc(f.name) + " · tap Go to navigate", 3500); loadMeetups().then(() => setPane("friends")); })
@@ -5649,7 +5748,7 @@ function showPlace(f) {
       if (e.target.closest("[data-pgo]")) { const g = el._f; if (N.nav) return navChoice(g); placeClose(); closeSearch(); N.stops = []; N.from = null; planTo(g); return; }
       const rv = e.target.closest(".prv p"); if (rv) rv.classList.toggle("all");
       if (e.target.closest("[data-phours]")) el.querySelector(".phrs")?.classList.toggle("on"); }); }
-  el._f = f; el.classList.remove("peek"); document.body.classList.add("placeon"); placeMark(f); const k = KIND[f.kind], me = ref(), d = miles(me, [f.lat, f.lon]), cz = (f.cuisine || "").split(";")[0].replace(/_/g, " ");
+  el._f = f; el.classList.remove("peek"); document.body.classList.add("placeon"); placeMark(f); const k = KIND[f.kind] || ["pin", f.catName || "Place"], me = ref(), d = miles(me, [f.lat, f.lon]), cz = (f.cuisine || "").split(";")[0].replace(/_/g, " ");
   el.innerHTML = `<div class="pcard"><div class="pgrab"></div>
     <div class="phead"><div class="pic">${ic(k[0])}</div><div><h3>${esc(f.name)}</h3><span>${esc([k[1] + (cz ? " · " + cz[0].toUpperCase() + cz.slice(1) : ""), (d < 100 ? d.toFixed(1) : Math.round(d)) + " mi away"].join(" · "))}</span></div></div>
     <div id="pBody"><div class="pphotos"><i class="sk"></i><i class="sk"></i><i class="sk"></i></div><div class="prate"><i class="sk" style="width:60%;height:16px"></i></div></div>
