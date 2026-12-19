@@ -5257,7 +5257,7 @@ const SM_ITEMS = () => [
   ["Other modes", [["m:boat", "⛵", "Boat"], ["m:fly", "✈️", "Fly"], ["m:fish", "🎣", "Fish"], ["m:transit", "🚆", "Transit"]]]];
 function simpleMenu() {
   const el = $("#smenu");
-  el.innerHTML = `<div class="smc"><div class="smh"><b>More</b><button class="xbtn" data-smx>✕</button></div>` + SM_ITEMS().map(([h, list]) => `<h4>${h}</h4><div class="smg">` +
+  el.innerHTML = `<div class="smc"><div class="smh"><b>More</b><button class="xbtn" data-smx>✕</button></div>` + SM_ITEMS().map(([h, list]) => `<h4>${h}</h4><div class="smg"${list.length === 4 ? ' style="grid-template-columns:repeat(4,1fr)"' : ""}>` +
     list.map(([k, i, t, sub]) => `<button data-sm="${k}">${i}<span>${t}</span>${sub ? `<small>${sub}</small>` : ""}</button>`).join("") + `</div>`).join("") + `</div>`;
   el.classList.add("on");
 }
