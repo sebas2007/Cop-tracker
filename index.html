@@ -4446,6 +4446,7 @@ map.on("click", e => { if (S.copFocus && !e.defaultPrevented) copFocus(false); }
 map.on("dragstart", () => { if (S.copFocus) copFocus(false); });
 $("#meter").style.cursor = "pointer";
 $("#meter").onclick = () => {
+  if (md() !== "drive") return;                 // other modes: it shows that mode's status; its own handler opens that mode's panel
   if (S.copFocus) return copFocus(false);
   const live = livePolice(), me = S.me;
   let pts = me ? live.filter(p => miles(me, [p.lat, p.lon]) <= 5) : live.filter(p => map.getBounds().contains([p.lon, p.lat]));
@@ -9538,7 +9539,7 @@ function applyMode(m, quiet) {
   const t = MTABS[m]; $$("#seg .mtab").forEach((b, i) => { if (t) b.textContent = t[i]; });
   legEnd(true); boxClose();
   const paneOk = m === "drive" ? !/^m[12]$/.test(S.pane) : !["live", "predict", "traffic"].includes(S.pane);
-  if (m !== was || !quiet || !paneOk) { const wasOpen = typeof sheetOpen !== "undefined" ? sheetOpen : true;   // (was window.open, always "open") setPane(m === "drive" ? "live" : "m1"); if (quiet && !wasOpen) setOpen(false); }
+  if (m !== was || !quiet || !paneOk) { const wasOpen = typeof sheetOpen !== "undefined" ? sheetOpen : true; /* (was window.open: always "open") */ setPane(m === "drive" ? "live" : "m1"); if (quiet && !wasOpen) setOpen(false); }
   try { map.setMinZoom(m === "fly" ? 2.5 : 4); } catch {}
   if (m !== "fly") flyOff(); else if (typeof FT !== "undefined" && FT.on) setTimeout(() => { try { ftNavPaint(); } catch {} }, 0);
   syncLayers(); modeLayers(); modeRefresh(true); render(); try { applyCar(); } catch {}
@@ -10758,7 +10759,7 @@ function modeMeter() {
   if (m === "fish") { const b = MS.bite = bite(); ring(b.s, 100, b.s >= 70 ? "var(--good)" : b.s >= 50 ? "#22d3ee" : b.s >= 35 ? "var(--warn)" : "var(--red)");
     $("#mT").textContent = `${b.lvl} bite`; $("#mS").textContent = b.why[0] || "bite score"; }
 }
-$("#meter").addEventListener("click", () => { if (md() !== "drive") setPane("m1"); });
+$("#meter").addEventListener("click", () => { if (md() !== "drive") { setPane("m1"); setOpen(true); } });
 
 /* ---------------- the two mode tabs ---------------- */
 function renderModePane(p) {
