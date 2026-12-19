@@ -95,6 +95,37 @@ body.booting .drivebtn{pointer-events:none}
 .drivebtn:active{transform:scale(.95)}
 .drivebtn svg{width:20px;height:20px;fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 
+/* ---------- simple layout (phones, Drive mode): one map screen like Waze. Everything else is one tap away under More.
+   Off in Settings → "Classic layout" brings back the old screen. ---------- */
+.sbar,.shome,.smenu{display:none}
+@media(max-width:859px){
+  .simple.m-drive .top .status,.simple.m-drive #searchBtn,.simple.m-drive .drivebtn{display:none}
+  .simple.m-drive .sbar{display:flex;position:fixed;z-index:610;top:calc(12px + var(--st));left:12px;right:124px;height:48px;border-radius:16px;align-items:center;gap:10px;
+    padding:0 14px;font-size:17px;font-weight:600;color:var(--dim);cursor:pointer;transition:transform .4s var(--ease),opacity .3s}
+  .simple.m-drive .sbar svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+  .simple.m-drive .sbar span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .simple.m-drive .sbar i{width:9px;height:9px;border-radius:5px;background:#22c55e;flex:none}
+  .simple.m-drive .sbar i.off{background:#f59e0b}
+  .simple.m-drive:not(.sheetup) .sheet{transform:translateY(115%)}
+  .simple.m-drive .shome{display:block;position:fixed;z-index:650;left:10px;right:10px;bottom:calc(10px + var(--sb));padding:12px;border-radius:24px;transition:transform .4s var(--ease),opacity .3s}
+  .simple.m-drive.sheetup .shome,.simple.drive .shome,.simple.searching .shome,.simple.planning .shome,.simple.navon .shome,.simple.placeon .shome,.simple.drive .sbar,.simple.searching .sbar,.simple.planning .sbar,.simple.navon .sbar{transform:translateY(160%);opacity:0;pointer-events:none}
+  .simple.drive .sbar,.simple.searching .sbar,.simple.planning .sbar,.simple.navon .sbar{transform:translateY(-160%)}
+  .shgo{width:100%;height:58px;border:0;border-radius:17px;background:var(--accent);color:#fff;font:inherit;font-size:19px;font-weight:750;display:flex;align-items:center;justify-content:center;gap:10px}
+  .shgo:active,.shrow button:active,.smenu button:active{transform:scale(.97)}
+  .shrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+  .shrow button{height:60px;border:0;border-radius:15px;background:rgba(255,255,255,.07);color:var(--txt,#fff);font:inherit;font-size:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  .shrow button span{font-size:12.5px;font-weight:650;color:var(--dim)}
+  .simple .smenu.on{display:flex;position:fixed;inset:0;z-index:905;background:rgba(0,0,0,.5);align-items:flex-end}
+  .smenu .smc{width:100%;max-height:86vh;overflow:auto;background:rgba(18,19,26,.98);border-radius:26px 26px 0 0;padding:16px 14px calc(16px + var(--sb));animation:smup .3s var(--ease)}
+  @keyframes smup{from{transform:translateY(40%);opacity:.4}}
+  .smenu h4{margin:14px 4px 8px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);font-weight:700}
+  .smenu .smh{display:flex;align-items:center;justify-content:space-between}.smenu .smh b{font-size:22px}
+  .smenu .smg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .smenu .smg button{min-height:82px;border:0;border-radius:16px;background:rgba(255,255,255,.07);color:#fff;font:inherit;font-size:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 4px}
+  .smenu .smg button span{font-size:13px;font-weight:650;line-height:1.15;text-align:center}
+  .smenu .smg button small{font-size:11px;color:var(--dim);font-weight:500}
+}
+
 /* ---------- sheet ---------- */
 .sheet{position:fixed;z-index:700;left:0;right:0;bottom:0;height:var(--h,208px);border-radius:26px 26px 0 0;
   padding:0 16px calc(10px + var(--sb));display:flex;flex-direction:column;transition:height .5s cubic-bezier(.22,1.08,.36,1),transform .45s var(--ease);border-bottom:0}
@@ -1481,6 +1512,12 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="t"><b id="mT">Quiet</b><span id="mS">in view</span></div>
 </div>
 
+<div class="sbar glass" id="sbar" role="button" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Where to?</span><i id="sbDot"></i></div>
+<div class="shome glass" id="shome">
+  <button class="shgo" id="shGo">🚗 Start driving</button>
+  <div class="shrow"><button data-sh="home">🏠<span>Home</span></button><button data-sh="work">💼<span>Work</span></button><button data-sh="gas">⛽<span id="shGas">Gas</span></button><button data-sh="menu">☰<span>More</span></button></div>
+</div>
+<div class="smenu" id="smenu"></div>
 <button class="drivebtn glass" id="driveBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-4"/><path d="M7 16h10"/></svg>Drive</button>
 
 <div class="glass" id="etaCard"><h2 class="g" id="etaName">Loading…</h2><p id="etaTo"></p><div class="big g num" id="etaBig"></div><p id="etaFoot" style="font-size:12px;margin-top:8px">Live from Scout · updates every few seconds</p></div>
@@ -1640,7 +1677,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v258";
+const APP_VERSION = "v259";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1972,6 +2009,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  259: ["✨ Simpler home screen: a big Where to? bar, one Start driving button, Home / Work / Gas, and everything else under More (nothing removed). Want the old look? Settings → Classic layout"],
   258: ["🚓 \"Possible police\" from the AI now has ✓ It's a cop / ✕ Not a cop buttons (on the map, in the camera view, and in CarPlay). Yes reports it for everyone nearby"],
   257: ["🔎 New search: suggestions show up as you type (your places, past searches, categories), and in the app results come from Apple Maps' own place list: far more businesses, better addresses, smarter order"],
   256: ["🔕 Scout no longer talks when it's closed or in your pocket, unless you're on a trip or in CarPlay (Settings → Talk with the app closed to turn it back on)"],
@@ -4559,6 +4597,7 @@ function renderSettings() { setTimeout(svcLoad, 50); setTimeout(rbLoad, 60);
     ${TOG("sound", "🔊", "rgba(52,211,153,.16)", "Sounds", "Chime with each alert")}
     ${IS_APP ? TOG("liveAct", "📱", "rgba(48,209,88,.18)", "Live Activity", "Next turn, arrival and police ahead on the Lock Screen and in the Dynamic Island") : ""}
     ${TOG("navVoice", "🧭", "rgba(10,132,255,.2)", "Spoken directions", "Says each turn while you navigate (\"In half a mile, turn left…\")")}
+    ${TOG("classic", "🗂️", "rgba(148,163,184,.18)", "Classic layout", "The old home screen with tabs (Live, Predict, Traffic, Friends) instead of the simple one")}
     ${TOG("voice", "🗣️", "rgba(139,92,246,.2)", "Voice callouts", "Reads alerts out loud while driving")}
     ${IS_APP ? TOG("bgVoice", "🔕", "rgba(139,92,246,.2)", "Talk with the app closed", "Off: Scout only talks with CarPlay, during a trip, or with Scout open on screen") : ""}
   </div>
@@ -4684,6 +4723,7 @@ $("#settingsBody").addEventListener("click", async e => {
     if (k === "speedLimit") renderHud();
     if (k === "air" || k === "radar" || k === "wxAlerts") syncExtras(true);
     if (k === "copPush") rpc("set_cop_push", { p_on: C.copPush }).catch(() => toast("warn", "Couldn't save that", "Run setup9.sql in Supabase first.", 3500));
+    if (k === "classic") simpleOn();
     if (k === "follow") { follow3d = C.follow; document.body.classList.toggle("paused", S.drive && !C.follow); }
     syncLayers(); render(); return; }
   const sw = e.target.closest("[data-col]");
@@ -4975,7 +5015,8 @@ map.on("moveend", () => { if (!S.me) render(); clearTimeout(camMoveT); camMoveT 
 
 /* sheet: tap or drag the handle */
 let sheetOpen = false;
-function setOpen(o) { sheetOpen = !!o; document.documentElement.style.setProperty("--h", o === "full" ? "88vh" : o ? "min(68vh, 580px)" : "208px"); }
+function setOpen(o) { sheetOpen = !!o; document.body.classList.toggle("sheetup", !!o);
+  document.documentElement.style.setProperty("--h", o === "full" ? "88vh" : o ? "min(68vh, 580px)" : document.body.classList.contains("simple") && md() === "drive" && innerWidth < 860 ? "160px" : "208px"); }
 /* drag the panel with your finger: from the top area anywhere, or swipe down when the list is at the top */
 (() => {
   const sh = $("#sheet"); let d = null;
@@ -5199,6 +5240,36 @@ async function nowTick() {
 }
 $("#nowCard").onclick = e => { if (e.target.closest("#nowBtn")) NOW.go?.(); };
 setInterval(nowTick, 20000); setTimeout(nowTick, 2500);
+
+/* ---------- simple layout: the search bar, the big Start driving button, quick buttons, and the More menu ---------- */
+function simpleOn() { const on = C.classic !== true; document.body.classList.toggle("simple", on); try { setOpen(sheetOpen); } catch {} }
+$("#sbar").onclick = () => { unlockAudio?.(); openSearch(); };
+$("#shGo").onclick = () => { unlockAudio?.(); setDrive(true); };
+$("#shome").addEventListener("click", e => { const b = e.target.closest("[data-sh]"); if (!b) return; const k = b.dataset.sh, P = PL();
+  if (k === "menu") return simpleMenu();
+  if (k === "gas") return openFuel("near", car()?.ev ? "ev" : "gas");
+  const f = P[k]; if (f) { N.stops = []; N.from = null; planTo(slim(f)); } else { openSearch(); startPick(k); } });
+const SM_ITEMS = () => [
+  ["Driving", [["live", "🚨", "Police reports", "Live, near you"], ["predict", "🔮", "Predict", "Where cops usually are"], ["traffic", "🚦", "Traffic", "Jams & incidents"],
+    ["friends", "👥", "Friends", "Share drives, groups"], ["park", "🅿️", "Parking", "Street rules"], ["fuel", car()?.ev ? "🔌" : "⛽", car()?.ev ? "Charging" : "Gas prices", "Cheapest near you"],
+    ["report", "📣", "Report police", "Here, now"], ["scan", "🤖", "Camera scan", "AI checks cameras"], ["settings", "⚙️", "Settings", "Alerts, car, account"]]],
+  ["Other modes", [["m:boat", "⛵", "Boat"], ["m:fly", "✈️", "Fly"], ["m:fish", "🎣", "Fish"], ["m:transit", "🚆", "Transit"]]]];
+function simpleMenu() {
+  const el = $("#smenu");
+  el.innerHTML = `<div class="smc"><div class="smh"><b>More</b><button class="xbtn" data-smx>✕</button></div>` + SM_ITEMS().map(([h, list]) => `<h4>${h}</h4><div class="smg">` +
+    list.map(([k, i, t, sub]) => `<button data-sm="${k}">${i}<span>${t}</span>${sub ? `<small>${sub}</small>` : ""}</button>`).join("") + `</div>`).join("") + `</div>`;
+  el.classList.add("on");
+}
+$("#smenu").addEventListener("click", e => { const el = $("#smenu"); const b = e.target.closest("[data-sm]");
+  if (!b) { if (e.target === el || e.target.closest("[data-smx]")) el.classList.remove("on"); return; }
+  el.classList.remove("on"); const k = b.dataset.sm;
+  if (k.startsWith("m:")) return applyMode(k.slice(2));
+  if (k === "park") return $("#parkBtn").click();
+  if (k === "fuel") return openFuel("near", car()?.ev ? "ev" : "gas");
+  if (k === "report") return runShortcut("report");
+  if (k === "scan") { setPane("settings"); setOpen(true); setTimeout(() => { const sb = $("#yoloBtn") || $('[data-lock="yolo"]'); sb?.scrollIntoView({ block: "center" }); sb?.click(); }, 450); return; }
+  setPane(k); setOpen(true); });
+setInterval(() => { const d = $("#sbDot"), l = $("#live"); if (d && l) d.classList.toggle("off", /off|err|stale|warn/.test(l.className)); }, 3000);
 
 /* home-screen shortcuts: open the app straight into one thing (Android long-press menu; iPhone via the Shortcuts app) */
 const SHORTS = [["drive", "🚗", "Start a drive"], ["home", "🏠", "Navigate home"], ["trainhome", "🚆", "Next train home"], ["train", "🚉", "Trains near me"],
@@ -9110,6 +9181,7 @@ function applyMode(m, quiet) {
   if (m !== "fly") flyOff(); else if (typeof FT !== "undefined" && FT.on) setTimeout(() => { try { ftNavPaint(); } catch {} }, 0);
   syncLayers(); modeLayers(); modeRefresh(true); render(); try { applyCar(); } catch {}
   if (m !== was) setTimeout(mapKick, 0);
+  try { setOpen(sheetOpen); } catch {}           // the simple layout's shorter bottom area is only for Drive
   if (m !== "drive" && store.get("loc.ok", 0) && S.watch === null) { try { startLocate(true); } catch {} }
   if (!quiet) toast("info", `${MODES[m][0]} ${MODES[m][1]} mode`, { drive: "Cops, cameras, traffic and navigation", boat: "Nautical charts, marine weather, tides and boats nearby",
     fly: "Sectional charts, airport weather, weight & balance", fish: "Fishing spots, bite times and catch reports", transit: "LIRR, subway and bus lines, live train times and a trip planner" }[m], 2600);
@@ -13399,7 +13471,8 @@ else if (FT.plan) setTimeout(() => { ftUse(FT.plan.ci, true).catch(() => {}); },
 /* the fish button */
 (() => { const b = document.createElement("button"); b.className = "fishfab"; b.innerHTML = "🎣 Log a catch"; b.onclick = () => fishReport(); document.body.appendChild(b); })();
 
-try { applyMode(md(), true); } catch (e) { console.warn("start mode", e); try { applyMode("drive", true); } catch {} }   // a broken mode never locks up the app
+try { applyMode(md(), true); } catch (e) { console.warn("start mode", e); try { applyMode("drive", true); } catch {} }
+try { simpleOn(); } catch {}   // a broken mode never locks up the app
 
 </script>
 </body>
