@@ -149,6 +149,21 @@ body.booting .drivebtn{pointer-events:none}
   .simple.drive .hchip{min-width:44px;height:36px;border-radius:12px}
 }
 
+/* ---------- light look ---------- */
+body.light{--bg:#eef0f4;--card:rgba(255,255,255,.88);--card2:rgba(0,0,0,.04);--card3:rgba(0,0,0,.07);--line:rgba(0,0,0,.08);--text:#12141a;--dim:#5b6270;--faint:#9aa0aa}
+body.light .glass{box-shadow:0 8px 26px rgba(20,30,60,.14)}
+body.light .search{background:rgba(250,251,253,.98)!important}
+body.light .smenu .smc,body.light .nmenu{background:rgba(250,251,253,.98)}
+body.light .smenu .smg button,body.light .shrow button,body.light .evsort button{background:rgba(0,0,0,.06);color:var(--text)}
+body.light .hb{background:rgba(0,0,0,.07)}body.light .hb svg{stroke:#12141a}body.light .hb.x{background:#ff3b45}body.light .hb.x svg{stroke:#fff}
+body.light .simple.drive .hud .hspd,body.light.simple.drive .hud .hspd{background:rgba(255,255,255,.95)}
+body.light .maplibregl-popup-content{background:#fff;color:#12141a}
+body.light .handle span{background:rgba(0,0,0,.18)}
+body.light input,body.light textarea{color:#12141a}
+/* ---------- large text: the panels and buttons drawn bigger (the map itself stays the same) ---------- */
+body.big .sheet>*,body.big .search>*,body.big #shome,body.big #sbar,body.big .smenu .smc,body.big #hud,body.big .nmenu>*,body.big .toasts,body.big #placeCard .pcard,body.big .facard,body.big #fuelAsk>*{zoom:1.14}
+body.big .meter{zoom:1.1}
+
 /* ---------- sheet ---------- */
 .sheet{position:fixed;z-index:700;left:0;right:0;bottom:0;height:var(--h,208px);border-radius:26px 26px 0 0;
   padding:0 16px calc(10px + var(--sb));display:flex;flex-direction:column;transition:height .5s cubic-bezier(.22,1.08,.36,1),transform .45s var(--ease);border-bottom:0}
@@ -570,6 +585,41 @@ body.placepeek .search{opacity:0;pointer-events:none}body.placepeek #sheet,body.
 .sr .pin{width:40px;height:40px;border-radius:50%;background:var(--card3);display:grid;place-items:center;flex:none;font-size:17px}
 .sr .pin.rec{background:rgba(61,123,255,.16)}
 .sr .t{flex:1;min-width:0}
+.setq{display:flex;align-items:center;gap:10px;height:46px;margin:6px 0 12px;padding:0 14px;border-radius:14px;background:var(--card3)}
+.setq svg{width:18px;height:18px;fill:none;stroke:var(--dim);stroke-width:2.4;stroke-linecap:round;flex:none}
+.setq input{flex:1;min-width:0;border:0;background:none;outline:none;font:inherit;font-size:16px;color:var(--text)}
+.setq button{display:none;width:26px;height:26px;border-radius:13px;background:var(--card3);color:var(--dim);font-size:18px;line-height:26px}.setq.hasq button{display:block}
+.replay{width:100%;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:14px;align-items:center;text-align:left;margin:16px 0 6px;padding:16px 18px;border-radius:20px;
+  background:linear-gradient(120deg,rgba(255,90,54,.22),rgba(61,123,255,.22));border:1px solid rgba(255,255,255,.1)}
+.replay span{grid-row:1/3;font-size:30px}.replay b{font-size:16px}.replay small{color:var(--dim);font-size:13px}
+/* intro tour */
+#tour{position:fixed;inset:0;z-index:2000;background:#07080c;color:#fff;overflow:hidden;opacity:0;transition:opacity .38s;display:flex;flex-direction:column;padding:calc(var(--st) + 14px) 22px calc(var(--sb) + 22px)}
+#tour.on{opacity:1}
+.tblob{position:absolute;width:70vmax;height:70vmax;border-radius:50%;filter:blur(70px);opacity:.38;animation:tblob 16s ease-in-out infinite alternate;pointer-events:none}
+.tblob.a{background:#ff5a36;left:-30vmax;top:-25vmax}.tblob.b{background:#3d7bff;right:-35vmax;top:20vh;animation-delay:-5s}.tblob.c{background:#8b5cf6;left:-10vmax;bottom:-40vmax;animation-delay:-10s;opacity:.28}
+@keyframes tblob{to{transform:translate(8vmax,6vmax) scale(1.15)}}
+.tskip{position:relative;z-index:2;align-self:flex-end;height:36px;padding:0 16px;border-radius:18px;background:rgba(255,255,255,.1);font-weight:650;font-size:14px}
+.ttrack{position:relative;flex:1;z-index:1}
+.tslide{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;opacity:0;transform:translateX(60px) scale(.96);transition:opacity .5s var(--ease),transform .6s var(--ease);pointer-events:none}
+.tslide.left{transform:translateX(-60px) scale(.96)}.tslide.on{opacity:1;transform:none;pointer-events:auto}
+.tart{width:min(68vw,280px);aspect-ratio:1;margin-bottom:22px}.tart svg{width:100%;height:100%;overflow:visible}
+.tslide h2{font-size:34px;margin:0 0 12px;letter-spacing:-.03em}.tslide h2 span{color:#ff5a36}.tslide h2.tlogo{font-size:56px}
+.tslide p{font-size:17px;line-height:1.45;color:rgba(255,255,255,.72);max-width:330px;margin:0}
+.tfoot{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.tdots{display:flex;gap:8px}.tdots i{width:8px;height:8px;border-radius:4px;background:rgba(255,255,255,.25);transition:width .35s var(--ease),background .3s;cursor:pointer}.tdots i.on{width:26px;background:#fff}
+.tnext{height:56px;padding:0 30px;border-radius:28px;background:linear-gradient(120deg,#ff5a36,#ff7a45);color:#fff;font-size:17px;font-weight:750;box-shadow:0 10px 30px rgba(255,90,54,.4)}
+.tnext:active,.tskip:active{transform:scale(.96)}
+.tslide.on .tspin{transform-origin:120px 120px;animation:tspin 3s linear infinite}@keyframes tspin{to{transform:rotate(360deg)}}
+.tblip{opacity:0}.tslide.on .tblip{animation:tblip 3s infinite}.tblip.b2{animation-delay:1.1s!important}.tblip.b3{animation-delay:2s!important}@keyframes tblip{0%,20%{opacity:0}30%{opacity:1}80%{opacity:.6}100%{opacity:0}}
+.tslide.on .tdash{animation:tdash 1s linear infinite}@keyframes tdash{to{stroke-dashoffset:-24}}
+.tslide.on .tcop{animation:tcop 3.2s var(--ease) infinite}@keyframes tcop{0%{transform:translateY(-60px);opacity:0}25%{opacity:1}100%{transform:translateY(50px);opacity:1}}
+.tpill{opacity:0}.tslide.on .tpill{animation:tpill .6s .9s var(--ease) forwards}@keyframes tpill{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.tslide.on .tscan{animation:tscan 2.4s ease-in-out infinite}@keyframes tscan{0%{transform:translateY(0)}50%{transform:translateY(122px)}100%{transform:translateY(0)}}
+.tbox{opacity:0}.tslide.on .tbox{animation:tbox 2.4s infinite}@keyframes tbox{0%,40%{opacity:0}50%,90%{opacity:1}100%{opacity:0}}
+.tcams circle{transform-box:fill-box;transform-origin:center}.tslide.on .tcams circle{animation:tpop .5s var(--ease) backwards}.tslide.on .tcams circle:nth-of-type(2){animation-delay:.15s}.tslide.on .tcams circle:nth-of-type(3){animation-delay:.3s}
+@keyframes tpop{from{transform:scale(0)}}
+.tdraw{stroke-dasharray:400;stroke-dashoffset:400}.tslide.on .tdraw{animation:tdraw 1.6s var(--ease) forwards}.tslide.on .tdraw.t2{animation-delay:.25s}.tslide.on .tdraw.t3{animation-delay:1.2s}@keyframes tdraw{to{stroke-dashoffset:0}}
+.ttag{opacity:0}.tslide.on .ttag{animation:tpill .6s 1.4s var(--ease) forwards}
 .evsort{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:8px 0 4px}.evsort::-webkit-scrollbar{display:none}
 .evsort button{flex:none;height:34px;padding:0 13px;border-radius:17px;border:0;background:rgba(255,255,255,.08);color:var(--dim);font:inherit;font-size:13.5px;font-weight:650}
 .evsort button.on{background:var(--accent);color:#fff}
@@ -1706,7 +1756,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v263";
+const APP_VERSION = "v264";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1731,7 +1781,9 @@ const S = { live: null, cells: [], histTotal: 0, histSince: 0, cams: [], alpr: [
 
 /* ---------- map: MapLibre (smooth pinch zoom at any speed; same map powers Drive mode) ---------- */
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
-const darkStyle = () => `https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json?key=${CARTO_KEY}`;
+const darkStyle = () => themeNow() === "light" ? `https://basemaps.cartocdn.com/gl/positron-gl-style/style.json?key=${CARTO_KEY}` : `https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json?key=${CARTO_KEY}`;
+/* the look: "dark", "light", "sat"; "auto" follows the phone's light / dark setting */
+function themeNow() { const t = typeof C !== "undefined" ? C.theme : "dark"; if (t === "auto") return matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"; return t === "light" || t === "sat" ? t : "dark"; }
 const rasterStyle = () => ({ version: 8, sources: { c: { type: "raster", tileSize: 256, maxzoom: 18, attribution: "&copy; OSM &copy; CARTO",
   tiles: [`https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}@2x.png?key=${CARTO_KEY}`] } },
   layers: [{ id: "bg", type: "background", paint: { "background-color": "#0d0e12" } }, { id: "c", type: "raster", source: "c" }] });
@@ -1749,7 +1801,7 @@ const LOWPOW = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 function mapStub() { const f = function () {}; const P = new Proxy(f, { get: (t, k) => k === Symbol.toPrimitive ? () => NaN : k === "then" ? undefined : k === "toString" ? () => "" : P, apply: () => P, construct: () => P }); return P; }
 let MAPFAIL = null;
 const map = (() => { try { if (!window.maplibregl?.Map) throw new Error("the map library didn't load");
-  return new maplibregl.Map({ container: "map", pixelRatio: Math.min(devicePixelRatio || 1, LOWPOW ? 2 : 3), style: C.theme === "sat" ? satStyle() : darkStyle(), attributionControl: false, fadeDuration: 0,
+  return new maplibregl.Map({ container: "map", pixelRatio: Math.min(devicePixelRatio || 1, LOWPOW ? 2 : 3), style: themeNow() === "sat" ? satStyle() : darkStyle(), attributionControl: false, fadeDuration: 0,
   bounds: [[AREA[0][1], AREA[0][0]], [AREA[1][1], AREA[1][0]]], fitBoundsOptions: { padding: { top: 90, bottom: 230, left: 10, right: 10 } },
   maxPitch: 72, minZoom: 4, maxZoom: 19.5, dragRotate: false, pitchWithRotate: false, touchPitch: true,     // two fingers up/down tilts into 3D anywhere
   transformRequest: url => url.includes("/functions/v1/tomtom") ? { url, headers: { apikey: SB_KEY, Authorization: "Bearer " + (typeof TTS !== "undefined" ? TTS.tok : "") } }
@@ -1785,7 +1837,7 @@ map.touchZoomRotate.disableRotation();
 map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: "Hotspots: Indianapolis & NYC open crash data" }), "bottom-left");
 const DM = map;
 let styleFell = false, styleOK = false;
-map.on("error", () => { if (!styleFell && !styleOK && C.theme !== "sat") { styleFell = true; map.setStyle(rasterStyle(), { diff: false }); } });
+map.on("error", () => { if (!styleFell && !styleOK && themeNow() !== "sat") { styleFell = true; map.setStyle(rasterStyle(), { diff: false }); } });
 const ensureLayers = () => { try { if (map.getStyle() && !map.getLayer("heat")) { addData(); apply3D(); dmRoute(); } } catch {} };
 map.on("style.load", () => { styleOK = true; addData(); apply3D(); dmRoute(); });
 map.on("styledata", ensureLayers); map.on("idle", ensureLayers);
@@ -1937,15 +1989,30 @@ map.on("touchmove", e => { if (lpPos && (Math.abs(e.point.x - lpPos.x) > 8 || Ma
 map.on("touchend", () => clearTimeout(lpT)); map.on("movestart", () => clearTimeout(lpT));
 map.on("contextmenu", e => dropPin(e.lngLat));
 function applyTheme() {
-  const sat = C.theme === "sat"; document.body.classList.toggle("sat", sat); styleFell = false; styleOK = false;
+  const t = themeNow(), sat = t === "sat"; document.body.classList.toggle("sat", sat); document.body.classList.toggle("light", t === "light"); styleFell = false; styleOK = false;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "light" ? "#f4f5f7" : "#0a0b0f");
+  if (applyTheme.last === t && applyTheme.done) return; applyTheme.last = t; applyTheme.done = true;
   map.setStyle(sat ? satStyle() : darkStyle(), { diff: false });
 }
+try { matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { if (C.theme === "auto") applyTheme(); }); } catch {}
 function setMe() {
   if (!S.me) return;
   if (!meM) { const e = document.createElement("div"); e.className = "me"; meM = new maplibregl.Marker({ element: e, subpixelPositioning: true }).setLngLat([S.me[1], S.me[0]]).addTo(map); }
   else meM.setLngLat([S.me[1], S.me[0]]);
   meM.getElement().style.display = S.drive ? "none" : "";
 }
+
+/* ---------- error reports: errors on real phones are sent (a few at a time, no personal data) so bugs get found and fixed ---------- */
+const ERRQ = { list: [], seen: new Map(), t: 0 };
+function errLog(m, src, st) { try { m = String(m || "").slice(0, 400); if (!m || /ResizeObserver|Script error\.?$|AbortError|The user aborted|Load failed|NetworkError|Failed to fetch/i.test(m)) return;
+  const k = m + "|" + (src || ""), x = ERRQ.seen.get(k); if (x) { x.n++; return; } if (ERRQ.seen.size > 60) return;
+  const row = { v: typeof APP_VERSION !== "undefined" ? APP_VERSION + (typeof IS_APP !== "undefined" && IS_APP ? " app" : " web") : "", m, s: String(src || "").slice(0, 200), st: String(st || "").slice(0, 1500), ua: navigator.userAgent.slice(0, 160), n: 1 };
+  ERRQ.seen.set(k, row); ERRQ.list.push(row); clearTimeout(ERRQ.t); ERRQ.t = setTimeout(errFlush, 8000); } catch {} }
+async function errFlush() { if (!ERRQ.list.length || typeof rpc !== "function") return; const rows = ERRQ.list.splice(0, 30);
+  try { await rpc("log_errors", { p_rows: rows }); } catch {} }
+addEventListener("error", e => errLog(e.message, (e.filename || "").split("/").pop() + ":" + e.lineno + ":" + e.colno, e.error?.stack));
+addEventListener("unhandledrejection", e => errLog("Unhandled: " + (e.reason?.message || e.reason), "", e.reason?.stack));
+document.addEventListener("visibilitychange", () => { if (document.hidden) errFlush(); });
 
 /* ---------- helpers ---------- */
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -2023,8 +2090,67 @@ setTimeout(() => { const t = $("#liveT"); if (t && /^Loading/.test(t.textContent
 document.addEventListener("click", e => { if (!e.target.closest("#live")) return; const t = $("#liveT")?.textContent || "";
   if (/tap/.test(t)) { if (MAPFAIL) location.reload(); else { $("#liveT").textContent = "Retrying…"; loadLive().then(() => loadHist()); } } });
 /* first time only: three quick steps instead of an empty "Clear, 0 in view" */
+/* ---------- the intro tour: what Scout does, in five animated screens (first open, and Settings → Replay the welcome) ---------- */
+const TOUR = [
+  { k: "hi", t: "Scout<span>.</span>", s: "Drive smarter. Know what's ahead before you get there." },
+  { k: "cop", t: "Police alerts", s: "Reports from your friends and AI-checked traffic cameras. Scout warns you out loud, way before you're there." },
+  { k: "cam", t: "Cameras &amp; AI", s: "Speed and red-light cameras on the map, and an AI that looks at live traffic cameras ahead of you." },
+  { k: "route", t: "Smarter routes", s: "Live traffic, the fastest and the cheapest route, gas and EV charging prices, and parking rules." },
+  { k: "car", t: "Friends &amp; CarPlay", s: "Share your drive and ETA with friends, and take it all to your car's screen with CarPlay." },
+];
+const TOUR_ART = {
+  hi: `<svg viewBox="0 0 240 240"><defs><radialGradient id="tg1"><stop offset="0" stop-color="#ff5a36" stop-opacity=".55"/><stop offset="1" stop-color="#ff5a36" stop-opacity="0"/></radialGradient>
+    <linearGradient id="tsw" x1="0" x2="1"><stop offset="0" stop-color="#ff5a36" stop-opacity="0"/><stop offset="1" stop-color="#ff5a36" stop-opacity=".75"/></linearGradient></defs>
+    <circle cx="120" cy="120" r="110" fill="url(#tg1)"/><g fill="none" stroke="rgba(255,255,255,.14)"><circle cx="120" cy="120" r="40"/><circle cx="120" cy="120" r="70"/><circle cx="120" cy="120" r="100"/></g>
+    <g class="tspin"><path d="M120 120 L120 20 A100 100 0 0 1 206 70 Z" fill="url(#tsw)" opacity=".7"/></g>
+    <circle class="tblip b1" cx="170" cy="88" r="6" fill="#ff3b45"/><circle class="tblip b2" cx="78" cy="160" r="5" fill="#fbbf24"/><circle class="tblip b3" cx="150" cy="178" r="5" fill="#3d7bff"/>
+    <path d="M120 98 l14 34 -14 -7 -14 7z" fill="#fff"/></svg>`,
+  cop: `<svg viewBox="0 0 240 240"><rect x="30" y="20" width="180" height="200" rx="26" fill="rgba(255,255,255,.05)" stroke="rgba(255,255,255,.1)"/>
+    <path d="M120 230 V10" stroke="rgba(255,255,255,.16)" stroke-width="26"/><path class="tdash" d="M120 230 V10" stroke="rgba(255,255,255,.5)" stroke-width="3" stroke-dasharray="10 14"/>
+    <g class="tcop"><circle cx="120" cy="70" r="20" fill="#ff3b45" opacity=".25"><animate attributeName="r" values="14;30;14" dur="1.4s" repeatCount="indefinite"/></circle><circle cx="120" cy="70" r="11" fill="#ff3b45"/><text x="120" y="75" font-size="13" text-anchor="middle">🚓</text></g>
+    <path d="M120 168 l13 30 -13 -6 -13 6z" fill="#3d7bff" stroke="#fff" stroke-width="2"/>
+    <g class="tpill"><rect x="36" y="112" width="168" height="40" rx="20" fill="#ff3b45"/><text x="120" y="137" fill="#fff" font-size="13" font-weight="700" text-anchor="middle">🚨 Police 0.4 mi ahead</text></g></svg>`,
+  cam: `<svg viewBox="0 0 240 240"><rect x="30" y="40" width="180" height="128" rx="16" fill="#1b2230" stroke="rgba(255,255,255,.15)"/>
+    <path d="M30 150 L95 90 L150 90 L210 150 Z" fill="#2a3446"/><path d="M120 90 V168" stroke="#fbbf24" stroke-width="2" stroke-dasharray="8 8"/>
+    <rect x="132" y="112" width="34" height="18" rx="4" fill="#e5e7eb"/><rect x="74" y="122" width="30" height="16" rx="4" fill="#94a3b8"/>
+    <rect class="tbox" x="126" y="106" width="46" height="30" rx="5" fill="none" stroke="#ff3b45" stroke-width="2.5"/>
+    <rect class="tscan" x="30" y="40" width="180" height="6" fill="#34d399" opacity=".7"/>
+    <text x="40" y="58" fill="#34d399" font-size="11" font-weight="700">● LIVE · AI</text>
+    <g class="tcams"><circle cx="60" cy="200" r="13" fill="#fbbf24"/><text x="60" y="205" font-size="13" text-anchor="middle">📷</text><circle cx="120" cy="200" r="13" fill="#f43f5e"/><text x="120" y="205" font-size="13" text-anchor="middle">🚦</text><circle cx="180" cy="200" r="13" fill="#fbbf24"/><text x="180" y="205" font-size="13" text-anchor="middle">📷</text></g></svg>`,
+  route: `<svg viewBox="0 0 240 240"><g stroke="rgba(255,255,255,.08)" stroke-width="2"><path d="M0 60H240M0 120H240M0 180H240M60 0V240M120 0V240M180 0V240"/></g>
+    <path class="tdraw t2" d="M40 200 C 60 120, 120 160, 140 100 S 190 50, 200 40" fill="none" stroke="rgba(148,163,184,.6)" stroke-width="7" stroke-linecap="round"/>
+    <path class="tdraw" d="M40 200 C 90 190, 110 130, 150 120 S 190 80, 200 40" fill="none" stroke="#3d7bff" stroke-width="9" stroke-linecap="round"/>
+    <path class="tdraw t3" d="M118 138 C 135 126, 145 121, 160 116" fill="none" stroke="#fb923c" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="40" cy="200" r="9" fill="#fff"/><circle cx="200" cy="40" r="11" fill="#34d399" stroke="#fff" stroke-width="3"/>
+    <g class="ttag"><rect x="126" y="160" width="96" height="44" rx="12" fill="#3d7bff"/><text x="174" y="179" fill="#fff" font-size="11" text-anchor="middle">Fastest</text><text x="174" y="196" fill="#fff" font-size="14" font-weight="800" text-anchor="middle">23 min · $2.10</text></g></svg>`,
+  car: `<svg viewBox="0 0 240 240"><rect x="22" y="56" width="196" height="122" rx="18" fill="#10141c" stroke="rgba(255,255,255,.18)" stroke-width="3"/>
+    <rect x="34" y="68" width="40" height="98" rx="10" fill="rgba(255,255,255,.06)"/><circle cx="54" cy="88" r="8" fill="#34d399"/><circle cx="54" cy="116" r="8" fill="#3d7bff"/><circle cx="54" cy="144" r="8" fill="#ff3b45"/>
+    <path class="tdraw" d="M84 156 C 120 150, 140 100, 206 80" fill="none" stroke="#3d7bff" stroke-width="6" stroke-linecap="round"/>
+    <g class="tfr"><circle r="11" fill="#c084fc" stroke="#fff" stroke-width="2"><animateMotion dur="4s" repeatCount="indefinite" path="M84 156 C 120 150, 140 100, 206 80"/></circle></g>
+    <g class="tpill"><rect x="56" y="190" width="128" height="32" rx="16" fill="rgba(192,132,252,.25)" stroke="#c084fc"/><text x="120" y="211" fill="#e9d5ff" font-size="12" font-weight="700" text-anchor="middle">Alex · arrives 6:42</text></g></svg>`,
+};
+function tour(replay) {
+  let el = $("#tour"); el?.remove(); el = document.createElement("div"); el.id = "tour"; document.body.appendChild(el);
+  let i = 0; const n = TOUR.length;
+  el.innerHTML = `<div class="tblob a"></div><div class="tblob b"></div><div class="tblob c"></div>
+    <button class="tskip">${replay ? "Close" : "Skip"}</button>
+    <div class="ttrack">${TOUR.map((p, k) => `<section class="tslide${k === 0 ? " on" : ""}" data-k="${p.k}"><div class="tart">${TOUR_ART[p.k]}</div><h2 class="g${p.k === "hi" ? " tlogo" : ""}">${p.t}</h2><p>${p.s}</p></section>`).join("")}</div>
+    <div class="tfoot"><div class="tdots">${TOUR.map((_, k) => `<i class="${k ? "" : "on"}"></i>`).join("")}</div><button class="tnext">Next</button></div>`;
+  const go = k => { i = Math.max(0, Math.min(n - 1, k));
+    el.querySelectorAll(".tslide").forEach((x, j) => { x.classList.toggle("on", j === i); x.classList.toggle("left", j < i); });
+    el.querySelectorAll(".tdots i").forEach((x, j) => x.classList.toggle("on", j === i));
+    el.querySelector(".tnext").textContent = i === n - 1 ? (replay ? "Done" : "Let's go 🚗") : "Next"; };
+  const close = () => { store.set("tourSeen", 1); el.classList.remove("on"); setTimeout(() => { el.remove(); if (!replay) welcome(); }, 380); };
+  el.querySelector(".tnext").onclick = () => i === n - 1 ? close() : go(i + 1);
+  el.querySelector(".tskip").onclick = close;
+  el.querySelectorAll(".tdots i").forEach((d, j) => d.onclick = () => go(j));
+  let x0 = null; el.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, { passive: true });
+  el.addEventListener("touchend", e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 45) go(i + (dx < 0 ? 1 : -1)); });
+  requestAnimationFrame(() => el.classList.add("on"));
+}
 function welcome() {
   if (store.get("welcomed", 0) || S.drive) return;
+  if (!store.get("tourSeen", 0)) return tour(false);           // the first time: the intro tour first, then these steps
   const done = k => store.get(k, 0), w = document.createElement("div"); w.id = "welcome";
   const noPush = IS_APP && !canPush();                         // an older iPhone app build has no notifications: don't offer a button that can't work
   const card = (n, ic, t, sub, btn, act, ok) => `<div class="wcard${ok ? " ok" : ""}"><i>${ok ? "✓" : n}</i><span><b>${ic} ${t}</b><small>${sub}</small></span>${ok ? "" : `<button class="ttbtn" data-w="${act}">${btn}</button>`}</div>`;
@@ -2047,6 +2173,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  264: ["🌓 Light mode and Auto (follows your phone), plus Large text: Settings → Look", "🔎 Search inside Settings", "⛽ Gas stations show prices and sort by Best, Closest or Cheapest", "🚨 Everyone can report police while driving", "🔔 A soft chime when you go over the speed limit", "👋 A new intro tour (Settings → Replay the welcome)"],
   263: ["🔌 EV chargers: sort by ✨ Best, Closest, Cheapest or Fastest. Each one shows if it fits your plug (Settings → Your charging plug), who can use it, live free plugs, and if it worked for other drivers", "✓ / ✕ \"It worked / Didn't work\" on any charger warns every Scout driver; more fast chargers farther out are included"],
   262: ["📷 Speed and red light cameras now group into circles when you zoom out (tap one to zoom in), like traffic cameras: no more freezing. CarPlay too (new app build)"],
   261: ["🚗 Cleaner Drive mode: a big speedometer on the map with the speed limit beside it, a calmer status card, and the drive menu shows all its buttons again (one was cut off)"],
@@ -2788,14 +2915,14 @@ function aiChip() {
   const d = AIW.day.k === dayKey() ? AIW.day : { n: 0, cops: 0 }, mins = AIW.ok ? Math.round((Date.now() - AIW.ok) / 6e4) : null;
   const counts = `${d.n} checked today · ${d.cops ? `<span class="pol">${d.cops} cop${d.cops > 1 ? "s" : ""}</span>` : "0 cops"}`;
   // compact: top line = state, bottom line = today's count; tap the chip for the full story
-  let cls = "", top, sub = `${d.n} · ${d.cops ? `<span class="pol">${d.cops} cop${d.cops > 1 ? "s" : ""}</span>` : "0 cops"}`, full;
+  let cls = "", top, sub = `${d.n} cams today · ${d.cops ? `<span class="pol">${d.cops} cop${d.cops > 1 ? "s" : ""} seen</span>` : "none seen"}`, full;
   if (Date.now() < AIW.pause) { cls = "warn"; top = "YOLO"; full = `Gemini's free checks are used up, so YOLO alone decides on the cameras ${N.nav ? "along your route" : "around you"}, using a bar learned from Gemini's past answers. Its alerts say "unconfirmed". Gemini comes back in ${Math.max(1, Math.round((AIW.pause - Date.now()) / 6e4))} min.`; }
   else if (AIW.state === "err") { cls = "bad"; top = "Offline"; full = "Couldn't reach the AI: " + (AIW.err || "unknown error"); }
   else if (AIW.state === "nocams" && (!AIW.ok || mins > 15)) { top = "No cams"; full = "No traffic cameras near you to check. It starts by itself when cameras are close (about 3 mi)."; }
-  else if (AIW.ok && mins <= 15) { cls = "ok"; top = mins < 1 ? "Now" : mins + "m ago"; }
-  else if (AIW.ok) { cls = "warn"; top = (mins < 60 ? mins + "m" : Math.round(mins / 60) + "h") + " ago"; }
-  else { top = "Starting"; full = "First check within 30 seconds."; }
-  el._full = (full ? full + " " : `Last check ${top === "Now" ? "just now" : top}. `) + `Today: ${d.n} camera picture${d.n === 1 ? "" : "s"} checked${AIW.yolo ? " (YOLO on your phone first, Gemini double-checks what it flags)" : ""}, ${d.cops} with police.`;
+  else if (AIW.ok && mins <= 15) { cls = "ok"; top = mins < 1 ? "AI watching" : "AI · " + mins + "m ago"; }
+  else if (AIW.ok) { cls = "warn"; top = "AI · " + (mins < 60 ? mins + "m" : Math.round(mins / 60) + "h") + " ago"; }
+  else { top = "AI starting"; full = "First check within 30 seconds."; }
+  el._full = (full ? full + " " : `Last check ${top === "AI watching" ? "just now" : top.replace("AI · ", "")}. `) + `Today: ${d.n} camera picture${d.n === 1 ? "" : "s"} checked${AIW.yolo ? " (YOLO on your phone first, Gemini double-checks what it flags)" : ""}, ${d.cops} with police.`;
   el.className = "ftag ai " + cls; el.querySelector("b").textContent = top; el.querySelector("small").innerHTML = sub;
 }
 setInterval(aiChip, 15000);
@@ -3325,7 +3452,7 @@ function beep(kind) {
   if (IS_APP) { try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); actx.resume?.();
       clearTimeout(beep.t); beep.t = setTimeout(() => { try { actx?.close(); } catch {} actx = null; }, 1500); } catch { return; } }
   if (!actx) return;
-  const notes = kind === "cop" ? [880, 660, 880, 660] : kind === "cam" ? [1046, 1318] : [660, 990];
+  const notes = kind === "cop" ? [880, 660, 880, 660] : kind === "cam" ? [1046, 1318] : kind === "speed" ? [784, 659] : [660, 990];
   notes.forEach((f, i) => { const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * .16;
     o.type = "sine"; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.18, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + .15);
     o.connect(g).connect(actx.destination); o.start(t); o.stop(t + .16); });
@@ -3824,7 +3951,7 @@ function apply3D() {
    street names lighter. Turning Drive mode off puts the original colors back. */
 const RDLK = { on: null, orig: {} };
 function roadLook() {
-  const want = !!(S.drive && C.theme !== "sat"), st = map.getStyle(); if (!st) return;
+  const want = !!(S.drive && themeNow() === "dark"), st = map.getStyle(); if (!st) return;
   if (RDLK.on === want && RDLK.style === st.sprite + st.layers.length) return;
   RDLK.on = want; RDLK.style = st.sprite + st.layers.length;
   const C1 = ["match", ["get", "class"], "motorway", "#8a7650", "trunk", "#7a6d52", "primary", "#5d6272", "secondary", "#535867", "tertiary", "#4a4e5b", "minor", "#3f434e", "service", "#363944", "#3f434e"];
@@ -3871,6 +3998,8 @@ function speedWatch() {
   const el = $("#spV"); if (!S.drive || !C.speedAlert || !S.limit || S.speed == null) { el?.classList.remove("over"); S.overN = 0; return; }
   const mph = S.speed * 2.237, over = Math.round(mph - S.limit), need = C.overBy + (S.limitEst ? 5 : 0);   // a guessed limit needs a bigger margin
   el?.classList.toggle("over", over >= need);
+  $("#hud .hspd")?.classList.toggle("over", over >= need);
+  if (over >= need && !S.overN && Date.now() - (S.chimeT || 0) > 60e3 && !S.sim) { S.chimeT = Date.now(); beep("speed"); }      // a soft two-note chime, once a minute at most
   S.overN = over >= need ? (S.overN || 0) + 1 : 0;
   if (S.overN !== 3 || Date.now() - (S.overT || 0) < 90e3 || S.sim) return;
   S.overT = Date.now();
@@ -4597,9 +4726,14 @@ $("#settingsBody").addEventListener("click", async e => {
 function renderSettings() { setTimeout(svcLoad, 50); setTimeout(rbLoad, 60);
   const pct = (v, a, b) => ((v - a) / (b - a) * 100) + "%";
   $("#settingsBody").innerHTML = `
+  <div class="h3"><span>Look</span></div>
+  <div class="group">
+    <div class="set col"><div class="top2"><div class="ic" style="background:rgba(61,123,255,.18)">🌓</div><div class="lb"><b>Theme</b><span>Dark is easiest at night; Auto follows your phone</span></div></div>${CHIPS("theme", [["dark", "Dark"], ["light", "Light"], ["auto", "Auto"], ["sat", "Satellite"]])}</div>
+    ${TOG("big", "🔠", "rgba(52,211,153,.16)", "Large text", "Bigger words and buttons everywhere (the map stays the same)")}
+    ${TOG("classic", "🗂️", "rgba(148,163,184,.18)", "Classic layout", "The old home screen with tabs (Live, Predict, Traffic, Friends) instead of the simple one")}
+  </div>
   <div class="h3"><span>Map</span></div>
   <div class="group">
-    <div class="set col"><div class="top2"><div class="ic" style="background:rgba(61,123,255,.18)">🗺️</div><div class="lb"><b>Map style</b><span>Dark is easiest to read at night</span></div></div>${CHIPS("theme", [["dark", "Dark"], ["sat", "Satellite"]])}</div>
     <div class="set col"><div class="top2"><div class="ic" style="background:rgba(52,211,153,.16)">📥</div><div class="lb"><b>Offline maps</b><span>Save an area so the map works with no signal. Places you drive are also kept automatically.</span></div></div>
       <div id="offList">${offListHTML()}</div><button class="ttbtn" id="offAdd" style="margin-top:8px">Download an area</button></div>
     ${TOG("cops", "🚨", "rgba(255,59,69,.18)", "Police reports", "Your groups' cop reports on the map")}
@@ -4638,7 +4772,6 @@ function renderSettings() { setTimeout(svcLoad, 50); setTimeout(rbLoad, 60);
     ${TOG("sound", "🔊", "rgba(52,211,153,.16)", "Sounds", "Chime with each alert")}
     ${IS_APP ? TOG("liveAct", "📱", "rgba(48,209,88,.18)", "Live Activity", "Next turn, arrival and police ahead on the Lock Screen and in the Dynamic Island") : ""}
     ${TOG("navVoice", "🧭", "rgba(10,132,255,.2)", "Spoken directions", "Says each turn while you navigate (\"In half a mile, turn left…\")")}
-    ${TOG("classic", "🗂️", "rgba(148,163,184,.18)", "Classic layout", "The old home screen with tabs (Live, Predict, Traffic, Friends) instead of the simple one")}
     ${TOG("voice", "🗣️", "rgba(139,92,246,.2)", "Voice callouts", "Reads alerts out loud while driving")}
     ${IS_APP ? TOG("bgVoice", "🔕", "rgba(139,92,246,.2)", "Talk with the app closed", "Off: Scout only talks with CarPlay, during a trip, or with Scout open on screen") : ""}
   </div>
@@ -4705,6 +4838,7 @@ function renderSettings() { setTimeout(svcLoad, 50); setTimeout(rbLoad, 60);
   <div class="group"><div class="set col" id="admBox">${admBoxHTML()}</div></div>
   <div class="btnrow"><button class="btn pri" id="testA">Test alert</button><button class="btn" id="scanC">Find cameras here</button>
     <button class="btn" id="whatsnew" onclick="whatsNew(true)">✨ What's new</button><button class="btn" id="refresh">Refresh data</button><button class="btn bad" id="reset">Reset settings</button></div>
+  <button class="replay" onclick="tour(true)"><span>👋</span><b>Replay the welcome</b><small>See the intro tour again</small></button>
   <div class="foot"><b>Live data:</b> ${S.demo ? "demo (data server not running yet)" : liveOn() ? (liveEvery() >= 60 ? "hotspots refresh automatically every " + Math.round(liveEvery() / 60) + " h on GitHub · last " : "connected · updated ") + ago(S.live.updated) + " ago" : S.live ? (liveEvery() >= 60 ? "the automatic update is late (check GitHub → Actions) · last " : "disconnected (data server computer off or asleep) · last update ") + ago(S.live.updated) + " ago" : "disconnected"}<br>
     <b>Hotspots:</b> ${(S.histTotal || 0).toLocaleString()} ${S.histSrc === "crashes" ? "official crash reports (Indianapolis + NYC open data; police respond to every one)" : "police sightings"}, plus your groups' cop reports${S.histSince ? " over " + Math.max(1, Math.round((Date.now() - S.histSince) / 864e5)) + " days" : ""}<br>
     <b>Cameras:</b> OpenStreetMap community data. It can be incomplete, so don't rely on it alone.<br>
@@ -4713,11 +4847,28 @@ function renderSettings() { setTimeout(svcLoad, 50); setTimeout(rbLoad, 60);
     <p>Report a name or cop reports that are offensive, fake or abusive; reports go to Scout's developer. A block hides you from each other.</p>
     <div id="rbList"><div class="rload sm"><i></i>Loading…</div></div>
     <div class="rbrow2"><input id="rbNote" maxlength="500" placeholder="Report something else" autocomplete="off"><button class="btn sec" id="rbSend">Send</button></div></details>`;
-  setGroups(); applyCar(); chipFit();
+  setGroups(); setSearchBox(); applyCar(); chipFit();
   try { modeSettings(); } catch (e) { console.warn(e); }
 }
+/* a search box over all of Settings: type "voice", "plug", "speed"… and only the matching settings show (their sections open) */
+function setSearchBox() {
+  const body = $("#settingsBody"); if (!body || $("#setQ")) return;
+  const w = document.createElement("div"); w.className = "setq";
+  w.innerHTML = `<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="setQ" placeholder="Search settings" autocomplete="off" autocorrect="off" enterkeyhint="search"><button id="setQx" aria-label="Clear">×</button>`;
+  body.prepend(w);
+  const run = () => { const q = $("#setQ").value.trim().toLowerCase(); w.classList.toggle("hasq", !!q);
+    body.querySelectorAll("details.sg").forEach(d => { const rows = d.querySelectorAll(".set");
+      if (!q) { rows.forEach(r => r.style.display = ""); d.style.display = ""; d.open = store.get("setOpen", []).includes(d.dataset.sg); return; }
+      let hit = 0; const all = (d.querySelector("summary")?.textContent || "").toLowerCase().includes(q);
+      rows.forEach(r => { const m = all || r.textContent.toLowerCase().includes(q); r.style.display = m ? "" : "none"; if (m) hit++; });
+      d.style.display = hit ? "" : "none"; if (hit) d.open = true; });
+    body.querySelectorAll(":scope > .h3, :scope > .group, :scope > .btnrow, :scope > .foot, :scope > details.rbx, :scope > .replay").forEach(x => x.style.display = q ? "none" : ""); };
+  $("#setQ").addEventListener("input", run);
+  $("#setQx").onclick = () => { $("#setQ").value = ""; run(); $("#setQ").focus(); };
+}
+
 /* turn "HEADER + list" pairs into sections you tap to open (remembers which ones you left open) */
-const SG = { "Your car": ["🎨", "rgba(244,114,182,.18)", "Your car on the map", "Style, color, lights and rims"],
+const SG = { "Look": ["🌓", "rgba(61,123,255,.18)", "Look", "Theme, large text, layout"], "Your car": ["🎨", "rgba(244,114,182,.18)", "Your car on the map", "Style, color, lights and rims"],
   "Alerts": ["🔔", "rgba(255,59,69,.18)", "Alerts", "Pop-ups, distance, sounds and voice"],
   "Map": ["🗺️", "rgba(61,123,255,.18)", "Map & layers", "Police, cameras, traffic, weather, offline maps"],
   "Navigation": ["🧭", "rgba(52,211,153,.16)", "Navigation", "Route style, highways, tolls, TomTom traffic"],
@@ -4736,7 +4887,7 @@ function setGroups() {
     h.replaceWith(d); d.appendChild(g); made[name] = d;
     d.addEventListener("toggle", () => { const o = new Set(store.get("setOpen", [])); d.open ? o.add(name) : o.delete(name); store.set("setOpen", [...o]); if (d.open) chipFit(); }); });
   // most-used first
-  ["Your car", "Alerts", "Map", "Navigation", "My cars", "Drive mode", "Shortcuts", "Backup", "Services", "Admin"].reverse().forEach(n => made[n] && body.prepend(made[n]));
+  ["Look", "Your car", "Alerts", "Map", "Navigation", "My cars", "Drive mode", "Shortcuts", "Backup", "Services", "Admin"].reverse().forEach(n => made[n] && body.prepend(made[n]));
 }
 /* open Settings straight at one setting (opens its section first) */
 function setGo(sel) { setOpen(true); setPane("settings");
@@ -4767,6 +4918,7 @@ $("#settingsBody").addEventListener("click", async e => {
     if (k === "air" || k === "radar" || k === "wxAlerts") syncExtras(true);
     if (k === "copPush") rpc("set_cop_push", { p_on: C.copPush }).catch(() => toast("warn", "Couldn't save that", "Run setup9.sql in Supabase first.", 3500));
     if (k === "classic") simpleOn();
+    if (k === "big") document.body.classList.toggle("big", !!C.big);
     if (k === "follow") { follow3d = C.follow; document.body.classList.toggle("paused", S.drive && !C.follow); }
     syncLayers(); render(); return; }
   const sw = e.target.closest("[data-col]");
@@ -4777,7 +4929,7 @@ $("#settingsBody").addEventListener("click", async e => {
     if (k === "carStyle") { applyCar(); const sp = $("#settingsBody").closest(".scroll") || $("#settingsBody").parentElement, y = sp.scrollTop, x = $("#cpick")?.scrollLeft || 0;
       renderSettings(); sp.scrollTop = y; const cp = $("#cpick"); if (cp) cp.scrollLeft = x; }
     if (k === "carGlow" || k === "carRims") applyCar();
-    if (k === "theme") applyTheme(); if (k === "maxAge") { drawMap(); render(); } return; }
+    if (k === "theme") { applyTheme.done = false; applyTheme(); } if (k === "maxAge") { drawMap(); render(); } return; }
   const id = e.target.closest("button")?.id;
   if (id === "testA") { unlockAudio(); toast("cop", "Police 1.2 mi away", "Test alert · Sunrise Hwy · hidden", 5000); beep("cop"); say("Police reported, 1.2 miles away"); }
   if (id === "refresh") { await Promise.all([loadLive(), loadHist()]); toast("info", "Refreshed", S.demo ? "Still showing demo data" : "Latest data loaded", 2500); renderSettings(); }
@@ -5738,7 +5890,7 @@ async function nearby(tag, label, { openOnly = false, wantRoute = false } = {}) 
   sList = []; searchPins(); $("#sres").innerHTML = `<div class="rload"><i></i>Finding ${esc(label.toLowerCase())} ${searchModeNow() === "map" ? "in this area" : "near you"}…</div>`;
   const me = await searchAt(), [k, v] = tag.split("="); if (sig.aborted) return;
   const ck = tag + "@" + me[0].toFixed(2) + "," + me[1].toFixed(2), hit = NEARC.get(ck);
-  if (hit && Date.now() - hit.t < 6e5 && !along) { sList = sortNear(me, [...hit.list]).filter(f => !openOnly || !f.oh || ohNow(f.oh)?.open !== false).slice(0, 50); $("#sres").innerHTML = searchPins() + fuelHint() + sList.map((f, i) => resRow(f, i)).join(""); if (tag === "amenity=charging_station") evEnrich(me, sig); return; }
+  if (hit && Date.now() - hit.t < 6e5 && !along) { sList = sortNear(me, [...hit.list]).filter(f => !openOnly || !f.oh || ohNow(f.oh)?.open !== false).slice(0, 50); $("#sres").innerHTML = searchPins() + fuelHint() + sList.map((f, i) => resRow(f, i)).join(""); if (tag === "amenity=charging_station") evEnrich(me, sig); if (tag === "amenity=fuel") gasEnrich(me, sig); return; }
   searchBusy = Date.now() + 20000;
   const at = `${me[0].toFixed(5)},${me[1].toFixed(5)}`, words = TAGW[tag] || label, ll = `lat=${me[0].toFixed(4)}&lon=${me[1].toFixed(4)}`;
   const vs = v.split("|"), sel = vs.length > 1 ? `["${k}"~"^(${vs.join("|")})$"]` : `["${k}"="${v}"]`;
@@ -5772,6 +5924,7 @@ async function nearby(tag, label, { openOnly = false, wantRoute = false } = {}) 
   await multiSearch(sig, me, srcs, { max: evq ? 80 : 50, merge: true, maxMi: along ? 0 : evq ? 60 : 35, along, openOnly, empty: () => `No ${esc(label.toLowerCase())} found within about 25 miles. The map servers may be busy: try again in a minute.`, slowMsg: "Still searching…" });
   searchBusy = 0;
   if (evq && !sig.aborted && sList.length && !along) await evEnrich(me, sig);
+  if (tag === "amenity=fuel" && !sig.aborted && sList.length && !along) await gasEnrich(me, sig);
   // remember only complete answers (main map data came back), so a weak backup-only result isn't repeated for 10 min
   if (!sig.aborted && opOK && sList.length >= 3) NEARC.set(ck, { t: Date.now(), list: [...sList] });
 }
@@ -5871,6 +6024,27 @@ function evScore(f, me, mode) {
   return sink + drive * 1.3 + chg * .6 + cost * 1.5 + (h.score || 0) + (cp.ok === "adapter" ? 6 : cp.ok == null ? 12 : 0) + (f.eva?.warn ? 25 : 0) + (e ? 0 : 20);
 }
 function evSortNow(list, me) { const m = C.evSort || "best"; evDecorate(list); return list.sort((a, b) => evScore(a, me, m) - evScore(b, me, m)); }
+/* gas stations: Google's prices (within the free daily amount) on each row, and an order: Best (cost to fill up, counting the drive there), Closest, Cheapest */
+const GASX = { live: [] };
+const gasGrade = c => /premium/i.test(c?.fuel || "") ? "premium" : /diesel/i.test(c?.fuel || "") ? "diesel" : "regular";
+function gasDecorate(list) { const g = gasGrade(car());
+  for (const f of list) { if (f.kind !== "fuel" && !/gas|fuel|shell|exxon|mobil|bp|sunoco|citgo|speedway|costco/i.test(f.name || "")) continue;
+    const m = GASX.live.find(x => meters([x.lat, x.lon], [f.lat, f.lon]) < 130), pr = m?.prices?.[g]?.p ?? m?.prices?.regular?.p;
+    f.gp = pr || null; f.evTags = pr ? `<em class="stag ev ok">$${pr.toFixed(2)}${g !== "regular" && m?.prices?.[g] ? " " + g : ""}</em>` : ""; } }
+function gasScore(f, me, mode, avg) {
+  const d = miles(me, [f.lat, f.lon]); if (mode === "near") return d;
+  if (mode === "cheap") return f.gp ? f.gp * 100 + d * .2 : 1e4 + d;
+  const c = car(), mpg = c ? carMpg(c) : 26, gal = c ? Math.max(3, (c.tank || 13) * (1 - (c.level ?? .5))) : 10, p = f.gp || avg;
+  return gal * p + d * 2 / mpg * p + d * 2.2 * .25;                 // fill-up cost + gas to get there and back + your time (~15¢ a minute)
+}
+const gasBar = () => `<div class="evsort">${[["best", "✨ Best"], ["near", "📍 Closest"], ["cheap", "💲 Cheapest"]].map(([k, t]) => `<button data-gss="${k}" class="${(C.gasSort || "best") === k ? "on" : ""}">${t}</button>`).join("")}</div>`;
+function gasRedraw() { const me = GASX.at || ref(); gasDecorate(sList); const known = sList.map(f => f.gp).filter(Boolean), avg = known.length ? known.reduce((a, b) => a + b, 0) / known.length : gasPrice(car());
+  const m = C.gasSort || "best"; sList = sList.filter(f => !f.saved).sort((a, b) => gasScore(a, me, m, avg) - gasScore(b, me, m, avg));
+  $("#sres").innerHTML = gasBar() + searchPins() + fuelHint() + sList.map((f, i) => resRow(f, i)).join(""); }
+document.addEventListener("click", e => { const b = e.target.closest("[data-gss]"); if (!b) return; e.stopPropagation(); C.gasSort = b.dataset.gss; saveC(); gasRedraw(); }, true);
+async function gasEnrich(me, sig) { GASX.at = me;
+  if (accOk()) { try { const j = await fuelApi({ op: "stations", kind: "gas", lat: me[0], lon: me[1] }, 12000); if (j?.list) GASX.live = j.list; } catch {} }
+  if (!sig?.aborted && document.body.classList.contains("searching")) gasRedraw(); }
 const evBar = () => `<div class="evsort">${[["best", "✨ Best"], ["near", "📍 Closest"], ["cheap", "💲 Cheapest"], ["fast", "⚡ Fastest"]].map(([k, t]) => `<button data-evs="${k}" class="${(C.evSort || "best") === k ? "on" : ""}">${t}</button>`).join("")}</div>`;
 function evRedraw() { const me = EVX.at || ref(); sList = evSortNow(sList.filter(f => !f.saved), me);
   $("#sres").innerHTML = evBar() + searchPins() + fuelHint() + sList.map((f, i) => resRow(f, i)).join(""); }
@@ -7756,7 +7930,7 @@ async function frTick() {
   try { await frTick2(); } finally { frBusy2 = 0; }
 }
 async function frTick2() {
-  document.body.classList.toggle("canreport", !!(frOn() && FR.groups.length && S.drive && !S.sim));
+  document.body.classList.toggle("canreport", !!(frOn() && S.drive && !S.sim));     // everyone can report (before: only people in a friends group)
   if (FOL.id && !FOL.polling) followPoll();
   if (!frOn() || ((!FR.me || !FR.groups.length) && !FR.shareOn)) { document.body.classList.remove("sharing"); return; }
   const now = Date.now(), gpsFresh = !!S.sim || (S.fixT && now - S.fixT < 20000);
@@ -13630,7 +13804,8 @@ else if (FT.plan) setTimeout(() => { ftUse(FT.plan.ci, true).catch(() => {}); },
 (() => { const b = document.createElement("button"); b.className = "fishfab"; b.innerHTML = "🎣 Log a catch"; b.onclick = () => fishReport(); document.body.appendChild(b); })();
 
 try { applyMode(md(), true); } catch (e) { console.warn("start mode", e); try { applyMode("drive", true); } catch {} }
-try { simpleOn(); } catch {}   // a broken mode never locks up the app
+try { simpleOn(); } catch {}
+try { document.body.classList.toggle("big", !!C.big); } catch {}   // a broken mode never locks up the app
 
 </script>
 </body>
