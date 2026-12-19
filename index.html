@@ -1634,7 +1634,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v250";
+const APP_VERSION = "v251";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1964,6 +1964,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  251: ["🔌 Charger search: price per kWh, what charging to 80% costs and takes for your car, charger strength (Level 2 / Fast / Ultra-fast) and network", "🔋 \"Charged?\" is asked when you drive away from a charger"],
   250: ["🔋 EVs: charge time to 25 / 50 / 75 / 100% at every charger, your real range and kWh per mile learned from your charges, and cold weather counted", "🎙 CarPlay voice: shows \"I hear you\" as soon as you talk, then \"Searching…\""],
   249: ["⛽ CarPlay: after \"Filled up\", pick the gallons from a short list (or say them) right at the pump"],
   248: ["⛽ More accurate MPG: city and highway learned separately, cold weather counted, partial fill-ups OK, and you can type your car's average MPG in My cars", "🚗 CarPlay asks \"Filled up?\" at the pump too"],
@@ -5930,7 +5931,18 @@ function rankFuel(list, ctx) {
     const total = cost != null ? cost + detMin * perMin : null;
     const free = s.ev ? s.ev.plugs.reduce((a, p) => a + (p.free ?? 0), 0) : 0, kw = s.ev ? Math.max(0, ...s.ev.plugs.map(p => p.kw || 0)) : 0;
     const score = (reach ? 0 : 1e7) + (wantEv ? (free > 0 ? 0 : 500) + detMin * 4 - kw / 8 + (low ? toMi * 3 : 0) : (total != null ? total + (low ? toMi * .35 : 0) : 1e6 + detMi * 10 + (low ? toMi * 5 : 0)));
-    out.push({ ...s, off, detMi, detMin, pr, cost, total, free, kw, reach, toMi, leftMi, score });
+    // EV: what charging here costs and takes for YOUR car (to 80%, the usual fast-charge stop), and how strong the charger is
+    let ex = {};
+    if (wantEv && kw) {
+      const lv = c?.ev ? (c.level ?? .3) : .3, cc = c?.ev ? c : { range: 270, kwh100: 30, level: lv }, x = s.evx || {};
+      const kwhNeed = Math.max(0, .8 - lv) * evBatt(cc), m80 = lv < .8 ? chargeMins(cc, kw, lv, .8) : 0;
+      const c80 = x.free ? 0 : x.kwh ? kwhNeed / .9 * x.kwh : x.hr ? x.hr * m80 / 60 : x.min ? x.min * m80 : null;
+      const ptxt = x.free ? "Free" : x.kwh ? `${x.est ? "~" : ""}$${x.kwh.toFixed(2)}/kWh` : x.hr ? `$${x.hr}/hr` : x.min ? `$${x.min}/min` : "";
+      const strength = kw >= 150 ? "Ultra-fast" : kw >= 50 ? "Fast" : kw > 20 ? "Fast (slow)" : kw >= 3 ? "Level 2" : "Level 1";
+      ex = { c80, m80, ptxt, strength, net: x.net || "" };
+    }
+    const evScore = wantEv && ex.m80 != null ? (ex.c80 ?? 12) * 1.2 + ex.m80 * perMin : 0;
+    out.push({ ...s, off, detMi, detMin, pr, cost, total, free, kw, reach, toMi, leftMi, score: score + evScore, ...ex });
   }
   out.sort((a, b) => a.score - b.score);
   const priced = out.filter(x => x.total != null && x.reach), base = priced.length ? priced.reduce((a, b) => a.detMi <= b.detMi ? a : b) : null;
@@ -5984,12 +5996,13 @@ async function openFuel(mode, want) {             // mode: "route" (planned / cu
       const head = SECT?.[i] ? `<div class="fsect">${SECT[i]}</div>` : "";
       const left = ev ? `<b>${s.free != null && s.ev ? s.free : "?"}<small>/${s.ev?.n || "?"}</small></b><span>free</span>` : s.pr ? `<b>$${s.pr.toFixed(2)}</b><span>${GRADE[R.grade]}</span>` : `<b>–</b><span>no price</span>`;
       const age = !ev && s.prices?.[R.grade]?.t ? otAgo(s.prices[R.grade].t) : "";
-      const plugs = ev && s.ev ? s.ev.plugs.map(p => `${PLUG[p.type] || p.type}${p.kw ? " " + Math.round(p.kw) + " kW" : ""}`).join(" · ") : "";
+      const plugs = ev && s.ev ? (s.strength ? s.strength + " · " : "") + s.ev.plugs.map(p => `${PLUG[p.type] || p.type}${p.kw ? " " + Math.round(p.kw) + " kW" : ""}`).join(" · ") + (s.net ? " · " + s.net : "") : "";
+      const evCost = ev && (s.ptxt || s.c80 != null) ? `<span class="fct">💲 ${s.ptxt || "price unknown"}${s.c80 != null && s.m80 > 0 ? ` · ~${usd(s.c80)} to 80% · ${fmtMins(s.m80)}` : ""}</span>` : "";
       const tag = i === 0 && !longTrip0 && (ev ? s.free > 0 : s.cost != null) ? `<span class="fbest">${ev ? "Best pick" : SECT ? "Recommended" : "Best value"}</span>` : "";
       const save = !ev && s.save > .3 ? `<span class="fsave">saves $${s.save.toFixed(2)}</span>` : "";
       return `${head}<div class="fst" data-fs="${i}"><div class="fpr">${left}</div><div class="fmid"><b>${esc(s.name)}</b>
         <span>${r ? (s.off < 120 ? "On your route" : `+${Math.max(1, s.detMin)} min detour`) : `${(s.off / 1609).toFixed(1)} mi away`}${r && s.toMi != null ? ` · in ${Math.round(s.toMi)} mi` : ""}${age ? " · " + age : ""}</span>
-        ${s.reach === false ? `<span style="color:#f87171">Too far for what's left in the tank</span>` : s.leftMi != null && s.leftMi < 30 ? `<span style="color:#fbbf24">You'd get there with ~${Math.max(0, s.leftMi)} mi left</span>` : ""}${plugs ? `<span>${esc(plugs)}</span>` : ""}${ev && s.kw && c?.ev ? `<span class="fct">⚡ ${chargeTxt(c, s.kw)}</span>` : ""}<span>${tag}${save}</span></div>
+        ${s.reach === false ? `<span style="color:#f87171">Too far for what's left in the tank</span>` : s.leftMi != null && s.leftMi < 30 ? `<span style="color:#fbbf24">You'd get there with ~${Math.max(0, s.leftMi)} mi left</span>` : ""}${plugs ? `<span>${esc(plugs)}</span>` : ""}${evCost}${ev && s.kw && c?.ev ? `<span class="fct">⚡ ${chargeTxt(c, s.kw)}</span>` : ""}<span>${tag}${save}</span></div>
         ${r || N.dest ? `<button class="ttbtn ok" data-fadd="${i}">Add stop</button>` : ""}</div>`; }).join("")
     + `<p class="pgoog">Prices and charger status from Google Maps; they can be a few hours old.</p>`;
   if (longTrip) fuelPlan(r).then(P => { FPLAN = P; const bx = $("#fplanBox"); if (bx) bx.innerHTML = fuelPlanHTML(P); });
@@ -6147,7 +6160,7 @@ function lowFuelCard(c, first) {
   const ev = !!c.ev, s = LF.pick, mi = carRange(c), fc = !ev && s ? fillCost(c, s.pr) : null;
   if (first) { try { unlockAudio(); beep("warn"); navigator.vibrate?.([200, 100, 200]); } catch {} say?.(ev ? `Battery low. About ${mi} miles left.` : `Low on gas. About ${mi} miles left.`); }
   // small: what you need to decide in one look, and three choices (like the car screen)
-  const info = s ? [!ev && s.pr ? `<em>$${s.pr.toFixed(2)}</em>` : "", ev && s.kw ? `${Math.round(s.kw)} kW${s.free ? ` · ${s.free} free` : ""} · 80% in ${fmtMins(chargeMins(c, s.kw, c.level ?? .2, .8))}` : "",
+  const info = s ? [!ev && s.pr ? `<em>$${s.pr.toFixed(2)}</em>` : "", ev && s.kw ? `${Math.round(s.kw)} kW${s.free ? ` · ${s.free} free` : ""} · 80% in ${fmtMins(chargeMins(c, s.kw, c.level ?? .2, .8))}${s.c80 != null ? " · ~" + usd(s.c80) : s.ptxt ? " · " + s.ptxt : ""}` : "",
     s.toMi != null ? s.toMi.toFixed(1) + " mi" + (N.nav ? " ahead" : "") : "", s.detMin > 1 && N.nav ? `+${s.detMin} min` : "", fc ? `fill ~${usd(fc.usd)}` : ""].filter(Boolean).join(" · ") : "";
   boxOpen(`<div class="mbh"><div class="t"><b>${ev ? "🔋 Battery low" : "⛽ Gas low"} · ${mi} mi left</b><span>${s ? esc(s.name || (ev ? "Charger" : "Gas station")) + " · " + info : LF.busy ? "Finding the best station…" : "Couldn't load stations right now"}</span></div></div>
     <div class="fabtns">${s ? `<button class="ttbtn ok" id="lfGo">${N.nav ? "Add to route" : "Go there"}</button>` : ""}<button class="ttbtn" id="lfMore">${ev ? "Other chargers" : "Other stations"}</button><button class="ttbtn sec" id="lfNo">No thanks</button></div>`);
@@ -6166,13 +6179,18 @@ async function fuelWatch() {
   const full = c.ev ? (c.range || 250) : (c.tank || 13) * carMpg(c), reserve = Math.max(c.ev ? 30 : 40, full * .15), rng = carRange(c);
   const tripLeft = N.nav?.r ? Math.max(0, (N.nav.r.dist - (N.nav.trav || 0)) / 1609.34) : 0;
   if (rng < reserve || (tripLeft > 0 && rng < tripLeft + 25 && rng < full * .4)) lowFuel(c); else if (rng > reserve * 1.5 && !(tripLeft > 0 && rng < tripLeft + 35)) { LF.shown = 0; $("#lowFuelBtn")?.remove(); }
+  if (FW.ev && !S.sim && (S.speed ?? 0) > 1.3) {                   // EV: leaving a charger after 5+ min → "Charged?" (the battery % is known now)
+    const e = FW.ev; FW.ev = null;
+    if (Date.now() - e.t0 > 5 * 6e4) { fuelAsk(e.where); FILLQ.q = { id: Date.now(), where: e.where, ev: true, exp: Math.round((c.level ?? .3) * 100) }; nativeSync(true); } }
   if (S.sim || (S.speed ?? 0) > 1.3) { FW.at = null; return; }      // gas-station stops: real drives only
   if (!FW.at || meters(FW.at, S.me) > 40) { FW.at = S.me.slice(); FW.since = Date.now(); return; }
   if (Date.now() - FW.since < 75e3 || FW.busy || $("#fuelAsk.on")) return;
   if (FW.asked && meters(FW.asked, S.me) < 300 && Date.now() - FW.askedT < 30 * 6e4) return;
   FW.busy = true; FW.asked = S.me.slice(); FW.askedT = Date.now();
   try { const [la, lo] = S.me, j = await overpassRace(`[out:json][timeout:8];nwr["amenity"="${c.ev ? "charging_station" : "fuel"}"](around:70,${la.toFixed(5)},${lo.toFixed(5)});out center 3;`, null, 9000, false);
-    const e = j?.elements?.[0]; if (e) { const w = e.tags?.name || e.tags?.brand || (c.ev ? "this charger" : "this gas station"); fuelAsk(w); FILLQ.q = { id: Date.now(), where: w, ev: !!c.ev, exp: c.ev ? Math.round((c.level ?? .3) * 100) : Math.round((c.tank || 13) * (1 - (c.level ?? .5)) * 10) / 10 }; nativeSync(true); } } catch {} finally { FW.busy = false; }
+    const e = j?.elements?.[0]; if (e) { const w = e.tags?.name || e.tags?.brand || (c.ev ? "this charger" : "this gas station");
+      if (c.ev) { FW.ev = { where: w, t0: FW.since }; return; }        // EVs: asked when you drive off (charging takes a while)
+      fuelAsk(w); FILLQ.q = { id: Date.now(), where: w, ev: !!c.ev, exp: c.ev ? Math.round((c.level ?? .3) * 100) : Math.round((c.tank || 13) * (1 - (c.level ?? .5)) * 10) / 10 }; nativeSync(true); } } catch {} finally { FW.busy = false; }
 }
 setInterval(fuelWatch, 15000);
 function placePeek(on) { const el = $("#placeCard"); if (!el) return; el.classList.toggle("peek", on); document.body.classList.toggle("placepeek", on);
@@ -7730,7 +7748,8 @@ function carFuelOut(nav) {
   const st = s => ({ name: s.name || "", addr: s.addr || "", lat: s.lat, lon: s.lon, pr: s.pr ?? null, toMi: s.toMi ?? null, detMin: s.detMin ?? 0, off: s.off ?? 0,
     reach: s.reach !== false, leftMi: s.leftMi ?? null, save: s.save || 0, rec: !!s.rec, free: s.free ?? null, kw: s.kw || 0, inMi: s.inMi ?? null, arrivePct: s.arrivePct ?? null,
     fill: !c.ev ? Math.round(fillCost(c, s.pr)?.usd || 0) || null : null,
-    ct: c.ev && s.kw ? chargeSteps(c, s.kw).map(([t, m]) => [Math.round(t * 100), Math.round(m)]) : null });
+    ct: c.ev && s.kw ? chargeSteps(c, s.kw).map(([t, m]) => [Math.round(t * 100), Math.round(m)]) : null,
+    evp: s.ptxt || "", c80: s.c80 != null ? Math.round(s.c80) : null, str: s.strength || "" });
   return { cars: CARS.list.map(x => [x.year, x.make, x.model].filter(Boolean).join(" ")), act: CARS.list.indexOf(c), ev: !!c.ev, lvl: lvlTxt(c), range: rg,
     low: rg < Math.max(c.ev ? 30 : 40, (c.ev ? (c.range || 250) : (c.tank || 13) * carMpg(c)) * .15), need: tripLeft != null && rg < tripLeft + 25, tripLeft: tripLeft != null ? Math.round(tripLeft) : null, grade: GRADE[carGrade(c)] || "",
     busy: CPF.busy, err: CPF.err, t: CPF.t, onRoute: CPF.key.startsWith("r"), list: CPF.list.map(st), pick: LF.pick ? st(LF.pick) : null, plan: (CPF.plan?.stops || []).map(st), planErr: CPF.plan?.err || "" };

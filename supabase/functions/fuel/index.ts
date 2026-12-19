@@ -120,7 +120,43 @@ async function stations(kind: string, lat: number, lon: number, poly: string, ke
       ev: c ? { n: c.connectorCount ?? 0, plugs: (c.connectorAggregation ?? []).map((a: Record<string, any>) => ({ type: String(a.type ?? "").replace("EV_CONNECTOR_TYPE_", ""), kw: a.maxChargeRateKw ?? null,
         count: a.count ?? 0, free: a.availableCount ?? null, broken: a.outOfServiceCount ?? null, t: a.availabilityLastUpdateTime ?? "" })) } : null };
   }).filter((s: { lat: number }) => isFinite(s.lat));
+  if (ev && list.length) { try { await evExtras(list); } catch (e) { console.log("nrel", String(e).slice(0, 200)); } }
   return { list };
+}
+
+/* EV chargers: price, network and fast/Level 2 counts from the US DOE station list (NREL AFDC, free; NREL_KEY secret, else the
+   public demo key). Google has the live plug availability but no prices. Matched to Google's stations by position (~120 m). */
+const PRICE_EST: [RegExp, number][] = [[/tesla/i, .45], [/electrify america/i, .56], [/evgo/i, .52], [/ionna/i, .5], [/blink/i, .49], [/chargepoint/i, .35], [/shell recharge|volta/i, .45], [/francis/i, .48]];
+function evPrice(txt: string): { kwh?: number; hr?: number; min?: number; free?: boolean } {
+  const t = (txt || "").replace(/,/g, "");
+  if (/\bfree\b/i.test(t) && !/\$\s?\d/.test(t)) return { free: true };
+  let m = t.match(/\$\s?(\d+(?:\.\d+)?)\s*(?:\/|per)\s*kwh/i) || t.match(/(\d?\.\d+)\s*(?:\/|per)\s*kwh/i); if (m) { const v = +m[1]; if (v > .03 && v < 2) return { kwh: v }; }
+  m = t.match(/\$\s?(\d+(?:\.\d+)?)\s*(?:\/|per)\s*(?:hr|hour)/i); if (m) return { hr: +m[1] };
+  m = t.match(/\$\s?(\d+(?:\.\d+)?)\s*(?:\/|per)\s*min/i); if (m) return { min: +m[1] };
+  return {};
+}
+async function evExtras(list: Record<string, any>[]) {
+  const la = list.reduce((a, s) => a + s.lat, 0) / list.length, lo = list.reduce((a, s) => a + s.lon, 0) / list.length;
+  const mi = (a: number, b: number, c: number, d: number) => Math.hypot((a - c) * 69, (b - d) * 69 * Math.cos(a * Math.PI / 180));
+  const rad = Math.min(60, Math.max(3, Math.max(...list.map(s => mi(la, lo, s.lat, s.lon))) + 1));
+  const key = Deno.env.get("NREL_KEY") || "DEMO_KEY";
+  const ck = `nrel:${la.toFixed(2)},${lo.toFixed(2)},${Math.round(rad)}`;
+  const rows = await remember(ck, 6 * 3600e3, async () => {
+    const u = `https://developer.nrel.gov/api/alt-fuel-stations/v1/nearest.json?api_key=${key}&fuel_type=ELEC&status=E&latitude=${la.toFixed(5)}&longitude=${lo.toFixed(5)}&radius=${rad.toFixed(1)}&limit=200`;
+    const r = await fetch(u, { signal: AbortSignal.timeout(8000) }); if (!r.ok) { console.log("nrel", r.status); return []; }
+    return ((await r.json()).fuel_stations ?? []).map((x: Record<string, any>) => ({ lat: x.latitude, lon: x.longitude, name: x.station_name ?? "", net: x.ev_network ?? "",
+      cost: String(x.ev_pricing ?? "").slice(0, 140), dc: x.ev_dc_fast_num ?? 0, l2: x.ev_level2_evse_num ?? 0, hours: String(x.access_days_time ?? "").slice(0, 60) }));
+  }) as Record<string, any>[];
+  for (const s of list) {
+    let best: Record<string, any> | null = null, bd = 1e9;
+    for (const x of rows) { const d = mi(s.lat, s.lon, x.lat, x.lon) * 1609; if (d < bd) { bd = d; best = x; } }
+    const net = best && bd < 150 ? String(best.net || "") : "";
+    const p: { kwh?: number; hr?: number; min?: number; free?: boolean } = best && bd < 150 ? evPrice(best.cost) : {};
+    let est = false;
+    if (p.kwh == null && p.hr == null && p.min == null && !p.free) { const hit = PRICE_EST.find(([re]) => re.test(s.name + " " + net)); if (hit) { p.kwh = hit[1]; est = true; } }
+    s.evx = { net: net.replace(/_/g, " "), cost: best && bd < 150 ? best.cost : "", ...p, est, dc: best && bd < 150 ? best.dc : null, l2: best && bd < 150 ? best.l2 : null,
+      hours: best && bd < 150 ? best.hours : "" };
+  }
 }
 
 Deno.serve(async req => {
