@@ -1780,7 +1780,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v267";
+const APP_VERSION = "v268";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -2197,6 +2197,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  268: ["🚗 CarPlay chargers show if they fit your car, plugs free now and drivers' check-ins; gas and chargers can be ordered Best / Closest / Cheapest (/ Fastest), and Map layers → Dark map (new app build)"],
   267: ["🎣 Fish mode: a glow on the map shows where to fish (recent catches + wrecks, reefs and piers that hold fish), a Best times today chart, and spots to try"],
   266: ["✨ Boat, Fly, Fish and Transit panels open with one big answer at the top: good to go or not, flight conditions, the bite, or your next train", "⚡ Scout opens faster: it starts from the saved copy and updates in the background"],
   265: ["🔀 Switch modes in one tap: 🚗 ⛵ ✈️ 🎣 🚆 at the top of the bottom card", "⛵✈️🎣🚆 Boat, Fly, Fish and Transit get the same simple screen: a search bar, one main button, quick buttons and More"],
@@ -8373,6 +8374,17 @@ function nativeSim() { const P = nativeP(); if (!P?.scoutSync || !S.sim) return;
 /* CarPlay Fuel screen: your car, fuel left and the best gas stops, from the same math as the phone's gas sheet.
    Lookups run only when the car asks (Fuel button), and are reused for 10 minutes (Google prices are capped per day). */
 const CPF = { t: 0, key: "", busy: false, err: "", list: [], plan: null };
+/* for CarPlay's charger list: does it fit your car, plugs free right now, did it work for other drivers (same as the phone's list) */
+function carEvInfo(c, s) {
+  if (!c?.ev) return {};
+  const g = FSC.get(s.id) || s, plugs = g.ev?.plugs || [];
+  const conn = [...new Set(plugs.map(p => /TESLA|NACS/i.test(p.type) ? "TESLA" : /CCS/i.test(p.type) ? "J1772COMBO" : /CHADEMO/i.test(p.type) ? "CHADEMO" : /J1772|TYPE_1/i.test(p.type) ? "J1772" : "").filter(Boolean))];
+  const f = { name: s.name, lat: s.lat, lon: s.lon, evConn: conn, evd: { net: g.evx?.net || "" } }, cp = evCompat(f), h = evHealth(f);
+  const tot = plugs.reduce((a, p) => a + (p.count || 0), 0), free = plugs.reduce((a, p) => a + (p.free ?? 0), 0), brk = plugs.reduce((a, p) => a + (p.broken ?? 0), 0), known = plugs.some(p => p.free != null);
+  return { fit: cp.ok === true ? "ok" : cp.ok === "adapter" ? "adapter" : cp.ok === false ? "no" : "", fitTxt: cp.why || "",
+    live: known && tot ? (brk >= tot ? "all plugs broken" : `${free} of ${tot} free`) : "", dead: !!(h.dead || (known && tot && brk >= tot)),
+    rep: (h.tags.find(t => /Worked|Charged OK|Didn't work|Failed/.test(t[1])) || [])[1] || "" };
+}
 function carFuelOut(nav) {
   const c = car(); if (!c) return { cars: [] };
   const r = nav?.r, tripLeft = r ? Math.max(0, (r.dist - nav.trav) / 1609) : null, rg = carRange(c);
@@ -8380,7 +8392,7 @@ function carFuelOut(nav) {
     reach: s.reach !== false, leftMi: s.leftMi ?? null, save: s.save || 0, rec: !!s.rec, free: s.free ?? null, kw: s.kw || 0, inMi: s.inMi ?? null, arrivePct: s.arrivePct ?? null,
     fill: !c.ev ? Math.round(fillCost(c, s.pr)?.usd || 0) || null : null,
     ct: c.ev && s.kw ? chargeSteps(c, s.kw).map(([t, m]) => [Math.round(t * 100), Math.round(m)]) : null,
-    evp: s.ptxt || "", c80: s.c80 != null ? Math.round(s.c80) : null, str: s.strength || "" });
+    evp: s.ptxt || "", c80: s.c80 != null ? Math.round(s.c80) : null, str: s.strength || "", ...carEvInfo(c, s) });
   return { cars: CARS.list.map(x => [x.year, x.make, x.model].filter(Boolean).join(" ")), act: CARS.list.indexOf(c), ev: !!c.ev, lvl: lvlTxt(c), range: rg,
     low: rg < Math.max(c.ev ? 30 : 40, (c.ev ? (c.range || 250) : (c.tank || 13) * carMpg(c)) * .15), need: tripLeft != null && rg < tripLeft + 25, tripLeft: tripLeft != null ? Math.round(tripLeft) : null, grade: GRADE[carGrade(c)] || "",
     busy: CPF.busy, err: CPF.err, t: CPF.t, onRoute: CPF.key.startsWith("r"), list: CPF.list.map(st), pick: LF.pick ? st(LF.pick) : null, plan: (CPF.plan?.stops || []).map(st), planErr: CPF.plan?.err || "" };
@@ -8393,6 +8405,7 @@ async function carFuelLookup(force) {
     const me = S.me || ref(); let j;
     if (r) { const g = r.geom, k = Math.max(1, Math.ceil(g.length / 280)), pts = g.filter((_, i) => i % k === 0 || i === g.length - 1); j = await fuelApi({ op: "stations", kind: ev ? "ev" : "gas", poly: encPoly(pts) }, 15000); }
     else j = await fuelApi({ op: "stations", kind: ev ? "ev" : "gas", lat: me[0], lon: me[1] }, 15000);
+    if (ev) { try { EVX.reps = (await rpc("charger_status", { p_lat: me[0], p_lon: me[1], p_km: 60 })) || EVX.reps; } catch {} }
     if (!j?.list) { CPF.list = []; CPF.plan = null; CPF.err = j?.limit ? "Today's gas-price lookups are used up" : j?.wait ? "Gas prices unlock once you're approved" : j?.setup === false ? "Gas prices aren't set up yet" : "Couldn't load stations"; }
     else {
       j.list.forEach(s => FSC.set(s.id, s)); const R = rankFuel(j.list, { r, from: me, ev });
