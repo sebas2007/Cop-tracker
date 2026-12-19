@@ -1629,7 +1629,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v243";
+const APP_VERSION = "v244";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1959,6 +1959,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  244: ["🛣️ Route options: the first is always the fastest, the second the one that uses the least gas (when it's a different road)"],
   243: ["🛣️ \"Best for fuel\" no longer sends you down slow local roads to save a few cents: it can be at most 5 min (or 15%) slower than the fastest route"],
   242: ["🛣️ Routes now come straight from TomTom's live-traffic routing with its own turn-by-turn (no more rebuilding it, which often threw the highway route away and left you the local-roads one). Reroutes ask TomTom too, so a reroute can't drop you onto slow local roads"],
   241: ["🧭 The recommended route is never clearly slower than the fastest: police, cameras and crash spots only break near-ties (at most 3 min or 10% slower, a bit more only to avoid live police). After a reroute the new time includes live traffic right away"],
@@ -6445,7 +6446,7 @@ async function ttTraffic(r) {                       // live traffic delay for TH
 /* ---- plan UI ---- */
 async function planTo(f) {
   if (md() === "boat" || md() === "fly") return legTo(f);   // on the water / in the air: straight-line trip, not roads
-  N.dest = f; N.routes = []; N.sel = 0; setMini(false); document.body.classList.add("planning"); stopPlay(); syncLayers();
+  N.dest = f; N.routes = []; N.sel = 0; N.userSel = false; setMini(false); document.body.classList.add("planning"); stopPlay(); syncLayers();
   $("#dName").textContent = f.name; $("#dAddr").textContent = f.addr || "";
   $("#fromName").textContent = N.from ? N.from.name : "My Location"; $("#fromAddr").textContent = N.from ? N.from.addr || "" : "";
   $("#ftStops").innerHTML = N.stops.map((st, i) => `<div class="ftsep"></div><div class="ftrow"><div class="d s">${i + 1}</div><div style="min-width:0"><b>${esc(st.name)}</b><span>${esc(st.addr || "")}</span><span class="steta" id="steta${i}"></span></div><button class="rm" data-rs="${i}">×</button></div>`).join("");
@@ -6470,16 +6471,27 @@ async function planTo(f) {
     if (ttOn()) { await Promise.all(rs.filter(r => !r.ttSec).slice(0, C.routePref === "traffic" ? 4 : 3).map(ttTraffic)); if (N.routes === rs) { rankRoutes(rs); renderRoutes(); } }
   } catch (e) { $("#routeList").innerHTML = `<div class="rload">Couldn't find a route. ${esc(e.message || "")}</div>`; }
 }
+/* the list's order: 1st the fastest, 2nd the one burning the least gas (if it's another road), then the rest by score.
+   The tapped route stays selected through re-ranks; otherwise the first (fastest) is. */
+function listOrder(rs) {
+  if (rs.length < 2) return;
+  const was = rs[N.sel], best = rs[0];
+  const fr = rs.reduce((a, b) => b.eta < a.eta ? b : a), fu = rs.reduce((a, b) => b.gal < a.gal - .005 || (Math.abs(b.gal - a.gal) <= .005 && b.eta < a.eta) ? b : a);
+  const out = [fr]; if (fu !== fr) out.push(fu); for (const r of rs) if (!out.includes(r)) out.push(r);
+  rs.splice(0, rs.length, ...out); rs.best = best; rs.fu = fu;
+  N.sel = N.userSel && was ? Math.max(0, rs.indexOf(was)) : 0;
+}
 function renderRoutes() {
+  listOrder(N.routes);
   const rs = N.routes, fastest = Math.min(...rs.map(r => r.eta)), fewest = Math.min(...rs.map(r => r.cops.length));
   const leastT = Math.min(...rs.map(r => r.traffic)), leastG = Math.min(...rs.map(r => r.gal)), shortest = Math.min(...rs.map(r => r.dist));
   const many = rs.length > 1, REC = { fast: "Fastest", traffic: "Least traffic", fuel: "Best for fuel", avoid: "Safest", bal: "Recommended" }[C.routePref || "bal"];
   $("#rCount").textContent = rs.length + (rs.length > 1 ? " options" : " option");
   const CARI = '<svg viewBox="0 0 24 24"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11a2 2 0 0 1 2 2v4a1 1 0 0 1-1 1h-1a2 2 0 0 1-4 0H9a2 2 0 0 1-4 0H4a1 1 0 0 1-1-1v-4a2 2 0 0 1 2-2zm2.2 0h9.6l-1-3.2a1 1 0 0 0-1-.8H9.2a1 1 0 0 0-1 .8z"/></svg>';
   $("#routeList").innerHTML = rs.map((r, i) => {
-    const bd = [i === 0 && many ? `<span class="bdg">${REC}</span>` : "", r.eta === fastest && !(i === 0 && REC === "Fastest") ? `<span class="bdg f">Fastest</span>` : "",
+    const bd = [i === 0 && many ? `<span class="bdg">Fastest</span>` : "", many && r === rs.fu ? `<span class="bdg f">Best for fuel</span>` : "",
+      many && i > 1 && r === rs.best && REC !== "Fastest" && REC !== "Best for fuel" ? `<span class="bdg f">${REC}</span>` : "",
       many && r.traffic === leastT && rs.some(x => x.traffic - leastT > 90) && !(i === 0 && REC === "Least traffic") ? `<span class="bdg f">Least traffic</span>` : "",
-      many && r.gal === leastG && rs.some(x => x.gal - leastG > .03) && !(i === 0 && REC === "Best for fuel") ? `<span class="bdg f">Least fuel</span>` : "",
       r.cops.length === fewest && rs.some(x => x.cops.length > fewest) ? `<span class="bdg c">Fewest cops</span>` : ""].join("");
     const nAcc = r.haz.filter(x => x.h.type === "ACCIDENT").length, nClo = r.haz.filter(x => x.h.type === "ROAD_CLOSED").length;
     const tags = [r.cops.length ? `<span class="ftag cop">🚨 ${r.cops.length} cop${r.cops.length > 1 ? "s" : ""}</span>` : "",
@@ -6586,7 +6598,7 @@ function drawFlags() {
 }
 function clearFlags() { destM?.remove(); stopMs.forEach(m => m.remove()); stopMs = []; }
 function clearPlan() { setSrc("plan", FC()); setSrc("planpts", FC()); if (!N.nav) clearFlags(); etaMs.forEach(m => m.remove()); etaMs = []; }
-function selRoute(i, fromMap) { N.sel = i; N.noFit = !!fromMap; renderRoutes(); N.noFit = false; }
+function selRoute(i, fromMap) { N.sel = i; N.userSel = true; N.noFit = !!fromMap; renderRoutes(); N.noFit = false; }
 function closePlan() { document.body.classList.remove("planning"); setMini(false); clearPlan(); syncLayers(); }
 function setMini(m) {
   const pl = $("#plan"); if (innerWidth >= 860) m = false;
@@ -6624,7 +6636,7 @@ $("#ftStops").onclick = e => { const b = e.target.closest("[data-rs]"); if (!b) 
   if (x) undoToast("Stop removed", esc(x.name || ""), () => { N.stops.splice(i, 0, x); planTo(N.dest); }); };
 $("#prefs").onclick = e => { const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.rp) { C.routePref = b.dataset.rp; saveC(); $$("#prefs [data-rp]").forEach(x => x.classList.toggle("on", x === b));
-    if (b.dataset.rp === "fuel" && !N.routes.some(r => r.short)) planTo(N.dest); else { rankRoutes(N.routes); N.sel = 0; renderRoutes(); } }   // re-rank locally when we can
+    if (b.dataset.rp === "fuel" && !N.routes.some(r => r.short)) planTo(N.dest); else { rankRoutes(N.routes); N.sel = 0; N.userSel = false; renderRoutes(); } }   // re-rank locally when we can
   if (b.dataset.x) { C[b.dataset.x] = !C[b.dataset.x]; saveC(); b.classList.toggle("on", C[b.dataset.x]); planTo(N.dest); } };
 $("#goBtn").onclick = () => { const r = N.routes[N.sel]; if (!r) return;
   if (N.from) {                                        // not starting where you are: play the drive instead of navigating
