@@ -1433,6 +1433,9 @@ body.ftnav.ckcock .fckpit{display:block}
 .nosig{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 118px);z-index:840;background:rgba(20,22,30,.94);color:#fff;padding:9px 14px;border-radius:14px;font:600 14px/1.3 system-ui;box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:88vw;text-align:center}
 .nosig b{color:#fbbf24}
 .dashmpg{display:flex;align-items:center;gap:8px;font-size:12px;opacity:.9;margin:4px 0}.dashmpg small{opacity:.6}.dashmpg input{width:70px;padding:4px 6px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit}
+.evd{display:flex;flex-direction:column;gap:7px;margin:10px 2px 12px}.evd>div{display:flex;gap:10px;align-items:baseline}.evd>div>span{min-width:62px;opacity:.6;font-size:12.5px}
+.evd b{font-weight:600;font-size:14px}.evd small{opacity:.7;font-size:12px}.evh{margin-top:6px;font-size:12.5px;opacity:.75}
+.evrow{display:grid!important;grid-template-columns:54px 1fr 1fr;gap:8px;padding:6px 10px;background:rgba(255,255,255,.05);border-radius:10px}.evrow span{opacity:1!important;min-width:0!important}
 .fct{color:#7dd3fc;font-size:11.5px}
 .fafull{display:flex;align-items:center;gap:6px;font-size:12.5px;opacity:.85;flex-basis:100%}
 </style>
@@ -1634,7 +1637,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v252";
+const APP_VERSION = "v253";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -1964,6 +1967,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  253: ["🔌 Tap a charger in the search: details first (strength, plugs, price, time and cost to 25 / 50 / 75 / 100%), then Directions"],
   252: ["🔌 Search \"EV charging\": fast or Level 2, price, and how long / how much to 80% for your car"],
   251: ["🔌 Charger search: price per kWh, what charging to 80% costs and takes for your car, charger strength (Level 2 / Fast / Ultra-fast) and network", "🔋 \"Charged?\" is asked when you drive away from a charger"],
   250: ["🔋 EVs: charge time to 25 / 50 / 75 / 100% at every charger, your real range and kWh per mile learned from your charges, and cold weather counted", "🎙 CarPlay voice: shows \"I hear you\" as soon as you talk, then \"Searching…\""],
@@ -5539,7 +5543,31 @@ const fromNREL = j => (j?.fuel_stations || []).map(x => {
   const c80 = p.free ? 0 : p.kwh ? kwhNeed / .9 * p.kwh : p.hr ? p.hr * m80 / 60 : null;
   const strength = dc ? `Fast ×${dc}` : l2 ? `Level 2 ×${l2}` : "";
   const cost = [p.txt || "", m80 ? `80% in ${fmtMins(m80)}${c80 != null ? " · ~" + usd(c80) : ""}` : ""].filter(Boolean).join(" · ");
-  return { name: x.station_name || "Charging station", addr: [strength, cost, net, [x.street_address, x.city].filter(Boolean).join(", ")].filter(Boolean).join(" · "), lat: +x.latitude, lon: +x.longitude, rich: 2 }; });
+  return { name: x.station_name || "Charging station", addr: [strength, cost, net, [x.street_address, x.city].filter(Boolean).join(", ")].filter(Boolean).join(" · "), lat: +x.latitude, lon: +x.longitude, rich: 2,
+    evd: { net, dc, l2, kw, price: p, raw: String(x.ev_pricing || "").slice(0, 160), street: [x.street_address, x.city].filter(Boolean).join(", "), hours: x.access_days_time || "", conn: x.ev_connector_types || [] } }; });
+/* tapping a charger in the search list: its details (price, strength, charge times and cost for your car), then Directions */
+const CONN = { J1772: "J1772", J1772COMBO: "CCS", CHADEMO: "CHAdeMO", TESLA: "Tesla/NACS", NEMA515: "Outlet", NEMA520: "Outlet", NEMA1450: "Outlet" };
+function evDetail(f) {
+  const d = f.evd, c = car(), mine = !!c?.ev, cc = mine ? c : { range: 270, kwh100: 30, level: .3 }, lv = cc.level ?? .3, p = d.price || {};
+  const steps = [.25, .5, .75, 1].filter(t => t > lv + .02).map(t => { const m = chargeMins(cc, d.kw, lv, t), k = (t - lv) * evBatt(cc) / .9;
+    const usdT = p.free ? 0 : p.kwh ? k * p.kwh : p.hr ? p.hr * m / 60 : null; return `<div class="evrow"><b>${Math.round(t * 100)}%</b><span>${fmtMins(m)}</span><span>${usdT != null ? "~" + usd(usdT) : ""}</span></div>`; }).join("");
+  const dist = S.me ? (meters(S.me, [f.lat, f.lon]) / 1609).toFixed(1) + " mi away" : "";
+  const plugs = (d.conn || []).map(x => CONN[x] || x).filter((x, i, a) => a.indexOf(x) === i).join(", ");
+  boxOpen(`<div class="mbh"><div class="t"><b>🔌 ${esc(f.name)}</b><span>${[esc(d.net), esc(d.street), dist].filter(Boolean).join(" · ")}</span></div></div>
+    <div class="evd">
+      <div><span>Strength</span><b>${d.dc ? `Fast (DC) ×${d.dc} · ~${d.kw} kW` : `Level 2 ×${d.l2 || "?"} · ~7 kW`}${d.dc && d.l2 ? ` · + Level 2 ×${d.l2}` : ""}</b></div>
+      ${plugs ? `<div><span>Plugs</span><b>${esc(plugs)}</b></div>` : ""}
+      <div><span>Price</span><b>${p.txt ? esc(p.txt) + (p.est ? " (typical for this network)" : "") : "Not listed"}</b></div>
+      ${d.raw && d.raw.length > 12 ? `<div><span></span><small>${esc(d.raw)}</small></div>` : ""}
+      ${d.hours ? `<div><span>Hours</span><b>${esc(d.hours)}</b></div>` : ""}
+      <div class="evh">${mine ? `Your ${esc(c.model)}, from ${Math.round(lv * 100)}% now` : `A typical EV from 30% (add yours in My cars for its numbers)`}</div>
+      ${steps || `<div class="evrow"><span>Your battery is already above 75%</span></div>`}
+    </div>
+    <div class="fabtns"><button class="ttbtn ok" id="evGo">Directions</button>${N.nav ? `<button class="ttbtn" id="evStop">Add as a stop</button>` : ""}<button class="ttbtn" id="evX">Close</button></div>`);
+  $("#evGo").onclick = () => { boxClose(); closeSearch(); if (N.nav) return navChoice(f); N.stops = []; N.from = null; planTo(f); };
+  $("#evStop") && ($("#evStop").onclick = () => { boxClose(); closeSearch(); N.stops.push(f); reroute(true); });
+  $("#evX").onclick = () => boxClose();
+}
 $("#q").addEventListener("input", e => { const q = e.target.value.trim(); $("#sbox").classList.toggle("hasq", !!q);
   clearTimeout(sTimer); if (q.length < 2) return showRecent(); sTimer = setTimeout(() => doSearch(q), 350); });
 $("#q").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(sTimer); doSearch(e.target.value.trim()); $("#q").blur(); } });
@@ -5559,6 +5587,7 @@ $("#sres").onclick = e => {
     $("#q").value = ""; $("#q").placeholder = "Where to?"; $("#sbox").classList.remove("hasq"); $$("#schips button").forEach(x => x.classList.remove("on"));
     renderSaved(); renderQuick(); showRecent(); toast("info", k === "home" ? "🏠 Home saved" : "💼 Work saved", esc(f.name), 2500); return; }
   const rec = [f, ...store.get("recent", []).filter(x => x.name !== f.name || x.lat !== f.lat)].slice(0, 8); store.set("recent", rec);
+  if (!N.pick && f.evd) { evDetail(f); return; }                     // a charger: its details first (price, times), then Directions
   if (!N.pick && f.kind && KIND[f.kind]) { showPlace(f); return; }      // a business: its page (photos, reviews) first, then Directions
   closeSearch();
   if (typeof N.pick === "string" && N.pick.startsWith("meetup:")) { const code = N.pick.slice(7); N.pick = null;
@@ -6150,7 +6179,7 @@ function fuelRowHTML() { const c = car();
 function fuelHint() { const t = $("#schips button.on")?.dataset.t || "";
   // on a route (adding a stop, or navigating): open the route version, which has the ⛽ Fuel plan for long trips
   const onRoute = !!(N.nav || N.routes?.length), ev = /charging/.test(t);
-  return /amenity=fuel|charging_station/.test(t) ? `<button class="fuelrow" ${onRoute ? "data-fuelroute" : "data-fuelnear"}>${ic(ev ? "plug" : "fuel")}<span><b>${onRoute ? (ev ? "Best chargers on your route" : "⛽ Fuel plan + best prices on your route") : "Sort by best price"}</b><small>${onRoute ? (ev ? "Ranked by detour and free plugs" : "Where to stop for gas, by price, detour and your tank") : car() ? "Using your car's fuel + tank" : "With live prices from Google"}</small></span>›</button>` : ""; }
+  return /amenity=fuel|charging_station/.test(t) ? `<button class="fuelrow" ${onRoute ? "data-fuelroute" : "data-fuelnear"}>${ic(ev ? "plug" : "fuel")}<span><b>${onRoute ? (ev ? "Best chargers on your route" : "⛽ Fuel plan + best prices on your route") : ev ? "Compare chargers" : "Sort by best price"}</b><small>${onRoute ? (ev ? "Price, charge time and cost to 80%, open plugs" : "Where to stop for gas, by price, detour and your tank") : ev ? "Price, charge time and cost to 80%, open plugs now" : car() ? "Using your car's fuel + tank" : "With live prices from Google"}</small></span>›</button>` : ""; }
 document.addEventListener("click", e => { if (e.target.closest("[data-fuelroute]")) openFuel("route"); if (e.target.closest("[data-fuelnear]")) openFuel("near"); });
 
 /* ---- low fuel: "⛽ Fuel low · we recommend Shell $3.19, 1.2 mi" (once per low tank, then a small icon to reopen) ---- */
