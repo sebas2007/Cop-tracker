@@ -109,6 +109,7 @@ body.booting .drivebtn{pointer-events:none}
   .simple.m-drive .sbar i.warn{background:var(--warn)}.simple.m-drive .sbar i.bad{background:var(--red)}
   .simple.m-drive .sbar i{box-shadow:0 0 0 9px transparent}
   .simple.m-drive:not(.sheetup) .sheet{transform:translateY(115%)}
+  .simple.m-drive.sheetup .meter{opacity:0;pointer-events:none}      /* it poked out over the open panel */
   .simple.m-drive .shome{display:block;position:fixed;z-index:650;left:10px;right:10px;bottom:calc(10px + var(--sb));padding:12px;border-radius:24px;transition:transform .4s var(--ease),opacity .3s}
   .simple.m-drive.sheetup .shome,.simple.drive .shome,.simple.searching .shome,.simple.planning .shome,.simple.navon .shome,.simple.placeon .shome,.simple.drive .sbar,.simple.searching .sbar,.simple.planning .sbar,.simple.navon .sbar{transform:translateY(160%);opacity:0;pointer-events:none}
   .simple.drive .sbar,.simple.searching .sbar,.simple.planning .sbar,.simple.navon .sbar{transform:translateY(-160%)}
