@@ -219,14 +219,42 @@ Deno.serve(async req => {
     if (b.op === "chargers") {                  // the search's "EV charging": the DOE list through Scout's own key (free; cached 6 h per ~2 km)
       const uid = await approvedUid(req); if (!uid) return out(NOT_APPROVED, 403);
       const lat = Number(b.lat), lon = Number(b.lon); if (!isFinite(lat) || !isFinite(lon)) return out({ error: "bad request" }, 400);
-      const key = Deno.env.get("NREL_KEY") || "DEMO_KEY", ck = `chg:${lat.toFixed(2)},${lon.toFixed(2)}`;
+      const key = Deno.env.get("NREL_KEY") || "DEMO_KEY", ck = `chg2:${lat.toFixed(2)},${lon.toFixed(2)}`;
+      const row = (x: Record<string, any>) => ({ id: x.id, station_name: x.station_name, latitude: x.latitude, longitude: x.longitude, ev_network: x.ev_network,
+        ev_pricing: String(x.ev_pricing ?? "").slice(0, 140), ev_dc_fast_num: x.ev_dc_fast_num, ev_level2_evse_num: x.ev_level2_evse_num, street_address: x.street_address, city: x.city,
+        ev_connector_types: x.ev_connector_types ?? [], access_days_time: String(x.access_days_time ?? "").slice(0, 80), access_detail_code: x.access_detail_code ?? "",
+        restricted_access: !!x.restricted_access, facility_type: x.facility_type ?? "", date_last_confirmed: x.date_last_confirmed ?? "", cards_accepted: x.cards_accepted ?? "",
+        status_code: x.status_code ?? "", ev_dc_fast_kw: x.ev_dc_fast_power_output ?? null });
       const list = await remember(ck, 6 * 3600e3, async () => {
-        const r = await fetch(`https://developer.nlr.gov/api/alt-fuel-stations/v1/nearest.json?api_key=${key}&fuel_type=ELEC&status=E&access=public&radius=25&limit=60&latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}`, { signal: AbortSignal.timeout(8000) });
-        if (!r.ok) { console.log("nrel chargers", r.status); return []; }
-        return ((await r.json()).fuel_stations ?? []).map((x: Record<string, any>) => ({ station_name: x.station_name, latitude: x.latitude, longitude: x.longitude, ev_network: x.ev_network,
-          ev_pricing: String(x.ev_pricing ?? "").slice(0, 140), ev_dc_fast_num: x.ev_dc_fast_num, ev_level2_evse_num: x.ev_level2_evse_num, street_address: x.street_address, city: x.city }));
+        const base = `https://developer.nlr.gov/api/alt-fuel-stations/v1/nearest.json?api_key=${key}&fuel_type=ELEC&status=E,T&access=public&latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}`;
+        const get = async (q: string) => { const r = await fetch(base + q, { signal: AbortSignal.timeout(8000) }); if (!r.ok) { console.log("nrel chargers", r.status); return []; } return (await r.json()).fuel_stations ?? []; };
+        // everything within 25 mi, plus fast chargers out to 60 mi (there are few of them, and an EV driver will go farther for one)
+        const [near, fast] = await Promise.all([get("&radius=25&limit=120"), get("&radius=60&limit=60&ev_charging_level=dc_fast").catch(() => [])]);
+        const seen = new Set<number>(), outL: Record<string, any>[] = [];
+        for (const x of [...near, ...fast]) { if (seen.has(x.id)) continue; seen.add(x.id); outL.push(row(x)); }
+        return outL;
       });
-      return out({ fuel_stations: list });
+      // Open Charge Map (optional, free key OCM_KEY): working / not working, and drivers' check-ins ("charged fine", "failed")
+      let ocm: Record<string, any>[] = [];
+      const okey = Deno.env.get("OCM_KEY");
+      if (okey) {
+        ocm = await remember(`ocm:${lat.toFixed(2)},${lon.toFixed(2)}`, 3 * 3600e3, async () => {
+          try {
+            const r = await fetch(`https://api.openchargemap.io/v3/poi/?output=json&latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&distance=30&distanceunit=Miles&maxresults=150&includecomments=true&verbose=true&compact=false&key=${okey}`,
+              { headers: { "User-Agent": "Scout/1.0" }, signal: AbortSignal.timeout(9000) });
+            if (!r.ok) { console.log("ocm", r.status); return []; }
+            return ((await r.json()) ?? []).map((p: Record<string, any>) => {
+              const cm = (p.UserComments ?? []).filter((c: Record<string, any>) => c.CheckinStatusType).slice(0, 5)
+                .map((c: Record<string, any>) => ({ ok: !!c.CheckinStatusType?.IsPositive, at: c.DateCreated ?? "" }));
+              return { lat: p.AddressInfo?.Latitude, lon: p.AddressInfo?.Longitude, name: p.AddressInfo?.Title ?? "", op: p.OperatorInfo?.Title ?? "",
+                working: p.StatusType ? !!p.StatusType.IsOperational : null, status: p.StatusType?.Title ?? "", upd: p.DateLastStatusUpdate ?? "", cost: String(p.UsageCost ?? "").slice(0, 100),
+                plugs: (p.Connections ?? []).map((c: Record<string, any>) => ({ t: c.ConnectionType?.Title ?? "", kw: c.PowerKW ?? null, n: c.Quantity ?? 1, ok: c.StatusType ? !!c.StatusType.IsOperational : null })).slice(0, 8),
+                checks: cm, addr: [p.AddressInfo?.AddressLine1, p.AddressInfo?.Town].filter(Boolean).join(", ") };
+            }).filter((x: { lat: number }) => isFinite(x.lat));
+          } catch (e) { console.log("ocm", String(e).slice(0, 120)); return []; }
+        }) as Record<string, any>[];
+      }
+      return out({ fuel_stations: list, ocm });
     }
     if (b.op === "tank" || b.op === "stations") {
       const uid = await approvedUid(req); if (!uid) return out(NOT_APPROVED, 403);

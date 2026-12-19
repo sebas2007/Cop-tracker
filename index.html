@@ -569,6 +569,12 @@ body.placepeek .search{opacity:0;pointer-events:none}body.placepeek #sheet,body.
 .sr .pin{width:40px;height:40px;border-radius:50%;background:var(--card3);display:grid;place-items:center;flex:none;font-size:17px}
 .sr .pin.rec{background:rgba(61,123,255,.16)}
 .sr .t{flex:1;min-width:0}
+.evsort{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:8px 0 4px}.evsort::-webkit-scrollbar{display:none}
+.evsort button{flex:none;height:34px;padding:0 13px;border-radius:17px;border:0;background:rgba(255,255,255,.08);color:var(--dim);font:inherit;font-size:13.5px;font-weight:650}
+.evsort button.on{background:var(--accent);color:#fff}
+.stag.ev{background:rgba(148,163,184,.16);color:#cbd5e1;text-transform:none;letter-spacing:0}.stag.ev.ok{background:rgba(52,211,153,.15);color:#6ee7b7}
+.stag.ev.warn{background:rgba(251,191,36,.16);color:#fcd34d}.stag.ev.bad{background:rgba(255,59,69,.16);color:#ff8a90}
+.evrep{display:flex;align-items:center;gap:8px;margin:10px 0 2px;font-size:13px;color:var(--dim)}.evrep .ttbtn{height:34px;font-size:13px}
 .sr.sg{padding:11px 4px}.sr.sg .t b{font-weight:500}.sr.sg .t b em{font-style:normal;font-weight:750}
 .sr .sgfill{flex:none;width:34px;height:34px;border-radius:17px;border:0;background:transparent;color:var(--dim);font-size:18px;line-height:34px}
 .sr.sg.busy .pin{animation:sgp 0.9s ease-in-out infinite alternate}@keyframes sgp{to{opacity:.35}}
@@ -1699,7 +1705,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v262";
+const APP_VERSION = "v263";
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
 const AREA = [[40.50, -74.26], [41.17, -71.85]];   // NYC + Long Island
@@ -2040,6 +2046,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  263: ["🔌 EV chargers: sort by ✨ Best, Closest, Cheapest or Fastest. Each one shows if it fits your plug (Settings → Your charging plug), who can use it, live free plugs, and if it worked for other drivers", "✓ / ✕ \"It worked / Didn't work\" on any charger warns every Scout driver; more fast chargers farther out are included"],
   262: ["📷 Speed and red light cameras now group into circles when you zoom out (tap one to zoom in), like traffic cameras: no more freezing. CarPlay too (new app build)"],
   261: ["🚗 Cleaner Drive mode: a big speedometer on the map with the speed limit beside it, a calmer status card, and the drive menu shows all its buttons again (one was cut off)"],
   259: ["✨ Simpler home screen: a big Where to? bar, one Start driving button, Home / Work / Gas, and everything else under More (nothing removed). Want the old look? Settings → Classic layout"],
@@ -4637,7 +4644,9 @@ function renderSettings() { setTimeout(svcLoad, 50); setTimeout(rbLoad, 60);
   <div class="h3"><span>My cars</span></div>
   <div class="group"><div class="set col"><div class="top2"><div class="ic" style="background:rgba(59,158,255,.16)">🚗</div><div class="lb"><b>Your cars</b><span>Up to 3. Tap the circle to pick which one you're driving. Used for gas prices, the best stop and fuel left.</span></div></div>
     <div id="carList">${carsHTML()}</div></div>
-    ${CARS.list.some(c => c.ev) ? `<div class="set col"><div class="top2"><div class="ic" style="background:rgba(34,211,238,.16)">🔌</div><div class="lb"><b>Electricity price</b><span>Per kWh, for what your EV drives cost (home charging is usually 15–25¢, fast chargers 40–60¢)</span></div></div>${CHIPS("kwhPrice", [[0.12, "12¢"], [0.2, "20¢"], [0.3, "30¢"], [0.45, "45¢"], [0.55, "55¢"]])}</div>` : ""}</div>
+    ${CARS.list.some(c => c.ev) ? `<div class="set col"><div class="top2"><div class="ic" style="background:rgba(34,211,238,.16)">🔌</div><div class="lb"><b>Electricity price</b><span>Per kWh, for what your EV drives cost (home charging is usually 15–25¢, fast chargers 40–60¢)</span></div></div>${CHIPS("kwhPrice", [[0.12, "12¢"], [0.2, "20¢"], [0.3, "30¢"], [0.45, "45¢"], [0.55, "55¢"]])}</div>
+    <div class="set col"><div class="top2"><div class="ic" style="background:rgba(34,211,238,.16)">🔌</div><div class="lb"><b>Your charging plug</b><span>Chargers your car can't use are marked and moved down the list. Auto guesses from your car (now: ${esc(PLUGN[evPlugOf()] || "")})</span></div></div>${CHIPS("evPlug", [["auto", "Auto"], ["ccs", "CCS"], ["nacs", "Tesla / NACS"], ["chademo", "CHAdeMO"], ["j1772", "J1772 only"]])}</div>
+    ${TOG("nacsAdapter", "🔁", "rgba(34,211,238,.16)", "I have a plug adapter", "CCS cars with a NACS adapter can use most Tesla Superchargers; Teslas with a CCS adapter can use CCS fast chargers")}` : ""}</div>
   <div class="h3"><span>Navigation</span></div>
   <div class="group">
     <div class="set col"><div class="top2"><div class="ic" style="background:rgba(61,123,255,.18)">🧭</div><div class="lb"><b>Route style</b><span>How the app picks your route</span></div></div>${CHIPS("routePref", [["bal", "Smart"], ["fast", "Fastest"], ["traffic", "Least traffic"], ["fuel", "Least fuel"], ["avoid", "Avoid cops"]])}</div>
@@ -5403,7 +5412,7 @@ function resRow(f, i, rec) {
   const tags = (f.saved ? `<em class="stag sv">${f.saved === "home" ? "HOME" : f.saved === "work" ? "WORK" : f.saved === "fav" ? "SAVED" : "RECENT"}</em>` : "")
     + (f.pin ? `<em class="stag pin">PIN</em>` : "") + (f.rt ? `<em class="stag rt">${f.rt.mi < .15 ? "RIGHT AHEAD" : f.rt.mi.toFixed(f.rt.mi < 10 ? 1 : 0) + " MI AHEAD"} · +${f.rt.min} MIN</em>` : "")
     + (oh ? `<em class="stag ${oh.open ? "op" : "cl"}">${oh.open ? (oh.soon ? "CLOSES SOON" : "OPEN") : "CLOSED"}</em>` : "")
-    + (f.src === "tt" ? `<em class="stag tt">TOMTOM</em>` : "");
+    + (f.src === "tt" ? `<em class="stag tt">TOMTOM</em>` : "") + (f.evTags || "");
   return `<div class="sr" data-i="${i}"><div class="pin${rec ? " rec" : ""}${k && !rec ? " k" : ""}">${rec ? ic("clock") : ic(k ? k[0] : "pin")}${!rec && i < 15 && document.body.classList.contains("sres-on") ? `<i>${i + 1}</i>` : ""}</div><div class="t"><b>${esc(f.name)}</b><span>${tags}${esc(sub)}</span></div><div class="km">${d < 100 ? d.toFixed(1) : Math.round(d)} mi</div><button class="hrt${fav ? " on" : ""}" data-h="${i}" aria-label="Favorite">${fav ? "♥" : "♡"}</button></div>`;
 }
 let sList = [];
@@ -5728,7 +5737,7 @@ async function nearby(tag, label, { openOnly = false, wantRoute = false } = {}) 
   sList = []; searchPins(); $("#sres").innerHTML = `<div class="rload"><i></i>Finding ${esc(label.toLowerCase())} ${searchModeNow() === "map" ? "in this area" : "near you"}…</div>`;
   const me = await searchAt(), [k, v] = tag.split("="); if (sig.aborted) return;
   const ck = tag + "@" + me[0].toFixed(2) + "," + me[1].toFixed(2), hit = NEARC.get(ck);
-  if (hit && Date.now() - hit.t < 6e5 && !along) { sList = sortNear(me, [...hit.list]).filter(f => !openOnly || !f.oh || ohNow(f.oh)?.open !== false).slice(0, 50); $("#sres").innerHTML = searchPins() + fuelHint() + sList.map((f, i) => resRow(f, i)).join(""); return; }
+  if (hit && Date.now() - hit.t < 6e5 && !along) { sList = sortNear(me, [...hit.list]).filter(f => !openOnly || !f.oh || ohNow(f.oh)?.open !== false).slice(0, 50); $("#sres").innerHTML = searchPins() + fuelHint() + sList.map((f, i) => resRow(f, i)).join(""); if (tag === "amenity=charging_station") evEnrich(me, sig); return; }
   searchBusy = Date.now() + 20000;
   const at = `${me[0].toFixed(5)},${me[1].toFixed(5)}`, words = TAGW[tag] || label, ll = `lat=${me[0].toFixed(4)}&lon=${me[1].toFixed(4)}`;
   const vs = v.split("|"), sel = vs.length > 1 ? `["${k}"~"^(${vs.join("|")})$"]` : `["${k}"="${v}"]`;
@@ -5748,15 +5757,20 @@ async function nearby(tag, label, { openOnly = false, wantRoute = false } = {}) 
     ...(tag === "amenity=charging_station" ? [[0, async () => { let j = null;           // through Scout's server (its own key), else the public demo key
       try { j = await fuelApi({ op: "chargers", lat: me[0], lon: me[1] }, 9000); } catch {}
       if (!j?.fuel_stations?.length) j = await getJ(`https://developer.nlr.gov/api/alt-fuel-stations/v1/nearest.json?api_key=${NREL_KEY}&fuel_type=ELEC&status=E&access=public&radius=25&limit=60&latitude=${me[0].toFixed(4)}&longitude=${me[1].toFixed(4)}`, sig, 8000);
-      return fromNREL(j); }, false, "US charger list"]] : []),
+      if (j?.ocm) EVX.ocm = j.ocm;
+      // stations only Open Charge Map knows (it has drivers' "charged OK / failed" check-ins too)
+      const extra = (j?.ocm || []).filter(o => !(j.fuel_stations || []).some(x => meters([x.latitude, x.longitude], [o.lat, o.lon]) < 90)).map(o => ({ name: o.name || o.op || "Charging station", addr: [o.plugs?.some(p => p.kw >= 40) ? "Fast" : "Level 2", o.op, o.addr].filter(Boolean).join(" · "),
+        lat: o.lat, lon: o.lon, kind: "charging_station", rich: 1, evConn: (o.plugs || []).map(p => /tesla|nacs/i.test(p.t) ? "TESLA" : /ccs|combo/i.test(p.t) ? "J1772COMBO" : /chademo/i.test(p.t) ? "CHADEMO" : /j1772|type 1/i.test(p.t) ? "J1772" : "").filter(Boolean) }));
+      return fromNREL(j).concat(extra); }, false, "US charger list"]] : []),
     // 4. at the same time: Nominatim (separate servers) searches the category ("gas station" = every fuel station), close area first
     [0, async () => { const nq = b => getJ(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=40&bounded=1&q=${encodeURIComponent(words)}&viewbox=${b.join(",")}`, sig, 7000);
       let l = fromNomi(await nq(box(me, .045, .06)), label);                     // about 3 miles around you
       if (l.length < 12) l = l.concat(fromNomi(await nq(box(me, .2, .26)).catch(() => []), label)); return l; }, false, "Nominatim"],
   ];
-  srcs.label = label;
-  await multiSearch(sig, me, srcs, { max: 50, merge: true, maxMi: along ? 0 : 35, along, openOnly, empty: () => `No ${esc(label.toLowerCase())} found within about 25 miles. The map servers may be busy: try again in a minute.`, slowMsg: "Still searching…" });
+  srcs.label = label; const evq = tag === "amenity=charging_station";
+  await multiSearch(sig, me, srcs, { max: evq ? 80 : 50, merge: true, maxMi: along ? 0 : evq ? 60 : 35, along, openOnly, empty: () => `No ${esc(label.toLowerCase())} found within about 25 miles. The map servers may be busy: try again in a minute.`, slowMsg: "Still searching…" });
   searchBusy = 0;
+  if (evq && !sig.aborted && sList.length && !along) await evEnrich(me, sig);
   // remember only complete answers (main map data came back), so a weak backup-only result isn't repeated for 10 min
   if (!sig.aborted && opOK && sList.length >= 3) NEARC.set(ck, { t: Date.now(), list: [...sList] });
 }
@@ -5782,7 +5796,100 @@ const fromNREL = j => (j?.fuel_stations || []).map(x => {
   const strength = dc ? `Fast ×${dc}` : l2 ? `Level 2 ×${l2}` : "";
   const cost = [p.txt || "", m80 ? `80% in ${fmtMins(m80)}${c80 != null ? " · ~" + usd(c80) : ""}` : ""].filter(Boolean).join(" · ");
   return { name: x.station_name || "Charging station", addr: [strength, cost, net, [x.street_address, x.city].filter(Boolean).join(", ")].filter(Boolean).join(" · "), lat: +x.latitude, lon: +x.longitude, rich: 2,
-    evd: { net, dc, l2, kw, price: p, raw: String(x.ev_pricing || "").slice(0, 160), street: [x.street_address, x.city].filter(Boolean).join(", "), hours: x.access_days_time || "", conn: x.ev_connector_types || [] } }; });
+    evd: { net, dc, l2, kw: x.ev_dc_fast_kw > 20 ? Math.min(400, +x.ev_dc_fast_kw) : kw, price: p, raw: String(x.ev_pricing || "").slice(0, 160), street: [x.street_address, x.city].filter(Boolean).join(", "), hours: x.access_days_time || "", conn: x.ev_connector_types || [],
+      restricted: !!x.restricted_access, facility: x.facility_type || "", detail: x.access_detail_code || "", confirmed: x.date_last_confirmed || "", temp: x.status_code === "T", cards: x.cards_accepted || "", m80, c80 } }; });
+/* ---------- EV chargers: will it work for you? (plug, access, live availability, drivers' check-ins) and the sort order ---------- */
+const PLUGN = { ccs: "CCS", nacs: "Tesla / NACS", chademo: "CHAdeMO", j1772: "J1772 only" };
+function evPlugOf(c = car()) {
+  if (C.evPlug && C.evPlug !== "auto") return C.evPlug;
+  const m = ((c?.make || "") + " " + (c?.model || "")).toLowerCase();
+  if (/tesla/.test(m)) return "nacs";
+  if (/leaf|outlander phev|i-miev/.test(m)) return "chademo";
+  if (c && !c.ev) return "j1772";                    // a plug-in hybrid: Level 2 only
+  return "ccs";
+}
+/* can your car use this charger? true / "adapter" / false / null (unknown) */
+function evCompat(f) {
+  const conn = f.evd?.conn || f.evConn || []; if (!conn.length) return { ok: null };
+  const plug = evPlugOf(), A = C.nacsAdapter, has = t => conn.includes(t), tesla = /tesla/i.test(f.evd?.net || f.name || "");
+  if (plug === "nacs") { if (has("TESLA")) return { ok: true }; if (has("J1772")) return { ok: true, l2: !has("J1772COMBO") };
+    if (has("J1772COMBO")) return A ? { ok: "adapter", why: "With your CCS adapter" } : { ok: false, why: "CCS only: needs a CCS adapter" }; return { ok: false, why: "Plug doesn't fit your Tesla" }; }
+  if (plug === "ccs") { if (has("J1772COMBO")) return { ok: true }; if (has("TESLA") && (A || !tesla)) return { ok: "adapter", why: "Tesla plug: use your NACS adapter" };
+    if (has("TESLA")) return { ok: false, why: "Tesla plug: needs a NACS adapter" + (A ? "" : " (turn on in Settings if you have one)") };
+    if (has("J1772")) return { ok: true, l2: true }; return { ok: false, why: "Plug doesn't fit your car" }; }
+  if (plug === "chademo") { if (has("CHADEMO")) return { ok: true }; if (has("J1772")) return { ok: true, l2: true }; return { ok: false, why: "No CHAdeMO plug" }; }
+  return has("J1772") ? { ok: true } : { ok: false, why: "No Level 2 (J1772) plug" };
+}
+/* who can use it, when */
+function evAccess(f) {
+  const d = f.evd || {}, h = String(d.hours || ""), fac = String(d.facility || "");
+  if (d.temp) return { bad: true, txt: "Temporarily out of service" };
+  if (/DEALER/i.test(fac)) return { warn: true, txt: "At a dealership" + (h && !/24 hours/i.test(h) ? " · " + h : "") };
+  if (d.restricted || /customer|guest|resident|employee|tenant|patron/i.test(h)) return { warn: true, txt: /guest|hotel/i.test(h + fac) ? "Hotel guests only" : "Customers only" };
+  if (/CALL/i.test(d.detail) || /call ahead|call for/i.test(h)) return { warn: true, txt: "Call ahead" };
+  if (h && !/24 hours|24\/7/i.test(h)) return { warn: false, txt: h.slice(0, 40) };
+  return null;
+}
+/* what's known about it working: drivers in Scout (last 60 days), Open Charge Map, Google's live plug count, the DOE list's last check */
+const EVX = { reps: [], ocm: [], live: [], at: null };
+function evHealth(f) {
+  const near = (a, b, m) => meters([a.lat, a.lon], [b.lat, b.lon]) < m;
+  const reps = EVX.reps.filter(r => near(r, f, 70)), ok = reps.filter(r => r.ok), bad = reps.filter(r => !r.ok);
+  const lastOk = ok[0] ? Date.parse(ok[0].at) : 0, lastBad = bad[0] ? Date.parse(bad[0].at) : 0;
+  const o = EVX.ocm.find(x => near(x, f, 90)), g = EVX.live.find(x => near(x, f, 130));
+  const out = { score: 0, tags: [] }, ago2 = t => { const d = (Date.now() - t) / 864e5; return d < 1 ? "today" : d < 2 ? "yesterday" : Math.round(d) + " days ago"; };
+  if (g?.ev?.plugs?.length) { const tot = g.ev.plugs.reduce((a, p) => a + (p.count || 0), 0), free = g.ev.plugs.reduce((a, p) => a + (p.free ?? 0), 0), brk = g.ev.plugs.reduce((a, p) => a + (p.broken ?? 0), 0);
+    if (g.ev.plugs.some(p => p.free != null)) { out.live = { tot, free, brk };
+      if (tot && brk >= tot) { out.dead = true; out.tags.push(["bad", "All plugs out of service"]); }
+      else { out.tags.push([free > 0 ? "ok" : "warn", `${free} of ${tot} free now`]); if (!free) out.score += 15; if (brk) out.tags.push(["warn", `${brk} broken`]); } } }
+  if (bad.length && lastBad > lastOk) { out.score += bad.length >= 2 ? 300 : 60; out.tags.push(["bad", `Didn't work for ${bad.length > 1 ? bad.length + " drivers" : "a driver"} · ${ago2(lastBad)}`]); if (bad.length >= 2 && Date.now() - lastBad < 7 * 864e5) out.dead = true; }
+  else if (ok.length) { out.score -= 8; out.tags.push(["ok", `✓ Worked ${ago2(lastOk)}`]); }
+  if (o) { if (o.working === false) { out.score += 200; out.tags.push(["bad", o.status || "Reported not working"]); }
+    const c0 = o.checks?.[0]; if (c0 && !ok.length && !bad.length) { const t = Date.parse(c0.at); if (c0.ok) { out.score -= 5; out.tags.push(["ok", `✓ Charged OK ${ago2(t)}`]); } else { out.score += 40; out.tags.push(["warn", `⚠ Failed ${ago2(t)}`]); } } }
+  const conf = Date.parse(f.evd?.confirmed || ""); if (conf && Date.now() - conf > 400 * 864e5 && !ok.length) { out.score += 6; out.tags.push(["warn", "Not checked since " + new Date(conf).getFullYear()]); }
+  return out;
+}
+/* the tags shown on a charger row */
+function evDecorate(list) {
+  for (const f of list) { if (!(f.evd || f.kind === "charging_station")) continue;
+    const cp = evCompat(f), ac = evAccess(f), h = evHealth(f); f.evc = cp; f.eva = ac; f.evh = h;
+    const T = [];
+    if (cp.ok === false) T.push(["bad", "✕ " + cp.why]); else if (cp.ok === "adapter") T.push(["warn", "🔁 " + cp.why]); else if (cp.ok === true) T.push(["ok", cp.l2 ? "✓ Level 2 fits your car" : "✓ Fits your car"]);
+    if (ac) T.push([ac.bad ? "bad" : ac.warn ? "warn" : "", ac.txt]);
+    T.push(...h.tags);
+    f.evTags = T.slice(0, 4).map(([k, t]) => `<em class="stag ev${k ? " " + k : ""}">${esc(t)}</em>`).join(""); }
+}
+/* order: Best (default) · Closest · Cheapest · Fastest. Chargers you can't use (or that are reported dead) always go last */
+function evScore(f, me, mode) {
+  const d = miles(me, [f.lat, f.lon]), e = f.evd, cp = f.evc || {}, h = f.evh || {};
+  const sink = (cp.ok === false ? 1e5 : 0) + (h.dead ? 5e4 : 0) + (f.eva?.bad ? 5e4 : 0);
+  if (mode === "near") return sink + d;
+  if (mode === "cheap") { const c = e?.c80 ?? (e?.price?.kwh ? e.price.kwh * 40 : null); return sink + (c == null ? 1e3 + d : c * 10 + d * .2); }
+  if (mode === "fast") return sink + (e ? -(e.dc ? e.kw : 7) : 0) + d * .5 + (e ? 0 : 500);
+  const drive = d * 2.2, chg = e?.m80 || (e?.dc ? 35 : e ? 240 : 120), cost = e?.c80 ?? 12;
+  return sink + drive * 1.3 + chg * .6 + cost * 1.5 + (h.score || 0) + (cp.ok === "adapter" ? 6 : cp.ok == null ? 12 : 0) + (f.eva?.warn ? 25 : 0) + (e ? 0 : 20);
+}
+function evSortNow(list, me) { const m = C.evSort || "best"; evDecorate(list); return list.sort((a, b) => evScore(a, me, m) - evScore(b, me, m)); }
+const evBar = () => `<div class="evsort">${[["best", "✨ Best"], ["near", "📍 Closest"], ["cheap", "💲 Cheapest"], ["fast", "⚡ Fastest"]].map(([k, t]) => `<button data-evs="${k}" class="${(C.evSort || "best") === k ? "on" : ""}">${t}</button>`).join("")}</div>`;
+function evRedraw() { const me = EVX.at || ref(); sList = evSortNow(sList.filter(f => !f.saved), me);
+  $("#sres").innerHTML = evBar() + searchPins() + fuelHint() + sList.map((f, i) => resRow(f, i)).join(""); }
+document.addEventListener("click", e => { const b = e.target.closest("[data-evs]"); if (!b) return; e.stopPropagation(); C.evSort = b.dataset.evs; saveC(); evRedraw(); }, true);
+/* after a charger search: Scout drivers' check-ins and Google's live plug counts for what was found, then the final order */
+async function evEnrich(me, sig) {
+  EVX.at = me;
+  const jobs = [rpc("charger_status", { p_lat: me[0], p_lon: me[1], p_km: 60 }).then(r => { EVX.reps = r || []; }).catch(() => {})];
+  if (accOk()) jobs.push(fuelApi({ op: "stations", kind: "ev", lat: me[0], lon: me[1] }, 12000).then(j => { if (j?.list) EVX.live = j.list; }).catch(() => {}));
+  await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 6000))]);
+  if (!sig?.aborted && document.body.classList.contains("searching")) evRedraw();
+}
+/* a driver's answer: did this charger work? (shared with every Scout driver) */
+async function evReport(lat, lon, ok) {
+  try { await rpc("charger_report", { p_lat: lat, p_lon: lon, p_ok: !!ok, p_note: "" });
+    EVX.reps.unshift({ lat, lon, ok: !!ok, at: new Date().toISOString() });
+    toast("info", ok ? "✓ Thanks: marked as working" : "✕ Thanks: other drivers will be warned", "", 2500); }
+  catch (e) { toast("warn", "Couldn't save that", esc(e.message || ""), 3000); }
+}
+
 /* tapping a charger in the search list: its details (price, strength, charge times and cost for your car), then Directions */
 const CONN = { J1772: "J1772", J1772COMBO: "CCS", CHADEMO: "CHAdeMO", TESLA: "Tesla/NACS", NEMA515: "Outlet", NEMA520: "Outlet", NEMA1450: "Outlet" };
 function evDetail(f) {
@@ -5798,10 +5905,19 @@ function evDetail(f) {
       <div><span>Price</span><b>${p.txt ? esc(p.txt) + (p.est ? " (typical for this network)" : "") : "Not listed"}</b></div>
       ${d.raw && d.raw.length > 12 ? `<div><span></span><small>${esc(d.raw)}</small></div>` : ""}
       ${d.hours ? `<div><span>Hours</span><b>${esc(d.hours)}</b></div>` : ""}
+      ${(() => { const cp = evCompat(f), ac = evAccess(f), h = evHealth(f), L = [];
+        L.push(`<div><span>Your plug</span><b>${cp.ok === true ? "✓ Fits your car" + (cp.l2 ? " (Level 2)" : "") : cp.ok === "adapter" ? "🔁 " + esc(cp.why) : cp.ok === false ? `<span style="color:#ff8a90">✕ ${esc(cp.why)}</span>` : "Not listed"} <small style="color:var(--dim)">(${esc(PLUGN[evPlugOf()])})</small></b></div>`);
+        if (ac) L.push(`<div><span>Access</span><b${ac.bad || ac.warn ? ' style="color:#fcd34d"' : ""}>${esc(ac.txt)}</b></div>`);
+        if (h.live) L.push(`<div><span>Right now</span><b>${h.live.free} of ${h.live.tot} free${h.live.brk ? ` · ${h.live.brk} broken` : ""}</b></div>`);
+        if (h.tags.some(t => !/free now|broken/.test(t[1]))) L.push(`<div><span>Drivers</span><b>${h.tags.filter(t => !/free now|broken/.test(t[1])).map(t => esc(t[1])).join(" · ")}</b></div>`);
+        if (d.cards) L.push(`<div><span>Pay with</span><b>${esc(String(d.cards).replace(/\b(A|D|M|V|CREDIT|DEBIT)\b/g, "card").split(/\s+/).filter((x, i, a) => a.indexOf(x) === i).join(", ").slice(0, 60))}</b></div>`);
+        return L.join(""); })()}
       <div class="evh">${mine ? `Your ${esc(c.model)}, from ${Math.round(lv * 100)}% now` : `A typical EV from 30% (add yours in My cars for its numbers)`}</div>
       ${steps || `<div class="evrow"><span>Your battery is already above 75%</span></div>`}
     </div>
+    <div class="evrep"><span>Been here?</span><button class="ttbtn" data-evr="1">✓ It worked</button><button class="ttbtn" data-evr="0">✕ Didn't work</button></div>
     <div class="fabtns"><button class="ttbtn ok" id="evGo">Directions</button>${N.nav ? `<button class="ttbtn" id="evStop">Add as a stop</button>` : ""}<button class="ttbtn" id="evX">Close</button></div>`);
+  $$("[data-evr]").forEach(b => b.onclick = () => { evReport(f.lat, f.lon, b.dataset.evr === "1"); b.parentElement.innerHTML = "<span>Thanks: this helps every driver</span>"; });
   $("#evGo").onclick = () => { boxClose(); closeSearch(); if (N.nav) return navChoice(f); N.stops = []; N.from = null; planTo(f); };
   $("#evStop") && ($("#evStop").onclick = () => { boxClose(); closeSearch(); N.stops.push(f); reroute(true); });
   $("#evX").onclick = () => boxClose();
@@ -6154,6 +6270,8 @@ function fuelAsk(where) {
         el.querySelector(".fabtns").innerHTML = `<button class="ttbtn" data-fa="no">Skip</button>`;
         el.querySelector(".fah span").textContent = "Charged. Only the battery % matters; kWh and $ (optional) teach Scout your real range, kWh per mile and price.";
         return; }
+      if (b.dataset.fa === "evbad") { FILLQ.q = null; if (FW.chgAt) evReport(FW.chgAt[0], FW.chgAt[1], false); FW.chgAt = null; el.classList.remove("on"); return; }
+      if (b.dataset.fa === "chgsave" && FW.chgAt) { evReport(FW.chgAt[0], FW.chgAt[1], true); FW.chgAt = null; }
       if (b.dataset.fa === "chgsave") { const v = id => parseFloat($("#" + id)?.value), stp = v("evSt"), enp = v("evEn"), pend = c.pendCharge; delete c.pendCharge; FILLQ.q = null;
         const said = learnCharge(c, { start: stp >= 0 && stp <= 100 ? stp / 100 : null, end: enp > 0 ? enp / 100 : 1, kwh: v("evKwh"), usd: v("evUsd"), mins: v("evMin"), since: pend?.since || null, prevEnd: pend?.prevEnd });
         const L = $("#carList"); if (L) L.innerHTML = carsHTML();
@@ -6186,7 +6304,7 @@ function fuelAsk(where) {
       el.classList.remove("on"); }); }
   const t = c.ev ? (where ? `Charging at ${esc(where)}?` : `Battery for your ${esc(c.make + " " + c.model)}`) : (where ? `Getting gas at ${esc(where)}?` : `Fuel for your ${esc(c.make + " " + c.model)}`);
   el.innerHTML = `<div class="facard"><div class="fah">${ic(c.ev ? "plug" : "fuel")}<div><b>${t}</b><span>Right now: ${lvlTxt(c)} · ~${carRange(c)} mi left</span></div></div>
-    <div class="fabtns"><button class="ttbtn ok" data-fa="full">${c.ev ? "Charged to full" : "Filled up"}</button><button class="ttbtn" data-fa="some">${c.ev ? "Battery %" : "Enter miles left"}</button>${c.ev ? `<button class="ttbtn" data-fa="evmi">Miles left</button>` : ""}${where ? `<button class="ttbtn" data-fa="no">No</button>` : `<button class="ttbtn" data-fa="no">Cancel</button>`}</div>
+    <div class="fabtns"><button class="ttbtn ok" data-fa="full">${c.ev ? "Charged to full" : "Filled up"}</button><button class="ttbtn" data-fa="some">${c.ev ? "Battery %" : "Enter miles left"}</button>${c.ev ? `<button class="ttbtn" data-fa="evmi">Miles left</button>` : ""}${c.ev && where && FW.chgAt ? `<button class="ttbtn" data-fa="evbad">✕ Charger didn't work</button>` : ""}${where ? `<button class="ttbtn" data-fa="no">No</button>` : `<button class="ttbtn" data-fa="no">Cancel</button>`}</div>
     <div class="fasome"><input type="number" inputmode="numeric" min="0" max="${c.ev ? 100 : 900}" placeholder="${c.ev ? "Battery % (e.g. 80)" : "Miles left your car shows (e.g. 320)"}"><button class="ttbtn ok" data-fa="save">Save</button></div></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
 }
@@ -6469,7 +6587,7 @@ async function fuelWatch() {
   if (rng < reserve || (tripLeft > 0 && rng < tripLeft + 25 && rng < full * .4)) lowFuel(c); else if (rng > reserve * 1.5 && !(tripLeft > 0 && rng < tripLeft + 35)) { LF.shown = 0; $("#lowFuelBtn")?.remove(); }
   if (FW.ev && !S.sim && (S.speed ?? 0) > 1.3) {                   // EV: leaving a charger after 5+ min → "Charged?" (the battery % is known now)
     const e = FW.ev; FW.ev = null;
-    if (Date.now() - e.t0 > 5 * 6e4) { fuelAsk(e.where); FILLQ.q = { id: Date.now(), where: e.where, ev: true, exp: Math.round((c.level ?? .3) * 100) }; nativeSync(true); } }
+    if (Date.now() - e.t0 > 5 * 6e4) { FW.chgAt = e.at || null; fuelAsk(e.where); FILLQ.q = { id: Date.now(), where: e.where, ev: true, exp: Math.round((c.level ?? .3) * 100) }; nativeSync(true); } }
   if (S.sim || (S.speed ?? 0) > 1.3) { FW.at = null; return; }      // gas-station stops: real drives only
   if (!FW.at || meters(FW.at, S.me) > 40) { FW.at = S.me.slice(); FW.since = Date.now(); return; }
   if (Date.now() - FW.since < 75e3 || FW.busy || $("#fuelAsk.on")) return;
@@ -6477,7 +6595,7 @@ async function fuelWatch() {
   FW.busy = true; FW.asked = S.me.slice(); FW.askedT = Date.now();
   try { const [la, lo] = S.me, j = await overpassRace(`[out:json][timeout:8];nwr["amenity"="${c.ev ? "charging_station" : "fuel"}"](around:70,${la.toFixed(5)},${lo.toFixed(5)});out center 3;`, null, 9000, false);
     const e = j?.elements?.[0]; if (e) { const w = e.tags?.name || e.tags?.brand || (c.ev ? "this charger" : "this gas station");
-      if (c.ev) { FW.ev = { where: w, t0: FW.since }; return; }        // EVs: asked when you drive off (charging takes a while)
+      if (c.ev) { FW.ev = { where: w, t0: FW.since, at: [+(e.lat ?? e.center?.lat ?? la), +(e.lon ?? e.center?.lon ?? lo)] }; return; }        // EVs: asked when you drive off (charging takes a while)
       fuelAsk(w); FILLQ.q = { id: Date.now(), where: w, ev: !!c.ev, exp: c.ev ? Math.round((c.level ?? .3) * 100) : Math.round((c.tank || 13) * (1 - (c.level ?? .5)) * 10) / 10 }; nativeSync(true); } } catch {} finally { FW.busy = false; }
 }
 setInterval(fuelWatch, 15000);

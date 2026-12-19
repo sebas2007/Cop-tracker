@@ -1,0 +1,2 @@
+-- EV charger check-ins ("It worked" / "Didn't work"), applied Dec 19 2026. See charger_report / charger_status.
+-- (Applied directly to the project as migration "charger_checkins".)
