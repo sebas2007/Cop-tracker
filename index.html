@@ -9538,7 +9538,7 @@ function applyMode(m, quiet) {
   const t = MTABS[m]; $$("#seg .mtab").forEach((b, i) => { if (t) b.textContent = t[i]; });
   legEnd(true); boxClose();
   const paneOk = m === "drive" ? !/^m[12]$/.test(S.pane) : !["live", "predict", "traffic"].includes(S.pane);
-  if (m !== was || !quiet || !paneOk) { const wasOpen = typeof open !== "undefined" ? open : true; setPane(m === "drive" ? "live" : "m1"); if (quiet && !wasOpen) setOpen(false); }
+  if (m !== was || !quiet || !paneOk) { const wasOpen = typeof sheetOpen !== "undefined" ? sheetOpen : true;   // (was window.open, always "open") setPane(m === "drive" ? "live" : "m1"); if (quiet && !wasOpen) setOpen(false); }
   try { map.setMinZoom(m === "fly" ? 2.5 : 4); } catch {}
   if (m !== "fly") flyOff(); else if (typeof FT !== "undefined" && FT.on) setTimeout(() => { try { ftNavPaint(); } catch {} }, 0);
   syncLayers(); modeLayers(); modeRefresh(true); render(); try { applyCar(); } catch {}
@@ -13834,7 +13834,7 @@ else if (FT.plan) setTimeout(() => { ftUse(FT.plan.ci, true).catch(() => {}); },
 (() => { const b = document.createElement("button"); b.className = "fishfab"; b.innerHTML = "🎣 Log a catch"; b.onclick = () => fishReport(); document.body.appendChild(b); })();
 
 try { applyMode(md(), true); } catch (e) { console.warn("start mode", e); try { applyMode("drive", true); } catch {} }
-try { simpleOn(); } catch {}
+try { simpleOn(); if (C.classic !== true && innerWidth < 860) setOpen(false); } catch {}
 try { document.body.classList.toggle("big", !!C.big); } catch {}   // a broken mode never locks up the app
 
 </script>
