@@ -1,0 +1,50 @@
+{
+  "trained_minutes": 277.3,
+  "epochs_requested": 40,
+  "imgsz": 640,
+  "mAP50": 0.739,
+  "mAP50_95": 0.567,
+  "per_class": {
+    "police": {
+      "precision": 0.779,
+      "recall": 0.803,
+      "mAP50": 0.83
+    },
+    "car": {
+      "precision": 0.657,
+      "recall": 0.623,
+      "mAP50": 0.648
+    }
+  },
+  "data": {
+    "images": 2192,
+    "police_boxes": 1265,
+    "car_boxes": 290,
+    "skipped_images": 5277,
+    "sources": {
+      "shikha-eavtx__emergency_vehicle": 783,
+      "bradys-workspce__police-car-ids": 304,
+      "police-car__police-car-scjrq": 101,
+      "project-sawkw__emergency-vehicle-detection-el8ej": 567,
+      "applabels": 437
+    }
+  },
+  "how_to_read": "recall = share of real police cars it finds; precision = share of its 'police' flags that are right",
+  "your_answers_test": {
+    "current_model": {
+      "cops": 26,
+      "cops_found": 6,
+      "not_cops": 35,
+      "not_cops_flagged": 2,
+      "points": 10
+    },
+    "new_model": {
+      "cops": 26,
+      "cops_found": 6,
+      "not_cops": 35,
+      "not_cops_flagged": 3,
+      "points": 9
+    }
+  },
+  "better": false
+}
