@@ -1,6 +1,12 @@
 // Scout service worker: shows friends' cop alerts as phone notifications, even with the app closed,
 // and keeps the app + map working with no signal (see the "fetch" part at the bottom).
-self.addEventListener("install", () => self.skipWaiting());
+const NAV_HELPER = new URL("scout-nav-protocol.js?v=270", self.registration.scope);
+self.addEventListener("install", e => e.waitUntil((async () => {
+  // Prime the page and helper together. Preserve data, tiles and alert caches.
+  const shell = await caches.open(SHELL);
+  await shell.addAll([self.registration.scope, NAV_HELPER.href].map(url => new Request(url, { cache: "reload" })));
+  await self.skipWaiting();
+})()));
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("push", e => {
   let d = {};
@@ -40,17 +46,27 @@ self.addEventListener("fetch", e => {
   const u = new URL(req.url);
   if (u.origin === location.origin && /version\.json$/.test(u.pathname)) return;        // update check: always the network
   if (u.origin === location.origin && u.searchParams.has("check")) return;                 // the page comparing versions: always the network
-  if (req.mode === "navigate" || (u.origin === location.origin && /\.(html|webmanifest|png)$|\/$/.test(u.pathname))) {
+  if (u.origin === location.origin && (u.pathname === NAV_HELPER.pathname ||
+      req.mode === "navigate" || /\.(html|webmanifest|png)$|\/$/.test(u.pathname))) {
+    const scope = self.registration.scope;
+    const home = u.pathname === new URL(scope).pathname || u.pathname === new URL("index.html", scope).pathname;
+    const helper = u.pathname === NAV_HELPER.pathname;
+    const key = home ? scope : helper ? req : new URL(u.pathname, u.origin).href;
+    const net = fetch(req, { cache: "no-cache" }).then(r => {
+      if (!r.ok) throw new Error("Unavailable site resource");
+      return r;
+    });
+    // Retain a successful late refresh even if the saved page wins on a slow network.
+    e.waitUntil(net.then(r => {
+      const copy = r.clone();
+      return caches.open(SHELL).then(c => c.put(key, copy));
+    }).catch(() => {}));
     e.respondWith((async () => {
-      const saved = async () => (await caches.match(req, { ignoreSearch: true })) || (await caches.match(self.registration.scope, { ignoreSearch: true }));
-      const net = fetch(req).then(async r => { if (r.ok) { const c = await caches.open(SHELL); await c.put(req.mode === "navigate" ? self.registration.scope : req, r.clone()); } return r; });
-      const have = await saved();
-      // Faster start: open the saved copy right away and fetch the new one in the background for next time (before: it waited
-      // up to 4 s for the whole app to download on every launch). "Tap to update" (?v=…) still waits for the new version.
-      if (have && req.mode === "navigate" && !u.searchParams.has("v")) { e.waitUntil(net.catch(() => {})); return have; }
-      if (!have) { try { return await net; } catch { return Response.error(); } }   // nothing saved: wait as long as the internet needs
-      try { return await Promise.race([net, new Promise((_, no) => setTimeout(() => no(new Error("slow")), 4000))]); }
-      catch { return have; }
+      const saved = await caches.match(key).catch(() => null);
+      if (!saved || u.searchParams.has("v")) return net.catch(() => saved || Response.error());
+      let timer;
+      try { return await Promise.race([net, new Promise(ok => { timer = setTimeout(() => ok(saved), 4000); })]); }
+      catch { return saved; } finally { clearTimeout(timer); }
     })()); return;
   }
   if (u.hostname === "cdn.jsdelivr.net" || u.hostname === "fonts.gstatic.com") {
