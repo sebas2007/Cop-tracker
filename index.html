@@ -58,7 +58,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 .ib:active{transform:scale(.92)}
 #parkBtn.on{background:#1d4ed8;color:#fff}
 .pklegend{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 150px);z-index:30;display:none;gap:10px;align-items:center;padding:6px 12px;border-radius:14px;font-size:12px;font-weight:700;white-space:nowrap}
-body.parking .pklegend{display:flex}.pklegend i{display:inline-block;width:16px;height:4px;border-radius:2px;margin-right:4px;vertical-align:middle}
+body.parking .pklegend{display:grid;grid-template-columns:repeat(3,auto);gap:4px 10px;max-width:calc(100vw - 16px);font-size:clamp(10px,2.9vw,12px);padding:8px 10px}
+.pklegend #pkNote{grid-column:1/-1;text-align:center;font-size:11px}
+@media(max-width:360px){body.parking .pklegend{column-gap:6px}body.parking .pklegend i{width:9px}}.pklegend i{display:inline-block;width:16px;height:4px;border-radius:2px;margin-right:4px;vertical-align:middle}
 .ib svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ib.on{color:#fff;background:var(--accent);border-color:transparent}
 
@@ -1769,7 +1771,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="ddet" id="dDet"></div>
 </section>
 
-<div class="pklegend glass" id="pkLegend"><span><i style="background:#22c55e"></i>Park now</span><span><i style="background:#f59e0b"></i>Ends soon</span><span><i style="background:#ef4444"></i>No parking</span><span id="pkNote" style="color:var(--dim);font-weight:600"></span></div>
+<div class="pklegend glass" id="pkLegend"><span><i style="background:#22c55e"></i>No mapped ban</span><span><i style="background:#f59e0b"></i>Ban within 1h</span><span><i style="background:#ef4444"></i>Restricted</span><span id="pkNote" style="color:var(--dim);font-weight:600"></span></div>
 
 <!-- route menu -->
 <section class="nmenu glass" id="nmenu">
@@ -1781,7 +1783,7 @@ body.ftnav.ckcock .fckpit{display:block}
 </section>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="./scout-nav-protocol.js?v=271"></script>
+<script src="./scout-nav-protocol.js?v=272"></script>
 <div class="camv" id="camv" aria-hidden="true"><div class="cvcard">
   <div class="cvtop"><div class="cvt"><b id="cvName">Camera</b><span id="cvSrc"></span></div><button class="xbtn" id="cvX" aria-label="Close">✕</button></div>
   <div class="cvmedia" id="cvMedia"><img id="cvImg" alt=""><video id="cvVid" muted playsinline autoplay></video><div class="cvbadge" id="cvBadge"></div><div class="cvmsg" id="cvMsg"></div></div>
@@ -1789,7 +1791,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v271";
+const APP_VERSION = "v272";
 const NavBridge = (() => {
   const gate = window.ScoutNavigationProtocol && new ScoutNavigationProtocol.Gate();
   let mode = "legacy", applying = false, pending = 0, pendingStarts = 0, chain = Promise.resolve(), localSession = null, ownRevision = -1, latestStart, simSequence = Date.now(), connection, connectingStart;
@@ -1948,7 +1950,7 @@ const NavBridge = (() => {
 
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
-if (APP_VERSION === "v271") {
+if (APP_VERSION === "v272") {
   const label = document.createElement("div");
   label.textContent = "Web " + APP_VERSION;
   label.style.cssText = "position:absolute;top:calc(42% + 176px);width:100%;text-align:center;color:#eef3ff;font:500 13px system-ui";
@@ -5054,10 +5056,10 @@ function stopLocate() { S.scoutIdle=false; if (S.watch !== null) navigator.geolo
   $("#locBtn").classList.remove("on"); meM && meM.remove(); meM = null; render(); }
 /* ---------- Parking (NYC): the P button ----------
    NYC DOT's parking signs, one line per side of each block (logger/parking.py → the `parking` branch). Each line is colored
-   for RIGHT NOW from its signs' days and hours, and re-colored every minute: green = you can park now, amber = a no-parking
+   for RIGHT NOW from its signs' days and hours, and re-colored every minute: green = no mapped prohibition, amber = a no-parking
    rule starts within the hour, red = no parking now. It's its own layer (thin lines along the curb, only when zoomed in),
    so it doesn't mix with the traffic colors. Not in the data: hydrants (15 ft), driveways, crosswalks: always check the sign. */
-const PKG = { on: !!store.get("parkOn", false), idx: null, tiles: {}, busy: new Set() };
+const PKG = { on: !!store.get("parkOn", false), idx: null, tiles: {}, busy: new Set(), retry:new Map() };
 const PK_URL = `https://raw.githubusercontent.com/${YOLO_REPO}/parking/`;
 const PK_KIND = ["No stopping", "No standing", "No parking", "Metered", "Time limit"];
 function pkActive(r, d) {                       // r = [kind, daysMask (bit 0 = Sunday), start min, end min, text, season?]
@@ -5100,31 +5102,79 @@ function pkStatus(rules,d=new Date(),lon=-74) {
   return ban?{c:"a",why:ban}:{c:"g",why:meter};
 }
 const pkClock = m => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? ":" + String(mm).padStart(2, "0") : ""} ${h < 12 ? "AM" : "PM"}`; };
-async function pkLoad() {
-  if (!PKG.on) return;
-  if (map.getZoom() < 13.5) { $("#pkNote").textContent = "· zoom in to see curbs"; return; }
-  try { if (!PKG.idx) { const j = await (await fetch(PK_URL + "index.json", { cache: "no-cache" })).json(); PKG.idx = { tile: j.tile || .02, has: new Set(j.tiles || []) }; } }
-  catch { $("#pkNote").textContent = "· parking data not ready yet"; return; }
-  const b = map.getBounds(), T = PKG.idx.tile, want = [];
-  for (let la = Math.floor(b.getSouth() / T) * T; la <= b.getNorth(); la += T)
-    for (let lo = Math.floor(b.getWest() / T) * T; lo <= b.getEast(); lo += T) { const k = `t_${la.toFixed(2)}_${lo.toFixed(2)}`; if (PKG.idx.has.has(k) && !PKG.tiles[k] && !PKG.busy.has(k)) want.push(k); }
-  if (!PKG.idx.has.size) return;
-  $("#pkNote").textContent = Object.keys(PKG.tiles).length || want.length ? "· check the sign" : "· NYC and San Francisco only for now";
-  await Promise.all(want.slice(0, 12).map(async k => { PKG.busy.add(k);
-    try { const r = await fetch(PK_URL + k + ".json", { cache: "no-cache" }); if (r.ok) PKG.tiles[k] = await r.json(); else PKG.idx.has.delete(k); } catch {} PKG.busy.delete(k); }));
+// Keep only nearby tiles, sharing in-flight downloads across camera moves.
+function pkVisible(b,T,has){
+  const keys=[];
+  for(let y=Math.floor(b.getSouth()/T);y<=Math.floor(b.getNorth()/T);y++)
+    for(let x=Math.floor(b.getWest()/T);x<=Math.floor(b.getEast()/T);x++){
+      const key="t_"+(y*T).toFixed(2)+"_"+(x*T).toFixed(2);
+      if(has.has(key))keys.push(key);
+    }
+  return keys;
+}
+function pkTrim(){
+  let count=Object.keys(PKG.tiles).length;
+  for(const k of Object.keys(PKG.tiles)){
+    if(count<=20)break;
+    if(!PKG.visible?.includes(k)){delete PKG.tiles[k];count--}
+  }
+}
+async function pkLoad(){
+  if(!PKG.on||document.hidden)return;
+  if(map.getZoom()<13.5){$("#pkNote").textContent="Zoom in for curb rules";return}
+  try{
+    if(!PKG.idx){
+      const j=await getJSON(PK_URL+"index.json");
+      const tile=j.tile??.02;
+      if(!Array.isArray(j.tiles)||!Number.isFinite(tile)||tile<.005||tile>1)throw Error("Invalid tile index");
+      PKG.idx={tile,has:new Set(j.tiles)};
+    }
+  }catch{$("#pkNote").textContent="Curb data unavailable";return}
+  if(!PKG.on||document.hidden||map.getZoom()<13.5)return;
+  const b=map.getBounds(),T=PKG.idx.tile;
+  const visible=PKG.visible=pkVisible(b,T,PKG.idx.has);
+  const want=visible.filter(k=>!PKG.tiles[k]&&!PKG.busy.has(k)&&!(PKG.retry.get(k)>Date.now()));
+  const batch=want.slice(0,Math.max(0,8-PKG.busy.size));
+  const more=want.length>batch.length;
+  if(batch.length)$("#pkNote").textContent="Loading curb rules…";
+  await Promise.all(batch.map(async k=>{
+    PKG.busy.add(k);
+    try{
+      const tile=await getJSON(PK_URL+k+".json");
+      if(!Array.isArray(tile?.f)||!Array.isArray(tile.r))throw Error("Invalid curb tile");
+      PKG.tiles[k]=tile; PKG.retry.delete(k);
+    }catch{PKG.retry.set(k,Date.now()+30000)}finally{PKG.busy.delete(k)}
+  }));
+  pkTrim();
+  if(!PKG.on||document.hidden)return;
   pkDraw();
+  if(batch.length && (more||visible!==PKG.visible) && PKG.busy.size===0 && !PKG.queued){
+    PKG.queued=true;setTimeout(()=>{PKG.queued=false;pkLoad()},100);
+  }
 }
 function pkDraw() {
   if (!map.getSource?.("parking")) { pkLayer(); if (!map.getSource?.("parking")) return; }   // the map style reloaded (or wasn't ready when parking turned on)
   try { if (map.getLayoutProperty("parking", "visibility") !== (PKG.on ? "visible" : "none")) map.setLayoutProperty("parking", "visibility", PKG.on ? "visible" : "none"); } catch {}
-  const d = new Date(), feats = [];
-  if (PKG.on) for (const k in PKG.tiles) { const t = PKG.tiles[k];
-    t.f.forEach((f, i) => { const rules = f[f.length - 1].map(j => t.r[j]), st = pkStatus(rules, d, f[1]), co = []; if(st.c==="u")return;
+  if(!PKG.on || document.hidden || map.getZoom()<13.5)return;
+  const d=new Date(),feats=[],visible=PKG.visible||[],keys=visible.filter(k=>PKG.tiles[k]);
+  const key=Math.floor(d.getTime()/60000)+"|"+keys.join("|");
+  if(PKG.drawn===key && PKG.source===map.getSource("parking")){
+    pkNote();
+    return;
+  }
+  for (const k of keys) { const t=PKG.tiles[k];
+    t.f.forEach((f, i) => { if(!Array.isArray(f)||f.length<5||!Array.isArray(f.at(-1)))return; const rules = f[f.length - 1].map(j => t.r[j]), st = pkStatus(rules, d, f[1]), co = []; if(st.c==="u")return;
       for (let j = 0; j + 1 < f.length - 1; j += 2) co.push([f[j + 1], f[j]]);          // [lat, lon, lat, lon, ..., rules] → the curb's shape
       feats.push({ type: "Feature", properties: { c: st.c, k, i }, geometry: { type: "LineString", coordinates: co } }); }); }
   map.getSource("parking").setData({ type: "FeatureCollection", features: feats });
-  if (PKG.on) { const b = map.getBounds(), n = feats.filter(f => b.contains(f.geometry.coordinates[0])).length;
-    $("#pkNote").textContent = map.getZoom() < 14 ? "· zoom in to see curbs" : n ? `· ${n} curbs · check the sign` : Object.keys(PKG.tiles).length ? "· no city signs on these blocks" : "· NYC only for now"; }
+  PKG.source=map.getSource("parking"); PKG.drawn=key;
+  pkNote();
+}
+function pkNote(){
+  const visible=PKG.visible||[];
+  $("#pkNote").textContent=map.getZoom()<14?"Zoom in for curb rules":
+    !visible.length?"No curb coverage here":visible.some(k=>PKG.busy.has(k))?"Loading curb rules…":
+    visible.some(k=>!PKG.tiles[k])?"Some curb data unavailable":"Check signs, meters and time limits";
 }
 function pkLayer() {
   if (!styleOK || map.getSource("parking")) return;
@@ -5133,9 +5183,10 @@ function pkLayer() {
   map.addLayer({ id: "parking", type: "line", source: "parking", minzoom: 14, layout: { "line-cap": "round", visibility: PKG.on ? "visible" : "none" },
     paint: { "line-color": ["match", ["get", "c"], "r", "#ef4444", "a", "#f59e0b", "#22c55e"],
       "line-width": ["interpolate", ["linear"], ["zoom"], 14, 1.6, 16, 3.5, 18, 6], "line-opacity": .92 } }, before);
+  if(PKG.clickBound)return; PKG.clickBound=true;
   map.on("click", "parking", e => { const p = e.features[0].properties, t = PKG.tiles[p.k], f = t?.f[p.i]; if (!f) return;
     const rules = f[f.length - 1].map(i => t.r[i]), st = pkStatus(rules, new Date(), f[1]), seen = new Set(); if(st.c==="u")return;
-    const head = st.c === "r" ? `🚫 No parking now` : st.c === "a" ? `⚠️ OK now · ${PK_KIND[st.why[0]].toLowerCase()} from ${pkClock(st.why[2])}` : `No mapped ban now${st.why ? " · " + (st.why[0] === 3 ? "pay the meter" : "time limit") : ""}`;
+    const head = st.c === "r" ? `🚫 No parking now` : st.c === "a" ? `⚠️ Upcoming · ${PK_KIND[st.why[0]].toLowerCase()} from ${pkClock(st.why[2])}` : `No mapped ban now${st.why ? " · " + (st.why[0] === 3 ? "pay the meter" : "time limit") : ""}`;
     const list = rules.filter(r => !seen.has(r[4]) && seen.add(r[4])).map(r => `<div style="margin-top:4px">🪧 ${esc(r[4])}</div>`).join("");
     popup.setLngLat(e.lngLat).setHTML(`<b>${head}</b>${st.c === "r" ? `<br><span style="color:#fca5a5">${esc(PK_KIND[st.why[0]])} until ${pkClock(st.why[3] % 1440)}</span>` : ""}
       <div style="font-size:12px;color:var(--dim);margin-top:4px">${list ? "Signs on this side of the block:" : "No parking signs on record for this curb: normal street parking (watch for hydrants and driveways)."}</div>${list}
@@ -5145,12 +5196,13 @@ function pkSet(on) {
   PKG.on = on; store.set("parkOn", on); if(IS_APP) nativeSync(true); document.body.classList.toggle("parking", on); $("#parkBtn").classList.toggle("on", on);
   pkLayer(); try { map.setLayoutProperty("parking", "visibility", on ? "visible" : "none"); } catch {}
   if (on) { if (map.getZoom() < 15 && S.me) map.easeTo({ center: [S.me[1], S.me[0]], zoom: 16, duration: 700 }); else if (map.getZoom() < 14) map.easeTo({ zoom: 15.5, duration: 600 });
-    pkLoad(); pkDraw(); toast("info", "🅿️ Parking", "Green: no mapped ban · Amber: restriction within 1 hour · Red: restricted now. Tap a line for the signs.", 4500); }
+    pkLoad(); toast("info", "🅿️ Parking", "Green: no mapped ban · Amber: restriction within 1 hour · Red: restricted now. Tap a line for the signs.", 4500); }
 }
 $("#parkBtn").onclick = () => pkSet(!PKG.on);
 map.on("moveend", () => { if (PKG.on) pkLoad(); });
 map.on("style.load", () => { setTimeout(() => { pkLayer(); if (PKG.on) { pkDraw(); pkLoad(); } }, 300); });
-setInterval(() => { if (PKG.on && !document.hidden) pkDraw(); }, 60000);   // the time changes: re-color (Sunday, street cleaning…)
+document.addEventListener("visibilitychange",()=>{if(!document.hidden && PKG.on)pkLoad()});
+setInterval(() => { if (PKG.on && !document.hidden) pkLoad(); }, 60000);   // the time changes: re-color (Sunday, street cleaning…)
 if (PKG.on) setTimeout(() => pkSet(true), 1500);
 $("#locBtn").onclick = () => { unlockAudio(); stopSim(); S.watch !== null ? (S.drive || stopLocate()) : startLocate(); };
 

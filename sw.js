@@ -1,6 +1,6 @@
 // Scout service worker: shows friends' cop alerts as phone notifications, even with the app closed,
 // and keeps the app + map working with no signal (see the "fetch" part at the bottom).
-const NAV_HELPER = new URL("scout-nav-protocol.js?v=271", self.registration.scope);
+const NAV_HELPER = new URL("scout-nav-protocol.js?v=272", self.registration.scope);
 self.addEventListener("install", e => e.waitUntil((async () => {
   // Prime the page and helper together. Preserve data, tiles and alert caches.
   const shell = await caches.open(SHELL);

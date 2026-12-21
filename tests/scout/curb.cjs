@@ -19,3 +19,11 @@ if(process.argv[3]){
  for(const f of t.f){const c=code(f.at(-1).map(i=>t.r[i]));counts[c]=(counts[c]||0)+1}
  console.log('Sample NYC tile, synthetic Monday 09:00 ET',t.f.length,counts);
 }
+ctx.PKG={tiles:{},visible:['keep']};
+vm.runInContext(src.slice(src.indexOf('function pkVisible('),src.indexOf('async function pkLoad()')),ctx);
+const bbox={getSouth:()=>40.741,getNorth:()=>40.759,getWest:()=>-73.999,getEast:()=>-73.981};
+assert.deepEqual([...ctx.pkVisible(bbox,.02,new Set(['t_40.74_-74.00']))],['t_40.74_-74.00']);
+ctx.PKG.tiles.keep={};
+for(let n=0;n<100;n++)ctx.PKG.tiles['t_'+n]={};
+ctx.pkTrim();assert(ctx.PKG.tiles.keep);assert.equal(Object.keys(ctx.PKG.tiles).length,20);
+console.log("PASS NYC viewport tile selection and cache cap");
