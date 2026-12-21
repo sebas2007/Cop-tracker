@@ -1643,6 +1643,28 @@ body.ftnav.ckcock .fckpit{display:block}
 .trHub .topt .toh span { color:var(--rail); }
 .trHub .topt .tvia { font-size:14px; }
 .trHub .topt .tvia b { color:var(--text); }
+.trHub .rideChoice { border-radius:18px; padding:14px; margin:9px 0; background:var(--card2); border:1px solid var(--line); }
+.trHub .rideChoice.sel,.trHub .rideNow { border:1px solid #369d99; background:linear-gradient(125deg,#113638,#142030); }
+.trHub .rideHead { display:flex; align-items:center; gap:10px; }
+.trHub .ridePick { flex:1; min-width:0; text-align:left; }
+.trHub .ridePick b,.trHub .rideNow strong { display:block; font-size:21px; font-weight:750; line-height:1.23; letter-spacing:-.4px; }
+.trHub .ridePick small,.trHub .rideNow small { display:block; color:#b6cad6; font-size:13px; margin:4px 0; line-height:1.4; }
+.trHub .rideGo { border-radius:16px; font-weight:850; font-size:18px; padding:0 18px; min-height:52px; color:#072820; background:#63edc2; }
+.trHub .rideTimes { display:flex; justify-content:space-between; gap:6px; margin:12px 0; }
+.trHub .rideTimes span { font-size:11px; text-transform:uppercase; color:#b7c6d4; }
+.trHub .rideTimes b { display:block; color:#fff; font-size:15px; margin-top:3px; }
+.trHub .rideTimes .board b { color:#69efd1; }
+.trHub .rideTools { display:flex; gap:7px; flex-wrap:wrap; margin:8px 0 0; }
+.trHub .rideTools button { min-height:40px; background:var(--card3); border-radius:12px; padding:7px 12px; color:#dceef9; font-size:13px; font-weight:650; }
+.trHub .rideTools button.on { color:var(--rail); background:#194143; }
+.trHub .rideChoice .tlegs { max-height:none; }
+.trHub .trMeta.trRisk { color:var(--warn); }
+body.m-transit #trGo { width:min(94vw,390px); border-color:#4cdcc7; background:#10232ff5; padding:12px 15px; }
+body.m-transit #trGo b { font-size:17px; }
+body.m-transit.sheetup #trGo { display:none; }
+.trWalkSteps { max-height:32vh; overflow:auto; }
+.trWalkSteps .tws { font-size:16px; padding:12px 4px; }
+.trWalkSteps .tws:first-child { color:#72e7f6; font-weight:700; }
 </style>
 </head>
 <body class="booting">
@@ -1846,7 +1868,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v273";
+const APP_VERSION = "v274";
 const NavBridge = (() => {
   const gate = window.ScoutNavigationProtocol && new ScoutNavigationProtocol.Gate();
   let mode = "legacy", applying = false, pending = 0, pendingStarts = 0, chain = Promise.resolve(), localSession = null, ownRevision = -1, latestStart, simSequence = Date.now(), connection, connectingStart;
@@ -2005,7 +2027,7 @@ const NavBridge = (() => {
 
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
-if (APP_VERSION === "v273") {
+if (APP_VERSION === "v274") {
   const label = document.createElement("div");
   label.textContent = "Web " + APP_VERSION;
   label.style.cssText = "position:absolute;top:calc(42% + 176px);width:100%;text-align:center;color:#eef3ff;font:500 13px system-ui";
@@ -10376,6 +10398,7 @@ const center = () => { const c = map.getCenter(); return [c.lat, c.lng]; };
 function applyMode(m, quiet) {
   if (!MODES[m]) m = "drive";
   const was = md(); C.mode = m; saveC();
+  if (was==="transit" && m!=="transit" && typeof TR!=="undefined" && TR) trClearFleet();
   for (const k in MODES) document.body.classList.toggle("m-" + k, k === m);
   $("#ver").textContent = APP_VERSION + " · " + MODES[m][0];
   if (m !== "drive") { if (S.drive) setDrive(false); if (document.body.classList.contains("planning")) $("#planX")?.click(); }
@@ -10538,7 +10561,7 @@ function modeLayers() {
     add("m-depth", { type: "geojson", data: FC(), tolerance: .2 });
     add("m-sec", esri("VFR_Sectional", 8, 12)); add("m-tac", esri("VFR_Terminal", 10, 12)); add("m-ifr", esri("IFR_AreaLow", 5, 12));
     for (const id of ["m-ais", "m-apt", "m-tfr", "m-leg", "m-fsp", "m-fhot", "m-sea", "m-wpt", "m-btrk", "m-anc"]) add(id, { type: "geojson", data: D[id] || FC() });
-    for (const id of ["t-lines", "t-stops", "t-plan", "t-walk"]) add(id, { type: "geojson", data: D[id] || FC(), tolerance: .3 });
+    for (const id of ["t-lines", "t-stops", "t-plan", "t-walk", "t-trains"]) add(id, { type: "geojson", data: D[id] || FC(), tolerance: .3 });
     const font = (map.getStyle().layers.find(l => l.layout?.["text-font"]) || {}).layout?.["text-font"];   // the base map's own font (always has glyphs)
     const TF = font ? { "text-font": font } : {};
     lay({ id: "m-noaa", type: "raster", source: "m-noaa", minzoom: 5, paint: { "raster-opacity": .95, "raster-fade-duration": 150 } });
@@ -10597,13 +10620,17 @@ function modeLayers() {
       paint: { "line-color": ["get", "c"], "line-width": ["interpolate", ["linear"], ["zoom"], 7, 1.6, 11, 3.6, 15, 6.5] } });
     lay({ id: "t-plan-case", type: "line", source: "t-plan", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#fff", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 6, 14, 12], "line-opacity": .9 } }, true);
     lay({ id: "t-plan", type: "line", source: "t-plan", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "c"], "line-width": ["interpolate", ["linear"], ["zoom"], 8, 3.5, 14, 7.5] } }, true);
-    lay({ id: "t-walk", type: "line", source: "t-walk", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#60a5fa", "line-width": ["interpolate", ["linear"], ["zoom"], 12, 3, 17, 7], "line-dasharray": [.1, 1.8] } }, true);
+    lay({ id:"t-walk-case", type:"line", source:"t-walk", layout:{"line-cap":"round","line-join":"round"}, paint:{"line-color":"#071828","line-width":10} },true);
+    lay({ id:"t-walk", type:"line", source:"t-walk", layout:{"line-cap":"round","line-join":"round"}, paint:{"line-color":"#56e6ff","line-width":6,"line-dasharray":[.35,1.45]} },true);
     lay({ id: "t-st", type: "circle", source: "t-stops", filter: ["any", ["==", ["get", "k"], "l"], [">=", ["zoom"], 11.5]], paint: {
       "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, ["match", ["get", "k"], "l", 2.6, 1.5], 12, ["match", ["get", "k"], "l", 5, 3], 15, ["match", ["get", "k"], "l", 7.5, 5.5]],
       "circle-color": "#ffffff", "circle-stroke-color": ["match", ["get", "k"], "l", "#0039A6", "#111827"], "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 8, 1.2, 14, 2.4] } }, true);
     lay({ id: "t-st-t", type: "symbol", source: "t-stops", filter: ["any", ["all", ["==", ["get", "k"], "l"], [">=", ["zoom"], 9.8]], [">=", ["zoom"], 13.5]],
       layout: { ...TF, "text-field": ["get", "n"], "text-size": ["interpolate", ["linear"], ["zoom"], 10, 10.5, 15, 13], "text-offset": [0, .9], "text-anchor": "top", "text-optional": true, "text-max-width": 9 },
       paint: { "text-color": "#e5e7eb", "text-halo-color": "#0b1220", "text-halo-width": 1.6 } }, true);
+    lay({ id:"t-trains", type:"circle",source:"t-trains",paint:{
+      "circle-color":["case",["get","selected"],"#ffc043","#14b8a6"],"circle-stroke-color":"#fff","circle-stroke-width":2,
+      "circle-radius":["case",["get","selected"],9,6]} },true);
     lay({ id: "m-ais", type: "symbol", source: "m-ais", minzoom: 8, layout: { "icon-image": "boat-ic", "icon-rotate": ["get", "h"], "icon-rotation-alignment": "map", "icon-allow-overlap": true,
       "icon-ignore-placement": true, "icon-size": ["interpolate", ["linear"], ["zoom"], 8, .45, 14, .9] },
       paint: { "icon-color": ["match", ["get", "k"], "cargo", "#22c55e", "tanker", "#ef4444", "pass", "#3b82f6", "fish", "#f59e0b", "sail", "#e879f9", "pleasure", "#a78bfa", "tug", "#14b8a6", "#cbd5e1"] } }, true);
@@ -10629,7 +10656,8 @@ function modeVis() {
   for (const id of FV_LAYERS) vis(id, fv); if (fv) setTimeout(fvLoad, 0);
   vis("m-ais", m === "boat" && C.mAis !== false); vis("m-ais-t", m === "boat" && C.mAis !== false);
   vis("m-fsp", m === "fish" || m === "boat"); vis("m-fsp-t", m === "fish" || m === "boat");
-  for (const id of ["t-sub-case", "t-sub", "t-lirr-case", "t-lirr", "t-st", "t-st-t", "t-plan-case", "t-plan", "t-walk"]) vis(id, m === "transit"); vis("t-bus", m === "transit" && C.tBus !== false);
+  for (const id of ["t-sub-case", "t-sub", "t-lirr-case", "t-lirr", "t-st", "t-st-t", "t-plan-case", "t-plan", "t-walk-case", "t-walk", "t-trains"]) vis(id, m === "transit"); vis("t-bus", m === "transit" && C.tBus !== false);
+  if (m === "transit" && typeof TR !== "undefined" && TR) trDim(!!(D["t-plan"]?.features?.length || D["t-walk"]?.features?.length));
   try { const f = m === "boat" ? ["any", ["in", "Marina", ["get", "k"]], ["in", "ramp", ["get", "k"]]] : null; for (const id of ["m-fsp", "m-fsp-t"]) if (map.getLayer(id)) map.setFilter(id, f); } catch {} vis("m-fhot", m === "fish");
   const sea = m === "boat" || m === "fish"; vis("m-sea", sea); vis("m-sea-t", sea); vis("m-sea-r", sea); vis("m-wpt", m !== "drive"); vis("m-wpt-t", m !== "drive"); for (const id of ["m-btrk", "m-anc-f", "m-anc-l"]) vis(id, m === "boat");
   vis("m-leg", !!MS.leg); vis("m-leg-case", !!MS.leg); baseDetail();
@@ -11813,7 +11841,7 @@ function trSetCity(id, manual) {
   const c = (TR.cities || []).find(x => x.id === id); if (!c) return;
   if (manual) TR.manual = true;
   if (c.id === TR.city) return;
-  trInvalidate();
+  trInvalidate(); trClearFleet();
   TR.city = c.id; TR.ci = { live: false, ...c }; NYF = tzFmt(c.tz || "America/New_York");
   Object.assign(TR, { lines: null, stops: null, sById: {}, lcol: {}, net: null, live: {}, alerts: null, alertsAt: 0, plan: null, boards: {}, rName: null, rCol: null, unselected:false, from: null, to: null });
   if (md() === "transit") { trLoadMap().then(() => trRefresh()); modeUi(); toast("info", `${trIco("s")} ${c.name}`, "Transit lines and schedules for this city", 2200); }
@@ -11861,7 +11889,7 @@ function trDayTrips(p, D) {                                  // trips running on
   return p.day[D] = out;
 }
 /* RAPTOR: round k = trips taken. src: [{s, t, acc}], tgt: Map(stop → walk minutes at the end). Returns journeys (fewest rides first) */
-function trRaptor(N, D, src, tgt, K = 5, buf = [0, 0], ban = null, byStop = false) {
+function trRaptor(N, D, src, tgt, K = 5, buf = [0, 0], ban = null, byStop = false, boardAfter = -Infinity) {
   const INF = 1e9, n = N.n, tau = [], lab = [], best = new Float64Array(n).fill(INF); let bestT = INF; const out = [];
   for (let k = 0; k <= K; k++) { tau.push(new Float64Array(n).fill(INF)); lab.push(new Array(n)); }
   let marked = new Set();
@@ -11880,6 +11908,7 @@ function trRaptor(N, D, src, tgt, K = 5, buf = [0, 0], ban = null, byStop = fals
         for (let pos = pos0; pos < P.s.length; pos++) {
           const s = P.s[pos];
           readyAt[pos] = ban?.has(s) ? INF : tau[k - 1][s] + (k === 1 ? buf[P.k === "l" ? 0 : 1] : lab[k - 1][s]?.k === "ride" ? 2 : 0);
+          if (k===1) readyAt[pos]=Math.max(readyAt[pos],boardAfter+1);
         }
         for (const tr of trips) {
           if (tr.times[pos0] >= bestT) continue;
@@ -11899,7 +11928,8 @@ function trRaptor(N, D, src, tgt, K = 5, buf = [0, 0], ban = null, byStop = fals
         if (cur) { const t = cur.times[pos]; if (t < best[s] && t < bestT) { tau[k][s] = best[s] = t; lab[k][s] = { k: "ride", p: pi, tr: cur, b: bpos, a: pos }; marked.add(s); } }
         const prev = tau[k - 1][s]; if (prev >= INF || (ban && ban.has(s))) continue;      // ban: "not from this station" (to find other ways)
         // 2 min to change trains at the same station; before the first train, your cushion at the platform (LIRR / subway)
-        const ready = prev + (lab[k - 1][s]?.k === "ride" ? 2 : k === 1 ? buf[P.k === "l" ? 0 : 1] : 0);
+        let ready = prev + (lab[k - 1][s]?.k === "ride" ? 2 : k === 1 ? buf[P.k === "l" ? 0 : 1] : 0);
+        if (k===1) ready=Math.max(ready,boardAfter+1);
         if (cur && cur.times[pos] <= ready) continue;
         let lo = 0, hi = trips.length;                                            // earliest train you can still make here
         while (lo < hi) { const mid = (lo + hi) >> 1; if (trips[mid].times[pos] >= ready) hi = mid; else lo = mid + 1; }
@@ -11988,8 +12018,11 @@ function trNear() {
 }
 async function trRefresh(force) {
   await trAutoCity();
+  if (md()==="transit" && trNYC() && !document.hidden) trFleet(force);
+  if ((!TR.go || TR.preview) && TR.plan?.opts?.length && !TR.formOpen && S.pane==="m2" && !document.hidden && Date.now()-(TR.plan.checked||0)>30000) trPlanLive();
   const city = TR.city, token = TR.refreshToken = {};
   await trLoadMap();
+  if (TR.go?.snapshot && !TR.plan && !D["t-plan"]?.features?.length && md()==="transit") trPlanDraw(true);
   if (TR.refreshToken !== token || TR.city !== city) return;
   if (!TR.rName) try { const T = await trGet("tt-lirr.json"); if (TR.refreshToken !== token || TR.city !== city) return; TR.rName = {}; TR.rCol = {}; for (const r of T.routes) { TR.rName[r[0]] = (r[2] || r[1]).replace(/ Branch$/, ""); TR.rCol[r[0]] = r[3]; } } catch {} trAlerts(force).then(() => { if (md() === "transit") modeUi(); });
   const near = trNear(); TR.boards = TR.boards || {};
@@ -12023,6 +12056,57 @@ function trAlertsHTML() {
   return `<div class="mcard"><h4>LIRR status <span class="r">${lirr.length ? lirr.length + " notice" + (lirr.length > 1 ? "s" : "") : ""}</span></h4>${lirr.length ? lirr.slice(0, 6).map(row).join("") : `<div class="tgood">✅ No LIRR delays or changes reported</div>`}</div>
     <div class="mcard"><h4>Subway status <span class="r">${sub.length ? sub.length + " alert" + (sub.length > 1 ? "s" : "") : ""}</span></h4>${sub.length ? sub.slice(0, 8).map(row).join("") + (sub.length > 8 ? `<small style="color:var(--dim)">+ ${sub.length - 8} more</small>` : "") : `<div class="tgood">✅ Good service on all lines</div>`}</div>`;
 }
+function trDim(active) {
+  const defaults={"t-bus":["interpolate",["linear"],["zoom"],9,.16,13,.3],"t-sub-case":.6,"t-sub":1,"t-lirr-case":.75,"t-lirr":1};
+  for (const [id,opacity] of Object.entries(defaults)) try {
+    if (map.getLayer(id)) map.setPaintProperty(id,"line-opacity",active ? (id==="t-bus" ? .04 : .13) : opacity);
+  } catch {}
+}
+function trClearFleet() {
+  TR.fleetRequest?.abort(); TR.fleetRequest=null; TR.fleetAt=0; TR.fleet=[]; clearTimeout(TR.fleetExpiry);
+  setSrc("t-trains",FC());
+}
+function trPlotFleet() {
+  const now = Date.now(), trip = TR.go?.tid || TR.plan?.opts?.[TR.sel]?.legs.find(l=>l.tid)?.tid;
+  const live = (TR.fleet||[]).filter(x=>x.until>now);
+  TR.fleet=live;
+  setSrc("t-trains",FC(live.map(x=>({type:"Feature",properties:{trip:x.trip,selected:x.trip===trip},
+    geometry:{type:"Point",coordinates:[x.lon,x.lat]}}))));
+  clearTimeout(TR.fleetExpiry);
+  if (live.length) TR.fleetExpiry=setTimeout(()=>{trPlotFleet(); if(md()==="transit") modeUi();},Math.max(10,Math.min(...live.map(x=>x.until))-now+1));
+}
+async function trFleet(force) {
+  if (!TR.showFleet || TR.fleetRequest || (!force && Date.now()-(TR.fleetAt||0)<24000)) return;
+  const controller = TR.fleetRequest=new AbortController(), start=TR.fleetAt=Date.now();
+  const timer=setTimeout(()=>controller.abort(),10000);
+  try {
+    const res=await fetch(SB_URL+"/functions/v1/transit?op=trains",{signal:controller.signal,cache:"no-store"});
+    if(!res.ok) throw Error();
+    const v=await res.json();
+    if(TR.fleetRequest!==controller || md()!=="transit" || !trNYC() || !TR.showFleet || document.hidden) return;
+    if(!Array.isArray(v.trains) || !Number.isFinite(v.now)) throw Error();
+    TR.fleet=v.trains.filter(x=>Number.isFinite(x.at) && x.at<=v.now+10 && Number.isFinite(x.lat) && Number.isFinite(x.lon))
+      .map(x=>({...x,until:start+1000*(120-Math.max(0,v.now-x.at))}));
+    TR.fleetError=false; trPlotFleet();
+  } catch { if(TR.fleetRequest===controller) TR.fleetError=true; }
+  finally {
+    clearTimeout(timer);
+    if(TR.fleetRequest===controller) { TR.fleetRequest=null; if(md()==="transit" && !document.hidden) modeUi(); }
+  }
+}
+function trFleetControl() {
+  if(!trNYC()) return "";
+  return `<div class="rideTools"><button data-tx="fleet" aria-pressed="${!!TR.showFleet}" class="${TR.showFleet?"on":""}">${TR.showFleet?"●":"○"} Live LIRR</button>
+    ${TR.showFleet && TR.fleet?.length ? `<button data-tx="fleetMap">Show ${TR.fleet.length} trains</button>` : ""}</div>
+    ${TR.showFleet ? `<p class="trMeta">${TR.fleetRequest?"Checking positions…":TR.fleetError?"Refresh failed. Old positions expire automatically.":TR.fleet?.length?"Tap a teal dot for train details. Reports expire after 2 minutes.":"No recent train locations reported."}</p>` : ""}`;
+}
+function trShowTrain(x) {
+  if(!x || x.until<=Date.now()) return;
+  const label=TR.rName?.[x.route] || "LIRR", to=trName("L:"+x.to), stop=trName("L:"+x.stop);
+  setOpen(false); map.easeTo({center:[x.lon,x.lat],zoom:Math.max(map.getZoom(),12),duration:500});
+  boxOpen(`<div class="mbh"><div class="t"><b>${esc(label)}${to?" → "+esc(to):""}</b><span>Reported ${fmtM(nyParts(x.at*1000).m)}${stop?" · Stop: "+esc(stop):""}</span></div><button class="x" onclick="boxClose()">✕</button></div>`);
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden && TR.showFleet) trClearFleet();});
 function trDepPane() {
   if (!TR.stops) { trRefresh(); return `<div class="rload"><i></i>Loading train and bus lines…</div>`; }
   const near = trNear();
@@ -12108,7 +12192,7 @@ function trLegHTML(l, i) {
   if (l.k === "acc" && !l.m) return `<div class="tleg"><span>Start at <b>${esc(trShort(l.to))}</b> · ${l.buf || 0} min to board</span></div>`;
   if (l.k === "acc") return `<div class="tleg${l.drive ? "" : " walk"}"><i class="tli">${l.drive ? "🚗" : "🚶"}</i><span><b>${l.drive ? "Drive" : "Walk"} ${l.m} min</b> to ${esc(trShort(l.to))}${l.drive ? " · park" : ""}<small>${l.buf ? `then ${l.buf} min to get to the platform${l.to.startsWith("L:") && trNYC() ? " and buy your ticket" : ""}` : ""}</small></span>${wbtn}</div>`;
   if (l.k === "egr") return `<div class="tleg${l.ride ? "" : " walk"}"><i class="tli">${l.ride ? "🚕" : "🚶"}</i><span><b>${l.ride ? "About " + l.m + " min by car" : "Walk " + l.m + " min"}</b> to ${esc(l.to)}<small>${l.ride ? "Estimated pickup time including 3 min to meet your ride" : "from " + esc(trShort(l.fromSt || ""))}</small></span>${wbtn}</div>`;
-  const live = l.live != null ? (l.live >= 2 ? ` <em class="late">${l.live} min late</em>` : ` <em class="ok">${l.live < 0 ? -l.live + " min early" : "within 1 min"}</em>`) : "", n = l.stops.length - 1;
+  const live = l.live != null && Date.now()-l.liveAt<90000 ? (l.live >= 2 ? ` <em class="late">${l.live} min late</em>` : ` <em class="ok">${l.live < 0 ? -l.live + " min early" : "within 1 min"}</em>`) : "", n = l.stops.length - 1;
   return `<div class="tleg ride" style="--lc:${l.r.c || "#3b82f6"}">${l.mode === "l" ? trPill(l.r.n, l.r.c) : trBullet(l.r.n, l.r.c)}<span><b>${fmtM(l.dep)}</b> ${esc(trShort(l.from))}<small>${esc(trLegAg(l))}${l.h ? " · toward " + esc(l.h) : ""}${live}</small>
     <details class="tstops"><summary>${n} stop${n > 1 ? "s" : ""} · ${durM(l.arr - l.dep)}</summary>${l.stops.slice(1, -1).map(id => `<i>${esc(trShort(id))}</i>`).join("") || "<i>Non-stop</i>"}</details>
     <b class="toff">${fmtM(l.arr)} · get off at ${esc(trShort(l.to))}</b></span></div>`;
@@ -12164,33 +12248,45 @@ function trResHTML() {
   if (P.walk && (!chosen || P.walk.min <= (chosen.arr - chosen.dep) + 3 || P.walk.min <= 15))
     h += `<div class="mcard twalkc"><div class="toh"><b>🚶 Just walk · ${P.walk.min} min</b><span>${P.walk.mi < .1 ? Math.round(P.walk.mi * 5280) + " ft" : P.walk.mi.toFixed(1) + " mi"}</span></div>
       <small>${chosen && P.walk.min <= chosen.arr - chosen.dep ? "No longer than the selected trip." : "Close enough to walk."}</small><button class="ttbtn sec" data-twalk="direct" style="width:100%;margin-top:8px">${ic("nav")} Walking directions</button></div>`;
-  const nowM = trRelative(P.D);
-  if (J.length > 1) {
-    h += `<div class="trKicker">Compare arrivals · ${J.length} trips</div><div class="trStops">` +
-      J.map((j,i) => {
-        const stop = j.legs.filter(l=>l.k==="ride").at(-1).to;
-        return `<button data-tr-option="${i}" aria-pressed="${TR.sel===i}"><b>${esc(trShort(stop))}</b>
-          <small>Arrive ${fmtM(j.arr)} · ${j.pickup ? "Pickup" : j.walkMin+" min walk"}</small></button>`;
-      }).join("") + "</div>";
-  }
-  const order = J.map((j,i)=>({j,i})).sort((a,b)=>Number(b.i===TR.sel)-Number(a.i===TR.sel));
-  h += order.slice(0,P.allTrips ? order.length : 3).map(({j,i},position) => { const left = Math.round(j.dep - nowM), fb = j.legs.find(l => l.k === "ride");
-    const rr = j.legs.filter(l => l.k === "ride"), fr = rr.find(l => l.mode === "l") || rr[0], lr = rr.at(-1), short = id => trShort(id).replace(/-.*$/, "");
-    return `${position === 0 ? `<div class="trKicker">${i===0?TR_PREFS[TR.pref]:"Selected"} · Scheduled</div>` : position === 1 ? `<div class="tlab">Alternatives</div>` : ""}<div class="mcard topt${i === TR.sel ? " sel" : ""}" data-topt="${i}">
-      <div class="trBadges"><span>${Math.floor(j.dep/1440) > Math.floor(nowM/1440) ? "Tomorrow" : "Today"}${Math.floor(j.arr/1440)>Math.floor(j.dep/1440) ? " · Overnight" : ""}</span>
-      ${j.rides===1 ? "<span>Direct</span>" : `<span class="${j.slack < 5 ? "trRisk" : ""}">${j.slack} min minimum transfer margin</span>`}
-      ${j.acc.drive ? "<span>Park & ride</span>" : ""}${j.pickup ? "<span>Pickup required</span>" : ""}${P.estimated ? "<span>Estimated walks</span>" : ""}</div>
-      <div class="toh"><b>${fmtM(j.dep)} → ${fmtM(j.arr)}</b><span>${durM(j.arr - j.dep)}${j.rides > 1 ? " · " + (j.rides - 1) + " change" + (j.rides > 2 ? "s" : "") : ""}</span></div>
-      ${trBarHTML(j)}
-      ${fr && lr ? `<div class="tvia">${fr.mode === "l" ? "From" : "Board at"} <b>${esc(trShort(rr[0].from))}</b> → off at <b>${esc(trShort(lr.to))}</b></div>` : ""}
-      <div class="trMeta">${rr.map(l=>esc(l.r.n)).join(" → ")} · ${j.egress ? (j.pickup ? "Pickup ~" : "Walk ") + j.legs.at(-1).m + " min to destination" : "At destination"}</div>
-      <div class="tleave${left <= 5 ? " soon" : ""}">${left < 0 ? "⚠️ You'd have had to leave " + durM(-left) + " ago" : left <= 1 ? "🏃 Leave now" : `⏳ Leave in <b>${durM(left)}</b>`}${fb ? ` · at ${esc(trShort(fb.from))} by ${fmtM(fb.dep - (j.buf || 0))}` : ""}</div>
-    ${i === TR.sel ? `<div class="tlegs">${j.legs.map((l,k) => trLegHTML(l,k) + (l.k==="ride" && l.mode==="l" && trNYC() && (!trAg(l.from)||trAg(l.from)==="mnr") ? `<div class="trMeta">Track unconfirmed · <a href="${TT_APP}" target="_blank" rel="noopener">Check TrainTime</a> or station boards</div>` : "")).join("")}<div class="tleg"><i class="tli">🏁</i><span><b>${fmtM(j.arr)} · arrive</b><small>${esc(P.B?.name?.split(",")[0] || "")}</small></span></div></div>
-      <div class="trMeta">Reminders for leaving, changing trains and getting off. Keep Scout open unless push is confirmed.</div><div class="fabtns">${j.acc?.drive ? `<button class="ttbtn sec" data-tx="drivedir">🚗 Navigate to ${esc(trShort(j.acc.to || "").split(" ")[0] || "station")}</button>` : ""}
-      <button class="ttbtn" data-tx="${left < 0 ? "go" : "start"}">${left < 0 ? "Refresh trips" : "Start &amp; remind me"}</button></div>` : ""}</div>`; }).join("");
-  if (J.length > 3) h += `<button class="ttbtn sec trGoPlan" data-tx="more">${P.allTrips ? "Show top trips" : "All " + J.length + " trips ↓"}</button>`;
+  const nowM=trRelative(P.D);
+  if (J.length) h += `<div class="trKicker">${J.length} route${J.length===1?"":"s"} · tap a station to preview</div>`;
+  const first = j=>j.legs.find(l=>l.k==="ride");
+  const order = J.map((j,i)=>({j,i}));
+  if (P.byTime) order.sort((a,b)=>first(a.j).dep-first(b.j).dep || a.j.arr-b.j.arr);
+  if (J.length > 1) h += `<div class="rideTools"><button data-tx="best" class="${P.byTime?"":"on"}">Best routes</button><button data-tx="times" class="${P.byTime?"on":""}">By departure</button></div>`;
+  const visible = P.allTrips || P.byTime ? order : order.slice(0,3);
+  if (chosen && !visible.some(x=>x.j===chosen)) visible.unshift({j:chosen,i:TR.sel});
+  h += visible.map(({j,i})=>{
+    const r=j.legs.filter(l=>l.k==="ride"), f=r[0], end=r.at(-1), open=i===TR.sel;
+    const left = j.dep-nowM, tomorrow = Math.floor(f.dep/1440)>Math.floor(nowM/1440);
+    const predicted = f.live!=null && Date.now()-f.liveAt<90000;
+    const missed = f.dep + Math.min(0,predicted ? f.live : 0) < nowM;
+    const line = r.map(l=>esc(l.r.n)).join(" → ");
+    const last = j.legs.at(-1);
+    return `<article class="rideChoice${open?" sel":""}">
+      <div class="trKicker">${tomorrow?"Tomorrow · ":""}${i===0?(P.nextView?"Next option · ":"Recommended · "):""}${j.rides===1?"Direct":j.rides-1+" transfer"+(j.rides>2?"s":"")}</div>
+      <div class="rideHead">
+        <button class="ridePick" data-tr-option="${i}" aria-pressed="${open}">
+          <b>${fmtM(f.dep)} · ${esc(trShort(f.from))}</b>
+          <small>${line} → ${esc(trShort(end.to))}</small>
+        </button>
+        <button class="rideGo" data-ride-go="${i}">${missed?"Refresh":"Go"}</button>
+      </div>
+      <div class="rideTimes"><span>Leave<b>${fmtM(j.dep)}</b></span><span class="board">${predicted?"Expected":"Scheduled"}<b>${fmtM(f.dep+(predicted?f.live:0))}</b></span><span>Arrive · plan<b>${fmtM(j.arr)}</b></span></div>
+      <div class="trMeta">${durM(j.arr-j.dep)} · ${j.acc.drive?"Park & ride · ":""}${j.walkMin} min walking${j.pickup?" · Pickup ~"+last.m+" min":""}${P.estimated && j.walkMin?" · Estimated":""}</div>
+      ${left<0 && !missed?'<div class="trMeta trRisk">Leave time passed. Go only if you can still board.</div>':""}
+      ${j.rides>1 ? `<div class="trMeta ${j.slack<5?"trRisk":""}">${j.slack} min shortest transfer after walking${predicted && f.live>=j.slack?" · Recheck connection":""}</div>`:""}
+      <div class="rideTools">
+        <button data-tr-detail="${i}">${open && P.details?"Hide steps":"Directions"}</button>
+        <button data-ride-next="${i}">Next departure →</button>
+        ${TR.fleet?.some(x=>x.trip===f.tid && x.until>Date.now())?`<button data-locate-train="${i}">Locate train</button>`:""}
+      </div>
+      ${open && P.details ? `<div class="tlegs">${j.legs.map(trLegHTML).join("")}<div class="tleg">Arrive at ${esc(P.B.name)} · ${fmtM(j.arr)}</div></div>`:""}
+    </article>`;
+  }).join("");
+  if (J.length > 3 && !P.byTime) h += `<button class="ttbtn sec trGoPlan" data-tx="more">${P.allTrips ? "Show top trips" : "All " + J.length + " trips ↓"}</button>`;
   if (!J.length && !P.walk) h += `<div class="mwarn">No ${trNYC() ? "train" : "transit"} trip found for that time. Try a later time${trNYC() ? ', or "Include park & ride"' : ""}.</div>`;
-  else if (J.length && P.when !== "arr") h += `<button class="ttbtn sec" data-tx="later" style="width:100%;margin:0 0 12px">⏭ Later ${trNYC() ? "trains" : "trips"}</button>`;
+
   if (chosen) h += trCompare(P, chosen);
   if (J.length && P.when !== "arr") h += P.last ? `<div class="mcard tlast">Latest option found before 4 AM · leave by ${fmtM(P.last.dep)}, arrive ${fmtM(P.last.arr)}</div>` : `<button class="ttbtn sec" data-tx="last">Check late-night options</button>`;
 
@@ -12201,16 +12297,18 @@ function trResHTML() {
 const TRW = new Map();
 async function trWalkGet(a, b) { const k = a.map(x => x.toFixed(5)) + ">" + b.map(x => x.toFixed(5)); if (TRW.has(k)) return TRW.get(k);
   const p = trWalk(a, b).catch(e => { TRW.delete(k); throw e; }); TRW.set(k, p); return p; }
-async function trPlanDraw() {                                 // the chosen trip on the map: rides on their real lines, walks dotted
-  const j = TR.plan?.opts?.[TR.sel ?? 0]; const F = [];
-  if (j) for (const l of j.legs) if (l.k === "ride") F.push({ type: "Feature", properties: { c: l.r.c || "#3b82f6" }, geometry: { type: "LineString", coordinates: trRideShape(l) } });
-  setSrc("t-plan", FC(F)); setSrc("t-walk", FC());
+async function trPlanDraw(active=false) {                                 // the chosen trip on the map: rides on their real lines, walks dotted
+  const token = TR.drawToken = {};
+  const j = (!active && TR.plan?.opts?.[TR.sel ?? 0]) || TR.go?.snapshot?.opts?.[0];
+  trDim(!!j); if(TR.showFleet) trPlotFleet(); const F = [];
+  if (j) for (const l of j.legs) if (l.k === "ride") F.push({ type: "Feature", properties: { c: l.r.c || "#3b82f6" }, geometry: { type: "LineString", coordinates: l.path || trRideShape(l) } });
+  setSrc("t-plan", FC(F.filter(f=>f.geometry.coordinates.length>1))); setSrc("t-walk", FC());
   const W = (j?.legs || []).filter(l => l.walkable).map(l => [l.fromLL, l.toLL]);
   const b = new maplibregl.LngLatBounds(); F.forEach(f => f.geometry.coordinates.forEach(c => b.extend(c))); W.flat().forEach(p => b.extend([p[1], p[0]]));
-  if (!b.isEmpty()) try { map.fitBounds(b, { padding: { top: 90, bottom: innerHeight * .55, left: 40, right: 40 }, maxZoom: 15, duration: 800 }); } catch {}
-  const sel = TR.sel; const G = (await Promise.allSettled(W.map(([a, c]) => trWalkGet(a, c)))).map((r, i) => r.status === "fulfilled" ? r.value.geom : W[i]);
-  if (TR.plan?.opts?.[sel] !== j || TR.sel !== sel || md() !== "transit") return;
-  setSrc("t-walk", FC(G.map(g => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: g.map(p => [p[1], p[0]]) } }))));
+  if (!b.isEmpty()) try { map.fitBounds(b, { padding: { top: TR.go ? 225 : 90, bottom: innerHeight * (TR.go ? .25 : .46), left: 40, right: 40 }, maxZoom: 15, duration: 800 }); } catch {}
+  const G = (await Promise.allSettled(W.map(([a, c]) => trWalkGet(a, c)))).map((r, i) => r.status === "fulfilled" ? r.value.geom : null);
+  if (TR.drawToken !== token || md() !== "transit") return;
+  setSrc("t-walk", FC(G.filter(g=>g?.length>1).map(g => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: g.map(p => [p[1], p[0]]) } }))));
 }
 /* Plan search: the same engines as the main search (Photon, map data by name/brand near you, category words like "coffee",
    Nominatim as backup), plus the stations themselves, marked as stations. "target" = the nearest Targets; "station" = nearest stations. */
@@ -12246,9 +12344,28 @@ async function trGeo(q) {
   places.sort((a, b) => (cat || isName) ? a.d - b.d : 0);
   return [...stations, ...places.slice(0, 8)];
 }
+function trLater(i,active=false) {
+  const P=active ? TR.go?.snapshot : TR.plan, j=active ? P?.opts[0] : P?.opts[i];
+  if(!j) return;
+  const first = j.legs.find(l=>l.k==="ride");
+  const later = P.opts.map((o,k)=>({k,f:o.legs.find(l=>l.k==="ride")}))
+    .filter(x=>x.f.from===first.from && x.f.dep>Math.max(first.dep,trRelative(P.D)))
+    .sort((a,b)=>a.f.dep-b.f.dep)[0];
+  if(later && !active) {
+    P.opts=[P.opts[later.k],...P.opts.filter((_,k)=>k!==later.k)]; P.byTime=false; P.nextView=true;
+    TR.sel=0; P.details=false; trPlanDraw(); modeUi(); document.getElementById?.("m2Body")?.scrollTo(0,0); return;
+  }
+  const m=Math.max(first.dep+1,trRelative(P.D));
+  const ll=trLL(first.from);
+  if(!ll) return;
+  TR.from={name:trName(first.from),lat:ll[0],lon:ll[1],st:first.from}; TR.unselected=false;
+  TR.to=P.B; TR.when="dep"; TR.whenT=fmtHHMM(m); TR.preview=true;
+  setOpen(true); setPane("m2"); trPlan(ymdAdd(P.D,Math.floor(m/1440)),first.from);
+}
 function trInvalidate() {
   TR.seq++; TR.planBusy = false; TR.plan = null;
-  setSrc("t-plan", FC()); setSrc("t-walk", FC());
+  TR.drawToken={};
+  if (!TR.go) { setSrc("t-plan",FC()); setSrc("t-walk",FC()); trDim(false); }
 }
 function trRelative(D, n = nyParts()) {
   const day = d => Date.UTC(+d.slice(0,4), +d.slice(4,6)-1, +d.slice(6));
@@ -12283,7 +12400,7 @@ function trRank(a, b, pref, arrive) {
   const primary = pref === "fast" ? a.arr - b.arr : pref === "few" ? a.rides - b.rides : pref === "walk" ? a.walkMin - b.walkMin : 0;
   return primary || value(a) - value(b) || b.dep - a.dep || a.arr - b.arr;
 }
-async function trPlan(later) {
+async function trPlan(later, boarding) {
   document.activeElement?.blur?.(); trInvalidate();
   const id = TR.seq, current = () => id === TR.seq;
   TR.planBusy = true; TR.sel = 0; TR.formOpen = false; modeUi();
@@ -12317,7 +12434,7 @@ async function trPlan(later) {
     const close = meters([A.lat, A.lon], [B.lat, B.lon]) < 2400;
     const walkP = close ? trWalkGet([A.lat, A.lon], [B.lat, B.lon]).catch(() => null) : null;
     const walkEst = () => ({ min: Math.ceil(meters([A.lat, A.lon], [B.lat, B.lon]) * 1.3 / 80), mi: meters([A.lat, A.lon], [B.lat, B.lon]) * 1.3 / 1609 });
-    const acc = [...accW, ...accD];
+    const acc = boarding ? [{s:N.idx.get(boarding),m:0,drive:false}] : [...accW, ...accD];
     if (!acc.length) { if (close) { const walk = (await walkP) || walkEst(); if (!current()) return; TR.plan = { opts: [], walk, when: TR.when, tm, D, A, B, at: Date.now() }; return; }
       throw new Error(trNYC() ? "No station within walking distance. Pick \"Drive & park\"." : "No stop within walking distance of the start."); }
     const BUF = TBUF[C.tBuf || "comfy"] || TBUF.comfy;
@@ -12347,11 +12464,11 @@ async function trPlan(later) {
     const tgt = new Map(); for (const e of [...egr,...pickups]) if (!tgt.has(e.s) || e.m < tgt.get(e.s)) tgt.set(e.s, e.m);
     const walkTargets = new Map(egr.map(e=>[e.s,e.m])), rideTargets = new Map(pickups.map(e=>[e.s,e.m]));
     const rank = (a,b) => trRank(a,b,TR.pref,arrive);
-    const run = (T, ban, tg, byStop = false, access = acc) => {
+    const run = (T, ban, tg, byStop = false, access = acc, after = -Infinity) => {
       const src = access.map(a => ({ s: a.s, t: T + a.m, acc: a }));
-      return trRaptor(N,D,src,tg || tgt,5,BUF,ban,byStop)
+      return trRaptor(N,D,src,tg || tgt,5,BUF,ban,byStop,after)
         .map(j => trMeasure(j, rideTargets.get(N.idx.get(j.legs.at(-1).to)) === j.egress && (tg === rideTargets || walkTargets.get(N.idx.get(j.legs.at(-1).to)) !== j.egress), BUF))
-        .filter(j => j.dep >= T && (arrive ? j.arr <= tm : j.arr <= T + 300)).sort(rank);
+        .filter(j => (!boarding || j.legs.find(l=>l.k==="ride").from===boarding) && j.dep >= T && (arrive ? j.arr <= tm : j.arr <= T + 300)).sort(rank);
     };
     const opts = [];
     if (arrive) {
@@ -12384,9 +12501,21 @@ async function trPlan(later) {
     for (const targets of [walkTargets,rideTargets]) {
       if (!targets.size) continue;
       opts.push(...run(sample,null,targets,true));
-      if (accD.length && accW.length) opts.push(...run(sample,null,targets,true,accW));
+      if (!boarding && accD.length && accW.length) opts.push(...run(sample,null,targets,true,accW));
     }
     opts.sort(rank);
+    // Keep a later departure from the same boarding station as a backup.
+    const backup = [];
+    if (!arrive && opts.length) {
+      const first = opts[0].legs.find(l=>l.k==="ride");
+      const same = acc.filter(x=>N.ids[x.s]===first.from);
+      if (same.length) {
+        const next = run(t0,null,tgt,true,same,first.dep)
+          .filter(j=>j.legs.find(l=>l.k==="ride").from===first.from)
+          .sort((x,y)=>x.legs.find(l=>l.k==="ride").dep-y.legs.find(l=>l.k==="ride").dep || rank(x,y))[0];
+        if (next) { backup.push(next); opts.push(next); opts.sort(rank); }
+      }
+    }
     const seenTrips = new Set();
     for (let i = 0; i < opts.length;) {
       const key = [opts[i].pickup,opts[i].acc.drive,JSON.stringify(opts[i].legs.filter(l=>l.k==="ride").map(l=>[l.from,l.to,l.r.id,l.dep,l.arr]))].join("|");
@@ -12399,7 +12528,7 @@ async function trPlan(later) {
       (stations.has(stop) ? extra : distinct).push(j); stations.add(stop);
     }
     // Include nearby alternatives even if they aren't among the six fastest.
-    const keep = new Set([...distinct.slice(0,8), ...opts.slice(0,5)]);
+    const keep = new Set([...distinct.slice(0,8), ...opts.slice(0,5),...backup]);
     const shortlist = opts.filter(j=>keep.has(j));
     opts.splice(0,opts.length,...shortlist);
     for (const j of opts) { const endSt = j.legs.at(-1)?.to, eg = {ride:j.pickup};
@@ -12412,7 +12541,7 @@ async function trPlan(later) {
       if (j.egress) j.legs.push({ k: "egr", ride: eg?.ride, m: j.egress, to: B.name.split(",")[0], fromSt: endSt, fromLL: trLL(endSt), toLL: [B.lat, B.lon], walkable: !eg?.ride && !!trLL(endSt) }); }
     for (const j of opts) { const L = j.legs, e = L.at(-1), w = L.at(-2);
       if (e?.k === "egr" && !e.ride && w?.k === "walk") { L.splice(-2, 1); Object.assign(e, { m: e.m + w.m, fromSt: w.from, fromLL: w.fromLL }); } }
-    const plan = { opts, when: TR.when, tm, D, A, B, at: Date.now(), estimated: !wm || !em, costs: { riders: "1" } };
+    const plan = { opts, nextView:!!boarding, when: TR.when, tm, D, A, B, at: Date.now(), estimated: !wm || !em, costs: { riders: "1" } };
     TR.plan = plan;
     if (md() === "transit") { trPlanDraw(); trPlanLive(); }
     const fresh = () => TR.plan === plan && current() && md() === "transit";
@@ -12435,7 +12564,7 @@ async function trPlan(later) {
     };
     // Compare later trips only on demand. Avoid repeated full-network scans for a speculative last train.
   } catch (e) { if (current()) TR.plan = { err: e.message || String(e), opts: [] }; }
-  finally { if (current()) { TR.planBusy = false; if (md() === "transit") modeUi(); } }
+  finally { if (current()) { TR.planBusy = false; if (md() === "transit") { modeUi(); document.getElementById?.("m2Body")?.scrollTo(0,0); } } }
 
 }
 /* real walking minutes from one spot to many stations (Valhalla, free), or null to fall back on an estimate */
@@ -12455,16 +12584,19 @@ async function trWalk(from, to) {                             // step-by-step wa
 /* step-by-step walking directions between two spots. `to` is a station id or [lat, lon]; the route is drawn dotted on the map */
 async function trWalkBox(from, to, toName) {
   const s = typeof to === "string" ? TR.sById[to] : null, B = s ? [s[2], s[3]] : to, name = toName || (s ? s[1] : "your destination"); if (!B || !from) return;
-  const close = `<button class="x" onclick="boxClose();if(md()==='transit')trPlanDraw();else setSrc('t-walk',FC())">✕</button>`;
+  const token=TR.drawToken={}; trDim(true);
+  const close = `<button class="x" onclick="boxClose();if(md()==='transit')trPlanDraw(!!TR.go);else setSrc('t-walk',FC())">✕</button>`;
   boxOpen(`<div class="mbh"><div class="t"><b>🚶 Walk to ${esc(name)}</b><span>Getting the route…</span></div>${close}</div>`);
+  const pending=$("#mBox")?.firstElementChild;
   try { const w = await trWalkGet(from, B);
+    if (TR.drawToken!==token || pending!==$("#mBox")?.firstElementChild) return;
     setSrc("t-walk", FC([{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: w.geom.map(p => [p[1], p[0]]) } }]));
     const b = new maplibregl.LngLatBounds(); w.geom.forEach(p => b.extend([p[1], p[0]])); try { map.fitBounds(b, { padding: { top: 80, bottom: innerHeight * .5, left: 40, right: 40 }, maxZoom: 17, duration: 700 }); } catch {}
     const eta = fmtM(nyParts().m + w.min);
     boxOpen(`<div class="mbh"><div class="t"><b>🚶 Walk to ${esc(name)}</b><span>${w.min} min · ${w.mi < .1 ? Math.round(w.mi * 5280) + " ft" : w.mi.toFixed(2) + " mi"} · there at ${eta} if you leave now</span></div>${close}</div>
-      <div class="twalk">${w.steps.map((x, i) => `<div class="tws"><i>${i + 1}</i><span>${esc(x.t)}${x.mi ? `<small>${x.mi < .1 ? Math.round(x.mi * 5280) + " ft" : x.mi.toFixed(2) + " mi"}</small>` : ""}</span></div>`).join("")}</div>
-      <div class="fabtns"><button class="ttbtn sec" onclick="window.open('https://maps.apple.com/?daddr=${B[0]},${B[1]}&dirflg=w','_blank')">Open in Apple Maps</button></div>`);
-  } catch (e) { boxOpen(`<div class="mbh"><div class="t"><b>🚶 Walk to ${esc(name)}</b><span>Couldn't get a walking route right now. Check your signal.</span></div>${close}</div>`); }
+      <div class="twalk trWalkSteps">${w.steps.map((x, i) => `<div class="tws"><i>${i + 1}</i><span>${esc(x.t)}${x.mi ? `<small>${x.mi < .1 ? Math.round(x.mi * 5280) + " ft" : x.mi.toFixed(2) + " mi"}</small>` : ""}</span></div>`).join("")}</div>
+      <div class="fabtns"><button class="ttbtn sec" onclick="window.open('https://maps.apple.com/?saddr=${from[0]},${from[1]}&daddr=${B[0]},${B[1]}&dirflg=w','_blank')">Open in Apple Maps</button></div>`);
+  } catch (e) { if(TR.drawToken!==token || pending!==$("#mBox")?.firstElementChild) return; boxOpen(`<div class="mbh"><div class="t"><b>🚶 Walk to ${esc(name)}</b><span>Couldn't get a walking route right now. Check your signal.</span><span><a style="color:#67e8f9" target="_blank" rel="noopener" href="https://maps.apple.com/?saddr=${from[0]},${from[1]}&daddr=${B[0]},${B[1]}&dirflg=w">Walking directions in Apple Maps</a></span></div>${close}</div>`); }
 }
 /* ---------- trip companion: countdown to leave, "time to go", ticket reminder, "your stop is next" ---------- */
 const trEpoch = (D, m) => { const n = nyParts(), dd = Math.round((Date.UTC(+D.slice(0, 4), +D.slice(4, 6) - 1, +D.slice(6, 8)) - Date.UTC(+n.d.slice(0, 4), +n.d.slice(4, 6) - 1, +n.d.slice(6, 8))) / 864e5);
@@ -12477,12 +12609,24 @@ function trStart(j) {
     dest: P.B?.name?.split(",")[0] || "", legs: j.legs.map(l => ({ k: l.k, m: l.m, drive: l.drive, ride: l.ride, to: l.k === "egr" ? l.to : trShort(l.to), fromLL: l.fromLL, toLL: l.toLL, walkable: l.walkable,
       line: l.r?.n, c: l.r?.c, mode: l.mode, ag: l.k === "ride" ? trLegAg(l) : "", h: l.h, from: l.k === "ride" ? trShort(l.from) : null, n: l.stops ? l.stops.length - 1 : 0,
       dep: l.k === "ride" ? trEpoch(D, l.dep) : null, arr: l.k === "ride" ? trEpoch(D, l.arr) : null })) };
-  store.set("trGo", TR.go); trGoTick(); trPushSync();
+  // Save one complete journey independently of search results. No closures or alternative trips.
+  const active = {...j,legs:j.legs.map(l=>l.k==="ride"?{...l,path:trRideShape(l)}:{...l})};
+  TR.go.snapshot={D,A:P.A,B:P.B,opts:[active],city:TR.city};
+  if (Date.now() >= TR.go.leave) TR.go.done.go=1;
+  if (Date.now() + 600000 >= TR.go.leave) TR.go.done.w10=1;
+  TR.preview=false; TR.formOpen=false; TR.popQ=[]; $("#trPop")?.remove();
+  store.set("trGo",TR.go); trGoTick(); trPushSync();
+  setOpen(true); setPane("m2"); modeUi(); trPlanDraw(true);
+  const panel=$("#m2Body"); if(panel) panel.scrollTop=0;
   if (C.push) toast("info","Trip started","Setting up your reminders…",2500);
   else toast("warn", "▶ Trip started · turn on notifications?", "Tap here to get the reminders with your phone locked (otherwise only while Scout is open).", 9000,
     () => pushOn().then(() => trPushSync()).catch(e => toast("warn", "Couldn't turn on notifications", esc(e.message || ""), 6000)));
 }
-function trStop() { TR.go = null; store.set("trGo", null); $("#trGo")?.remove(); trPushSync(); }
+function trStop() {
+  TR.go=null; TR.preview=false; TR.popQ=[]; $("#trPop")?.remove();
+  store.set("trGo",null); $("#trGo")?.remove(); trPushSync();
+  trInvalidate(); if(md()==="transit") modeUi();
+}
 /* the same alerts as real notifications, sent by the server at their time, so they come even with the phone locked (setup28.sql) */
 function trPushSync() {
   if (!frOn()) return; const G = TR.go, list = [];
@@ -12561,7 +12705,10 @@ async function trGoTick() {
         if (G.lirr && !G.done.tixok && !G.done.tix2 && now > board + 60000) { G.done.tix2 = 1; trPop("🎫", "Ticket?", "If you haven't yet, buy your ticket in TrainTime now, before the conductor comes by.", [["Open TrainTime", () => window.open(TT_APP, "_blank")]]); }
         const k = last ? "stop" : "off" + ri;
         if (m <= (last ? 3 : 2) && m >= 0 && !G.done[k]) { G.done[k] = 1; trDone(k); trPop("🔔", last ? "Approaching your stop" : "Transfer coming up", `Get ready to get off at <b>${esc(l.to)}</b>.`); } } } }
-  store.set("trGo", G);
+  const card=$("#rideActive");
+  if (card && md()==="transit") card.innerHTML=trActiveContent(G);
+  const state=JSON.stringify([G.delay,G.done,G.pushN]);
+  if (state!==TR.savedTripState) { store.set("trGo",G); TR.savedTripState=state; }
 }
 function trGoBox() {
   const G = TR.go; if (!G) return; const d = G.delay * 60000, now = Date.now(); let fr = true;
@@ -12578,18 +12725,55 @@ function trGoBox() {
 function trGoWalk(i) { const l = TR.go?.legs?.[i]; if (l?.walkable) trWalkBox(S.me && miles(S.me, l.fromLL) < 1 ? S.me : l.fromLL, l.toLL, l.to); }
 function trDriveTo(id) { const s = TR.sById[id]; if (!s) return; boxClose(); applyMode("drive", true); setTimeout(() => planTo({ name: s[1] + " station", lat: s[2], lon: s[3] }), 300); }
 setInterval(trGoTick, 15000); document.addEventListener("visibilitychange", () => { if (!document.hidden) trGoTick(); });
-setTimeout(() => { const g = store.get("trGo", null); if (g && Date.now() < g.arr + 5 * 60000) { TR.go = g; trGoTick(); } }, 1500);
+setTimeout(() => { const g = store.get("trGo", null); if (!TR.go && g && Date.now()<g.arr+((g.delay||0)+(g.legs?.find(l=>l.k==="egr")?.m||0)+5)*60000) {
+    TR.go=g; trGoTick();
+    if(md()==="transit") { modeUi(); if(!TR.plan && g.snapshot) trPlanDraw(true); }
+  } }, 1500);
 async function trPlanLive() {                                 // live delays for the LIRR legs
   if (!TR.ci.live) return;
-  const plan = TR.plan;
+  const plan = TR.plan; plan.checked=Date.now();
   const legs = (TR.plan?.opts || []).flatMap(j => j.legs.filter(l => l.k === "ride" && l.mode === "l"));
   const st = [...new Set(legs.map(l => l.from))].slice(0, 6); if (!st.length) return;
   try { const lv = await trLive(st);
     if (TR.plan !== plan || md() !== "transit") return;
-    for (const l of legs) { const e = trPrediction(lv,l.from,l.tid,plan.D,l.dep); if (e) l.live = Math.round(e.delay / 60); }
+    for (const l of legs) { const e = trPrediction(lv,l.from,l.tid,plan.D,l.dep); if (e) { l.live=Math.round(e.delay/60); l.liveAt=Date.now(); } else delete l.live; }
     modeUi(); } catch {}
 }
-function trPane(p) { return `<div class="trHub">${p === "m1" ? trDepPane() : trPlanPane()}</div>`; }
+function trActiveContent(G) {
+  const now=Date.now(), legs=G.legs||[], rides=legs.filter(l=>l.k==="ride"), delay=(G.delay||0)*60000;
+  const i=rides.findIndex((l,k)=>now<l.arr+(k===0?delay:0)), ride=rides[i];
+  const prev=ride?legs[legs.indexOf(ride)-1]:legs.find(l=>l.k==="egr");
+  const dep=ride && ride.dep+(i===0?delay:0), at=t=>fmtM(nyParts(t).m);
+  const end=G.arr+(rides.length===1?delay:0)+(legs.find(l=>l.k==="egr")?.m||0)*60000;
+  let headline, hint, walk;
+  if (ride && now<dep) {
+    walk=prev?.walkable ? prev : null;
+    headline=i===0 && now<G.leave ? "Leave at "+at(G.leave) :
+      walk ? "Walk to "+ride.from : prev?.drive ? "Drive to "+ride.from : "Board at "+ride.from;
+    hint=`${ride.line} · ${ride.from} → ${ride.to} · ${at(dep)}${i===0&&delay?" expected":" scheduled"} · ${Math.ceil((dep-now)/60000)} min`;
+  } else if (ride) {
+    headline="Get off at "+ride.to;
+    hint=`${ride.line} · ${at(ride.arr+(i===0?delay:0))}${rides[i+1]?" · Change to "+rides[i+1].line+" at "+at(rides[i+1].dep):""}`;
+  } else {
+    walk=prev?.walkable ? prev : null;
+    headline=walk ? "Walk to "+prev.to : prev?.ride ? "Pickup at "+G.last : "Arrive at "+G.last;
+    hint=prev ? `${prev.m} min to destination` : "Scheduled arrival";
+  }
+  return `<div class="trKicker">Active trip · Arrive ${at(end)}</div><strong>${esc(headline)}</strong>
+    <small>${esc(hint)}</small>
+    ${walk ? `<button class="ttbtn tgo trGoPlan" data-ride-walk="${legs.indexOf(walk)}">Walk ${walk.m} min · Directions →</button>`:""}
+    ${G.lirr && ride?.mode==="l" && now<dep ? `<div class="trMeta">Track unconfirmed · <a target="_blank" rel="noopener" href="${TT_APP}">Check TrainTime</a> or station board</div>`:""}
+    <div class="rideTools"><button data-tx="overview">Map</button><button data-tx="itinerary">All steps</button>
+    ${G.snapshot && i===0 && (!G.snapshot.city || G.snapshot.city===TR.city)?'<button data-tx="missed">Next departure</button>':""}
+    ${TR.fleet?.some(x=>x.trip===G.tid && x.until>now)?'<button data-tx="findMine">Locate train</button>':""}
+    <button data-tx="endRide">End</button></div>`;
+}
+function trPane(p) {
+  const active=TR.go ? `<div id="rideActive" class="mcard rideNow">${trActiveContent(TR.go)}</div>` : "";
+  return `<div class="trHub">${active}${p==="m1"?trFleetControl()+trDepPane():TR.go && !TR.preview?
+    '<button class="ttbtn sec trGoPlan" data-tx="newTrip">Compare another trip</button>'+trFleetControl():
+    (TR.go?'<div class="trMeta">Preview only. Go replaces the active trip.</div><button class="ttbtn sec trGoPlan" data-tx="resumeRide">Back to active trip</button>':"")+trPlanPane()+trFleetControl()}</div>`;
+}
 document.addEventListener("input", e => {
   if (md() !== "transit") return;
   if (e.target.id === "tTime") {
@@ -12607,6 +12791,31 @@ document.addEventListener("toggle",e=>{ if (e.target.id==="trBudget" && TR.plan)
 document.addEventListener("click", async e => {
   if (md() !== "transit") return; const t = e.target;
   const tx = t.closest("[data-tx]")?.dataset.tx; if (tx && t.closest("a")) e.preventDefault();
+  const go=t.closest("[data-ride-go]"), more=t.closest("[data-tr-detail]"), next=t.closest("[data-ride-next]"), locate=t.closest("[data-locate-train]");
+  if (go) {
+    const i=+go.dataset.rideGo, j=TR.plan?.opts?.[i]; if (!j) return;
+    const f=j.legs.find(l=>l.k==="ride");
+    if (f.dep+Math.min(0,Date.now()-f.liveAt<90000 ? f.live||0 : 0)<trRelative(TR.plan.D)) { trLater(i); return; }
+    TR.sel=i; trStart(j); return;
+  }
+  if (more) { const i=+more.dataset.trDetail; TR.plan.details=i!==TR.sel || !TR.plan.details; TR.sel=i; trPlanDraw(); modeUi(); return; }
+  if (next) { trLater(+next.dataset.rideNext); return; }
+  if (locate) { const tid=TR.plan.opts[+locate.dataset.locateTrain].legs.find(l=>l.k==="ride").tid; trShowTrain(TR.fleet?.find(x=>x.trip===tid)); return; }
+  if (tx==="times" || tx==="best") { TR.plan.byTime=tx==="times"; modeUi(); return; }
+  if (tx==="fleet") { TR.showFleet=!TR.showFleet; if(TR.showFleet) trFleet(true); else trClearFleet(); modeUi(); return; }
+  if (tx==="fleetMap" && TR.fleet?.length) {
+    const b=new maplibregl.LngLatBounds(); TR.fleet.forEach(x=>b.extend([x.lon,x.lat]));
+    setOpen(false); map.fitBounds(b,{padding:65,maxZoom:13}); return;
+  }
+  const walk=t.closest("[data-ride-walk]");
+  if (walk) { trGoWalk(+walk.dataset.rideWalk); return; }
+  if(tx==="resumeRide") { TR.preview=false; trPlanDraw(true); modeUi(); return; }
+  if(tx==="overview") { setOpen(false); trPlanDraw(true); return; }
+  if(tx==="itinerary") { trGoBox(); return; }
+  if(tx==="endRide") { trStop(); return; }
+  if(tx==="missed") { trLater(0,true); return; }
+  if(tx==="findMine") { trShowTrain(TR.fleet?.find(x=>x.trip===TR.go?.tid)); return; }
+  if(tx==="newTrip") { TR.preview=true; TR.formOpen=true; modeUi(); return; }
   if (tx === "more" && TR.plan) { TR.plan.allTrips = !TR.plan.allTrips; modeUi(); return; }
   if (tx === "last") { TR.plan?.findLast?.(); modeUi(); return; }
   const priority = t.closest("[data-tr-pref]");
@@ -12641,19 +12850,14 @@ document.addEventListener("click", async e => {
   if (tx === "swap") { TR.unselected=false; const a = TR.from, b = TR.to; TR.to = a || (S.me && (() => { const me = S.me || center(); return { name: "My location", lat: me[0], lon: me[1] }; })()); TR.from = b?.name === "My location" ? null : b; modeUi(); return; }
   if (tx === "walkdir") { const j = TR.plan?.opts?.[TR.sel]; if (j?.acc) trWalkBox([TR.plan.A.lat, TR.plan.A.lon], j.acc.to); return; }
   if (tx === "drivedir") { const j = TR.plan?.opts?.[TR.sel]; if (j?.acc) trDriveTo(j.acc.to); return; }
-  if (tx === "later") {
-    const P = TR.plan, j = P?.opts?.[TR.sel] || P?.opts?.[0]; if (!j) return;
-    const m = Math.max(j.dep + 1, trRelative(P.D));
-    TR.when = "dep"; TR.whenT = fmtHHMM(m); trPlan(ymdAdd(P.D,Math.floor(m/1440))); return;
-  }
-  if (tx === "start") { const j = TR.plan?.opts?.[TR.sel]; if (j && j.dep >= trRelative(TR.plan.D)) trStart(j); else trPlan(); return; }
+
   const ac = t.closest("[data-tacc]"); if (ac) { TR.acc = ac.dataset.tacc; modeUi(); return; }
   const bf = t.closest("[data-tbuf]"); if (bf) { C.tBuf = bf.dataset.tbuf; saveC(); modeUi(); return; }
   if (tx === "go") { const tt = $("#tTime"); if (tt) TR.whenT = tt.value; trPlan(); return; }
   const w = t.closest("[data-twhen]"); if (w) { TR.when = w.dataset.twhen; if (TR.when !== "now" && !TR.whenT) TR.whenT = fmtHHMM(nyParts().m + 30); modeUi(); return; }
   const o = t.closest("[data-topt]"); if (o && !t.closest(".tlegs")) { TR.sel = +o.dataset.topt; if (TR.sel >= 0) { trPlanDraw(); } modeUi(); return; }
   const st = t.closest("[data-tst]"); if (st) { const s = TR.sById[st.dataset.tst]; if (s) map.easeTo({ center: [s[3], s[2]], zoom: Math.max(map.getZoom(), 13), duration: 700 }); trStationBox(st.dataset.tst); return; }
-  const g = t.closest("[data-tgo]"); if (g) { const [k, id] = g.dataset.tgo.split(/:(.*)/), s = TR.sById[id]; if (!s) return; if (k==="from") TR.unselected=false; TR[k] = { name: s[1], lat: s[2], lon: s[3] }; boxClose(); setPane("m2"); return; }
+  const g = t.closest("[data-tgo]"); if (g) { const [k, id] = g.dataset.tgo.split(/:(.*)/), s = TR.sById[id]; if (!s) return; if (k==="from") TR.unselected=false; TR.preview=true; TR[k] = { name: s[1], lat: s[2], lon: s[3] }; boxClose(); setPane("m2"); return; }
   const sg = t.closest("[data-tsug]"); if (sg) { const [k, i] = sg.dataset.tsug.split(":"), x = TR.sug?.[+i]; if (x) { if (k==="from") TR.unselected=false; TR[k] = x.me ? (k === "from" ? null : { name: "My location", lat: x.lat, lon: x.lon }) : x; $("#tSug").innerHTML = ""; document.activeElement?.blur?.(); modeUi();  } return; }
 });
 /* a suggestion row: stations get a station badge so they never look like a regular place */
@@ -12683,7 +12887,8 @@ document.addEventListener("input", e => {
     if (S.me) L.unshift({ name: "My location", lat: me[0], lon: me[1], me: true }); TR.sug = L; const el = $("#tSug"); if (el) el.innerHTML = trSugHTML(k, L) || `<p class="mnote">No places or stations found. Try adding the city.</p>`; }, 350);
 });
 map.on("moveend", () => { if (md() === "transit" && !TR.manual) { clearTimeout(TR.mvT); TR.mvT = setTimeout(trAutoCity, 800); } });
-map.on("click", "t-st", e => { const id = e.features[0].properties.id; e.originalEvent?.stopPropagation?.(); trStationBox(id); });
+map.on("click","t-trains",e=>{if(md()==="transit") trShowTrain(TR.fleet?.find(x=>x.trip===e.features[0].properties.trip));});
+map.on("click", "t-st", e => { if(map.getLayer("t-trains") && map.queryRenderedFeatures(e.point,{layers:["t-trains"]}).length) return; const id = e.features[0].properties.id; e.originalEvent?.stopPropagation?.(); trStationBox(id); });
 function trMeter() {
   const near = trNear(), l = near.find(x => x.s[4] === "l"), B = l && TR.boards?.[l.s[0]]?.v?.[0], ring = (n, col) => { $("#ringN").textContent = n; $("#ringC").style.strokeDashoffset = 94.2 * (1 - Math.min(1, (typeof n === "number" ? n : 0) / 60)); $("#ringC").style.stroke = col; };
   if (B) { const mm = B.live ? B.lm : B.m, inm = Math.max(0, Math.round(mm - nyParts().m)); ring(inm, B.live && B.delay >= 2 ? "var(--warn)" : "var(--good)");

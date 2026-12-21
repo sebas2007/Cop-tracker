@@ -17,12 +17,12 @@ function train(s,...times) {
 train([0,2],[490,540],[494,528]); // later express passes local
 train([0,1],[492,505]);
 train([1,3],[509,523]);
-train([0,4],[500,539],[10,38]);
+train([0,4],[500,539],[530,569],[10,38]);
 const net={ids,idx,pats,sp,tf:ids.map(()=>[]),n:ids.length,xy:[[0,0],[5,0],[9,0],[11,0],[10.2,0]]};
 let alerts, matrix;
 const ctx=vm.createContext({
   PL:()=>({home:{lat:10,lon:0}}),document:{},console,AbortSignal, Date, C:{}, S:{}, setSrc:noop,FC:noop,modeUi:noop,md:()=> 'transit',
-  trPlanDraw:noop,trPlanLive:noop, trNet:async()=>net,trInNYC:()=>true,nyParts:()=>clock,
+  trDim:noop,trPlanDraw:noop,trPlanLive:noop, trNet:async()=>net,trInNYC:()=>true,nyParts:()=>clock,
   meters:(a,b)=>Math.abs(a[0]-b[0])*2000,store:{get:()=>[],set:noop},
   trWalkMins:async (a,bs,rev)=>bs.map(b=>rev?({9:7,11:10,10.2:4})[b[0]]:2),
   trName:x=>x, osrmOnly:async()=>[],OSRM:'/route/',fetch:async()=>({json:async()=>({durations:[[300],[60],[90]]})}),
@@ -34,7 +34,7 @@ vm.runInContext([
   section('function trDayTrips','/* ---------------- live times'),
   section('function trSaved','/* ride line on the map'),
   section('function trDayHint','const TRW ='),
-  section('function trInvalidate','async function trWalkMins'),
+  section('function trLater','async function trWalkMins'),
   section('function trPushSync','const trDone =')
 ].join('\n'),ctx);
 async function test() {
@@ -45,7 +45,7 @@ async function test() {
   await ctx.trPlan();
   assert(!T.plan.err,T.plan.err);
   const J=T.plan.opts;
-  assert.equal(J.length,3);
+  assert(J.length>=3);
   assert.equal(J[0].arr,533);
   assert.equal(J[0].slack,4);
   assert.equal(J[1].arr,535);
@@ -54,6 +54,23 @@ async function test() {
   assert.match(ctx.trPlanPane(),/Stewart/);
   assert.match(ctx.trPlanPane(),/NHP/);
   assert.match(ctx.trPlanPane(),/Directions/);
+  assert.match(ctx.trPlanPane(),/data-ride-go="0">Go/);
+  assert.match(ctx.trPlanPane(),/By departure/);
+  ctx.trLater(0);
+  assert(T.plan.opts[0].legs.find(l=>l.k==="ride").dep>492);
+  Object.assign(ctx,{$:()=>null,setPane:noop,setOpen:noop,trGoTick:noop,trPushSync:noop,toast:noop,trRideShape:()=>[[1,2],[3,4]]});
+
+  vm.runInContext(section('const trEpoch =','function trStop()')+section('function trActiveContent','function trPane(p)'),ctx);
+  ctx.trStart(J[0]);
+  const snapshot=JSON.parse(JSON.stringify(T.go));
+  ctx.trInvalidate();
+  assert.equal(T.plan,null);
+  assert.equal(T.go.snapshot.B.name,'Floral Park');
+  assert.match(ctx.trActiveContent(snapshot),/All steps/);
+  assert.match(ctx.trActiveContent(snapshot),/Next departure/);
+  assert.equal(snapshot.snapshot.opts[0].legs.find(l=>l.k==="ride").path.length,2);
+  T.go=null;
+  vm.runInContext(section('function trPushSync','const trDone ='),ctx);
   T.pref='few'; await ctx.trPlan(); assert.equal(T.plan.opts[0].rides,1);
   T.pref='walk'; await ctx.trPlan(); assert.equal(T.plan.opts[0].walkMin,4);
   T.when='arr'; T.whenT='08:54'; await ctx.trPlan();

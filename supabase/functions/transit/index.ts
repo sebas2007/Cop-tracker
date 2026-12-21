@@ -49,6 +49,25 @@ Deno.serve(async (req) => {
       return out({ t: Date.now(), alerts: list });
     }
     // departures: predictions for the stations asked for
+    if (op === "trains") {
+      // Report measured positions only. A fresh feed header cannot refresh an old vehicle fix.
+      const f = await feed("lirr"), now = Math.floor(Date.now() / 1000);
+      const destinations = new Map<string,string>();
+      for (const e of f.entity || []) {
+        const tu = e.tripUpdate, id = tu?.trip?.tripId, last = tu?.stopTimeUpdate?.at(-1)?.stopId;
+        if (id && last) destinations.set(id, last);
+      }
+      const trains = new Map<string, {trip:string; route:string; lat:number; lon:number; at:number; stop:string; to:string}>();
+      for (const e of f.entity || []) {
+        const v = e.vehicle, p = v?.position, trip = v?.trip?.tripId;
+        const at = num(v?.timestamp), lat = p?.latitude, lon = p?.longitude;
+        if (!trip || !at || !Number.isFinite(at) || now - at > 120 || at > now + 10) continue;
+        if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < 40.4 || lat > 41.3 || lon < -74.2 || lon > -71.7) continue;
+        if ((trains.get(trip)?.at || 0) >= at) continue;
+        trains.set(trip, {trip, route:v.trip.routeId || "", lat, lon, at, stop:v.stopId || "", to:destinations.get(trip) || ""});
+      }
+      return out({now, trains:Array.from(trains.values()).slice(0,400)});
+    }
     const stops = (u.searchParams.get("stops") || "").split(",").filter(Boolean).slice(0, 12);
     const want = new Set<string>(); for (const s of stops) { const id = s.replace(/^[LS]:([a-z]+:)?/, ""); want.add(id); if (/^S:\d/.test(s) || /^S:[A-Z]/.test(s)) { want.add(id + "N"); want.add(id + "S"); } }
     const feeds = [...new Set((u.searchParams.get("feeds") || "lirr").split(",").filter(k => (FEED[k] || FULL[k]) && !k.startsWith("a")))].slice(0, 6);
