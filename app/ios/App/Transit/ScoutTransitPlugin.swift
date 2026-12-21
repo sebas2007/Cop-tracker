@@ -7,7 +7,7 @@ import ActivityKit
 public final class ScoutTransitPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "ScoutTransitPlugin"
     public let jsName = "ScoutTransit"
-    public let pluginMethods = ["sync","end"].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
+    public let pluginMethods: [CAPPluginMethod] = ["sync","end"].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
     private var queue: Task<Void, Never>?
     private let prefix = "scout.transit."
     private struct Event {

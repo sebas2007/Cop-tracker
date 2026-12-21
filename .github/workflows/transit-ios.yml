@@ -23,5 +23,5 @@ jobs:
           test -e App/config.xml || echo '<widget/>' > App/config.xml
           test -e App/capacitor.config.json || cp ../../capacitor.config.json App/
           test -e ../debug.xcconfig || touch ../debug.xcconfig
-          xcodebuild -project App.xcodeproj -scheme App -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Scout" CODE_SIGNING_ALLOWED=NO build | tee "$RUNNER_TEMP/Build.log" | grep -E 'error:|warning:|BUILD '
+          xcodebuild -project App.xcodeproj -scheme App -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Scout" CODE_SIGNING_ALLOWED=NO build | tee "$RUNNER_TEMP/Build.log" | grep -E 'error:|note: protocol|note: candidate|warning:|BUILD '
           test -d "$RUNNER_TEMP/Scout/Build/Products/Debug-iphonesimulator/App.app/PlugIns/ScoutTransit.appex"
