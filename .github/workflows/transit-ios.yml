@@ -1,0 +1,27 @@
+name: Transit iOS simulator
+on:
+  push:
+    branches: [scout-transit-ios-278]
+    paths: ['app/ios/**', '.github/workflows/transit-ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Compile unsigned simulator app and widget
+        working-directory: app/ios/App
+        run: |
+          set -euo pipefail
+          plutil -lint App.xcodeproj/project.pbxproj
+          mkdir -p App/public
+          test -e App/config.xml || echo '<widget/>' > App/config.xml
+          test -e App/capacitor.config.json || cp ../../capacitor.config.json App/
+          test -e ../debug.xcconfig || touch ../debug.xcconfig
+          xcodebuild -project App.xcodeproj -scheme App -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Scout" CODE_SIGNING_ALLOWED=NO build | tee "$RUNNER_TEMP/Build.log" | grep -E 'error:|warning:|BUILD '
+          test -d "$RUNNER_TEMP/Scout/Build/Products/Debug-iphonesimulator/App.app/PlugIns/ScoutTransit.appex"
