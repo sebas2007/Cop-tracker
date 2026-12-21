@@ -107,3 +107,24 @@ async function test() {
   console.log('PASS Transit planner, Penn alternatives, overtaking, walking, pickup, deadlines, overnight, budget, reminders and cancellation');
 }
 test().catch(e=>{console.error(e);process.exitCode=1});
+
+// Kew Gardens lies between two simplified vertices. A nearest-vertex test missed it.
+{
+  const C=[[-73.82154,40.70126],[-73.83739,40.71551]];
+  const coords={K:[40.70965,-73.83089],J:[40.69961,-73.80853],Z:[42,-73]};
+  const line=[[-73.80822,40.69976],[-73.81415,40.69842],[-73.8163,40.69848],[-73.81829,40.69912],[-73.82002,40.70009],...C];
+  const rail={lines:{features:[{properties:{k:"l",n:"Babylon Branch"},geometry:{type:"LineString",coordinates:line}}]}};
+  let dock,active;
+  const c=vm.createContext({TR:rail,trNYC:()=>true,trLL:id=>coords[id],trDock:i=>dock=i,
+    trPlanDraw:x=>active=x,$:()=>null,document:{createElement:()=>({}),body:{appendChild:noop}}});
+  vm.runInContext(section("function trProjectStop","function trDayHint"),c);
+  const shape=stops=>c.trRideShape({mode:"l",r:{n:"Babylon"},from:stops[0],stops});
+  const path=shape(["K","J"]);
+  assert(path.length>4); assert(Math.abs(path[0][0]+73.83089)<.0001);
+  assert.deepEqual(shape(["J","K"]).reverse(),path);
+  assert.equal(shape(["K","Z","J"]).length,0);
+  rail.sel=1; rail.plan={opts:[{},{}]}; c.trFold(); assert.equal(dock,1); assert.equal(active,false);
+  rail.go={snapshot:{opts:[{}]}}; c.trFold(); assert.equal(active,true);
+  rail.preview=true; c.trFold(); assert.equal(active,false);
+  console.log("PASS station projection, reverse shape, mismatch rejection, preview and active trip collapse");
+}

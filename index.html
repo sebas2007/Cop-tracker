@@ -1704,6 +1704,57 @@ body.m-transit:not(.sheetup) #railDock {display:block}
 #railDock .ridePick {display:block;width:100%}
 #railDock .ridePick b {font-size:18px}
 #railDock .ridePick:before {content:"";display:block;margin:0 auto 12px;width:38px;height:4px;border-radius:3px;background:#69717a}
+
+/* Dedicated phone navigation, independent of the classic segmented control. */
+#scoutTabs{display:none}
+body.m-transit #seg{display:none!important}
+body.m-transit #scoutTabs{display:flex}
+#scoutTabs{align-items:center;gap:3px;margin:0 0 10px;flex:none;background:#252930;border-radius:15px;padding:4px}
+#scoutTabs button,.compactRide button{flex:1;min-width:0;font-size:14px;font-weight:650;min-height:43px;color:#bdd2ed;border-radius:11px}
+#scoutTabs button[aria-current=page]{background:#365078;color:white}
+#scoutTabs button:last-child{flex:0 0 49px}
+body.m-transit #sheet{background:#17191ff7;border-color:#ffffff14}
+body.m-transit #friendsBody .fr-card{background:#242830;border:0;border-radius:18px;padding:16px}
+body.m-transit #friendsBody .btn.pri,body.m-transit .shgo{background:#2876e1;color:white}
+body.m-transit:has(#trGo) #meter,body.m-transit:has(#railDock) #meter{display:none!important}
+body.m-transit #trGo{top:calc(var(--st) + 70px);background:#191e29fa;border:1px solid #ffffff24;border-left:5px solid #539fff;border-radius:17px;box-shadow:0 5px 20px #0004}
+body.m-transit #trGo span{flex-wrap:wrap}
+body.m-transit:has(#railDock) #shome,body.m-transit:has(#railDock:not(.compactRide)) #trGo{display:none!important}
+body.m-transit:not(.sheetup) #railDock.compactRide{display:flex;gap:6px;padding:9px}
+body.m-transit #railDock{z-index:680}
+.compactRide button{background:#303744;color:#fff}
+.compactRide button:first-child{background:#266bd7}
+body.m-transit #railDock .ridePick small{display:block;color:#b6c1d4;margin:4px 0 10px}
+body.m-transit #railDock .ridePick{color:#fff;text-align:left}
+@media(max-width:859px){
+ body.simple #sheet:has(#p-friends.on) #seg{display:none!important}
+ body.simple:not(.m-transit) #sheet:has(#p-friends.on) #scoutTabs{display:flex;background:none}
+ body.simple:not(.m-transit) #scoutTabs button[data-trip-pane]{display:none}
+ body.simple:not(.m-transit) #scoutTabs:before{content:"Friends";font-size:22px;font-weight:750;flex:1}
+ body.m-transit:has(#railDock):not(.sheetup) #sheet{transform:translateY(115%)}
+}
+@media(min-width:860px){body.m-transit #railDock{display:none!important}}
+#scoutTabs button[data-trip-pane=settings]{flex:0 0 35px;font-size:19px}
+#scoutTabs button[data-trip-pane=m1]{flex:1.48}
+#scoutTabs button[data-collapse]{color:#74b2ff}
+@media(min-width:860px){#scoutTabs button[data-collapse]{display:none}}
+@media(max-width:375px){#scoutTabs button{font-size:12px}}
+@media(max-width:859px){
+ body.simple:not(.m-transit) #seg{display:none!important}
+ body.simple:not(.m-transit) #sheet #scoutTabs{display:flex;background:none;margin:0 0 8px}
+ body.simple:not(.m-transit) #sheet #scoutTabs:before{content:attr(data-title);font-size:21px;font-weight:750;flex:1}
+ body.simple:not(.m-transit) #scoutTabs button[data-more]{display:block;flex:0 0 55px}
+}
+#scoutTabs [data-more]{display:none}
+body.m-transit #friendsBody details.driveStats{margin:12px 0;border-radius:15px;background:#22252d;padding:12px}
+body.m-transit #friendsBody details.driveStats summary{padding:6px 0;color:#adcffa;font-weight:600}
+body.m-transit #scoutTabs button{padding:0 2px}
+body.m-transit #scoutTabs button[data-trip-pane=settings]{flex:0 0 39px}
+body.m-transit #scoutTabs button[data-trip-pane=m1]{flex:1.65}
+@media(max-width:859px){
+ body.simple.m-transit #scoutTabs button[data-trip-pane=settings]{display:none}
+ body.simple.m-transit #scoutTabs button[data-more]{display:block;flex:0 0 43px}
+}
 </style>
 </head>
 <body class="booting">
@@ -1753,6 +1804,7 @@ body.m-transit:not(.sheetup) #railDock {display:block}
 <div class="sharepill" id="sharePill">● Sharing with friends</div>
 <section class="sheet glass" id="sheet">
   <div class="handle" id="handle"><span></span></div>
+  <nav id="scoutTabs" aria-label="Map tabs"><button data-trip-pane="m2">Trips</button><button data-trip-pane="m1">Departures</button><button data-trip-pane="friends">Friends</button><button data-trip-pane="settings" aria-label="Settings">⚙</button><button data-more>More</button><button data-collapse>Done</button></nav>
   <div class="seg" id="seg"><div class="pill" id="segPill"></div>
     <button class="on" data-p="live">Live</button><button data-p="predict">Predict</button><button data-p="traffic">Traffic</button><button class="mtab" data-p="m1">Marine</button><button class="mtab" data-p="m2">Trip</button><button data-p="friends">Friends</button>
     <button class="gear" data-p="settings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
@@ -1907,7 +1959,7 @@ body.m-transit:not(.sheetup) #railDock {display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v276";
+const APP_VERSION = "v277";
 const NavBridge = (() => {
   const gate = window.ScoutNavigationProtocol && new ScoutNavigationProtocol.Gate();
   let mode = "legacy", applying = false, pending = 0, pendingStarts = 0, chain = Promise.resolve(), localSession = null, ownRevision = -1, latestStart, simSequence = Date.now(), connection, connectingStart;
@@ -2066,7 +2118,7 @@ const NavBridge = (() => {
 
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
-if (APP_VERSION === "v276") {
+if (APP_VERSION === "v277") {
   const label = document.createElement("div");
   label.textContent = "Web " + APP_VERSION;
   label.style.cssText = "position:absolute;top:calc(42% + 176px);width:100%;text-align:center;color:#eef3ff;font:500 13px system-ui";
@@ -5849,6 +5901,8 @@ function setPane(p) {
   const btns = [...$$("#seg button")]; S.pane = p; const b = btns.find(x => x.dataset.p === p) || btns[0], pill = $("#segPill");
   pill.style.width = b.offsetWidth + "px"; pill.style.transform = `translateX(${b.offsetLeft - 3}px)`;
   btns.forEach(x => x.classList.toggle("on", x === b));
+  $("#scoutTabs").dataset.title=p==="settings"?"Settings":b.textContent.trim();
+  $$("#scoutTabs [data-trip-pane]").forEach(x=>x.setAttribute("aria-current",x.dataset.tripPane===p?"page":"false"));
   $$(".pane").forEach(x => x.classList.toggle("on", x.id === "p-" + p));
   if (p !== "predict") stopPlay();
   if (p === "traffic") ttIncidents(true);
@@ -5856,8 +5910,14 @@ function setPane(p) {
   if (p === "predict" && frOn()) { const c = S.me || ref(); loadAreaHotspots(c); }
   syncLayers(); if (!sheetOpen) setOpen(true);
 }
+$("#scoutTabs").onclick=e=>{
+  const p=e.target.closest("[data-trip-pane]")?.dataset.tripPane;
+  if(e.target.closest("[data-more]")) return simpleMenu();
+  if(p) setPane(p);
+  else if(e.target.closest("[data-collapse]")) { setOpen(false); if(md()==="transit") trFold(); }
+};
 $("#seg").onclick = e => { const b = e.target.closest("button"); if (b) setPane(b.dataset.p); };
-addEventListener("resize", () => setPane(S.pane));
+addEventListener("resize", () => { if(!sheetOpen && md()==="transit") return; setPane(S.pane); });
 const fly = (ll, z = 15) => { map.flyTo({ center: [ll[1], ll[0]], zoom: z, duration: 1100 }); if (innerWidth < 860) setOpen(false); };
 document.addEventListener("click", e => {
   if (e.target.closest("#settingsBody")) return;
@@ -5883,7 +5943,7 @@ map.on("moveend", () => { if (!S.me) render(); clearTimeout(camMoveT); camMoveT 
 
 /* sheet: tap or drag the handle */
 let sheetOpen = false;
-function setOpen(o) { sheetOpen = !!o; document.body.classList.toggle("sheetup", !!o);
+function setOpen(o) { if(o) $("#railDock")?.remove(); sheetOpen = !!o; document.body.classList.toggle("sheetup", !!o);
   document.documentElement.style.setProperty("--h", o === "full" ? "88vh" : o ? "min(68vh, 580px)" : document.body.classList.contains("simple") && innerWidth < 860 ? "calc(204px + var(--sb))" : "208px"); }
 /* drag the panel with your finger: from the top area anywhere, or swipe down when the list is at the top */
 (() => {
@@ -5915,9 +5975,10 @@ function setOpen(o) { sheetOpen = !!o; document.body.classList.toggle("sheetup",
     // snap to the nearest stop (closed / open / full), nudged by how fast you flicked
     const h = curH() - was.v * 180, stops = [[208, false], [openH(), true], [innerHeight * .88, "full"]];
     setOpen(stops.reduce((b, x) => Math.abs(x[0] - h) < Math.abs(b[0] - h) ? x : b)[1]);
+    if(!sheetOpen && md()==="transit") trFold();
   };
   sh.addEventListener("touchend", end); sh.addEventListener("touchcancel", end);
-  $("#handle").addEventListener("click", () => setOpen(!sheetOpen));
+  $("#handle").addEventListener("click", () => {setOpen(!sheetOpen);if(!sheetOpen && md()==="transit")trFold();});
 })();
 
 
@@ -8887,6 +8948,15 @@ function renderFriends() {
       <div class="set"><div class="ic" style="background:${FR.me.color}">🙂</div><div class="lb"><b>${esc(FR.me.name)}</b><span>Your name on friends' maps</span></div><button class="btn" id="frRename" style="height:34px;padding:0 12px">Edit</button></div></div>
     ${pushCard}${inApp() ? "" : otCard()}${drivesHTML()}
     ${FR.err ? `<p style="color:#ff8a90;font-size:13px">${esc(FR.err)}</p>` : ""}`;
+  if(md()==="transit"){
+    const stats=document.createElement("details"); stats.className="driveStats";
+    stats.innerHTML="<summary>Driving activity and leaderboard</summary>";
+    for(const id of ["frLive","frBoard"]){
+      const card=B.querySelector("#"+id)?.closest(".fr-card");
+      if(card) stats.appendChild(card);
+    }
+    B.appendChild(stats);
+  }
   renderFriendsLive(); renderBoard(); otPrepare();
   B.dataset.inv = ""; B._inviteFor = inviteFor;
 }
@@ -10437,7 +10507,7 @@ const center = () => { const c = map.getCenter(); return [c.lat, c.lng]; };
 function applyMode(m, quiet) {
   if (!MODES[m]) m = "drive";
   const was = md(); C.mode = m; saveC();
-  if (was==="transit" && m!=="transit" && typeof TR!=="undefined" && TR) trClearFleet();
+  if (was==="transit" && m!=="transit" && typeof TR!=="undefined" && TR) { trClearFleet(); $("#railDock")?.remove(); }
   for (const k in MODES) document.body.classList.toggle("m-" + k, k === m);
   $("#ver").textContent = APP_VERSION + " · " + MODES[m][0];
   if (m !== "drive") { if (S.drive) setDrive(false); if (document.body.classList.contains("planning")) $("#planX")?.click(); }
@@ -10448,7 +10518,9 @@ function applyMode(m, quiet) {
   try { map.setMinZoom(m === "fly" ? 2.5 : 4); } catch {}
   if (m !== "fly") flyOff(); else if (typeof FT !== "undefined" && FT.on) setTimeout(() => { try { ftNavPaint(); } catch {} }, 0);
   syncLayers(); modeLayers(); modeRefresh(true); render(); try { applyCar(); } catch {}
+  if(m!==was && S.pane==="friends")renderFriends();
   if (m !== was) setTimeout(mapKick, 0);
+  if(m==="transit" && was!==m) requestAnimationFrame(()=>{if(md()==="transit" && !sheetOpen)trFold()});
   try { shomeDraw(); setOpen(sheetOpen); } catch {}
   if (m !== "drive" && store.get("loc.ok", 0) && S.watch === null) { try { startLocate(true); } catch {} }
   if (!quiet) toast("info", `${MODES[m][0]} ${MODES[m][1]} mode`, { drive: "Cops, cameras, traffic and navigation", boat: "Nautical charts, marine weather, tides and boats nearby",
@@ -12066,7 +12138,7 @@ async function trRefresh(force) {
   if ((!TR.go || TR.preview) && TR.plan?.opts?.length && !TR.formOpen && S.pane==="m2" && !document.hidden && Date.now()-(TR.plan.checked||0)>30000) trPlanLive();
   const city = TR.city, token = TR.refreshToken = {};
   await trLoadMap();
-  if (TR.go?.snapshot && !TR.plan && !D["t-plan"]?.features?.length && md()==="transit") trPlanDraw(true);
+  if (md()==="transit" && trCurrentRide() && (TR.drawLines!==TR.lines || TR.drawStops!==TR.stops || !D["t-route-stops"]?.features?.length)) trPlanDraw(TR.go && !TR.preview);
   if (TR.refreshToken !== token || TR.city !== city) return;
   if (!TR.rName) try { const T = await trGet("tt-lirr.json"); if (TR.refreshToken !== token || TR.city !== city) return; TR.rName = {}; TR.rCol = {}; for (const r of T.routes) { TR.rName[r[0]] = (r[2] || r[1]).replace(/ Branch$/, ""); TR.rCol[r[0]] = r[3]; } } catch {} trAlerts(force).then(() => { if (md() === "transit") modeUi(); });
   const near = trNear(); TR.boards = TR.boards || {};
@@ -12287,14 +12359,61 @@ function trBarHTML(j) { const tot = Math.max(1, j.arr - j.dep), seg = [];
   const wk = j.legs.filter(l => (l.k === "walk" || (l.k === "acc" && !l.drive) || (l.k === "egr" && !l.ride))).reduce((a, l) => a + (l.m || 0), 0);
   return `<div class="tbar">${seg.join("")}</div>${wk ? `<div class="twk">🚶 ${wk} min walking in total</div>` : ""}`; }
 /* ride line on the map: follows the real track/route shape between the two stations when we have it */
-function trRideShape(l) { const a = trLL(l.from), b = trLL(l.to), pts = l.stops.map(trLL).filter(Boolean); if (!a || !b) return pts.map(p => [p[1], p[0]]);
-  const nn = x => String(x || "").replace(/ Branch$/, "").toLowerCase(), want = nn(l.r.n); let best = null;
-  for (const f of TR.lines?.features || []) { if (nn(f.properties.n) !== want) continue; const C = f.geometry.coordinates; if (!C || C.length < 2) continue;
-    let ia = -1, da = 1e9, ib = -1, db = 1e9;
-    for (let i = 0; i < C.length; i++) { const p = [C[i][1], C[i][0]], x = meters(p, a), y = meters(p, b); if (x < da) { da = x; ia = i; } if (y < db) { db = y; ib = i; } }
-    if (da < 300 && db < 300 && ia !== ib && (!best || da + db < best.s)) best = { s: da + db, C, ia, ib }; }
-  if (!best) return pts.map(p => [p[1], p[0]]);
-  const { C, ia, ib } = best; return ia < ib ? C.slice(ia, ib + 1) : C.slice(ib, ia + 1).reverse(); }
+// GTFS shapes are simplified. A station can be on the line but far from its vertices.
+function trProjectStop(ll,C) {
+  const [lat,lon]=ll, scale=111320*Math.cos(lat*Math.PI/180);
+  let best=null;
+  for(let i=1;i<C.length;i++){
+    const a=C[i-1],b=C[i],x=(lon-a[0])*scale,y=(lat-a[1])*111320;
+    const dx=(b[0]-a[0])*scale,dy=(b[1]-a[1])*111320;
+    const t=Math.min(1,Math.max(0,(x*dx+y*dy)/(dx*dx+dy*dy||1)));
+    const d=(x-t*dx)**2+(y-t*dy)**2;
+    if(!best || d<best.d) best={d,pos:i-1+t,pt:[a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]};
+  }
+  return best;
+}
+function trRideShape(l) {
+  if(!TR.lines?.features?.length) return l.pathVersion===2 ? l.path||[] : [];
+  const ll=l.stops.map(trLL);
+  if(ll.length<2 || ll.some(p=>!p)) return l.pathVersion===2 ? l.path||[] : [];
+  const norm=s=>String(s||"").toLowerCase().replace(/ branch$/,"").trim(), want=norm(l.r.n);
+  let best=null;
+  for(const f of TR.lines.features) {
+    if(f.properties.k!==l.mode || f.geometry.type!=="LineString") continue;
+    const C=f.geometry.coordinates, same=norm(f.properties.n)===want;
+    if(C.length<2 || (!same && (l.mode!=="l" || !trNYC() || !l.from.startsWith("L:")))) continue;
+    const limit=same?300:140;
+    const a=trProjectStop(ll[0],C);
+    if(a.d>limit**2) continue;
+    const b=trProjectStop(ll.at(-1),C),dir=Math.sign(b.pos-a.pos);
+    if(!dir || b.d>limit**2) continue;
+    let last=a.pos,score=(same?0:170)+Math.sqrt(a.d)+Math.sqrt(b.d),ok=true;
+    for(const p of ll.slice(1,-1)) {
+      const x=trProjectStop(p,C);
+      if(x.d>limit**2 || (x.pos-last)*dir<0 || (b.pos-x.pos)*dir<0){ok=false;break;}
+      last=x.pos;score+=Math.sqrt(x.d)/ll.length;
+    }
+    if(ok && (!best || best.score>score)) best={a,b,dir,C,score};
+  }
+  if(!best) return [];
+  const {a,b,dir,C}=best,mid=C.slice(Math.floor(Math.min(a.pos,b.pos))+1,Math.ceil(Math.max(a.pos,b.pos)));
+  return [a.pt,...(dir<0?mid.reverse():mid),b.pt];
+}
+function trCurrentRide(){
+  return (TR.go && !TR.preview ? TR.go.snapshot?.opts?.[0] : TR.plan?.opts?.[TR.sel??0]) || TR.go?.snapshot?.opts?.[0];
+}
+function trFold(){
+  const j=trCurrentRide();
+  if(!j) return;
+  if(TR.go && j===TR.go.snapshot?.opts?.[0]){
+    $("#railDock")?.remove();
+    const el=document.createElement("div");
+    el.id="railDock"; el.className="trHub compactRide";
+    el.innerHTML='<button data-tx="openTrip">Trip details</button><button data-tx="itinerary">All steps</button><button data-tx="overview">Fit route</button>';
+    document.body.appendChild(el);
+  } else trDock(TR.sel??0);
+  trPlanDraw(j===TR.go?.snapshot?.opts?.[0]);
+}
 function trDayHint() {
   const m = +TR.whenT.slice(0,2)*60 + +TR.whenT.slice(3);
   return (m < nyParts().m ? "Tomorrow" : "Today") + " · " + esc(TR.ci.tz || TR.ci.name);
@@ -12377,11 +12496,15 @@ const TRW = new Map();
 async function trWalkGet(a, b) { const k = a.map(x => x.toFixed(5)) + ">" + b.map(x => x.toFixed(5)); if (TRW.has(k)) return TRW.get(k);
   const p = trWalk(a, b).catch(e => { TRW.delete(k); throw e; }); TRW.set(k, p); return p; }
 async function trPlanDraw(active=false) {                                 // the chosen trip on the map: rides on their real lines, walks dotted
-  const token = TR.drawToken = {};
+  const token = TR.drawToken = {}; TR.drawLines=TR.lines; TR.drawStops=TR.stops;
   const j = (!active && TR.plan?.opts?.[TR.sel ?? 0]) || TR.go?.snapshot?.opts?.[0];
   trDim(!!j); if(TR.showFleet) trPlotFleet(); const F = [];
-  if (j) for (const l of j.legs) if (l.k === "ride") F.push({ type: "Feature", properties: { c: l.r.c || "#3b82f6" }, geometry: { type: "LineString", coordinates: l.path || trRideShape(l) } });
-  setSrc("t-plan", FC(F.filter(f=>f.geometry.coordinates.length>1))); setSrc("t-walk", FC());
+  if (j) for (const l of j.legs) if (l.k === "ride") F.push({ type: "Feature", properties: { c: l.r.c || "#3b82f6" }, geometry: { type: "LineString", coordinates: trRideShape(l) } });
+  setSrc("t-plan", FC(F.filter(f=>f.geometry.coordinates.length>1))); if(TR.drawRide!==j) setSrc("t-walk", FC());
+  TR.drawRide=j;
+  if(TR.lines && F.some(f=>!f.geometry.coordinates.length) && TR.missingShape!==j){
+    TR.missingShape=j; toast("info","Partial route map","Track unavailable for part of this trip. See Steps for stops.",4500);
+  }
   const stations = new Map();
   for (const l of j?.legs||[]) if (l.k==="ride") l.stops.forEach((id,k)=>{
     const ll=trLL(id), edge=k===0 || k===l.stops.length-1;
@@ -12390,7 +12513,11 @@ async function trPlanDraw(active=false) {                                 // the
   setSrc("t-route-stops",FC([...stations.values()]));
   const W = (j?.legs || []).filter(l => l.walkable).map(l => [l.fromLL, l.toLL]);
   const b = new maplibregl.LngLatBounds(); F.forEach(f => f.geometry.coordinates.forEach(c => b.extend(c))); W.flat().forEach(p => b.extend([p[1], p[0]]));
-  if (!b.isEmpty()) try { map.fitBounds(b, { padding: { top: TR.go ? 225 : 90, bottom: innerHeight * (TR.go ? .25 : (document.getElementById("railDock") ? .32 : .46)), left: 40, right: 40 }, maxZoom: 15, duration: 800 }); } catch {}
+  for(const f of stations.values()) b.extend(f.geometry.coordinates);
+  const desktop=innerWidth>=860, folded=!!$("#railDock");
+  const top=Math.min(innerHeight*.31,TR.go ? 214 : folded ? 123 : 160);
+  const bottom=Math.min(innerHeight-top-85,desktop?50:folded?(TR.go && !TR.preview?140:213):innerHeight*.49);
+  if (!b.isEmpty()) try { map.fitBounds(b,{padding:{top,bottom:Math.max(24,bottom),left:desktop?$("#sheet").offsetWidth+42:34,right:34},maxZoom:15,duration:550}); } catch {}
   const G = (await Promise.allSettled(W.map(([a, c]) => trWalkGet(a, c)))).map((r, i) => r.status === "fulfilled" ? r.value.geom : null);
   if (TR.drawToken !== token || md() !== "transit") return;
   setSrc("t-walk", FC(G.filter(g=>g?.length>1).map(g => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: g.map(p => [p[1], p[0]]) } }))));
@@ -12697,7 +12824,7 @@ function trStart(j) {
       line: l.r?.n, c: l.r?.c, mode: l.mode, ag: l.k === "ride" ? trLegAg(l) : "", h: l.h, from: l.k === "ride" ? trShort(l.from) : null, n: l.stops ? l.stops.length - 1 : 0,
       dep: l.k === "ride" ? trEpoch(D, l.dep) : null, arr: l.k === "ride" ? trEpoch(D, l.arr) : null })) };
   // Save one complete journey independently of search results. No closures or alternative trips.
-  const active = {...j,legs:j.legs.map(l=>l.k==="ride"?{...l,path:trRideShape(l),names:l.stops.map(trName)}:{...l})};
+  const active = {...j,legs:j.legs.map(l=>l.k==="ride"?{...l,pathVersion:2,path:trRideShape(l),names:l.stops.map(trName)}:{...l})};
   TR.go.snapshot={D,A:P.A,B:P.B,opts:[active],city:TR.city};
   $("#railDock")?.remove();
   if (Date.now() >= TR.go.leave) TR.go.done.go=1;
@@ -12814,8 +12941,8 @@ function trGoWalk(i) { const l = TR.go?.legs?.[i]; if (l?.walkable) trWalkBox(S.
 function trDriveTo(id) { const s = TR.sById[id]; if (!s) return; boxClose(); applyMode("drive", true); setTimeout(() => planTo({ name: s[1] + " station", lat: s[2], lon: s[3] }), 300); }
 setInterval(trGoTick, 15000); document.addEventListener("visibilitychange", () => { if (!document.hidden) trGoTick(); });
 setTimeout(() => { const g = store.get("trGo", null); if (!TR.go && g && Date.now()<g.arr+((g.delay||0)+(g.legs?.find(l=>l.k==="egr")?.m||0)+5)*60000) {
-    TR.go=g; trGoTick();
-    if(md()==="transit") { modeUi(); if(!TR.plan && g.snapshot) trPlanDraw(true); }
+    TR.go=g; trGoTick(); if(md()==="transit" && !sheetOpen && g.snapshot) trFold();
+    if(md()==="transit") { modeUi(); if(sheetOpen && !TR.plan && g.snapshot) trPlanDraw(true); }
   } }, 1500);
 async function trPlanLive() {                                 // live delays for the LIRR legs
   if (!TR.ci.live) return;
@@ -12926,7 +13053,8 @@ document.addEventListener("click", async e => {
   const walk=t.closest("[data-ride-walk]");
   if (walk) { trGoWalk(+walk.dataset.rideWalk); return; }
   if(tx==="resumeRide") { TR.preview=false; trPlanDraw(true); modeUi(); return; }
-  if(tx==="overview") { setOpen(false); trPlanDraw(true); return; }
+  if(tx==="openTrip"){TR.preview=false;setPane("m2");setOpen(true);modeUi();return;}
+  if(tx==="overview") { TR.preview=false; setOpen(false); trFold(); return; }
   if(tx==="itinerary") { trGoBox(); return; }
   if(tx==="endRide") { trStop(); return; }
   if(tx==="missed") { trLater(0,true); return; }
