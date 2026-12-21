@@ -267,6 +267,55 @@ def tickets():
     return rows
 
 
+def scout_review(nodes, names, a, b):
+    """Review-only candidates. No nearest-node guesses or automatic publication."""
+    def variants(street):
+        base = {street}
+        if street.startswith("IU "): base.add("I U "+street[3:])
+        return base | {d+" "+v for d in ("N","E","S","W") for v in base}
+    candidates = set()
+    for x in variants(a):
+        for y in variants(b):
+            if x == y: continue
+            shared = names.get(x,set()) & names.get(y,set())
+            for i in shared:
+                p = nodes.get(i)
+                if p and 40.54 <= p[0] <= 40.91 and -73.77 <= p[1] <= -73.42:
+                    candidates.add((round(p[0],6),round(p[1],6)))
+    points=sorted(candidates)
+    status="unresolved"
+    if points:
+        status="review" if len(points)<=12 and all(m_dist(points[0],p)<80 for p in points) else "ambiguous"
+    return {"status":status,"points":points[:12],"count":len(points)}
+
+def scout_save(doc,review):
+    # Run under cams.yml which initializes pub with the previous feed.
+    target=os.path.join(OUT,"ny.json")
+    previous={}
+    if os.path.isfile(target):
+        with open(target) as f: previous=json.load(f)
+    def labels(feed):
+        return {r[7] for r in feed.get("c",[]) if r[6]=="nassau"}
+    def nyc(feed):
+        return sum(r[6]=="nyc" for r in feed.get("c",[]))
+    lost=sorted((labels(previous)-labels(doc)) & set(NASSAU_RLC.splitlines()))
+    blocked=bool(lost or not nyc(doc) or nyc(doc)<0.8*nyc(previous) or
+                 (previous.get("data_to") or "")>(doc.get("data_to") or ""))
+    audit={"publish_blocked":blocked,"lost_seed_labels":lost,"unplaced":review,
+           "previous_nyc":nyc(previous),"proposed_nyc":nyc(doc),"generated":doc["t"]}
+    def save(path,data):
+        tmp=path+".pending"
+        try:
+            with open(tmp,"w") as f: json.dump(data,f,separators=(",",":"),allow_nan=False)
+            os.replace(tmp,path)
+        finally:
+            if os.path.exists(tmp): os.remove(tmp)
+    save(os.path.join(OUT,"ny-coverage.json"),audit)
+    if blocked:
+        print("::warning::Camera feed regression. Retaining previous ny.json. Review ny-coverage.json.")
+        raise RuntimeError("Camera coverage guard")
+    save(target,doc)
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     rows = tickets()
@@ -295,11 +344,15 @@ def main():
     nodes = names = None
 
     nodes, names = osm_index(NASSAU_BB, 3)
+    review = {}
     nas = 0
     for line in NASSAU_RLC.splitlines():
         a, b = [norm(x) for x in line.split("/")[:2]]
         c = meet(nodes, names, a, b, NASSAU_BB)
-        if not c: miss.append(line + " (Nassau)"); continue
+        if not c:
+            review[line] = scout_review(nodes,names,a,b)
+            miss.append(line + " (Nassau)")
+            continue
         out.append([round(c[0], 5), round(c[1], 5), "red", -1, "", 0, "nassau", line.strip()]); nas += 1
     print("Nassau placed", nas, flush=True)
 
@@ -311,7 +364,7 @@ def main():
         keep.append(r)
     doc = {"t": int(time.time()), "data_to": data_to, "n": len(keep), "src": "NYC Open Data camera tickets (codes 36, 7) + Nassau County list; placed with OpenStreetMap",
            "c": keep}
-    with open(os.path.join(OUT, "ny.json"), "w") as f: json.dump(doc, f, separators=(",", ":"))
+    scout_save(doc,review)
     with open(os.path.join(OUT, "missed.txt"), "w") as f: f.write("\n".join(sorted(miss)))
     print("wrote", len(keep), "cameras;", len(miss), "spots not placed", flush=True)
 

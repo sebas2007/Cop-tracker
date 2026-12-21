@@ -912,6 +912,14 @@ body:not(.demo):not(.navon) .hudX .btn.sim{display:none}
 .hmid .h1 small{font-size:13px;color:var(--dim);font-weight:600;margin-left:6px;letter-spacing:0}
 .hmid .h2{font-size:13px;color:var(--dim);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hmid .h2 b{color:var(--text)}
+#hud .hmid{container-type:inline-size}
+#hud .h1{font-size:clamp(17px,14cqi,24px);font-variant-numeric:tabular-nums}
+#hud .h2{line-height:1.3;font-variant-numeric:tabular-nums}
+#roadStatus:not(:empty){display:flex;align-items:center;gap:5px;color:var(--warn);font-size:12px;font-weight:700;margin-top:4px;line-height:1.25}
+#roadStatus:not(:empty)::before{content:"";background:currentColor;width:6px;height:6px;border-radius:50%;flex:none}
+body.light #roadStatus{color:#894005}
+@container(max-width:159px){#hud .h1 small{display:none}}
+@media(prefers-reduced-motion:reduce){body.drive.haslimit .slim,body.drive .hud,#spV.over{animation:none}}
 .hb{width:44px;height:44px;border-radius:50%;background:var(--card3);display:grid;place-items:center;font-size:17px;font-weight:700}
 .hb svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2.4;stroke-linecap:round}
 .hb.x{background:#ff3b45;color:#fff}
@@ -1736,7 +1744,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="hspd"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="25" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="5" stroke-dasharray="132 200" transform="rotate(135 30 30)" stroke-linecap="round"/>
     <circle id="spArc" cx="30" cy="30" r="25" fill="none" stroke="var(--accent)" stroke-width="5" stroke-dasharray="0 200" transform="rotate(135 30 30)" stroke-linecap="round" style="transition:stroke-dasharray .6s var(--ease),stroke .3s"/></svg>
     <div class="v"><b class="g num" id="spV">–</b><span>mph</span></div></div>
-  <div class="hmid"><div class="h1 g num" id="hTop">–</div><div class="h2" id="hSub"></div></div>
+  <div class="hmid"><div class="h1 g num" id="hTop">–</div><div class="h2" id="hSub"></div><div id="roadStatus" role="status" aria-atomic="true"></div></div>
   <button class="hb" id="hudMore" title="Route"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <button class="hb x" id="hudExit" title="End">✕</button>
   <div class="hchips"><span class="ftag cop" id="hCop">–</span><span class="ftag cam" id="hCam" style="display:none"></span><span class="ftag wx" id="hWx" style="display:none"></span><span class="ftag glare" id="hGlare" style="display:none">☀️ Glare</span>
@@ -1773,7 +1781,7 @@ body.ftnav.ckcock .fckpit{display:block}
 </section>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="./scout-nav-protocol.js?v=270"></script>
+<script src="./scout-nav-protocol.js?v=271"></script>
 <div class="camv" id="camv" aria-hidden="true"><div class="cvcard">
   <div class="cvtop"><div class="cvt"><b id="cvName">Camera</b><span id="cvSrc"></span></div><button class="xbtn" id="cvX" aria-label="Close">✕</button></div>
   <div class="cvmedia" id="cvMedia"><img id="cvImg" alt=""><video id="cvVid" muted playsinline autoplay></video><div class="cvbadge" id="cvBadge"></div><div class="cvmsg" id="cvMsg"></div></div>
@@ -1781,7 +1789,7 @@ body.ftnav.ckcock .fckpit{display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v270";
+const APP_VERSION = "v271";
 const NavBridge = (() => {
   const gate = window.ScoutNavigationProtocol && new ScoutNavigationProtocol.Gate();
   let mode = "legacy", applying = false, pending = 0, pendingStarts = 0, chain = Promise.resolve(), localSession = null, ownRevision = -1, latestStart, simSequence = Date.now(), connection, connectingStart;
@@ -1940,7 +1948,7 @@ const NavBridge = (() => {
 
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
-if (APP_VERSION === "v270") {
+if (APP_VERSION === "v271") {
   const label = document.createElement("div");
   label.textContent = "Web " + APP_VERSION;
   label.style.cssText = "position:absolute;top:calc(42% + 176px);width:100%;text-align:center;color:#eef3ff;font:500 13px system-ui";
@@ -2229,7 +2237,7 @@ let FRREP = [];   // friends' own cop reports (Supabase), same shape as Waze rep
 let AIREP = [];   // "possible police" the AI camera watch saw on public traffic cameras (last 20 min)
 const aiAns = u => { const a = store.get("aiAns", {})[String(u || "").replace(/#yolo$/, "")]; return a && Date.now() - a.t < 2 * 3600e3 ? a.a : ""; };   // your answer to an AI spot ("cop" / "not")
 const livePolice = () => [...(S.live?.police || []).filter(p => C.maxAge >= 9999 || Date.now() - p.pub <= C.maxAge * 6e4), ...FRREP,
-  ...(C.aiWatch ? AIREP.filter(p => aiAns(p.url) !== "not").map(p => aiAns(p.url) === "cop" ? { ...p, ycop: true } : p) : []), ...(typeof NYE === "object" ? NYE.pol : []), ...(typeof ycopReports === "function" ? ycopReports() : [])];
+  ...(C.aiWatch ? AIREP.filter(p => aiAns(p.url) !== "not").map(p => aiAns(p.url) === "cop" ? { ...p, ycop: true } : p) : []), ...(typeof NYE === "object" ? NYE.pol.filter(scout511Fresh) : []), ...(typeof ycopReports === "function" ? ycopReports() : [])];
 
 /* ---------- data ---------- */
 function parseHist(h) {
@@ -2237,27 +2245,48 @@ function parseHist(h) {
   const F = h.fields || [];
   return (h.rows || []).map(r => { const o = {}; F.forEach((f, i) => o[f] = r[i]); o.sub = o.sub === "H" ? "POLICE_HIDING" : ""; return o; });
 }
-const getJSON = async p => { const r = await fetch(`${p}?t=${Date.now()}`, { cache: "no-store" }); if (!r.ok) throw r.status; return r.json(); };
-/* live data from the logger (laptop / phone at home).
-   - logger never ran (file doesn't exist): demo data
-   - logger was running but the computer is off/asleep: keep the app working, just say "Disconnected"
-   - logger comes back while you're in demo: switch to real data automatically */
-async function loadLive() {
-  try {
-    const j = await getJSON(GH + "live.json");
-    if (S.demo) { store.set("hadLive", 1); askReload("📡 Live data is ready", "Tap to switch from demo"); return; }   // real data showed up: offer to leave demo mode
-    if (j && j.updated) { const changed = S.live?.updated !== j.updated; S.live = j; S.liveErr = 0; store.set("hadLive", 1);
-      if (changed && S.histFor && S.histFor !== j.updated) loadHist(); }                // hotspots only re-download when the data job actually ran
-  } catch (e) {
-    S.liveErr = (S.liveErr || 0) + 1;
-    if (!S.live && !S.demo) { if (e === 404 && !store.get("hadLive", 0) && navigator.onLine !== false) demo(); else render(); }   // 404 = logger never set up
-  }
-  try { drawMap(); render(); checkAlerts(); syncDM(); } catch (e) { console.warn("live draw", e); }
+// Share overlapping requests, never cache a failed promise.
+const scoutPending=new Map();
+function scoutOnce(key,task){
+  if(scoutPending.has(key))return scoutPending.get(key);
+  const p=Promise.resolve().then(task).finally(()=>scoutPending.delete(key));
+  scoutPending.set(key,p);return p;
+}
+function getJSON(p){
+  return scoutOnce(p,async()=>{
+    const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),15000);
+    try {
+      const r=await fetch(p,{cache:"no-cache",signal:controller.signal});
+      if(!r.ok)throw r.status;
+      return await r.json();
+    }finally{clearTimeout(timer)}
+  });
+}
+function scoutSnapshot(j,previous,now){
+  return Number.isSafeInteger(j?.updated) && j.updated>0 && j.updated<=now+60000 &&
+    (!previous||j.updated>=previous.updated) &&
+    ["police","hazards","jams"].every(k=>Array.isArray(j[k])&&j[k].every(v=>v&&typeof v==="object"));
+}
+function loadLive(){
+  return scoutOnce("scout-status",async()=>{
+    try{
+      const j=await getJSON(GH+"live.json");
+      if(!scoutSnapshot(j,S.demo?null:S.live,Date.now()))throw Error("Invalid or older snapshot");
+      store.set("hadLive",1);
+      if(S.demo){askReload("Live data is ready","Tap to switch from demo");return false}
+      const changed=S.live?.updated!==j.updated;
+      S.live=j;S.liveErr=0;
+      if(S.histFor!==j.updated && S.histStarted)loadHist();
+      if(changed){drawMap();checkAlerts();syncDM()}
+      return j.ok!==false;
+    }catch{S.liveErr=(S.liveErr||0)+1;return false}
+    finally{try{render()}catch(e){console.warn("Status refresh",e)}}
+  });
 }
 /* how fresh is the logger's data? connected = updated in the last 12 min (it updates every 3, every 6 overnight) */
 const liveAge = () => S.live?.updated ? (Date.now() - S.live.updated) / 6e4 : Infinity;
 const liveEvery = () => S.live?.every || 5;                    // minutes between updates (5 = laptop logger, 360 = GitHub every 6 h)
-const liveOn = () => !S.demo && liveAge() <= Math.max(12, liveEvery() * 2.2);   // GitHub's schedule can run a bit late
+const liveOn = () => !S.demo && !S.liveErr && S.live?.ok!==false && liveAge() <= Math.max(12, liveEvery() * 2.2);   // GitHub's schedule can run a bit late
 /* Predict data = hotspot cells: {lat, lon, street, city, wk[24], we[24], aw}. The logger precomputes them
    (hotspots.json, small); if that file isn't there yet we build them from the raw history here. */
 function cellsFromHist(rows) {
@@ -2518,13 +2547,15 @@ function askReload(title, sub, go) {
   if (document.querySelector(".updbar")) return; const b = document.createElement("button"); b.className = "updbar"; b.innerHTML = `${title} · <b>${sub}</b>`;
   b.onclick = go || (() => location.reload()); document.body.appendChild(b);
 }
-async function loadHist() {
+function loadHist(){return scoutOnce("scout-hotspots",scoutLoadHist)}
+async function scoutLoadHist() {
+  S.histStarted=true;
   if (!S.demo) {
     try { const v = S.live?.updated || Math.floor(Date.now() / 36e5);                  // same address until the data changes → the browser cache can answer
-      const h = await (async () => { const r = await fetch(`${GH}hotspots.json?u=${v}`); if (!r.ok) throw r.status; return r.json(); })(); S.histFor = S.live?.updated || null;
-      S.cells = h.cells.map(c => ({ lat: c[0], lon: c[1], street: c[2], city: c[3], wk: c[4], we: c[5], aw: c[6], st: c[7] })); S.histTotal = h.total; S.histSince = h.since; S.histSrc = h.source || ""; }
-    catch { try { const rows = parseHist(await getJSON(GH + "history.json")); S.cells = cellsFromHist(rows); S.histTotal = rows.length; S.histSince = rows[0]?.first; }
-      catch { if (!S.cells?.length && !store.get("hadLive", 0) && navigator.onLine !== false) demo(); } }   // no signal is not "no data": never fall into demo
+      const h = await (async () => { const r = await fetch(`${GH}hotspots.json?u=${v}`); if (!r.ok) throw r.status; return r.json(); })(); if(!Number.isFinite(h?.updated)||h.updated>Date.now()+60000||!h?.cells?.length || !Array.isArray(h.cells) || (S.histUpdated && !(h.updated>=S.histUpdated)))throw Error("Invalid hotspots");
+      S.cells = h.cells.map(c => ({ lat: c[0], lon: c[1], street: c[2], city: c[3], wk: c[4], we: c[5], aw: c[6], st: c[7] })); S.histUpdated=h.updated; S.histFor=S.live?.updated===v?v:null; S.histTotal = h.total; S.histSince = h.since; S.histSrc = h.source || ""; }
+    catch { if(S.cells?.length || S.live?.source==="github-actions")return; try { const rows = parseHist(await getJSON(GH + "history.json")); S.cells = cellsFromHist(rows); S.histTotal = rows.length; S.histSince = rows[0]?.first; }
+      catch { return; } }   // no signal is not "no data": never fall into demo
   }
   S.cellsBase = S.cells; cache = null; hotCache.t = 0; drawHeat(); render(); if (typeof mergeCells === "function") mergeCells();
 }
@@ -2681,7 +2712,57 @@ function camsInView() {
 const NYC_BOX = [40.45, -74.35, 41.3, -71.8];
 const inNY = p => p && p[0] > NYC_BOX[0] && p[0] < NYC_BOX[2] && p[1] > NYC_BOX[1] && p[1] < NYC_BOX[3];
 const inSuffolk = c => c.lat > 40.55 && c.lat < 41.2 && c.lon > -73.43 && c.lon < -71.8;
-let NYC_CAMS = null, nyCamBusy = false;
+function scoutJamValid(r,now=Date.now()){
+ return !!r && Number.isFinite(r.jamT)&&now>=r.jamT&&now-r.jamT<600000;
+}
+function scoutDelay(nav,now=Date.now()){
+ const r=nav?.r;
+ if(!scoutJamValid(r,now)||!Number.isFinite(nav.trav)||!Array.isArray(r.jams))return null;
+ let until=-1,total=0;
+ for(const j of r.jams){
+  if(j.b<=nav.trav)continue;
+  if(![j.a,j.b,j.d].every(Number.isFinite)||j.b<=j.a||j.a<until||j.d<0||j.m===4||j.d===0)return null;
+  until=j.b;
+  total+=j.d*Math.min(1,(j.b-nav.trav)/(j.b-j.a));
+ }
+ return until<0?null:Math.round(total);
+}
+function scoutCanPark(now){
+ const old=store.get("parked",null);
+ return S.stopSince>0&&now-S.stopSince>=5000&&S.drive&&!S.sim&&S.me&&S.me.every(Number.isFinite)&&S.driveT0>0&&now-S.driveT0>180000&&
+ C.autoPark!==false&&Number.isFinite(S.speed)&&S.speed>=0&&S.speed<1.5&&Number.isFinite(S.acc)&&S.acc>=0&&S.acc<=25&&
+ now>=S.fixT&&now-S.fixT<12000&&!(old&&!old.auto&&old.t>=S.driveT0);
+}
+function scoutSavePark(){
+ const now=Date.now();
+ if(!scoutCanPark(now))return;
+ store.set("parked",{lat:S.me[0],lon:S.me[1],t:now,auto:true});
+ setTimeout(parkMark,300);
+}
+function scoutSaveMinutes(current,best){
+ const gain=current-best;
+ return Number.isFinite(gain)&&best>0&&gain>=Math.max(120,current*.08)?Math.round(gain/60):0;
+}
+function scoutTripKey(){return N.dest?JSON.stringify(tripPts()):null}
+function scoutOnline(){return typeof navigator==="undefined"||navigator.onLine!==false}
+function scoutCameraOK(j,prior,now){
+ if(!Array.isArray(j?.c)||!j.c.length||j.n!==j.c.length||!Number.isFinite(j.t)||j.t*1000>now+300000||
+    j.t<(prior?.generated||0)||!/^\d{4}-\d\d-\d\d$/.test(j.data_to)||j.data_to<(prior?.to||"")||
+    j.c.length<(prior?.c?.length||0)*.8)return false;
+ const counts={nyc:0,nassau:0};
+ for(const row of j.c){
+  if(!Array.isArray(row)||!Number.isFinite(row[0])||!Number.isFinite(row[1])||Math.abs(row[0])>90||
+     Math.abs(row[1])>180||!["speed","red"].includes(row[2])||!Object.hasOwn(counts,row[6]))return false;
+  counts[row[6]]++;
+ }
+ return counts.nyc>0 && counts.nassau>=Math.max(1,(prior?.c||[]).filter(r=>r[6]==="nassau").length);
+}
+function scoutTimeLeft(nav,now=Date.now()){
+ const r=nav.r,plan=routeSecondsLeft(r,nav.trav),live=r.remainingSample;
+ if(!live||now<live.at||now-live.at>=600000||nav.trav<live.from-40||!(live.base>0))return plan;
+ return plan*live.seconds/live.base;
+}
+let NYC_CAMS = null, nyCamBusy = false, nyRetry=0;
 function camKeep(c) {
   if (c.src) return true;
   if (c.kind === "red" && inSuffolk(c)) return false;
@@ -2693,11 +2774,12 @@ function camKeep(c) {
 async function loadNyCams() {
   let here = S.me; if (!here) { const c = map.getCenter(); here = [c.lat, c.lng]; } if (!inNY(here) || nyCamBusy) return;
   let doc = store.get("nycams", null);
-  if (!doc || Date.now() - (doc.at || 0) > 12 * 36e5) { nyCamBusy = true;
+  if (scoutOnline() && Date.now()>=nyRetry && (!doc || Date.now() - (doc.at || 0) > 12 * 36e5)) { nyCamBusy = true;
     try { const j = await (await fetch(`https://raw.githubusercontent.com/${YOLO_REPO}/cams/ny.json`, { cache: "no-cache" })).json();
-      if (Array.isArray(j.c)) { doc = { at: Date.now(), to: j.data_to, c: j.c }; store.set("nycams", doc); } } catch (e) { if (doc) doc.at = Date.now() - 11 * 36e5; } nyCamBusy = false; }
+      if(!scoutCameraOK(j,doc,Date.now())) throw Error("Camera coverage check");
+      { doc = { generated:j.t, at: Date.now(), to: j.data_to, c: j.c }; store.set("nycams", doc); } } catch (e) { nyRetry=Date.now()+900000; } nyCamBusy = false; }
   if (!doc?.c || NYC_CAMS?._at === doc.at) return;
-  NYC_CAMS = doc.c.map(r => ({ lat: r[0], lon: r[1], kind: r[2], dir: r[3] >= 0 ? r[3] : null, last: r[4], n: r[5], src: r[6], label: r[7], max: "" })); NYC_CAMS._at = doc.at; NYC_CAMS.to = doc.to;
+  NYC_CAMS = doc.c.map(r => ({ lat: r[0], lon: r[1], kind: r[2], dir: r[3] >= 0 ? r[3] : null, last: r[4], n: r[5], src: r[6], label: r[7], max: "" })); NYC_CAMS._at = doc.at; NYC_CAMS.generated=doc.generated; NYC_CAMS.to = doc.to;
   S.cams = S.cams.filter(c => !c.src || c.src !== "nyc" && c.src !== "nassau").filter(camKeep).concat(NYC_CAMS); drawCams(); render();
 }
 /* v221: official cameras in other US cities that publish them (Chicago, Washington DC, Philadelphia, New Orleans…), built weekly
@@ -2859,7 +2941,11 @@ const HZSUB = { ACCIDENT_MAJOR: "Major accident", ACCIDENT_MINOR: "Minor acciden
   HAZARD_WEATHER_FOG: "Fog", HAZARD_WEATHER_FLOOD: "Flooding", HAZARD_WEATHER_HEAVY_SNOW: "Heavy snow", HAZARD_ON_SHOULDER_ANIMALS: "Animals on shoulder",
   ROAD_CLOSED_CONSTRUCTION: "Closed for construction", ROAD_CLOSED_EVENT: "Closed for an event", ROAD_CLOSED_HAZARD: "Closed: hazard" };
 const hzName = h => HZSUB[h.sub] || HZ[h.type]?.name || "Hazard";
-const NYE = { ev: [], pol: [], t: 0, off: false };
+const NYE = {ev:[],pol:[],t:0,request:0,retry:0};
+function scout511Fresh(e){
+  const age=Date.now()-e.observedAt;
+  return age>=-60000 && age<600000;
+}
 // old entries are hidden everywhere (closures + road work after 30 days, crashes after 12 h, other hazards after 3 days) (map, alerts, routes): we can't tell if they're still real,
 // and real long-term closures are already in the road map the routes come from
 /* Is a hazard really happening RIGHT NOW? 511 keeps listing planned work for weeks ("nightly 9 PM to 5 AM"), and reports that come
@@ -2908,10 +2994,10 @@ function hazRoutes(h) {
   return h.pub && Date.now() - h.pub < 24 * 3600e3 && !h.planned;
 }
 const staleHaz = h => !hazNow(h);
-const liveHaz = () => [...(S.live?.hazards || []).filter(h => Date.now() - h.pub < 3 * 3600e3), ...(ttFresh() ? S.tt.hazards : []), ...(C.hazards !== false ? NYE.ev : [])].filter(h => !staleHaz(h));
+const liveHaz = () => [...(S.live?.hazards || []).filter(h => Date.now() - h.pub < 3 * 3600e3), ...(ttFresh() ? S.tt.hazards : []), ...(C.hazards !== false ? NYE.ev.filter(scout511Fresh) : [])].filter(h => !staleHaz(h));
 /* 511NY live incidents (crashes, disabled cars, closures, roadwork) for New York, Long Island first. Needs the "ny511" function. */
 async function loadNy511(force) {
-  if (!accOk()) { if (NYE.ev?.length) { NYE.ev = []; NYE.t = 0; } return; }          // 511 is for approved phones only
+  if (!accOk()) { NYE.request++; NYE.ev=[]; NYE.pol=[]; NYE.t=0; NYE.retry=0; NYE.controller?.abort(); return; }          // 511 is for approved phones only
   // driving: around you · browsing: wherever you're looking on the map (like the cameras)
   const mc = map.getCenter(), c = S.drive && S.me ? S.me : [mc.lat, mc.lng];
   // states the "ny511" function can read (NY with the hub login; the others once their 511 key is in Supabase secrets)
@@ -2920,22 +3006,33 @@ async function loadNy511(force) {
     [-102.1, 36.9, -94.5, 40.1], [-95.8, 35.9, -89.1, 40.7], [-88.1, 37.7, -84.7, 41.8], [-97.3, 43.4, -89.4, 49.4], [-73.6, 41.2, -69.9, 42.9], [-79.5, 37.9, -75, 39.8],
     [-88.5, 30.1, -84.9, 35.1], [-96.7, 40.3, -90.1, 43.6], [-103.1, 33.6, -94.4, 37.1], [-113.4, 32.8, -111, 34.1],
     [-91.7, 30.1, -88.1, 35.1], [-104.1, 45.9, -96.5, 49.1], [-104.1, 42.4, -96.4, 46], [-73.5, 42.7, -66.9, 47.5], [-87.7, 24.4, -79.9, 31.1]];
-  if (NYE.off || document.hidden || !AREAS.some(a => c[1] > a[0] - .8 && c[1] < a[2] + .8 && c[0] > a[1] - .6 && c[0] < a[3] + .6)) return;
-  if (!force && Date.now() - NYE.t < 110000 && NYE.at && miles(NYE.at, c) < 20) return; NYE.t = Date.now(); NYE.at = c;
+  if (!scoutOnline() || document.hidden || !AREAS.some(a => c[1] > a[0] - .8 && c[1] < a[2] + .8 && c[0] > a[1] - .6 && c[0] < a[3] + .6)) return;
+  if(!force && (Date.now()<NYE.retry || (NYE.at && Date.now()-NYE.t<110000 && miles(NYE.at,c)<20)))return;
+  if(!force && NYE.controller && miles(NYE.pending,c)<20)return;
+  const id=++NYE.request;
+  NYE.controller?.abort();
+  const ctrl=NYE.controller=new AbortController(), timer=setTimeout(()=>ctrl.abort(),35000);
+  NYE.pending=c;
   try { const tok = await sbAuth(), d = .9;
-    const r = await fetch(`${SB_URL}/functions/v1/ny511?bbox=${(c[1] - d * 1.3).toFixed(2)},${(c[0] - d).toFixed(2)},${(c[1] + d * 1.3).toFixed(2)},${(c[0] + d).toFixed(2)}`, { headers: { apikey: SB_KEY, Authorization: "Bearer " + tok } });
-    if (r.status === 404) { NYE.off = true; return; }
-    const j = await r.json(); if (!Array.isArray(j.ev)) return;
+    const r = await fetch(`${SB_URL}/functions/v1/ny511?bbox=${(c[1] - d * 1.3).toFixed(2)},${(c[0] - d).toFixed(2)},${(c[1] + d * 1.3).toFixed(2)},${(c[0] + d).toFixed(2)}`, { signal:ctrl.signal, headers: { apikey: SB_KEY, Authorization: "Bearer " + tok } });
+    if(!r.ok)throw Error("511 request failed");
+    const j = await r.json(); if(id!==NYE.request||ctrl.signal.aborted||!accOk())return;
+    if(!Array.isArray(j.ev))throw Error("Invalid 511 response");
+    const now=Date.now();
+    j.ev=j.ev.filter(e=>e && !e.stale && typeof e.desc==="string" && Number.isFinite(e.lat) && Number.isFinite(e.lon))
+      .map(e=>({...e,observedAt:e.observedAt??j.t??now})).filter(scout511Fresh);
     // police reports from the 511NY / Waze feed (if it carries any) go on the map as police, not hazards
     // 511NY lists only events that are still active, so a "police activity" entry stays as long as 511NY has it (some are posted for days).
     // An entry only counts as police if its headline says so: "roadwork" with police in the fine print is roadwork.
     for (const e of j.ev) if (e.type === "POLICE" && !/police|law enforcement/i.test(e.desc)) { e.type = "HAZARD"; e.sub = /work|maint|construct|paving/i.test(e.desc) ? "HAZARD_ON_ROAD_CONSTRUCTION" : ""; }
-    NYE.pol = j.ev.filter(e => e.type === "POLICE").map(e => ({ id: e.id, lat: e.lat, lon: e.lon, street: e.road, city: e.desc.slice(0, 60),
-      sub: "POLICE_VISIBLE", pub: Date.now(), since: Math.min(e.pub, Date.now()), ny: true, thumbs: 0, src: e.src }));
-    NYE.ev = j.ev.filter(e => e.type !== "POLICE" && (!e.planned || /clos/i.test(e.desc))).map(e => ({ id: e.id, lat: e.lat, lon: e.lon, type: e.type, sub: e.sub, street: e.road + (e.dir ? " " + e.dir : ""),
+    const pol = j.ev.filter(e => e.type === "POLICE").map(e => ({ observedAt:e.observedAt, id: e.id, lat: e.lat, lon: e.lon, street: e.road, city: e.desc.slice(0, 60),
+      sub: "POLICE_VISIBLE", pub: e.observedAt, since: Math.min(e.pub, Date.now()), ny: true, thumbs: 0, src: e.src }));
+    const ev = j.ev.filter(e => e.type !== "POLICE" && (!e.planned || /clos/i.test(e.desc))).map(e => ({ observedAt:e.observedAt, id: e.id, lat: e.lat, lon: e.lon, type: e.type, sub: e.sub, street: e.road + (e.dir ? " " + e.dir : ""),
       city: e.desc.replace(/^[^:]*:\s*/, "").slice(0, 90), desc: e.desc, planned: !!e.planned, pub: Math.min(e.pub, Date.now()), thumbs: 0, src: e.src || "511" }));
+    Object.assign(NYE,{ev,pol,at:c,t:now,retry:0});
     try { drawMap(); render(); } catch {}
-  } catch {}
+  } catch { if(id===NYE.request)NYE.retry=Date.now()+30000; }
+  finally { clearTimeout(timer); if(id===NYE.request)NYE.controller=null; }
 }
 setInterval(loadNy511, 30000); setTimeout(loadNy511, 4000);
 map.on("moveend", () => { if (!S.drive) loadNy511(); });
@@ -3431,15 +3528,17 @@ function render() {
   const live = livePolice(), me = S.me;
   const el = $("#live");
   if (S.demo) { el.className = "live warn"; $("#liveT").textContent = "Demo data"; }
+  else if (!scoutOnline()) {el.className="live warn";$("#liveT").textContent="Offline"}
+  else if (S.liveErr || S.live?.ok===false) {el.className="live warn";$("#liveT").textContent=S.live?"Partial data · tap":"Retry · tap"}
   else if (S.live && liveOn()) { const slow = liveEvery() >= 60;
-    el.className = "live" + (!slow && liveAge() > 7 ? " warn" : ""); $("#liveT").textContent = slow ? `Updated ${ago(S.live.updated)} ago` : `Connected · ${ago(S.live.updated)}`; }
+    el.className = "live" + (!slow && liveAge() > 7 ? " warn" : ""); $("#liveT").textContent = slow ? `Data updated ${ago(S.live.updated)} ago` : `Connected · ${ago(S.live.updated)}`; }
   else { el.className = "live bad"; $("#liveT").textContent = S.live ? (liveEvery() >= 60 ? `Data late · ${ago(S.live.updated)}` : `Disconnected · ${ago(S.live.updated)}`) : "No data yet · tap"; }
   // meter: near you if we know where you are, otherwise what's on screen
   const near = me ? live.filter(p => miles(me, [p.lat, p.lon]) <= 5) : live.filter(p => map.getBounds().contains([p.lon, p.lat]));
   const n = near.length;
   $("#ringN").textContent = n; $("#ringC").style.strokeDashoffset = 94.2 * (1 - Math.min(1, n / 6));
   $("#ringC").style.stroke = n === 0 ? "var(--good)" : n < 2 ? "var(--warn)" : "var(--red)";
-  $("#mT").textContent = !me ? (n === 0 ? "No reports" : n === 1 ? "1 report" : `${n} reports`) : n === 0 ? "All clear" : n === 1 ? "1 cop nearby" : n < 4 ? `${n} cops nearby` : "Heavy presence";
+  $("#mT").textContent = !me ? (n === 0 ? "No reports" : n === 1 ? "1 report" : `${n} reports`) : n === 0 ? "No reports" : n === 1 ? "1 cop nearby" : n < 4 ? `${n} cops nearby` : "Heavy presence";
   $("#mS").textContent = me ? "within 5 mi of you" : "in view";
   if (md() !== "drive") try { modeMeter(); } catch {}
   if (S.drive) { renderHud(); return; }          // the panel is hidden while driving: skip the heavy lists
@@ -3745,8 +3844,10 @@ document.addEventListener("visibilitychange", () => { if (S.drive && C.wake && d
 /* ---------- speed limit (OpenStreetMap): the road you're on, matched by distance + direction ---------- */
 let limBusy = false, limExpiry = null; const limCache = new Map();
 function parseLimit(v) {
-  if (!v) return null; const m = String(v).match(/(\d+)\s*(mph)?/i); if (!m) return null;
-  return m[2] ? +m[1] : Math.round(+m[1] * .621371 / 5) * 5;          // no unit = km/h
+  const m = String(v ?? "").trim().match(/^(\d{1,3})(?:\s*(mph|km\/h|kph))?$/i);
+  if (!m) return null;
+  const mph = /^mph$/i.test(m[2] || "") ? +m[1] : Math.round(+m[1]*.621371);
+  return mph > 0 && mph <= 100 ? mph : null;
 }
 /* estimated limit when the road has no posted limit in the map data: typical limits for that kind of road and state */
 function estLimit(t, me) {
@@ -3760,62 +3861,133 @@ function estLimit(t, me) {
   if (t.maxspeed === "signals" || t.maxspeed === "none") return null;
   return T[hw] || null;
 }
+function clearScoutLimit() {
+  const changed = S.limitMeta != null || S.limit != null;
+  clearTimeout(limExpiry);
+  S.limit = null; S.limitMeta = null; S.limitEst = false; S.limHw = ""; S.limitSegment = null;
+  if (changed) renderHud();
+}
+function scoutLimitValid(at, now) {
+  return Number.isFinite(at) && now >= at && now - at < 120000;
+}
+// Optional same-origin NYSDOT extract. No GPS is sent to the provider.
+const scoutDOT={cells:null,at:0,tried:false};
+function scoutLoadDOT(){
+ if(scoutDOT.tried || typeof window==="undefined" || !document.querySelector('meta[name="scout-dot"]') || !S.me || S.me[0]<40.45 || S.me[0]>41.35 || S.me[1]<-74.3 || S.me[1]>-71.8)return;
+ scoutDOT.tried=true;
+ fetch("./scout-ny-limits.json",{credentials:"omit",cache:"no-cache"}).then(r=>r.ok?r.json():null).then(j=>{
+   if(j?.version===1 && j.cells && Number.isFinite(j.at)){scoutDOT.cells=j.cells;scoutDOT.at=j.at}
+ }).catch(()=>{});
+}
+function scoutDOTCheck(mph){
+ const age=Date.now()-scoutDOT.at;
+ if(!scoutDOT.cells||age<0||age>=30*86400000||S.acc>15||!(S.speed>3)||!Number.isFinite(S.heading)||S.heading<0||S.heading>=360)return null;
+ const rows=scoutDOT.cells[Math.floor(S.me[0]*200)+","+Math.floor(S.me[1]*200)];
+ if(!Array.isArray(rows))return null;
+ let agree=false;
+ for(const row of rows){
+   if(!Array.isArray(row)||row.length!==5||!row.every(Number.isFinite))continue;
+   const [lat,lon,endLat,endLon,value]=row,a=[lat,lon],b=[endLat,endLon];
+   if(segDist(S.me,a,b)[0]>12)continue;
+   const d=Math.abs((bearing(a,b)-S.heading+540)%360-180);
+   if(Math.min(d,180-d)>25)continue;
+   if(value!==mph)return false;
+   agree=true;
+ }
+ return agree||null;
+}
+function scoutAlertable(){
+ return !!S.limit && !S.limitEst && S.limitMeta?.status==="confirmed" &&
+  scoutLimitValid(S.limitMeta.verifiedAt*1000,Date.now()) && (S.sim || (S.fixT<=Date.now()&&Date.now()-S.fixT<10000));
+}
+function scoutCheckSegment() {
+  const match=S.limitSegment;
+  if(!match) return;
+  const age=Date.now()-match.at;
+  if(age<0 || age>=120000 || match.drive!==S.driveT0 || !S.me) {clearScoutLimit();return}
+  // Check only nearby segments from the selected way. No network lookup per fix.
+  let best=Infinity, nearest=match.i, bearingNow=0;
+  for(let i=Math.max(0,match.i-3);i<Math.min(match.g.length-1,match.i+9);i++){
+    const a=match.g[i],b=match.g[i+1],d=segDist(S.me,a,b)[0];
+    if(d<best){best=d;nearest=i;bearingNow=bearing(a,b)}
+  }
+  const delta=Math.abs(((bearingNow-S.heading+540)%360)-180);
+  const conflict=S.speed>3 && Number.isFinite(S.heading) && S.heading>=0 &&
+    (match.oriented ? (match.reverse ? delta<110 : delta>70) : Math.min(delta,180-delta)>55);
+  if((S.limit && scoutDOTCheck(S.limit)===false)||best>Math.min(20,Math.max(9,(S.acc||5)+4)) || conflict) clearScoutLimit();
+  else match.i=nearest;
+}
 async function updateLimit() {
-  if (!S.drive || !C.speedLimit || !S.me || limBusy) return;
-  if (S.limAt && miles(S.limAt, S.me) < .2 && Date.now() - (S.limT || 0) < 60000) return;   // same stretch of road
+  if (!S.drive || !C.speedLimit || !S.me || (!S.sim && (!Number.isFinite(S.acc)||S.acc<0||S.acc>35||!S.fixT||Math.abs(Date.now()-S.fixT)>10000))) {
+    clearScoutLimit(); return;
+  }
+  scoutLoadDOT(); scoutCheckSegment();
+  if(limBusy)return;
+  if (S.limAt && meters(S.limAt, S.me) < 22 && Date.now() - (S.limT || 0) < 60000 && S.limitMeta?.status === "confirmed") return;   // same stretch of road
   if (Date.now() - (S.limT || 0) < 20000) return;                                         // at most every 20 s
   limBusy = true; S.limT = Date.now(); S.limAt = S.me;
-  const me = S.me, hd = S.heading, key = (me[0] * 400 | 0) + ":" + (me[1] * 400 | 0);     // ~250 m cache cells
+  const me = S.me.slice(), driveStart = S.driveT0, key = (me[0] * 400 | 0) + ":" + (me[1] * 400 | 0);     // ~250 m cache cells
   try {
     let entry = limCache.get(key), fresh = false;
-    if (entry && Date.now() - entry.at >= 120000) { limCache.delete(key); entry = null; }
+    if (entry && (!scoutLimitValid(entry.at, Date.now()) || !entry.center || meters(entry.center, me) > 22)) { limCache.delete(key); entry = null; }
     let j = entry?.data, verified = entry?.at;
-    if (!j) { fresh = true;
+    if (!j) { if(!scoutOnline())return; fresh = true;
       const q = `[out:json][timeout:10];way(around:50,${me[0].toFixed(5)},${me[1].toFixed(5)})["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|road)(_link)?$"];out tags geom 16;`;
       j = await overpass(q, null, 7000);   // throws if every server is busy: keep the last value
-      verified = Date.now(); limCache.set(key, { data: j, at: verified }); if (limCache.size > 300) limCache.delete(limCache.keys().next().value);
+      verified = Date.now(); limCache.set(key, { data: j, at: verified, center: me }); if (limCache.size > 300) limCache.delete(limCache.keys().next().value);
     }
-    let best = null; const candidates = [];
+    if (!S.drive || driveStart !== S.driveT0 || !C.speedLimit || !S.me ||
+        meters(me,S.me)>40 || (!S.sim && (S.acc > 35 || Math.abs(Date.now()-S.fixT)>10000))) {
+      clearScoutLimit(); return;
+    }
+    const hd=S.heading; let best = null; const candidates = [];
     for (const w of j.elements || []) {
       const g = (w.geometry || []).map(p => [p.lat, p.lon]); if (g.length < 2) continue;
-      let dmin = 1e9, brg = 0;
-      for (let i = 0; i < g.length - 1; i++) { const [d] = segDist(me, g[i], g[i + 1]); if (d < dmin) { dmin = d; brg = bearing(g[i], g[i + 1]); } }
-      let ang = 0; if (hd != null && (S.speed || 0) > 3) { const a = Math.abs(((brg - hd + 540) % 360) - 180); ang = Math.min(a, 180 - a); }   // roads go both ways
-      const navName = N.nav ? (N.nav.r.steps[curStep(N.nav)]?.name || "") : "";
-      const score = dmin + ang * 1.2 - (navName && w.tags.name === navName ? 25 : 0);
-      const posted = parseLimit(w.tags.maxspeed), lim = posted || estLimit(w.tags, me);
-      // your speed is strong evidence: at 65 mph you're on the interstate, not the ramp or the 35 mph road beside it
-      const mph = (S.speed || 0) * 2.237, slow = lim && mph > 30 ? Math.max(0, mph - lim - 10) * 3 : 0;
-      // the highway and the street right next to / over it (Grand Central Pkwy and its service road share a name):
-      // once you're on the highway, stay on it unless a ramp takes you off; a local street only wins clearly
-      const hw = (w.tags.highway || "").replace(/_link$/, ""), big = /^(motorway|trunk)$/.test(hw), wasBig = /^(motorway|trunk)$/.test(S.limHw || "");
-      const stick = wasBig ? (big ? -18 : /_link$/.test(w.tags.highway || "") ? 0 : 22) : 0;
-      const bridge = w.tags.bridge && w.tags.bridge !== "no" && ang > 45 ? 60 : 0;          // a street on a bridge crossing over you
-      const sc = score + slow + stick + bridge - (posted ? 6 : 0);
-      if (lim && dmin < 45) {
-        const candidate = { score: sc, hw: w.tags.highway || "", lim, est: !posted, roadName: w.tags.name || null, roadID: w.id != null ? String(w.id) : null };
+      let dmin = 1e9, brg = 0, segmentIndex=0;
+      for (let i = 0; i < g.length - 1; i++) { const [d] = segDist(S.me, g[i], g[i + 1]); if (d < dmin) { dmin = d; segmentIndex=i; brg = bearing(g[i], g[i + 1]); } }
+      const tags = w.tags || {};
+      const directed = Number.isFinite(hd) && hd >= 0 && hd < 360 && S.speed > 3;
+      const angle = directed ? Math.abs(((brg - hd + 540) % 360) - 180) : 0;
+      const reverse = tags.oneway === "-1";
+      const one = /^(yes|1|true)$/.test(tags.oneway) || (!tags.oneway && tags.highway === "motorway");
+      if (directed && ((one && angle > 90) || (reverse && angle < 90))) continue;
+      const ang = Math.min(angle, 180-angle);
+      if (directed && ang > 55) continue;
+      const side = directed ? tags[angle <= 90 ? "maxspeed:forward" : "maxspeed:backward"] : null;
+      const uncertain = (!directed && (tags["maxspeed:forward"] || tags["maxspeed:backward"])) ||
+        Object.keys(tags).some(k => /^maxspeed.*:conditional$/.test(k));
+      const posted = uncertain ? null : parseLimit(side ?? tags.maxspeed);
+      const lim = posted || estLimit(tags, me);
+      // A driver's speed cannot establish the posted limit or road class.
+      const sc = dmin + ang * .45;
+      if (dmin <= Math.min(32, Math.max(12,(S.acc || 5)+6))) {
+        const candidate = { match:{g,i:segmentIndex,at:verified,drive:driveStart,oriented:!!(one||reverse||side||tags["maxspeed:forward"]||tags["maxspeed:backward"]),reverse:reverse||(!one&&angle>90)}, score: sc, hw: tags.highway || "", lim, est: !posted, roadName: w.tags.name || null, roadID: w.id != null ? String(w.id) : null };
         candidates.push(candidate); if (!best || candidate.score < best.score) best = candidate;
       }
     }
-    if (best) S.limHw = best.hw;
+    S.limHw = "";
     const implausible = best?.est && (S.speed || 0) * 2.237 > best.lim + 25;
-    if (best && !implausible) {
-      const ambiguous = candidates.some(c => c !== best && c.lim !== best.lim && c.score - best.score < 8);
+    if (best?.lim && !implausible) {
+      const corroborated=scoutDOTCheck(best.lim);
+      const ambiguous = corroborated===false || candidates.some(c => c !== best && c.lim !== best.lim && c.score - best.score <= Math.max(8, S.acc || 0));
+      S.limitSegment=ambiguous?null:best.match;
+      if (!ambiguous) S.limHw = best.hw;
       S.limit = ambiguous ? null : best.lim; S.limitEst = !ambiguous && best.est;
       S.limitMeta = { value: best.lim, unit: "mph", source: best.est ? "OpenStreetMap road-class estimate" : "OpenStreetMap maxspeed",
-        status: ambiguous ? "ambiguous" : best.est ? "estimated" : "confirmed", confidence: null,
+        dotAgreement:corroborated, status: ambiguous ? "ambiguous" : best.est ? "estimated" : "confirmed", confidence: null,
         roadName: best.roadName, roadID: best.roadID, verifiedAt: verified / 1000 };
       clearTimeout(limExpiry);
-      limExpiry = setTimeout(() => { S.limit = null; S.limitEst = false; S.limitMeta = null; renderHud(); }, Math.max(0, verified + 120000 - Date.now()));
-    } else if (fresh || implausible) {
-      S.limit = null; S.limitEst = false; S.limitMeta = null; clearTimeout(limExpiry);
-    } else { limCache.delete(key); S.limT = 0; }
-  } catch { /* keep the last value */ }
-  limBusy = false; renderHud();
+      limExpiry = setTimeout(clearScoutLimit, Math.max(0, verified + 120000 - Date.now()));
+    } else {
+      clearScoutLimit();
+      if (!fresh) limCache.delete(key);
+    }
+  } catch { clearScoutLimit(); }
+  finally { limBusy = false; renderHud(); }
 }
 /* "Next stop: Shell · 25 min" under the arrival time when the route has stops */
 function jamAheadTxt() {                       // "slow traffic in 1.2 mi" from the traffic drawn on the route
-  const nv = N.nav, J = nv?.r?.jams; if (!J?.length) return "";
+  const nv = N.nav, J = nv?.r?.jams; if (!J?.length || !scoutJamValid(nv.r)) return "";
   const j = J.filter(x => x.b > nv.trav + 30 && x.a - nv.trav < 8047).sort((x, y) => x.a - y.a)[0]; if (!j) return "";
   const c = ["", "#f5b301", "#ff7a1a", "#ff4d5e", "#ff4d5e"][j.m], w = ["", "Slow traffic", "Heavy traffic", "Stopped traffic", "Road closed"][j.m];
   const at = j.a - nv.trav; return ` · <span style="color:${c}">${w} ${at <= 0 ? "now" : "in " + fmtMiTxt(at / 1609.34)}${j.d >= 60 ? " +" + Math.round(j.d / 60) + " min" : ""}</span>`;
@@ -3829,28 +4001,46 @@ function nextStopTxt(i) {
   const t = i.left * (nx.a - trav) / Math.max(1, total - trav);
   return `<br><small class="nxst">Next stop: ${esc((nx.s.name || "Stop").slice(0, 28))} · ${fmtDur(t)} · ${((nx.a - trav) / 1609.34).toFixed(1)} mi</small>`;
 }
+function scoutRoadStatus(){
+  if(S.sim)return "";
+  if(!scoutOnline())return "Offline";
+  if(!S.fixT||Date.now()-S.fixT>15000||!Number.isFinite(S.acc)||S.acc>35)return "Weak GPS";
+  if(S.limitMeta?.status==="ambiguous")return "Limit uncertain";
+  const delay=scoutDelay(N.nav);
+  if(delay>=60)return "+"+Math.round(delay/60)+" min traffic";
+  if(N.nav?.r?.jamT && !scoutJamValid(N.nav.r))return "Traffic delayed";
+  return "";
+}
+function scoutHUDHeight(){
+  const hh=$("#hud").offsetHeight;
+  if(hh && hudH!==hh){hudH=hh;document.documentElement.style.setProperty("--hudh",hh+"px")}
+}
+const scoutHUDObserver=typeof ResizeObserver!=="undefined"?new ResizeObserver(scoutHUDHeight):null;
+scoutHUDObserver?.observe($("#hud"));
 function renderHud() {
+  if(!scoutHUDObserver)scoutHUDHeight();
   const me = S.me, mph = S.speed != null ? Math.round(S.speed * 2.237) : null;
   $("#spV").textContent = mph ?? "–";
   $("#spArc").setAttribute("stroke-dasharray", `${Math.min(1, (mph || 0) / 90) * 132} 200`);
-  const lim = C.speedLimit ? S.limit : null, over = lim && mph > lim + (S.limitEst ? 10 : 7), near = lim && mph > lim + (S.limitEst ? 3 : 0) && !over;
+  const lim = C.speedLimit ? S.limit : null, over = lim && scoutAlertable() && mph > lim + 7, near = lim && scoutAlertable() && mph > lim && !over;
   $("#spArc").style.stroke = over ? "var(--red)" : near ? "var(--warn)" : lim ? "var(--good)" : "var(--accent)";
   $(".hspd").classList.toggle("over", !!over); $(".hspd").classList.toggle("near", !!near);
   document.body.classList.toggle("haslimit", !!lim); $("#slimV").textContent = lim || "–"; $("#slim").classList.toggle("over", !!over);
   $("#slim").classList.toggle("est", !!(lim && S.limitEst)); $("#slim small").innerHTML = lim && S.limitEst ? "EST.<br>LIMIT" : "SPEED<br>LIMIT";
-  const hh = $("#hud").offsetHeight; if (hh) { hudH = hh; document.documentElement.style.setProperty("--hudh", hh + "px"); }
+  const road=$("#roadStatus"), status=scoutRoadStatus();
+  if(road && road.textContent!==status)road.textContent=status;
   const nc = me ? nearest(livePolice(), me) : null, nm = me && C.cams ? nearest(S.cams, me) : null;
   const cop = $("#hCop"), cam = $("#hCam");
-  cop.innerHTML = ic("cop") + (nc && nc.d < 50 ? fmtMi(nc.d).replace(/<\/?small>/g, " ") : "Clear"); cop.classList.toggle("hot", !!nc && nc.d <= C.radius);
+  cop.innerHTML = ic("cop") + (nc && nc.d < 50 ? fmtMi(nc.d).replace(/<\/?small>/g, " ") : "No reports"); cop.classList.toggle("hot", !!nc && nc.d <= C.radius);
   cam.style.display = nm && nm.d < 5 ? "" : "none"; if (nm) cam.innerHTML = ic("cam") + fmtMi(nm.d).replace(/<\/?small>/g, " ");
   cam.classList.toggle("hot", !!nm && nm.d <= C.camDist);
   if (N.nav && N.info) { const i = N.info;
-    $("#hTop").innerHTML = `${fmtArr(i.left)}<small>arrival</small>`;
+    $("#hTop").innerHTML = `${fmtArr(scoutArrivalSeconds(N.nav, i.left, Date.now()))}<small>arrival</small>`;
     $("#hSub").innerHTML = `${S.sim ? `<span style="color:var(--dim)">Demo ${S.simFast || 2}× · </span>` : ""}<b>${fmtDur(i.left)}</b> · ${(i.rem / 1609.34).toFixed(1)} mi${i.cops ? ` · <span style="color:#ff8a90">${i.cops} cop${i.cops > 1 ? "s" : ""} ahead</span>` : ""}${i.cams ? ` · <span style="color:var(--cam)">${i.cams} cam</span>` : ""}${jamAheadTxt()}${nextStopTxt(i)}`; }
   else if (!me) { $("#hTop").textContent = "Finding GPS…"; $("#hSub").textContent = "Allow location to start"; }
-  else if (!nc || nc.d > 50) { $("#hTop").textContent = "All clear";
+  else if (!nc || nc.d > 50) { $("#hTop").textContent = "No reports";
     const lk = S.drive && C.pred ? predList.filter(p => p.d < 3 && p.hi).sort((a, b) => a.d - b.d)[0] : null;
-    $("#hSub").textContent = lk ? `No reports · likely spot ${fmtMiTxt(lk.d)} · ${lk.street}` : "No police reported near you"; }
+    $("#hSub").textContent = lk ? `No reports · likely spot ${fmtMiTxt(lk.d)} · ${lk.street}` : "No nearby reports received"; }
   else { $("#hTop").innerHTML = fmtMi(nc.d); $("#hSub").textContent = `Nearest police · ${nc.x.street || "nearby"}`; }
 }
 /* CarPlay / the Drive shortcut: Drive mode starts once you're really driving (over ~10 mph for a few seconds), not while
@@ -3879,10 +4069,10 @@ function setDrive(on) {
   if (on && FOL.id) stopFollow(true);
   const wasDriving = S.drive;
   // drive ended (not a demo, real drive of 3+ min, stopped): remember where the car is
-  if (!on && wasDriving && !S.sim && S.me && (S.speed || 0) < 2 && S.driveT0 && Date.now() - S.driveT0 > 3 * 6e4 && C.autoPark !== false) {
-    store.set("parked", { lat: S.me[0], lon: S.me[1], t: Date.now(), auto: true }); setTimeout(parkMark, 300); }
+  if(!on && wasDriving) scoutSavePark();
   if (on && !S.sim) setTimeout(() => backupNag("drive"), 2500);
   setTimeout(aiChip, 50); if (on) setTimeout(() => aiWatch(true), 4000);
+  if(!on) clearScoutLimit();
   S.drive = on; document.body.classList.toggle("drive", on); setTimeout(() => { try { roadLook(); } catch {} }, 0); document.body.classList.remove("paused", "canreport", "menu", "trip");
   const safe = fn => { try { fn(); } catch (e) { console.warn("drive toggle step failed", e); } };   // one failing step must never trap you in Drive mode
   if (!on && wasDriving) { safe(finishTrip); if (FR.shareOn) safe(stopShare); }
@@ -4202,7 +4392,7 @@ setInterval(() => { if (C.radar) addRadar(); }, 5 * 6e4);
 /* ===================== speeding warning (with police risk) ===================== */
 function speedWatch() {
   if (md() !== "drive") { $("#spV")?.classList.remove("over"); return; }
-  const el = $("#spV"); if (!S.drive || !C.speedAlert || !S.limit || S.speed == null) { el?.classList.remove("over"); S.overN = 0; return; }
+  const el = $("#spV"); if (!S.drive || !C.speedAlert || !scoutAlertable() || S.speed == null) { $("#hud .hspd")?.classList.remove("over"); el?.classList.remove("over"); S.overN = 0; return; }
   const mph = S.speed * 2.237, over = Math.round(mph - S.limit), need = C.overBy + (S.limitEst ? 5 : 0);   // a guessed limit needs a bigger margin
   el?.classList.toggle("over", over >= need);
   $("#hud .hspd")?.classList.toggle("over", over >= need);
@@ -4231,7 +4421,7 @@ function spdExtra(mi, mph, lim, c = car()) {        // mi miles at mph instead o
   if (!(mph > lim) || !(mi > 0) || !(lim > 0)) return [0, 0];
   return [mi * 3600 * (1 / lim - 1 / mph), costOf(mi, c).usd * Math.max(0, effAt(lim) / effAt(mph) - 1)]; }
 const SPX = { t0: null, saved: 0, usd: 0 };           // this drive's running total
-setInterval(() => { const T = DRV.cur; if (!T || S.sim || !S.limit || S.speed == null || !S.drive) return;
+setInterval(() => { const T = DRV.cur; if (!T || S.sim || !scoutAlertable() || S.speed == null || !S.drive) return;
   if (SPX.t0 !== T.t0) { SPX.t0 = T.t0; SPX.saved = 0; SPX.usd = 0; }
   const mph = S.speed * 2.237; if (mph < S.limit + 3) return;
   const [sv, u] = spdExtra(S.speed / 1609.34, mph, S.limit); SPX.saved += sv; SPX.usd += u; }, 1000);
@@ -4526,7 +4716,8 @@ function frame() {
   let cruise = 30;
   if (!busy && !stopped) { const mpp = 40075016.7 * Math.cos((S.me?.[0] ?? 40) * Math.PI / 180) / (512 * 2 ** map.getZoom()), pxs = (S.speed || 0) / mpp * 1.4;   // ×1.4: the near road moves faster in the tilted view
     cruise = 1000 / Math.max(12, Math.min(30, pxs / 1.5)); }
-  const budget = cp ? (stopped ? 250 : 120) : busy ? 0 : stopped ? 95 : cruise;
+  const hot=Date.now()<(S.thermalUntil||0);
+  const budget = cp ? (stopped ? 400 : hot?200:120) : busy ? (hot?33:0) : stopped ? (hot?250:120) : Math.max(hot?55:0,cruise);
   if (now - lastFrameT < budget) { rafId = requestAnimationFrame(frame); return; }
   lastFrameT = now;
   if (POSE.to) {
@@ -4616,7 +4807,7 @@ function openMenu() {
   if (!N.nav) { $("#mTitle").textContent = "Drive mode"; $("#mSub").textContent = "No route · search a place to navigate"; $("#mStops").innerHTML = ""; $("#mSteps").innerHTML = ""; document.body.classList.add("menu"); return; }
   const nv = N.nav, st = nv.r.steps, cur = Math.max(0, curStep(nv));
   $("#mTitle").textContent = N.dest.name;
-  $("#mSub").innerHTML = N.info ? `${fmtDur(N.info.left)} · ${(N.info.rem / 1609.34).toFixed(1)} mi · arrive ${fmtArr(N.info.left)}` : "";
+  $("#mSub").innerHTML = N.info ? `${fmtDur(N.info.left)} · ${(N.info.rem / 1609.34).toFixed(1)} mi · arrive ${fmtArr(scoutArrivalSeconds(N.nav, N.info.left, Date.now()))}` : "";
   $("#mStops").innerHTML = N.stops.map((s, i) => `<div class="mstop"><span>Stop ${i + 1}</span><b>${esc(s.name)}</b><button data-rs="${i}">Remove</button></div>`).join("");
   $("#mSteps").innerHTML = st.slice(cur + 1).map(s => `<div class="mstep"><div class="mi">${manIcon(s, 3)}</div><div class="mt"><b>${esc(stepText(s))}</b><span>${fmtNav(s.start - nv.trav).replace(/<\/?small>/g, " ")}</span></div></div>`).join("");
   document.body.classList.add("menu");
@@ -4739,7 +4930,29 @@ $("#simBtn").onclick = async () => {
 /* ---------- location ---------- */
 /* battery: precise GPS (and the full redraw on every fix) only while driving, navigating or moving;
    just looking at the map uses low-power location and processes at most one fix every 5 s */
-function gpsHi() { let fol = false; try { fol = !!FOL.id; } catch {} return !!(S.drive || N.nav || S.autoDrive || (S.speed || 0) > 4 || fol || (typeof FT !== "undefined" && FT?.on && FT.role !== "watch")); }
+// Separate observation time from watch lifecycle. Restarting GPS is not a fix.
+function scoutFresh(now, stamp, age) {
+  return Number.isFinite(stamp) && stamp > 0 && stamp <= now+1000 && now-stamp < age;
+}
+function gpsHi() {
+  let fol = false; try { fol = !!FOL.id; } catch {}
+  const recentMotion = scoutFresh(Date.now(), S.motionAt, 30000) && S.speed > 4;
+  return !!(S.drive || N.nav || S.autoDrive || recentMotion || fol ||
+    (typeof FT !== "undefined" && FT?.on && FT.role !== "watch"));
+}
+function scoutExpireAuto(now) {
+  if (!S.autoDrive || S.sim || S.drive || N.nav || md() !== "drive") return false;
+  // Explicit sharing and active navigation have their own stop paths.
+  if (FR.shareOn) return false;
+  const last = S.motionAt || S.driveT0;
+  if (scoutFresh(now,last,300000)) return false;
+  S.autoDrive = false;
+  fastSince = slowSince = 0; fastAt = null;
+  try { finishTrip(); } catch {}
+  try { frTick(); } catch {}
+  try { nativeSync(true); } catch {}
+  return true;
+}
 /* In the air with internet: the airplane's own ADS-B position (every ~15 s, from its GPS) is as good as the phone's, so the phone's GPS
    rests to save battery. As soon as ADS-B goes quiet (no Wi-Fi, out of receiver range) or you get low, GPS comes straight back. */
 function gpsRest() {
@@ -4750,22 +4963,36 @@ function gpsRest() {
 function gpsRestCheck() {
   const r = gpsRest();
   if (r && S.watch !== null) { navigator.geolocation.clearWatch(S.watch); S.watch = null; if (!S.gpsRested) { S.gpsRested = true; try { ftEvent("GPS resting: following the airplane on ADS-B (saves battery)"); } catch {} } }
-  else if (!r && S.gpsRested) { S.gpsRested = false; S.fixT = Date.now(); startLocate(true); try { ftEvent("GPS back on"); } catch {} }
+  else if (!r && S.gpsRested) { S.gpsRested = false; startLocate(true); try { ftEvent("GPS back on"); } catch {} }
 }
 window.addEventListener("offline", () => { try { gpsRestCheck(); } catch {} });
 function startLocate(quiet) {
   if (S.watch !== null) return; if (gpsRest()) { S.gpsRested = true; return; } S.watchHi = gpsHi();
   if (!navigator.geolocation) { toast("warn", "No GPS", "This browser can't share location."); return; }
   $("#locBtn").classList.add("on"); let first = !quiet;
+  const lease = S.watchLease = (S.watchLease || 0) + 1;
+  S.watchStarted = Date.now();
   S.watch = navigator.geolocation.watchPosition(pos => {
+    if (lease !== S.watchLease || S.watch === null) return;
+    if (!scoutFresh(Date.now(), pos.timestamp, 20000) || (S.fixT && pos.timestamp <= S.fixT)) return;
     if (S.sim) return;                                   // demo drive running: it owns the car's position
     const prev = S.me, prevT = S.fixT, here = [pos.coords.latitude, pos.coords.longitude];
-    S.me = here; S.fixT = pos.timestamp || Date.now(); if (!S.locOk) { S.locOk = 1; store.set("loc.ok", 1); }      // remembered: start GPS by itself next time the app opens
+    S.me = here; S.fixT = pos.timestamp; if (!S.locOk) { S.locOk = 1; store.set("loc.ok", 1); }      // remembered: start GPS by itself next time the app opens
     // many Android phones (and some iPhones) report no speed: work it out from the last two fixes instead, or drives never count
     if (Number.isFinite(pos.coords.speed) && pos.coords.speed >= 0) S.speed = pos.coords.speed;
     else if (prev && prevT && S.fixT - prevT > 400 && S.fixT - prevT < 15000) { const v = meters(prev, here) / ((S.fixT - prevT) / 1000); S.speed = v < 70 ? (S.speed || 0) * .4 + v * .6 : S.speed; }
     else if (!prev) S.speed = 0;
     S.acc = pos.coords.accuracy;
+    // Never renew automatic tracking from inherited speed or an inaccurate indoor fix.
+    const dtFix = S.fixT - prevT;
+    const measured = Number.isFinite(pos.coords.speed) && pos.coords.speed >= 0;
+    const inferred = !measured && prev && dtFix >= 1000 && dtFix <= 15000 &&
+      meters(prev,here) > Math.max(2*dtFix/1000,2*S.acc) && meters(prev,here) < 70*dtFix/1000;
+    S.motionSample = Number.isFinite(S.acc) && S.acc >= 0 && S.acc <= 40 &&
+      (measured ? pos.coords.speed >= 2 : !!inferred);
+    if (S.motionSample) S.motionAt = S.fixT;
+    S.stopSince=measured&&S.speed<1.5&&Number.isFinite(S.acc)&&S.acc>=0&&S.acc<=25?
+       (prevT && dtFix<=12000 && S.stopSince || S.fixT):0;
     if (Number.isFinite(pos.coords.heading) && pos.coords.speed > 2) S.heading = pos.coords.heading;
     S.alt = Number.isFinite(pos.coords.altitude) ? pos.coords.altitude : null;
     if (!first && !S.watchHi && prev && meters(prev, here) < 15 && S.fixT - (S.fullFixT || 0) < 5000) { S.me = prev; return; }   // browsing: skip tiny moves
@@ -4773,12 +5000,13 @@ function startLocate(quiet) {
     setMe();
     if (first) { if (!S.drive) map.flyTo({ center: [S.me[1], S.me[0]], zoom: 13, duration: 1200 }); first = false; camsNearMe(); }
     else if (S.camAt && miles(S.camAt, S.me) > 3) camsNearMe();
-    navUpdate(); newFix(); render(); checkAlerts(); driveCam(); updateLimit(); autoDrive(); trackDrive();
+    updateLimit(); navUpdate(); newFix(); render(); checkAlerts(); driveCam(); autoDrive(); trackDrive();
   }, er => {
+    if (lease !== S.watchLease || S.watch === null) return;
     // only "denied" turns GPS off; a lost signal (tunnel, weak GPS, app briefly in the background) keeps the watch going
     if (er && er.code === 1) { stopLocate(); store.set("loc.ok", 0); toast("warn", "Location blocked", "Allow location for this site in your phone's settings."); }
   }, S.watchHi ? { enableHighAccuracy: true, maximumAge: 2000 } : { enableHighAccuracy: false, maximumAge: 15000 });
-  S.fixT = S.fixT || Date.now();
+
 }
 /* load cameras in a ~10 mile box around you (cached a week per area), wherever you are */
 function camsNearMe() {
@@ -4787,17 +5015,42 @@ function camsNearMe() {
   loadCams([[la - .15, lo - .2], [la + .15, lo + .2]]).catch(() => {});
 }
 /* GPS watchdog: no fix for 30 s while the app is open → restart the watch (some phones go quiet after a signal loss or after being backgrounded) */
-setInterval(() => { gpsRestCheck(); if (S.gpsRested) return;
-  if (S.autoDrive && !S.sim && Date.now() - (S.fixT || 0) > 300000) { S.autoDrive = false; try { finishTrip(); } catch {} }   // no GPS for 5 min: that drive is over
-  // switch between precise and low-power GPS when you start/stop driving
-  if (S.watch !== null && !S.sim && gpsHi() !== S.watchHi) { navigator.geolocation.clearWatch(S.watch); S.watch = null; startLocate(true); return; }
-  // no new fix: restart the watch. Driving: after 30 s. Parked / browsing: a phone sitting still often sends nothing, so wait 3 min
-  if (S.watch !== null && !S.sim && !document.hidden && Date.now() - (S.fixT || 0) > (S.watchHi ? 30000 : 180000)) { navigator.geolocation.clearWatch(S.watch); S.watch = null; S.fixT = Date.now(); startLocate(true); } }, 10000);
+function scoutWatchdog() {
+  const now = Date.now();
+  scoutExpireAuto(now);
+  // Only the native shell can continue automatic detection without this page.
+  const idle=document.hidden && typeof IS_APP!=="undefined" && IS_APP && window.Capacitor && md()==="drive" &&
+    !S.drive&&!S.autoDrive&&!S.sim&&!N.nav&&!FOL.id&&!FR.shareOn&&!(FR.groups?.length&&C.share)&&
+    !(typeof FT!=="undefined"&&FT?.on)&&!scoutFresh(now,S.cpAt,70000)&&!scoutFresh(now,S.motionAt,30000);
+  if(idle){
+    if(S.watch!==null){
+      navigator.geolocation.clearWatch(S.watch);S.watch=null;S.watchLease=(S.watchLease||0)+1;
+      S.scoutIdle=true;
+    }
+    return;
+  }
+  if(S.scoutIdle){
+    S.scoutIdle=false;
+    if(S.watch===null&&store.get("loc.ok",0))startLocate(true);
+  }
+  gpsRestCheck();
+  if (S.gpsRested || S.watch === null || S.sim) return;
+  const high = gpsHi();
+  const stale = now-Math.max(S.fixT || 0,S.watchStarted || 0) >= (high ? 30000 : 180000);
+  if ((high !== S.watchHi && (!document.hidden || !high || S.drive || N.nav)) ||
+      (!document.hidden && stale)) {
+    navigator.geolocation.clearWatch(S.watch);
+    S.watch = null;
+    startLocate(true);
+  }
+}
+setInterval(scoutWatchdog, 10000);
+document.addEventListener("visibilitychange", scoutWatchdog);
 // leaving Scout mid-drive (screen off / other app): send your exact spot now, so OwnTracks picks up from the right place; back again: update at once
 document.addEventListener("visibilitychange", () => { if (!document.hidden && inApp()) { const was = locNotAlways(); loadLocAuth().then(() => { if (was !== locNotAlways() && S.pane === "friends" && FR.me) renderFriends(); }); } });   // back from iPhone Settings: recheck Always
 document.addEventListener("visibilitychange", () => { if (S.drive || S.autoDrive) { FR.lastPush = 0; try { frTick(); } catch {} } });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S.watch === null && !S.sim && store.get("loc.ok", 0) && (S.drive || FR.groups?.length)) startLocate(true); });
-function stopLocate() { if (S.watch !== null) navigator.geolocation.clearWatch(S.watch); S.watch = null; S.me = S.heading = S.speed = null;
+function stopLocate() { S.scoutIdle=false; if (S.watch !== null) navigator.geolocation.clearWatch(S.watch); S.watch = null; S.watchLease = (S.watchLease || 0)+1; S.motionAt = S.fixT = 0; S.me = S.heading = S.speed = null;
   $("#locBtn").classList.remove("on"); meM && meM.remove(); meM = null; render(); }
 /* ---------- Parking (NYC): the P button ----------
    NYC DOT's parking signs, one line per side of each block (logger/parking.py → the `parking` branch). Each line is colored
@@ -4815,14 +5068,36 @@ function pkActive(r, d) {                       // r = [kind, daysMask (bit 0 = 
   if (r[2] < r[3]) return !!on(dow) && m >= r[2] && m < r[3];
   return (!!on(dow) && m >= r[2]) || (!!on((dow + 6) % 7) && m < r[3]);      // overnight (11PM-7AM)
 }
-function pkStatus(rules, d = new Date()) {
-  const bans = rules.filter(r => r[0] <= 2);
-  const now = bans.find(r => pkActive(r, d));
-  if (now) return { c: "r", why: now };
-  const soon = new Date(d.getTime() + 60 * 6e4), next = bans.find(r => pkActive(r, soon));
-  if (next) return { c: "a", why: next };
-  const meter = rules.find(r => r[0] >= 3 && pkActive(r, d));
-  return { c: "g", why: meter || null };
+// Build one city-local clock per minute, even when browsing from another time zone.
+const scoutParkClocks=new Map();
+function scoutParkWindow(lon, date) {
+  const zone=lon < -100 ? "America/Los_Angeles" : "America/New_York";
+  const minute=Math.floor(date.getTime()/60000);
+  const prior=scoutParkClocks.get(zone);
+  if(prior?.minute===minute)return prior;
+  const fmt=new Intl.DateTimeFormat("en-US",{timeZone:zone,year:"numeric",month:"numeric",day:"numeric",hour:"numeric",minute:"numeric",hourCycle:"h23"});
+  const times=Array.from({length:61},(_,i)=>{
+    const p=Object.fromEntries(fmt.formatToParts((minute+i)*60000).map(x=>[x.type,+x.value]));
+    const dow=new Date(Date.UTC(p.year,p.month-1,p.day)).getUTCDay();
+    return {getDay:()=>dow,getDate:()=>p.day,getMonth:()=>p.month-1,getHours:()=>p.hour,getMinutes:()=>p.minute}
+  });
+  const clock={minute,times,cache:new WeakMap()};scoutParkClocks.set(zone,clock);return clock;
+}
+function pkStatus(rules,d=new Date(),lon=-74) {
+  if(!rules.length || rules.some(r=>!Array.isArray(r)||r.length<5||
+     !Number.isInteger(r[0])||r[0]<0||r[0]>4||!Number.isInteger(r[1])||r[1]<1||r[1]>127||
+     !Number.isInteger(r[2])||r[2]<0||r[2]>=1440||!Number.isInteger(r[3])||r[3]<0||r[3]>1440||r[2]===r[3]))
+    return {c:"u",why:null};
+  const w=scoutParkWindow(lon,d);
+  let soon=61,ban=null,meter=null;
+  for(const r of rules){
+    let m=w.cache.get(r);
+    if(m===undefined){m=w.times.findIndex(t=>pkActive(r,t));w.cache.set(r,m)}
+    if(r[0]>=3){if(m===0)meter=r;continue}
+    if(m===0)return {c:"r",why:r};
+    if(m>0 && m<soon){soon=m;ban=r}
+  }
+  return ban?{c:"a",why:ban}:{c:"g",why:meter};
 }
 const pkClock = m => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? ":" + String(mm).padStart(2, "0") : ""} ${h < 12 ? "AM" : "PM"}`; };
 async function pkLoad() {
@@ -4844,7 +5119,7 @@ function pkDraw() {
   try { if (map.getLayoutProperty("parking", "visibility") !== (PKG.on ? "visible" : "none")) map.setLayoutProperty("parking", "visibility", PKG.on ? "visible" : "none"); } catch {}
   const d = new Date(), feats = [];
   if (PKG.on) for (const k in PKG.tiles) { const t = PKG.tiles[k];
-    t.f.forEach((f, i) => { const rules = f[f.length - 1].map(j => t.r[j]).filter(Boolean), st = pkStatus(rules, d), co = [];
+    t.f.forEach((f, i) => { const rules = f[f.length - 1].map(j => t.r[j]), st = pkStatus(rules, d, f[1]), co = []; if(st.c==="u")return;
       for (let j = 0; j + 1 < f.length - 1; j += 2) co.push([f[j + 1], f[j]]);          // [lat, lon, lat, lon, ..., rules] → the curb's shape
       feats.push({ type: "Feature", properties: { c: st.c, k, i }, geometry: { type: "LineString", coordinates: co } }); }); }
   map.getSource("parking").setData({ type: "FeatureCollection", features: feats });
@@ -4859,18 +5134,18 @@ function pkLayer() {
     paint: { "line-color": ["match", ["get", "c"], "r", "#ef4444", "a", "#f59e0b", "#22c55e"],
       "line-width": ["interpolate", ["linear"], ["zoom"], 14, 1.6, 16, 3.5, 18, 6], "line-opacity": .92 } }, before);
   map.on("click", "parking", e => { const p = e.features[0].properties, t = PKG.tiles[p.k], f = t?.f[p.i]; if (!f) return;
-    const rules = f[f.length - 1].map(i => t.r[i]).filter(Boolean), st = pkStatus(rules), seen = new Set();
-    const head = st.c === "r" ? `🚫 No parking now` : st.c === "a" ? `⚠️ OK now · ${PK_KIND[st.why[0]].toLowerCase()} from ${pkClock(st.why[2])}` : `✅ You can park now${st.why ? " · " + (st.why[0] === 3 ? "pay the meter" : "time limit") : ""}`;
+    const rules = f[f.length - 1].map(i => t.r[i]), st = pkStatus(rules, new Date(), f[1]), seen = new Set(); if(st.c==="u")return;
+    const head = st.c === "r" ? `🚫 No parking now` : st.c === "a" ? `⚠️ OK now · ${PK_KIND[st.why[0]].toLowerCase()} from ${pkClock(st.why[2])}` : `No mapped ban now${st.why ? " · " + (st.why[0] === 3 ? "pay the meter" : "time limit") : ""}`;
     const list = rules.filter(r => !seen.has(r[4]) && seen.add(r[4])).map(r => `<div style="margin-top:4px">🪧 ${esc(r[4])}</div>`).join("");
     popup.setLngLat(e.lngLat).setHTML(`<b>${head}</b>${st.c === "r" ? `<br><span style="color:#fca5a5">${esc(PK_KIND[st.why[0]])} until ${pkClock(st.why[3] % 1440)}</span>` : ""}
       <div style="font-size:12px;color:var(--dim);margin-top:4px">${list ? "Signs on this side of the block:" : "No parking signs on record for this curb: normal street parking (watch for hydrants and driveways)."}</div>${list}
       <small style="display:block;color:var(--dim);margin-top:6px">From NYC DOT's sign list. Hydrants, driveways and crosswalks aren't in it: always check the sign.</small>`).addTo(map); });
 }
 function pkSet(on) {
-  PKG.on = on; store.set("parkOn", on); document.body.classList.toggle("parking", on); $("#parkBtn").classList.toggle("on", on);
+  PKG.on = on; store.set("parkOn", on); if(IS_APP) nativeSync(true); document.body.classList.toggle("parking", on); $("#parkBtn").classList.toggle("on", on);
   pkLayer(); try { map.setLayoutProperty("parking", "visibility", on ? "visible" : "none"); } catch {}
   if (on) { if (map.getZoom() < 15 && S.me) map.easeTo({ center: [S.me[1], S.me[0]], zoom: 16, duration: 700 }); else if (map.getZoom() < 14) map.easeTo({ zoom: 15.5, duration: 600 });
-    pkLoad(); pkDraw(); toast("info", "🅿️ Parking", "Green: park now · Amber: a rule starts within the hour · Red: no parking. Tap a line for the signs.", 4500); }
+    pkLoad(); pkDraw(); toast("info", "🅿️ Parking", "Green: no mapped ban · Amber: restriction within 1 hour · Red: restricted now. Tap a line for the signs.", 4500); }
 }
 $("#parkBtn").onclick = () => pkSet(!PKG.on);
 map.on("moveend", () => { if (PKG.on) pkLoad(); });
@@ -5162,7 +5437,7 @@ $("#settingsBody").addEventListener("click", async e => {
     if (k === "theme") { applyTheme.done = false; applyTheme(); } if (k === "maxAge") { drawMap(); render(); } return; }
   const id = e.target.closest("button")?.id;
   if (id === "testA") { unlockAudio(); toast("cop", "Police 1.2 mi away", "Test alert · Sunrise Hwy · hidden", 5000); beep("cop"); say("Police reported, 1.2 miles away"); }
-  if (id === "refresh") { await Promise.all([loadLive(), loadHist()]); toast("info", "Refreshed", S.demo ? "Still showing demo data" : "Latest data loaded", 2500); renderSettings(); }
+  if (id === "refresh") { const ok=await loadLive(); if(ok && S.histFor!==S.live?.updated) await loadHist(); toast("info", ok?"Refreshed":"Update unavailable", S.demo ? "Still showing demo data" : ok?"Feed checked":"Keeping the previous data", 2500); renderSettings(); }
   if (id === "reset") { const old = JSON.parse(JSON.stringify(C)); Object.assign(C, DEF); saveC(); applyTheme(); syncLayers(); render(); renderSettings();
     undoToast("Settings reset", "Back to defaults", () => { Object.assign(C, old); saveC(); applyTheme(); syncLayers(); render(); renderSettings(); applyCar(); }); }
   if (id === "scanC") {
@@ -6884,7 +7159,7 @@ function fuelSlice(g, c, a, b) {                      // the part of the route b
   const k = Math.max(1, Math.ceil(pts.length / 250)); return pts.filter((_, i) => i % k === 0 || i === pts.length - 1);
 }
 async function fuelPlan(r) {
-  const key = Math.round(r.dist) + ":" + (r.geom.at(-1) || []).join(",") + ":" + Math.round((car()?.level ?? 0) * 100);
+  const key = scoutFuelKey()+":"+scoutStopID(r)+":"+Math.floor((N.nav?.trav||0)/1600);
   if (FPLAN?.key === key && Date.now() - FPLAN.t < 30 * 6e4) return FPLAN;            // same trip: no new Google lookups
   const P = await fuelPlan1(r); if (!P.err) { P.key = key; P.t = Date.now(); } return P;
 }
@@ -7158,12 +7433,12 @@ async function osrmOnly(from, pts, hd, o = {}) {
 
 /* ---- the traffic-aware option: TomTom picks the roads with today's real speeds and live traffic (it knows a 55 mph highway
    beats lights on local streets), then OSRM drives the same roads so the turn-by-turn works the same as every other route ---- */
-async function ttRoutes(from, pts, hd) {
+async function ttRoutes(from, pts, hd, timeout=12000) {
   if (!ttOK() || pts.length > 6 || C.noHwy || C.noToll) return [];
   N.tt.n++; store.set("ttUse", N.tt);
   const path = [from, ...pts].map(p => `${(+p[0]).toFixed(5)},${(+p[1]).toFixed(5)}`).join(":");
   const r = await ttFetch(`routing/1/calculateRoute/${path}/json`,
-    `traffic=true&routeRepresentation=polyline&sectionType=traffic&instructionsType=coded&language=en-US&computeTravelTimeFor=all${pts.length === 1 ? "&maxAlternatives=2" : ""}${hd != null ? "&vehicleHeading=" + Math.round((hd + 360) % 360) : ""}`, 12000);
+    `traffic=true&routeRepresentation=polyline&sectionType=traffic&instructionsType=coded&language=en-US&computeTravelTimeFor=all${pts.length === 1 ? "&maxAlternatives=2" : ""}${hd != null ? "&vehicleHeading=" + Math.round((hd + 360) % 360)%360 : ""}`, timeout);
   if (!r.ok) return [];
   const j = await r.json().catch(() => ({}));
   return (j.routes || []).slice(0, 3).map(parseTT).filter(Boolean);
@@ -7193,12 +7468,12 @@ function parseTT(t) {
     const nx = ins[i + 1], start = m.routeOffsetInMeters || 0, end = nx ? nx.routeOffsetInMeters : (sm.lengthInMeters || start);
     const nums = m.roadNumbers || [];
     steps.push({ type, mod, exit: m.roundaboutExitNumber, name: (m.street || "").split("/")[0].trim(), ref: nums[0] || "", dest: m.signpostText || "", exits: m.exitNumber || "",
-      lanes: null, start, dist: Math.max(0, end - start), dur: Math.max(0, (nx ? nx.travelTimeInSeconds : sm.travelTimeInSeconds) - (m.travelTimeInSeconds || 0)), leg: legAt(start) });
+      liveStep:true, lanes: null, start, dist: Math.max(0, end - start), dur: Math.max(0, (nx ? nx.travelTimeInSeconds : sm.travelTimeInSeconds) - (m.travelTimeInSeconds || 0)), leg: legAt(start) });
   });
   if (!steps.length) return null;
   for (const st of steps) if (Number.isFinite(st.dur)) st.seconds = st.dur;
   const x = { geom: P, steps, legEnds, dist: sm.lengthInMeters || 0, dur: Math.max(60, (sm.travelTimeInSeconds || 0) - Math.max(0, sm.trafficDelayInSeconds || 0)), tolls: [],
-    src: "tt", ttSec: sm.travelTimeInSeconds, tt: Math.max(0, sm.trafficDelayInSeconds || 0), ttLive: true, ttAt: Date.now(), _secs: t.sections, _P: P };
+    src: "tt", ttSec: sm.travelTimeInSeconds, tt: Number.isFinite(sm.trafficDelayInSeconds)?Math.max(0,sm.trafficDelayInSeconds):null, ttLive: Number.isFinite(sm.trafficDelayInSeconds), ttAt: Date.now(), _secs: t.sections, _P: P };
   try { x.jams = ttJamSegs(t.sections, P, x); x.jamT = Date.now(); } catch {}
   return x;
 }
@@ -7351,7 +7626,7 @@ function scoreRoute(r) {
   r.trafficSource = r.ttLive ? "tomtom" : r.jam > 0 ? "matched-incidents" : "none";
   r.trafficConfidence = r.ttLive ? "provider" : r.jam > 0 ? "estimated" : "unknown";
   r.trafficAt = r.ttLive ? r.ttAt / 1000 : Number.isFinite(observedAt) ? observedAt / 1000 : null;
-  const timed = r.ttLive && r.ttSec > 0;
+  const timed = r.ttAt<=Date.now() && Date.now()-r.ttAt<=600000 && r.ttSec>0;
   r.etaRaw = timed ? r.ttSec : etaBase(r) + r.traffic;
   r.learnK = learnedK(timed); r.eta = r.etaRaw * r.learnK;
   r.gal = fuelGal(r);
@@ -7371,28 +7646,34 @@ function scoreRoute(r) {
 /* Drive time from the route's own steps. The free OSRM server times highways at ~80% of the speed limit, so a 70 mph interstate
    counted as 56 mph and long highway trips came out several minutes too long (North Hall → the airport: 10 min off).
    Fast stretches are put back at about the limit; city streets keep OSRM's time (lights and turns are in it). */
-function stepSec(st) { const d = st.dist || 0, t = st.dur; if (!(t > 0)) return null; const v = d / t;      // m/s
+function stepSec(st) { const d = st.dist || 0, t = st.dur; if(st.liveStep)return t>0?t:null; if (!(t > 0)) return null; const v = d / t;      // m/s
   return v >= 24 ? t * .82 : v >= 18 ? t * .9 : t; }
 function etaBase(r) { if (!r.steps?.length || r.steps.some(x => !(x.dur >= 0))) return r.dur;
   return r.steps.reduce((a, x) => a + (stepSec(x) ?? 0), 0) || r.dur; }
 /* time still to drive from `trav` metres along the route: the steps ahead (part of the current one), scaled so the whole route
    adds up to its ETA (TomTom's when we have it), then nudged by how fast you've actually been going compared to the plan */
+// Arrival hysteresis affects the displayed time only. Preserve routing and shared ETA.
+const scoutArrivals = new WeakMap();
+function scoutArrivalSeconds(nav, seconds, now) {
+  if (!nav || !Number.isFinite(seconds) || seconds < 0) return seconds;
+  const prior = scoutArrivals.get(nav), arrival = now + seconds * 1000;
+  if (prior && prior.route === nav.r && !nav.r?.hasClosure && seconds > 90 &&
+      now >= prior.at && now-prior.at < 15000 && Math.abs(prior.arrival-arrival) < 10000)
+    return Math.max(0, (prior.arrival-now)/1000);
+  scoutArrivals.set(nav, {route:nav.r, at:now, arrival});
+  return seconds;
+}
 function etaLeft(nv) {
   const r = nv.r, rem = Math.max(0, r.dist - nv.trav);
   if (!r.steps?.length || r.steps.some(x => !(x.dur >= 0))) return r.eta * (rem / r.dist);
-  const base = r._base ??= etaBase(r), k = base > 0 ? r.eta / base : 1;
-  let plan = 0, done = 0;
-  for (const st of r.steps) { const t = stepSec(st) ?? 0, a = st.start, b = st.start + (st.dist || 0);
-    if (b <= nv.trav) { done += t; continue; } if (a >= nv.trav) { plan += t; continue; }
-    const f = (nv.trav - a) / Math.max(1, b - a); plan += t * (1 - f); done += t * f; }
-  plan *= k; done *= k;
+  const plan=routeSecondsLeft(r,nv.trav),done=Math.max(0,r.eta-plan);
   // your real pace vs. the plan so far (after the first ~3 km; long stops like gas don't count: the clock only runs while moving)
   const P = nv.pace || (nv.pace = { moving: 0, t: Date.now() }), now = Date.now(), dt = Math.min(5, (now - P.t) / 1000); P.t = now;
   // the clock counts driving and short stops (lights, traffic); a long stop (gas, food) over 90 s doesn't
   if (!S.sim) { if ((S.speed || 0) > 2) { P.still = 0; P.moving += dt; } else { P.still = (P.still || 0) + dt; if (P.still < 90) P.moving += dt; } }
   let adj = 1;
   if (!S.sim && done > 180 && P.moving > 120) { const ratio = Math.max(.75, Math.min(1.35, P.moving / done)), w = Math.min(.65, nv.trav / 8000); adj = 1 + (ratio - 1) * w; }
-  return plan * adj;
+  return nv.r.remainingSample && Date.now()-nv.r.remainingSample.at<600000 ? scoutTimeLeft(nv) : plan*adj;
 }
 function ttOK() { const d = new Date().toDateString(); if (N.tt.d !== d) N.tt = { d, n: 0 }; return ttOn() && N.tt.n < (C.ttCap || 200); }
 /* v221: traffic drawn ON the route (yellow / orange / red / dark red for closed), like Apple and Google Maps.
@@ -7416,19 +7697,26 @@ function jamEvery(nv) {
   return ((nv.r.jams || []).some(j => j.b > nv.trav) ? 2.5 : 5) * 6e4 * (N.tt.n > (C.ttCap || 200) * .7 ? 2 : 1);
 }
 async function ttJamRefresh() {                       // while navigating: fresh traffic for the rest of the route every ~4 min
-  const nv = N.nav; if (!nv || !S.me || !ttOK() || nv.r.jamBusy) return;
+  const nv = N.nav; if (!nv || !S.me || !ttOK() || nv.r.jamBusy || !scoutOnline() || NavBridge.native) return;
+  const owner=nv.r, key=scoutTripKey(), from=nv.trav, remaining=owner.dist-from; if(!key)return;
   const g = nv.r.geom, cum = nv.r.idx.c, i0 = Math.max(0, cum.findIndex(c => c >= nv.trav)), rest = g.slice(i0); if (rest.length < 2) return;
-  nv.r.jamBusy = true; nv.r.jamT = Date.now(); N.tt.n++; store.set("ttUse", N.tt);
+  owner.jamBusy=true; owner.attemptT=Date.now(); N.tt.n++; store.set("ttUse", N.tt);
   try {
     const step = Math.max(1, Math.ceil(rest.length / 120)), pts = [S.me, ...rest.filter((_, i) => i % step === 0 || i === rest.length - 1)], z = rest[rest.length - 1];
     const res = await ttFetch(`routing/1/calculateRoute/${S.me[0].toFixed(5)},${S.me[1].toFixed(5)}:${z[0]},${z[1]}/json`, `traffic=true&routeRepresentation=polyline&sectionType=traffic&computeTravelTimeFor=all`,
       { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ supportingPoints: pts.map(p => ({ latitude: p[0], longitude: p[1] })) }) });
     if (!res.ok || N.nav !== nv) return;
-    const rt = (await res.json()).routes?.[0]; if (!rt) return;
+    const rt = (await res.json()).routes?.[0];
+    if (!rt || N.nav!==nv || nv.r!==owner || NavBridge.native || scoutTripKey()!==key ||
+        !(rt.summary?.lengthInMeters>0) || Math.abs(rt.summary.lengthInMeters-remaining)>remaining*.08+250) return;
     const P = (rt.legs || []).flatMap(l => l.points || []).map(p => [p.latitude, p.longitude]);
-    nv.r.jams = ttJamSegs(rt.sections, P, nv.r).filter(j => j.b > nv.trav - 50); RL.jk = "";
+    if(P.length<2 || meters(P[0],pts[0])>60 || meters(P.at(-1),z)>60)return;
+    const seconds=rt.summary.travelTimeInSeconds, base=routeSecondsLeft(owner,from);
+    if(Number.isFinite(seconds)&&seconds>0&&base>0)owner.remainingSample={at:Date.now(),from,base,seconds};
+    owner.jams = ttJamSegs(rt.sections, P, owner).filter(j => j.b > nv.trav - 50);
+    owner.jamT=Date.now(); RL.jk="";
     dmRoute();
-  } catch {} finally { nv.r.jamBusy = false; }
+  } catch {} finally { owner.jamBusy=false; }
 }
 async function ttTraffic(r) {                       // live traffic delay for THIS exact route (rebuilt from our points)
   if (!ttOK()) return;
@@ -7439,7 +7727,7 @@ async function ttTraffic(r) {                       // live traffic delay for TH
     const res = await ttFetch(`routing/1/calculateRoute/${a[0]},${a[1]}:${z[0]},${z[1]}/json`, `traffic=true&routeRepresentation=polyline&sectionType=traffic&computeTravelTimeFor=all`,
       { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ supportingPoints: pts.map(p => ({ latitude: p[0], longitude: p[1] })) }) });
     if (!res.ok) return;
-    const rt = (await res.json()).routes?.[0], s = rt?.summary; if (!s) return;
+    const rt = (await res.json()).routes?.[0], s = rt?.summary; if (!s || !(s.travelTimeInSeconds>0) || !(Math.abs(s.lengthInMeters-r.dist)<r.dist*.08+300)) return;
     try { r.jams = ttJamSegs(rt.sections, (rt.legs || []).flatMap(l => l.points || []).map(p => [p.latitude, p.longitude]), r); r.jamT = Date.now(); } catch {}
     // TomTom's own "delay from traffic right now". (Its total time minus OSRM's time also counted TomTom simply being slower on
     // small streets, which showed up as fake traffic: 3 extra minutes on a 3-minute campus drive)
@@ -7448,7 +7736,7 @@ async function ttTraffic(r) {                       // live traffic delay for TH
     if (Number.isFinite(delay) && delay >= 0) { r.tt = delay; r.ttAt = Date.now(); }
     if (s.travelTimeInSeconds > 0 && Math.abs(s.lengthInMeters - r.dist) < r.dist * .08 + 300) {
       r.ttSec = s.travelTimeInSeconds; r.ttAt = Date.now();
-      if (!Number.isFinite(r.tt)) r.tt = 0;
+      if (!(Number.isFinite(delay)&&delay>=0)) r.tt=null;
     }
   } catch {}
 }
@@ -7832,26 +8120,29 @@ function navUpdate() {
   N.info = { left, rem, cops: nv.r.cops.filter(x => x.n.along > nv.trav).length + extra, cams: nv.r.cams.filter(x => x.n.along > nv.trav).length };
   renderHud();
   dmRoute();
-  if (Date.now() - N.lastCheck > 5 * 6e4) checkBetter();
-  if (ttOn() && Date.now() - (nv.r.jamT || 0) > jamEvery(nv)) ttJamRefresh();
+  if(scoutOnline()&&!S.sim&&!N.rerouting&&!N.offer&&S.speed>2&&rem>3000&&
+    Date.now()>(S.thermalUntil||0)&&Date.now()-N.lastCheck>5*6e4) checkBetter();
+  if (scoutOnline() && !S.sim && ttOn() && Date.now()-Math.max(nv.r.jamT||0,nv.r.attemptT||0)>jamEvery(nv)) ttJamRefresh();
 }
 async function reroute(changed) {
   if (NavBridge.native) { NavBridge.reroute(N.stops); return; }
   const session = N.nav;
   if (!session || !S.me || (N.rerouting === session && !changed)) return;
   const generation = N.replan = (N.replan || 0) + 1;
-  const current = () => N.nav === session && generation === N.replan && !NavBridge.native;
+  const trip=scoutTripKey(),route=session.r;
+  const current=()=>trip!==null && N.nav===session && session.r===route && generation===N.replan && !NavBridge.native && scoutTripKey()===trip;
+  if(!scoutOnline()||!trip){N.rerouting=false;N.lastReroute=Date.now();if(!changed&&trip)backToRoute();return;}
   N.lastReroute = Date.now(); N.off = 0; N.rerouting = session;
   if (!changed) sayNav("Rerouting");
   try {
-    const ttP = ttOK() ? Promise.race([ttRoutes(S.me, tripPts(), (S.speed || 0) > 4 ? S.heading : null).catch(() => []), new Promise(ok => setTimeout(() => ok([]), 4500))]) : Promise.resolve([]);
-    const [os, tr] = await Promise.all([osrm(S.me, tripPts(), S.heading, false, true), ttP]);
+    const ttP = ttOK() ? Promise.race([ttRoutes(S.me, tripPts(), (S.speed || 0) > 4 ? S.heading : null,4500).catch(() => []), new Promise(ok => setTimeout(() => ok([]), 4500))]) : Promise.resolve([]);
+    const [os, tr] = await Promise.all([osrm(S.me, tripPts(), S.heading, false, true).catch(()=>[]), ttP]);
     const rs = rankRoutes([...tr, ...os.filter(o => !tr.some(t => sameRoute(t, o)))]);
-    if (!current() || !rs.length || rs[0].hasClosure) return;
+    if(!current())return; if(!rs.length)throw Error("Routing unavailable"); if(rs[0].hasClosure)return;
     N.noSig = 0; $("#nosig")?.remove();
-    startNav(rs[0], true); if (N.nav?.r) { N.nav.r.jamT = 0; const adopted = N.nav; setTimeout(() => { try { if (N.nav === adopted && !NavBridge.native) ttJamRefresh(); } catch {} }, 1500); }   // live traffic for the new route now, so its time is real
+    startNav(rs[0], true); if (N.nav?.r && !scoutJamValid(N.nav.r)) { const adopted = N.nav; setTimeout(() => { try { if (N.nav === adopted && !NavBridge.native) ttJamRefresh(); } catch {} }, 1500); }   // live traffic for the new route now, so its time is real
     toast("info", changed ? "Route updated" : "Rerouted", `${fmtDur(rs[0].eta)} to ${esc(N.dest.name)}${N.stops.length ? ` · ${N.stops.length} stop${N.stops.length > 1 ? "s" : ""}` : ""}`, 3000); }
-  catch { if (!current()) return; N.lastReroute = Date.now() - 11000;                           // didn't get a route: try again in ~4 s, not 15
+  catch { if (!current()) return; N.lastReroute = Date.now() - (N.noSig ? 0 : 11000);                           // didn't get a route: try again in ~4 s, not 15
     N.noSig = (N.noSig || 0) + 1; if (N.noSig >= 2) backToRoute(); }
   finally { if (generation === N.replan) N.rerouting = false; }
 }
@@ -7870,16 +8161,22 @@ function backToRoute() {
   if (N.noSig === 2) sayNav(`No signal. Head back to ${st === "your route" ? "the route" : st}, ${dir}`);
 }
 async function checkBetter() {                       // free OSRM check; TomTom only if a rival looks close
-  if (NavBridge.native) return;
+  if (NavBridge.native||!N.dest) return;
   N.lastCheck = Date.now(); const nv = N.nav; if (!nv || !S.me) return;
   try {
+    const trip=scoutTripKey(),route=nv.r,origin=S.me.slice();
     const rs = rankRoutes(await osrm(S.me, tripPts(), S.heading));
     if (N.nav !== nv || N.rerouting || NavBridge.native || !rs.length || rs[0].hasClosure) return;
-    const frac = routeSecondsLeft(nv.r, nv.trav) / nv.r.eta, curScore = nv.r.score * frac, best = rs[0];
+    const frac=routeSecondsLeft(nv.r,nv.trav)/nv.r.eta, curScore=scoutTimeLeft(nv)+(nv.r.score-nv.r.eta)*frac, best=rs[0];
     // the rival is timed with live traffic too before it's offered: a no-traffic time looks faster than it is (32 vs 23 min)
     if (ttOn() && best.score < curScore + 120 && !best.ttSec) { await ttTraffic(best); scoreRoute(best); }
     if (N.nav !== nv || N.rerouting || NavBridge.native || best.hasClosure) return;
-    if (best.score < curScore - 120 && !sameRoute(best, { ...nv.r, dist: nv.r.dist - nv.trav })) { const save = Math.max(1, Math.round((curScore - best.score) / 60));
+    if(nv.r!==route||trip!==scoutTripKey()||!S.me||meters(origin,S.me)>120||N.paused||N.offer)return;
+    const live=r=>r.ttSec>0 && r.ttAt<=Date.now() && Date.now()-r.ttAt<=600000;
+    const timed=live(route)||(route.remainingSample?.at<=Date.now()&&Date.now()-route.remainingSample.at<600000);
+    if(!!timed!==live(best) || (ttOn()&&!live(best)))return;
+    const save=scoutSaveMinutes(scoutTimeLeft(nv),best.eta);
+    if (save && best.score<curScore && !sameRoute(best,{...route,dist:route.dist-nv.trav})) {
       if (C.betterRoute === "auto") { startNav(best, true); toast("info", "Better route found", `Switched automatically · saves about ${save} min`, 5000); beep("info"); say("Found a better route"); }
       else if (!N.declined || Date.now() - N.declined > 10 * 6e4 || save >= 5) offerRoute(best, save); }
   } catch {}
@@ -7941,7 +8238,7 @@ function dmRoute(force) {
     const far = Math.min(total, Math.floor(a / 1500) * 1500 + 2500);
     if (force || far !== RL.far) { RL.far = far; setSrc("routefar", far < total ? LINE(routeSlice(g, cum, far, total)) : FC()); }
     if (force || Math.abs(a - RL.a) > 6) { RL.a = a; setSrc("route", LINE(routeSlice(g, cum, a, far))); }   // 6 m: hidden under the car icon
-    const J = nv.r.jams || [], jk = "" + (nv.r.jamT || 0) + "|" + J.length;
+    const J = scoutJamValid(nv.r)?nv.r.jams||[]:[], jk = "" + (nv.r.jamT || 0) + "|" + J.length;
     if (force || jk !== RL.jk || Math.abs(a - (RL.ja ?? -1e9)) > 15) { RL.jk = jk; RL.ja = a;
       setSrc("routejam", { type: "FeatureCollection", features: J.filter(j => j.b > a + 5).map(j => ({ type: "Feature", properties: { m: j.m },
         geometry: { type: "LineString", coordinates: routeSlice(g, cum, Math.max(a, j.a), Math.min(total, j.b)) } })).filter(f => f.geometry.coordinates.length > 1) }); }
@@ -7969,7 +8266,7 @@ function dmRoute(force) {
 
 /* ---- faster route found: ask (like Apple / Google Maps) instead of switching on its own ---- */
 function offerRoute(r, save) {
-  N.offer = { r, save, t: Date.now() };
+  N.offer = { r, save, t: Date.now(),owner:N.nav?.r,trip:scoutTripKey() };
   setSrc("offer", LINE(r.geom.map(p => [p[1], p[0]])));
   $("#offerT").textContent = `Faster route · saves ${save} min`;
   $("#offerS").textContent = `${fmtDur(r.eta)} · arrive ${fmtArr(r.eta)}${r.cops.length < (N.nav?.r.cops.length || 0) ? " · fewer cops" : ""}`;
@@ -7982,7 +8279,7 @@ function offerRoute(r, save) {
 }
 function closeOffer(take) {
   clearTimeout(N.offerTm); const o = N.offer; N.offer = null; document.body.classList.remove("offering"); setSrc("offer", FC());
-  if (take && o && N.nav) { startNav(o.r, true); toast("info", "Switched route", `Saves about ${o.save} min`, 3000); }
+  if (take && o && N.nav && !NavBridge.native && !N.rerouting && o.owner===N.nav.r && o.trip===scoutTripKey() && Date.now()-o.t<60000) { startNav(o.r, true); toast("info", "Switched route", `Saves about ${o.save} min`, 3000); }
   else if (o) N.declined = Date.now();
   if (IS_APP) nativeSync(true);
 }
@@ -8016,7 +8313,7 @@ function demo() {
 
 /* ---------- go ---------- */
 applyTheme(); zoomClass(); setPane("live"); setOpen(false);
-loadLive(); loadHist();
+loadLive().finally(loadHist);
 try { if (!/[?&]eta=/.test(location.search) && !navigator.permissions && store.get("loc.ok", 0)) startLocate(); } catch {}
 try { if (!/[?&]eta=/.test(location.search)) navigator.permissions?.query({ name: "geolocation" }).then(r => { if ((r.state === "granted" || (r.state === "prompt" && store.get("loc.ok", 0))) && S.watch === null) startLocate(); }).catch(() => {}); } catch {}
 /* ================= FRIENDS (Supabase) =================
@@ -8144,16 +8441,16 @@ let overSince = 0, lastHard = 0;
 let fastSince = 0, slowSince = 0, fastAt = null;
 function autoDrive() {
   if (S.drive || S.sim || !S.me || md() === "boat" || md() === "fly") { fastSince = slowSince = 0; return; }   // a boat ride or a flight isn't a drive
-  if (S.acc > 40) return;                                   // ignore fuzzy GPS fixes (indoors, jumping around)
+  if (S.acc > 40 || !Number.isFinite(S.acc) || S.acc < 0) { fastSince = 0; fastAt = null; return; }
   const v = S.speed || 0, now = Date.now();
   if (!S.autoDrive) {
     // driving = 7+ mph for 8+ seconds AND actually covered 100+ m (GPS jitter can fake a speed, not a distance)
-    if (v > 3.13) { if (!fastSince) { fastSince = now; fastAt = [...S.me]; } if (now - fastSince > 8000 && meters(fastAt, S.me) > 100) {
+    if (v > 3.13 && S.motionSample) { if (!fastSince) { fastSince = now; fastAt = [...S.me]; } if (now - fastSince > 8000 && meters(fastAt, S.me) > 100) {
       S.autoDrive = true; S.driveT0 = now; slowSince = 0; FR.lastPush = 0;
       if (frOn() && FR.groups.length && C.share) toast("info", "Driving detected", "Sharing your drive with friends · tap Drive for alerts and the 3D view", 4000); } }
     else { fastSince = 0; fastAt = null; }
   } else {
-    if (v < 2) { slowSince ||= now; if (now - slowSince > 300000) { S.autoDrive = false; fastSince = 0; finishTrip(); } }
+    if (v < 2) { slowSince ||= now; if (now - slowSince >= 300000) scoutExpireAuto(now); }
     else slowSince = 0;
   }
 }
@@ -8168,7 +8465,7 @@ function trackDrive() {
     if (L.sp > 6 && decel > 3.8 && now - lastHard > 4000) { day.hard++; lastHard = now; }      // hard brake
   }
   // trip log (stays on this phone)
-  const T = DRV.cur ||= { t0: now, t1: now, mi: 0, cops: [], hard: 0, path: [], to: "" };
+  const T = DRV.cur ||= { scoutCarID: scoutStopID(car()), t0: now, t1: now, mi: 0, cops: [], hard: 0, path: [], to: "" };
   if (L && now - L.t < 15000) { const dm = meters([L.lat, L.lon], S.me); if (dm < 400 && sp > 1.5) T.mi += dm / 1609.34; if (day.hard > (T._h ?? day.hard)) T.hard++;
     // fuel for this stretch: miles ÷ the MPG at this speed; idling ~0.3 gal an hour; a hard start or stop wastes a little extra
     const c = car(), dt = (now - L.t) / 1000;
@@ -8260,7 +8557,7 @@ async function frTick2() {
   document.body.classList.toggle("canreport", !!(frOn() && S.drive && !S.sim));     // everyone can report (before: only people in a friends group)
   if (FOL.id && !FOL.polling) followPoll();
   if (!frOn() || ((!FR.me || !FR.groups.length) && !FR.shareOn)) { document.body.classList.remove("sharing"); return; }
-  const now = Date.now(), gpsFresh = !!S.sim || (S.fixT && now - S.fixT < 20000);
+  const now = Date.now(), gpsFresh = !!S.sim || scoutFresh(now,S.fixT,20000);
   // GPS gone quiet (frozen, or the phone is throttling the app): send nothing, so OwnTracks takes over within seconds instead of friends seeing an old spot
   const driving = (S.drive || S.autoDrive) && !!S.me && gpsFresh && (C.share || FR.shareOn);   // demo drives share too (marked "demo") so you can test with friends
   document.body.classList.toggle("sharing", driving);
@@ -8563,14 +8860,24 @@ function carTraffic(nav, near) {
   const flat = (L, n) => { const st = Math.max(1, Math.ceil(L.length / n)), o = []; for (let i = 0; i < L.length; i += st) o.push(R(L[i][0]), R(L[i][1]));
     const e = L[L.length - 1]; o.push(R(e[0]), R(e[1])); return o; };
   const r = nav?.r;
-  if (r?.jams?.length && r.geom?.length > 1) {
+  if (r?.jams?.length && scoutJamValid(r) && r.geom?.length > 1) {
     const cd = r._cd || (r._cd = cumDist(r.geom)), t = nav.trav || 0;
     for (const j of r.jams) { if (j.b < t) continue; const a = Math.max(j.a, t), L = [];
       for (let i = 0; i < r.geom.length; i++) { if (cd[i] >= a && cd[i] <= j.b) L.push(r.geom[i]); if (cd[i] > j.b) { L.push(r.geom[i]); break; } }
       if (L.length > 1) out.push({ m: Math.min(4, Math.max(1, j.m || 1)), r: 1, c: flat(L, 60) }); }
   }
-  for (const j of allJams()) { if (!(j.line?.length > 1)) continue; const lv = j.delay < 0 ? 5 : j.level || 0; if (lv < 1) continue;
-    const mid = j.line[Math.floor(j.line.length / 2)]; if (!near(mid[0], mid[1], 15)) continue;
+  // Preserve route sections. Spend the remaining bridge budget on nearby closures first.
+  const nearby = [];
+  for (const j of allJams()) {
+    if (!(j.line?.length > 1)) continue;
+    const samples = [j.line[0], j.line[Math.floor(j.line.length/2)], j.line[j.line.length-1]];
+    let d = Infinity;
+    for (const pt of samples) if (near(pt[0],pt[1],15)) d = Math.min(d,S.me ? meters(S.me,pt) : 0);
+    if (Number.isFinite(d)) nearby.push({j,d,closed:j.delay < 0 || j.level >= 5});
+  }
+  nearby.sort((a,b) => Number(b.closed)-Number(a.closed) || a.d-b.d);
+  for (const {j} of nearby) { if (out.length >= 150) break; const lv = j.delay < 0 ? 5 : j.level || 0; if (lv < 1) continue;
+
     out.push({ m: lv >= 5 ? 4 : lv >= 4 ? 3 : lv >= 3 ? 2 : 1, c: flat(j.line, 40) }); if (out.length >= 150) break; }
   return out;
 }
@@ -8579,7 +8886,7 @@ function nativeSync(force) {
   try {
     const me = S.me, nav = N.nav, near = (lat, lon, km) => !me || meters(me, [lat, lon]) < km * 1000;
     const r6 = x => Math.round(x * 1e6) / 1e6, PL0 = PL();
-    const limit = C.speedLimit && S.limitMeta && Date.now() / 1000 - S.limitMeta.verifiedAt < 120 ? S.limitMeta : null;
+    const limit = S.drive && C.speedLimit && S.limitMeta && scoutLimitValid(S.limitMeta.verifiedAt * 1000, Date.now()) ? S.limitMeta : null;
     const o = { visible: !document.hidden, webVersion: APP_VERSION,
       limit: limit?.status === "confirmed" ? limit.value : null,
       speedLimit: limit || { status: "unknown", value: null, unit: "mph", source: "unknown" },
@@ -8588,7 +8895,7 @@ function nativeSync(force) {
       cops: livePolice().filter(p => p.lat != null && near(p.lat, p.lon, 80)).slice(0, 200)
         .map(p => ({ id: String(p.id), lat: p.lat, lon: p.lon, street: p.street || "", pub: p.pub || 0, friend: !!p.friend, rid: p.rid || null })),
       // the nearest 400 (NYC alone has 3,000 within 40 km: an unsorted cut sent the car random ones), with type and the direction each one watches
-      cams: (S.cams || []).filter(c => near(c.lat, c.lon, 40) && !(c.kind === "red" && onHighway() && me && meters(me, [c.lat, c.lon]) < 1500)).map(c => [me ? meters(me, [c.lat, c.lon]) : 0, c]).sort((a, b) => a[0] - b[0]).slice(0, 400)
+      cams: (S.cams || []).filter(c => near(c.lat, c.lon, 40)).map(c => [me ? meters(me, [c.lat, c.lon]) : 0, c]).sort((a, b) => a[0] - b[0]).slice(0, 400)
         .map(([, c]) => ({ lat: c.lat, lon: c.lon, max: c.max || "", red: c.kind === "red", dir: c.dir ?? -1, lb: c.label || "" })),
       places: { home: PL0.home, work: PL0.work, favs: PL0.favs.slice(0, 12), recent: store.get("recent", []).slice(0, 6).map(slim) },
       sim: simOut(), drive: !!(S.drive || S.autoDrive) };
@@ -8615,15 +8922,20 @@ function nativeSync(force) {
       fol: FOL.id ? String(FOL.id) : "",
       schoolNow: schoolTime(), glare: C.glare !== false, fuel: carFuelOut(nav), yolo: CY.st ? { ...CY, ...(CY.st === "run" ? (() => { try { const [p, t] = yoloPct(); return { p: Math.round(p), txt: String(t || "") }; } catch { return {}; } })() : {}) } : null, vmode: C.navVoice && C.voice ? "on" : C.voice ? "alerts" : "off" };
     } catch (e) { o.x = null; }
-    if (NavBridge.native) { NS.key = ""; }
+    if(nav?.r) o.driveV2={at:Date.now()/1000,delay:scoutDelay(nav),trafficAt:scoutJamValid(nav.r)?nav.r.jamT/1000:null,
+      session:nav.nativeSession==null?null:String(nav.nativeSession),revision:nav.nativeRevision==null?null:String(nav.nativeRevision),
+      cameraAt:NYC_CAMS?.generated||null,online:scoutOnline()};
+    if (NavBridge.native) { NS.key = ""; NS.route=null; }
     else if (nav) { const r = nav.r, key = [Math.round(r.dist), Math.round(r.eta), r.geom.length, N.dest?.lat, N.stops.length].join("|");
       o.nav = { trav: nav.trav };
-      if (force || key !== NS.key) { NS.key = key;
+      if (force || key !== NS.key || NS.route!==r) { NS.key = key; NS.route=r;
         o.nav.dest = N.dest ? slim(N.dest) : null; o.nav.stops = N.stops.map(slim);
         o.nav.route = { geom: r.geom.map(g => [r6(g[0]), r6(g[1])]), legEnds: r.legEnds, dist: r.dist, eta: r.eta,
           steps: r.steps.map(x => ({ type: x.type, mod: x.mod || "", name: x.name || "", ref: x.ref || "", dest: x.dest || "", exits: x.exits || "", exit: x.exit ?? null,
-            start: x.start, dist: x.dist, leg: x.leg || 0, lanes: (x.lanes || []).map(l => ({ v: !!l.valid, i: l.indications?.[0] || "straight" })) })) }; } }
-    else { o.nav = null; NS.key = ""; }
+            start: x.start, dist: x.dist, leg: x.leg || 0, lanes: (x.lanes || []).map(l => ({ v: !!l.valid, i: l.indications?.find(i=>i===x.mod) || l.indications?.[0] || "straight", indications:l.indications||[] })) })) }; } }
+    else { o.nav = null; NS.key = ""; NS.route=null; }
+    o.curbModeV1 = !!PKG.on;
+    try { o.stopsV1=scoutStopsOut(nav); } catch { o.stopsV1=null; }
     P.scoutSync({ json: JSON.stringify(o) }).catch(() => {});
   } catch (e) { console.warn("native sync", e); }
 }
@@ -8666,7 +8978,117 @@ function carEvInfo(c, s) {
     live: known && tot ? (brk >= tot ? "all plugs broken" : `${free} of ${tot} free`) : "", dead: !!(h.dead || (known && tot && brk >= tot)),
     rep: (h.tags.find(t => /Worked|Charged OK|Didn't work|Failed/.test(t[1])) || [])[1] || "" };
 }
+// Shared stop assistance. No independent polling, GPS watch or route calculation.
+const scoutStopObjects = new WeakMap();
+let scoutStopSerial = 0;
+function scoutStopID(o) {
+  if (!o) return 0;
+  if (!scoutStopObjects.has(o)) scoutStopObjects.set(o,++scoutStopSerial);
+  return scoutStopObjects.get(o);
+}
+function scoutFuelKey() {
+  const c=car(), r=N.nav?.r;
+  return (r ? "r" : "n")+JSON.stringify([scoutStopID(r),scoutStopID(r?.geom),N.nav?.nativeSession,
+    N.nav?.nativeRevision,scoutStopID(c),c?.levelT,c?.level,c?.ev,carGrade(c),N.dest?.lat,N.dest?.lon]);
+}
+function scoutCoords(lat,lon) {
+  return Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180;
+}
+function scoutFuelCurrent() {
+  const age=Date.now()-CPF.t;
+  return CPF.key===scoutFuelKey() && age>=0 && age<600000 && !!CPF.origin && !!S.me &&
+    (N.nav?.r ? Math.abs(CPF.trav-N.nav.trav)<3200 : meters(CPF.origin,S.me)<1600);
+}
+function scoutFuelSummary(c,nav) {
+  if (!c || !Number.isFinite(c.level) || c.level<0 || c.level>1 || !(c.ev?c.range>0:c.tank>0) ||
+      !Number.isFinite(c.levelT) || c.levelT>Date.now() || Date.now()-c.levelT>7*86400000) return null;
+  // carDrove commits usage at trip end. Apply a read-only projection during this drive.
+  let range=carRange(c);
+  const t=DRV.cur;
+  if(t && !t.demo && t.mi>0) {
+    if(t.scoutCarID !== scoutStopID(c)) return null;
+    if(c.levelT>t.t0) return null; // mid-drive update lacks a consumption baseline
+    if(c.ev) range-=t.mi;
+    else {
+      const g=t.gal>0&&t.gal<t.mi?t.gal:t.mi/(c.comb||C.mpg||30);
+      const h=Math.max(0,Math.min(g,t.galH||0));
+      range-=((g-h)*(c.calC||c.cal||1)+h*(c.calH||c.cal||1))*carMpg(c);
+    }
+  }
+  if(!Number.isFinite(range)) return null;
+  range=Math.max(0,Math.floor(range));
+  const left=nav?.r && Number.isFinite(nav.trav) && nav.trav>=0 && nav.r.dist>=nav.trav ?
+    (nav.r.dist-nav.trav)/1609.344 : null;
+  const margin=left==null?null:Math.floor(range-left);
+  return {range,margin,low:range<Math.max(c.ev?30:40,0.15*(c.ev?c.range:c.tank*carMpg(c))) ||
+    (margin!=null && margin<25),levelAt:c.levelT/1000};
+}
+const scoutParkCache=new Map();
+let scoutParkRequest=null;
+function scoutParking(at) {
+  if(!at || !scoutCoords(...at)) return Promise.reject(Error("No parking center"));
+  const key=at.map(v=>v.toFixed(5)).join(","), now=Date.now(), prior=scoutParkCache.get(key);
+  if(prior && now>=prior.at && now-prior.at<600000) return prior.p;
+  const q='[out:json][timeout:15];nwr["amenity"="parking"]["access"!~"private|no|customers|permit"](around:700,'+key+');out center 60;';
+  const entry={at:now};
+  entry.p=Promise.resolve().then(()=>overpass(q)).then(j=>{
+    if(!Array.isArray(j?.elements)) throw Error("Parking lookup failed");
+    const rows=[];
+    for(const x of j.elements) {
+      const t=x.tags||{},lat=x.lat??x.center?.lat,lon=x.lon??x.center?.lon;
+      if(!scoutCoords(lat,lon)|| t["access:conditional"] || t["motor_vehicle:conditional"] ||
+        [t.access,t.motor_vehicle,t.vehicle].some(a=>a!=null&&!/^(yes|public|permissive)$/i.test(a))) continue;
+      const dist=Math.round(meters(at,[lat,lon]));
+      if(dist>700) continue;
+      const kind=({"multi-storey":"Garage",underground:"Underground garage",surface:"Lot",street_side:"Street parking",lane:"Street parking"})[t.parking]||"Parking";
+      const fee=t.fee==="no"&&!t.charge&&!t["fee:conditional"]?"Free":t.charge?String(t.charge).slice(0,18):t.fee==="yes"?"Paid":"";
+      const name=String(t.name||kind).slice(0,80);
+      const sub=[kind!==name?kind:"",t.capacity?String(t.capacity)+" total spaces":"",t.maxstay?"max "+t.maxstay:""].filter(Boolean).join(" · ");
+      rows.push({id:String(x.type)+"/"+String(x.id),lat,lon,name,fee,sub,d:dist/1609.344,dist,accessKnown:!!t.access});
+    }
+    const keep=[];
+    for(const a of rows.sort((a,b)=>a.dist-b.dist)) {
+      if(keep.some(b=>a.id===b.id || (a.name===b.name && meters([a.lat,a.lon],[b.lat,b.lon])<25))) continue;
+      keep.push(a); if(keep.length===7) break;
+    }
+    return {rows:keep,at:now};
+  }).catch(e=>{if(scoutParkCache.get(key)===entry)scoutParkCache.delete(key);throw e});
+  scoutParkCache.set(key,entry);
+  if(scoutParkCache.size>6)scoutParkCache.delete(scoutParkCache.keys().next().value);
+  return entry.p;
+}
+function scoutDestKey() {
+  return N.nav && scoutCoords(N.dest?.lat,N.dest?.lon) ?
+    JSON.stringify([scoutStopID(N.nav.r),N.nav.nativeSession,N.nav.nativeRevision,N.dest.lat,N.dest.lon]):null;
+}
+async function scoutParkingCommand() {
+  const key=scoutDestKey(); if(!key) {scoutParkRequest=null; nativeSync(true);return}
+  if(scoutParkRequest?.key===key && scoutParkRequest.busy)return;
+  const req=scoutParkRequest={key,busy:true};nativeSync(true);
+  try {req.data=await scoutParking([N.dest.lat,N.dest.lon])}
+  catch {req.failed=true}
+  finally {req.busy=false;if(req===scoutParkRequest && key===scoutDestKey())nativeSync(true)}
+}
+function scoutStopsOut(nav) {
+  const k=scoutDestKey(), c=car(), now=Date.now();
+  const req=k&&scoutParkRequest?.key===k?scoutParkRequest:null;
+  const data=req?.data, fresh=data && now>=data.at && now-data.at<600000;
+  const fuel=scoutFuelSummary(c,nav), stations=[];
+  if(c && fuel && nav && scoutFuelCurrent()) for(const s of CPF.list) {
+    if(!scoutCoords(s.lat,s.lon)||!Number.isFinite(s.along)||s.along<nav.trav||!(s.off>=0)) continue;
+    const miles=(s.along-nav.trav+s.off*1.3)/1609.344;
+    if(!Number.isFinite(miles)||miles>fuel.range*0.9 || s.reach===false)continue;
+    if(c.ev){const fit=carEvInfo(c,s);if(fit.fit!=="ok" || fit.dead)continue}
+    stations.push({id:String(s.id??(s.lat+","+s.lon)),name:String(s.name|| (c.ev?"Charger":"Gas station")).slice(0,80),
+      lat:s.lat,lon:s.lon,along:s.along,miles,detour:Math.max(0,Math.round(s.detMin||0)),price:c.ev?String(s.ptxt||""):s.pr>0?"$"+Number(s.pr).toFixed(2)+"/gal":""});
+  }
+  return {version:1,session:nav?.nativeSession==null?null:String(nav.nativeSession),revision:nav?.nativeRevision==null?null:String(nav.nativeRevision),at:now/1000,
+    destLat:k?N.dest.lat:null,destLon:k?N.dest.lon:null,ev:!!c?.ev,fuel,stations:stations.filter((s,i,a)=>a.findIndex(v=>v.id===s.id)===i).sort((a,b)=>fuel.low?a.miles-b.miles:0).slice(0,4),stationAt:CPF.t/1000,
+    parkingAt:fresh?data.at/1000:0,parking:fresh?data.rows:[],parkState:req?.busy?"loading":req?.failed?"failed":fresh?"ready":"idle"};
+}
+
 function carFuelOut(nav) {
+  const current=scoutFuelCurrent();
   const c = car(); if (!c) return { cars: [] };
   const r = nav?.r, tripLeft = r ? Math.max(0, (r.dist - nav.trav) / 1609) : null, rg = carRange(c);
   const st = s => ({ name: s.name || "", addr: s.addr || "", lat: s.lat, lon: s.lon, pr: s.pr ?? null, toMi: s.toMi ?? null, detMin: s.detMin ?? 0, off: s.off ?? 0,
@@ -8676,28 +9098,32 @@ function carFuelOut(nav) {
     evp: s.ptxt || "", c80: s.c80 != null ? Math.round(s.c80) : null, str: s.strength || "", ...carEvInfo(c, s) });
   return { cars: CARS.list.map(x => [x.year, x.make, x.model].filter(Boolean).join(" ")), act: CARS.list.indexOf(c), ev: !!c.ev, lvl: lvlTxt(c), range: rg,
     low: rg < Math.max(c.ev ? 30 : 40, (c.ev ? (c.range || 250) : (c.tank || 13) * carMpg(c)) * .15), need: tripLeft != null && rg < tripLeft + 25, tripLeft: tripLeft != null ? Math.round(tripLeft) : null, grade: GRADE[carGrade(c)] || "",
-    busy: CPF.busy, err: CPF.err, t: CPF.t, onRoute: CPF.key.startsWith("r"), list: CPF.list.map(st), pick: LF.pick ? st(LF.pick) : null, plan: (CPF.plan?.stops || []).map(st), planErr: CPF.plan?.err || "" };
+    busy: CPF.busy, err: CPF.err, t: CPF.t, onRoute: current && CPF.key.startsWith("r"), list: current ? CPF.list.map(st) : [], pick: current && LF.pick && CPF.list.includes(LF.pick) ? st(LF.pick) : null, plan: current ? (CPF.plan?.stops || []).map(st) : [], planErr: CPF.plan?.err || "" };
 }
 async function carFuelLookup(force) {
-  const c = car(), ev = !!c?.ev, r = N.nav ? N.nav.r : null, key = (r ? "r" + Math.round(r.dist) : "n") + (ev ? "e" : "g");
-  if (CPF.busy || (!force && CPF.key === key && Date.now() - CPF.t < 10 * 6e4)) { nativeSync(true); return; }
-  CPF.busy = true; CPF.err = ""; nativeSync(true);
+  const c=car(),ev=!!c?.ev,r=N.nav?.r||null,key=scoutFuelKey();
+  if ((CPF.busy && CPF.pending===key) || (!force && scoutFuelCurrent())) {nativeSync(true);return}
+  const gen=CPF.gen=(CPF.gen||0)+1,origin=S.me?.slice(),trav=N.nav?.trav||0;
+  const current=()=>CPF.gen===gen && scoutFuelKey()===key;
+  CPF.pending=key; CPF.busy=true; CPF.err=""; nativeSync(true);
   try {
     const me = S.me || ref(); let j;
     if (r) { const g = r.geom, k = Math.max(1, Math.ceil(g.length / 280)), pts = g.filter((_, i) => i % k === 0 || i === g.length - 1); j = await fuelApi({ op: "stations", kind: ev ? "ev" : "gas", poly: encPoly(pts) }, 15000); }
     else j = await fuelApi({ op: "stations", kind: ev ? "ev" : "gas", lat: me[0], lon: me[1] }, 15000);
-    if (ev) { try { EVX.reps = (await rpc("charger_status", { p_lat: me[0], p_lon: me[1], p_km: 60 })) || EVX.reps; } catch {} }
-    if (!j?.list) { CPF.list = []; CPF.plan = null; CPF.err = j?.limit ? "Today's gas-price lookups are used up" : j?.wait ? "Gas prices unlock once you're approved" : j?.setup === false ? "Gas prices aren't set up yet" : "Couldn't load stations"; }
+    if(!current())return;
+    if (ev) { try { const reps=await rpc("charger_status",{p_lat:me[0],p_lon:me[1],p_km:60});if(current()&&reps) EVX.reps=reps; } catch {} }
+    if(!current())return;
+    if (!j?.list) { CPF.t=0; CPF.list = []; CPF.plan = null; CPF.err = j?.limit ? "Today's gas-price lookups are used up" : j?.wait ? "Gas prices unlock once you're approved" : j?.setup === false ? "Gas prices aren't set up yet" : "Couldn't load stations"; }
     else {
       j.list.forEach(s => FSC.set(s.id, s)); const R = rankFuel(j.list, { r, from: me, ev });
       const ok = R.list.filter(x => x.reach !== false && (ev || x.total != null));
       const rec = ev ? ok.slice(0, 1) : [...ok].sort((a, b) => a.total - b.total).slice(0, 2);
-      CPF.list = [...rec.map(x => ({ ...x, rec: true })), ...R.list.filter(x => !rec.includes(x))].slice(0, 8); CPF.key = key; CPF.t = Date.now();
+      CPF.list = [...rec.map(x => ({ ...x, rec: true })), ...R.list.filter(x => !rec.includes(x))].slice(0, 8); CPF.key = key; CPF.t = Date.now(); CPF.origin=origin; CPF.trav=trav;
       CPF.plan = null;
-      if (r && !ev && R.range != null && !R.enough && R.tripLeft > 40) { try { const P = await fuelPlan(r); FPLAN = P; CPF.plan = P; } catch {} }
+      if (r && !ev && R.range != null && !R.enough && R.tripLeft > 40) { try { const P = await fuelPlan(r); if(!current())return; FPLAN = P; CPF.plan = P; } catch {} }
     }
-  } catch { CPF.list = []; CPF.err = accOk() ? "Couldn't load stations (no signal?)" : "Gas prices unlock once you're approved"; }
-  finally { CPF.busy = false; nativeSync(true); }
+  } catch { if(!current())return; CPF.t=0; CPF.plan=null; CPF.list = []; CPF.err = accOk() ? "Couldn't load stations (no signal?)" : "Gas prices unlock once you're approved"; }
+  finally { if(CPF.gen===gen){ CPF.busy=false; CPF.pending=null; nativeSync(true); } }
 }
 function carSetFuel(l) { const c = car(); if (!c) return; setLevel(c, l); nativeSync(true); }
 function pendFillAsk() { const c = car(); if (c?.pendCharge && !document.hidden && !$("#fuelAsk.on")) {
@@ -8733,6 +9159,9 @@ window.scoutNativeCommand = async d => {
       store.set("parked", { lat: +d.lat, lon: +d.lon, t: Date.now() }); try { parkMark(); } catch {} toast("info", "📍 Spot saved from CarPlay", "Tap the P on the map to walk back to your car", 3000); }
     else if (d.type === "yolo") carYolo();
     else if (d.type === "carplay" && d.on === "1") { S.cpAt = Date.now(); armDrive("carplay"); }   // plugged into CarPlay: Drive mode once you actually drive off
+    else if(d.type==="carplay" && d.on==="0"){ S.cpAt=0;if(!N.nav)scoutSavePark(); }
+    else if(d.type==="powerV1"){ S.thermalUntil=d.hot===true?Date.now()+75000:0; }
+    else if (d.type === "destinationParking") await scoutParkingCommand();
     else if (d.type === "fuel") carFuelLookup(!!d.force);
     else if (d.type === "fillgal" && +d.gal > .3 && +d.gal < 45) {      // gallons picked (or said) on the car screen right at the pump
       const c = car(); if (!c || c.ev) return; const pend = c.pendFill; delete c.pendFill; FILLQ.q = null; $("#fuelAsk")?.classList.remove("on");
@@ -8922,13 +9351,7 @@ async function parkNear() {
       if (e.target.closest("[data-pkx]")) el.classList.remove("on"); }); }
   el.innerHTML = `<div class="facard"><div class="fah">🅿️<div><b>Parking nearby</b><span>Looking around you…</span></div></div></div>`; requestAnimationFrame(() => el.classList.add("on"));
   try {
-    const q = `[out:json][timeout:15];nwr["amenity"="parking"]["access"!~"private|no|customers|permit"](around:700,${at[0]},${at[1]});out center 60;`;
-    const j = await overpass(q), L = (j.elements || []).map(x => { const t = x.tags || {}, la = x.lat ?? x.center?.lat, lo = x.lon ?? x.center?.lon; if (la == null) return null;
-      const kind = { "multi-storey": "Garage", underground: "Underground garage", surface: "Lot", "street_side": "Street parking", lane: "Street parking" }[t.parking] || "Parking";
-      const fee = t.fee === "no" ? "Free" : t.fee === "yes" || t.charge ? (t.charge ? t.charge.slice(0, 18) : "Paid") : "";
-      return { name: t.name || kind, lat: la, lon: lo, d: miles(at, [la, lo]), fee, sub: [kind !== t.name ? kind : "", t.capacity ? t.capacity + " spots" : "", t.maxstay ? "max " + t.maxstay : ""].filter(Boolean).join(" · ") }; })
-      .filter(Boolean).filter(p => p.d < .45).sort((a, b) => a.d - b.d);
-    PK.list = [...new Map(L.map(p => [p.name + Math.round(p.d * 40), p])).values()].slice(0, 7);
+    PK.list=(await scoutParking(at)).rows;
     el.innerHTML = `<div class="facard"><div class="fah">🅿️<div><b>Parking nearby</b><span>${PK.list.length ? "Tap one to get directions · prices only where they're mapped" : "No public parking mapped within a few blocks"}</span></div></div>
       ${PK.list.map((p, i) => `<button class="pkrow" data-pk="${i}"><i class="pkic">P</i><span><b>${esc(p.name)}</b><small>${fmtMiTxt(p.d)}${p.sub ? " · " + esc(p.sub) : ""}</small></span>${p.fee ? `<em class="${p.fee === "Free" ? "" : "fee"}">${esc(p.fee)}</em>` : ""}</button>`).join("")}
       <div class="fabtns" style="margin-top:8px"><button class="ttbtn" data-pkx style="flex:1;background:#262a35!important;color:#e8eaf0!important;border:0!important;border-radius:12px!important">Close</button></div></div>`;

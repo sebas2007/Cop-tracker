@@ -291,17 +291,31 @@ const SRC: [string, number[], () => Promise<Ev[]>][] = [
   ["WZ Washington", [-124.9, 45.5, -116.9, 49.1], wzdx("https://wzdx.wsdot.wa.gov/api/v4/WorkZoneFeed", "WSDOT work zones")],
   ["WZ Idaho", [-117.3, 41.9, -111, 49.1], wzdx("https://511.idaho.gov/api/wzdx", "Idaho work zones")],
 ];
-const C: Record<string, { t: number; ev: Ev[]; stat: string }> = {};
-const BUSY: Record<string, Promise<{ t: number; ev: Ev[]; stat: string }>> = {};   // requests arriving together share one download + parse
+type Snapshot = { checked: number; observed: number; ev: Ev[]; stat: string; retry: number };
+const C: Record<string, Snapshot> = {};
+const BUSY: Record<string, Promise<Snapshot>> = {};
+const maxAge = 600000;
 const hit = (a: number[], b: number[]) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
-function src(n: string, fn: () => Promise<Ev[]>) {
-  const c = C[n]; if (c && Date.now() - c.t < (c.stat.startsWith("off: no") ? 600000 : 90000)) return Promise.resolve(c);
+function src(n: string, fn: () => Promise<Ev[]>): Promise<Snapshot> {
+  const c = C[n], now = Date.now();
+  if (c && now >= c.checked && now - c.checked < c.retry)
+    return Promise.resolve(now - c.observed < maxAge ? c : { ...c, ev: [] });
   return BUSY[n] ??= src1(n, fn).finally(() => delete BUSY[n]);
 }
-async function src1(n: string, fn: () => Promise<Ev[]>) {
+async function src1(n: string, fn: () => Promise<Ev[]>): Promise<Snapshot> {
   const c = C[n];
-  try { const ev = await fn(); C[n] = { t: Date.now(), ev, stat: String(ev.length) }; }
-  catch (e) { C[n] = { t: Date.now(), ev: c?.ev ?? [], stat: "off: " + String(e).replace(/^Error: /, "").slice(0, 60) }; }   // keep the last good copy
+  try {
+    const ev = await fn();
+    if (!Array.isArray(ev)) throw Error("Invalid feed");
+    const now = Date.now();
+    C[n] = { checked: now, observed: now, ev, stat: String(ev.length), retry: 90000 };
+  } catch (e) {
+    const checked = Date.now(), observed = c?.observed ?? 0;
+    const missing = /^no\b/i.test(e instanceof Error ? e.message : String(e));
+    const ev = observed > 0 && checked >= observed && checked - observed < maxAge ? c.ev : [];
+    C[n] = { checked, observed, ev, stat: missing ? "off: no source" : "off: unavailable",
+             retry: missing ? 600000 : Math.min(300000, c?.stat.startsWith("off:") ? c.retry * 2 : 60000) };
+  }
   return C[n];
 }
 if (typeof Deno !== "undefined" && Deno.serve) Deno.serve(async (req) => {
@@ -313,7 +327,7 @@ if (typeof Deno !== "undefined" && Deno.serve) Deno.serve(async (req) => {
   if (!rec && req.method === "POST") { try { rec = !!(await req.clone().json())?.record; } catch { /* no body */ } }
   if (rec) {
     const all = await Promise.all(SRC.filter(s => !NOREC.has(s[0])).map(s => src(s[0], s[2])));
-    const rows = all.flatMap(g => g.ev).filter(e => (e.type === "ACCIDENT" || e.type === "POLICE") && !e.planned)
+    const rows = all.filter(g => !g.stat.startsWith("off:")).flatMap(g => g.ev).filter(e => (e.type === "ACCIDENT" || e.type === "POLICE") && !e.planned)
       .map(e => ({ id: e.id, type: e.type, lat: e.lat, lon: e.lon, pub: e.pub, road: e.road, src: e.src }));
     const key = Deno.env.get("SB_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     let saved: unknown = 0;
@@ -331,13 +345,15 @@ if (typeof Deno !== "undefined" && Deno.serve) Deno.serve(async (req) => {
   const stat: Record<string, string> = {}, out: Ev[] = [];
   want.forEach((s, i) => stat[s[0]] = got[i].stat);
   const grid = new Map<string, Ev[]>();                              // the same crash from two feeds → keep one (hub events first)
-  for (const g of got) for (const e of g.ev) {
+  // Prefer fresh observations when two providers report the same incident.
+  const ordered = [...got].sort((a,b) => Number(a.stat.startsWith("off:")) - Number(b.stat.startsWith("off:")));
+  for (const g of ordered) for (const e of g.ev) {
     if (box && !(e.lon >= box[0] && e.lon <= box[2] && e.lat >= box[1] && e.lat <= box[3])) continue;
     const gx = Math.floor(e.lon / .002), gy = Math.floor(e.lat / .0015); let dup = false;
     for (let dx = -1; dx <= 1 && !dup; dx++) for (let dy = -1; dy <= 1 && !dup; dy++)
       dup = !!grid.get(`${gx + dx},${gy + dy}`)?.some(o => o.type === e.type && Math.abs(o.lat - e.lat) < .0015 && Math.abs(o.lon - e.lon) < .002);
     if (dup) continue;
-    out.push(e); const k = `${gx},${gy}`; (grid.get(k) ?? grid.set(k, []).get(k)!).push(e);
+    out.push({ ...e, observedAt: g.observed, stale: g.stat.startsWith("off:") } as Ev); const k = `${gx},${gy}`; (grid.get(k) ?? grid.set(k, []).get(k)!).push(e);
   }
-  return new Response(JSON.stringify({ t: Date.now(), stat, ev: out }), { headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "max-age=30" } });
+  return new Response(JSON.stringify({ t: Date.now(), stat, ev: out }), { headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "private, max-age=30" } });
 });

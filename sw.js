@@ -1,6 +1,6 @@
 // Scout service worker: shows friends' cop alerts as phone notifications, even with the app closed,
 // and keeps the app + map working with no signal (see the "fetch" part at the bottom).
-const NAV_HELPER = new URL("scout-nav-protocol.js?v=270", self.registration.scope);
+const NAV_HELPER = new URL("scout-nav-protocol.js?v=271", self.registration.scope);
 self.addEventListener("install", e => e.waitUntil((async () => {
   // Prime the page and helper together. Preserve data, tiles and alert caches.
   const shell = await caches.open(SHELL);
@@ -78,8 +78,23 @@ self.addEventListener("fetch", e => {
   if (u.hostname === "raw.githubusercontent.com" && /\.(json|geojson|txt)$/.test(u.pathname)) {
     e.respondWith((async () => {
       const key = u.origin + u.pathname;
-      try { const r = await fetch(req); if (r.ok) (await caches.open(DATA)).put(key, r.clone()); return r; }
-      catch { return (await caches.match(key)) || Response.error(); }
+      // Do not replace a good offline snapshot with a failed response or an older status.
+      const cache = await caches.open(DATA).catch(() => null);
+      let r;
+      try { r = await fetch(req); } catch {}
+      if (!r?.ok) return (await cache?.match(key).catch(() => null)) || r || Response.error();
+      if (!cache) return r;
+      if (u.pathname.endsWith("/live.json")) {
+        const prior = await cache.match(key).catch(() => null);
+        const snapshot = await r.clone().json().catch(() => null);
+        const old = prior && await prior.clone().json().catch(() => null);
+        if (!Number.isSafeInteger(snapshot?.updated) || snapshot.updated <= 0 ||
+            snapshot.updated > Date.now()+60000 || (old?.updated <= Date.now()+60000 && snapshot.updated < old.updated) ||
+            !["police","hazards","jams"].every(k => Array.isArray(snapshot[k])))
+          return prior || Response.error();
+      }
+      await cache.put(key, r.clone()).catch(() => {});
+      return r;
     })()); return;
   }
   if (MAPHOST.test(u.hostname)) {

@@ -25,8 +25,15 @@ jobs:
           python-version: "3.12"
       - name: Get the currently published data
         run: |
-          mkdir -p pub
-          if git fetch -q --depth 1 origin data; then git archive origin/data | tar -x -C pub || true; fi
+          set -euo pipefail
+          mkdir -p pub logger/data
+          git fetch -q --depth=1 origin +refs/heads/data:refs/remotes/origin/data
+          old=$(git rev-parse refs/remotes/origin/data)
+          git archive "$old" | tar -x -C pub
+          echo "PUBLISHED_SHA=$old" >> "$GITHUB_ENV"
+          test -s pub/live.json
+          test -s pub/hotspots.json
+
       - name: Build transit files
         run: python logger/transit_build.py pub
       - name: Publish to the data branch
@@ -37,4 +44,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit -q -m "transit $(date -u +'%Y-%m-%d %H:%M')"
-          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data
+          git push -q --force-with-lease="refs/heads/data:$PUBLISHED_SHA" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data
