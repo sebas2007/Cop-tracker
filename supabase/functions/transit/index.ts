@@ -19,7 +19,15 @@ const PRE: Record<string, string> = { lirr: "L:", mnr: "L:mnr:", indygo: "S:indy
 // deno-lint-ignore no-explicit-any
 const cache = new Map<string, { t: number; v: any }>();
 // deno-lint-ignore no-explicit-any
-async function feed(k: string): Promise<any> {
+const pending = new Map<string, Promise<any>>();
+async function feed(k:string) {
+  const old=pending.get(k);
+  if(old) return old;
+  const task=readFeed(k).finally(()=>pending.delete(k));
+  pending.set(k,task);
+  return task;
+}
+async function readFeed(k: string): Promise<any> {
   const c = cache.get(k); if (c && Date.now() - c.t < 20000) return c.v;
   const r = await fetch(FULL[k] || BASE + FEED[k], { signal: AbortSignal.timeout(9000) });
   if (!r.ok) throw new Error(k + " HTTP " + r.status);
@@ -57,35 +65,58 @@ Deno.serve(async (req) => {
         const tu = e.tripUpdate, id = tu?.trip?.tripId, last = tu?.stopTimeUpdate?.at(-1)?.stopId;
         if (id && last) destinations.set(id, last);
       }
-      const trains = new Map<string, {trip:string; route:string; lat:number; lon:number; at:number; stop:string; to:string}>();
+      const trains = new Map<string, {trip:string; route:string; lat:number; lon:number; at:number; stop:string; to:string;speed:number|null;bearing:number|null}>();
       for (const e of f.entity || []) {
         const v = e.vehicle, p = v?.position, trip = v?.trip?.tripId;
         const at = num(v?.timestamp), lat = p?.latitude, lon = p?.longitude;
         if (!trip || !at || !Number.isFinite(at) || now - at > 120 || at > now + 10) continue;
         if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < 40.4 || lat > 41.3 || lon < -74.2 || lon > -71.7) continue;
         if ((trains.get(trip)?.at || 0) >= at) continue;
-        trains.set(trip, {trip, route:v.trip.routeId || "", lat, lon, at, stop:v.stopId || "", to:destinations.get(trip) || ""});
+        trains.set(trip, {trip, route:v.trip.routeId || "", lat, lon, at,
+          speed: Object.hasOwn(p,"speed") && p.speed>=0 && p.speed<100 ? p.speed:null,
+          bearing: Object.hasOwn(p,"bearing") && p.bearing>=0 && p.bearing<=360 ? p.bearing:null, stop:v.stopId || "", to:destinations.get(trip) || ""});
       }
       return out({now, trains:Array.from(trains.values()).slice(0,400)});
     }
-    const stops = (u.searchParams.get("stops") || "").split(",").filter(Boolean).slice(0, 12);
+    const stops = (u.searchParams.get("stops") || "").split(",").filter(Boolean).slice(0, 96);
     const want = new Set<string>(); for (const s of stops) { const id = s.replace(/^[LS]:([a-z]+:)?/, ""); want.add(id); if (/^S:\d/.test(s) || /^S:[A-Z]/.test(s)) { want.add(id + "N"); want.add(id + "S"); } }
-    const feeds = [...new Set((u.searchParams.get("feeds") || "lirr").split(",").filter(k => (FEED[k] || FULL[k]) && !k.startsWith("a")))].slice(0, 6);
-    const now = Date.now() / 1000, dep: unknown[] = [], errs: string[] = [];
+    const feeds = [...new Set((u.searchParams.get("feeds") || "lirr").split(",").filter(k => (Object.hasOwn(FEED,k) || Object.hasOwn(FULL,k)) && !k.startsWith("a")))].slice(0, 6);
+    const now = Date.now() / 1000, dep: any[] = [], errs: string[] = [];
+    const trips = new Set((u.searchParams.get("trips")||"").split(",").filter(Boolean).slice(0,32));
+    const changes: unknown[] = [], sources:Record<string,number>={};
+    const fresh=(t:number|null)=>!!t && t>=now-150 && t<=now+20;
     await Promise.all(feeds.map(async k => {
       try {
         const f = await feed(k);
-        for (const e of f.entity || []) { const tu = e.tripUpdate; if (!tu) continue; const sts = tu.stopTimeUpdate || [];
+        const stamp=num(f.header?.timestamp);
+        if(stamp && !fresh(stamp)) throw Error(k+" stale feed");
+        if(stamp) sources[k]=stamp;
+        for (const e of f.entity || []) {
+          const tu=e.tripUpdate; if(!tu) continue;
+          const trip=tu.trip?.tripId || "", day=tu.trip?.startDate || "";
+          const at=num(tu.timestamp)||stamp;
+          if(at && !fresh(at)) continue;
+          const sts=tu.stopTimeUpdate || [];
+          if([3,7].includes(tu.trip?.scheduleRelationship)) {
+            if(trips.has(trip) || sts.some((s:{stopId:string})=>want.has(s.stopId)))
+              changes.push({trip,day,f:k,at,kind:"cancelled"});
+            continue;
+          }
           const last = sts.at(-1)?.stopId || "";
-          for (const s of sts) { if (!want.has(s.stopId)) continue;
-            const t = num(s.departure?.time) || num(s.arrival?.time); if (!t || t < now - 60 || t > now + 3 * 3600) continue;
+          for (const s of sts) { if (!want.has(s.stopId) && !trips.has(trip)) continue;
             const rail = k in PRE;
-            dep.push({ f: k, st: (PRE[k] || "S:") + (rail ? String(s.stopId) : String(s.stopId).replace(/[NS]$/, "")), dir: rail ? (tu.trip?.directionId ?? null) : String(s.stopId).slice(-1),
-              r: tu.trip?.routeId || "", trip: tu.trip?.tripId || "", t, delay: num(s.departure?.delay ?? s.arrival?.delay), to: String(last).replace(/[NS]$/, "") }); } }
+            const st=(PRE[k] || "S:")+(rail?String(s.stopId):String(s.stopId).replace(/[NS]$/,""));
+            if(s.scheduleRelationship===1){changes.push({trip,day,f:k,at,st,kind:"skipped"}); continue;}
+            if(s.scheduleRelationship===2) continue;
+            const t = num(s.departure?.time) || num(s.arrival?.time); if (!t || t < now - 60 || t > now + 3 * 3600) continue;
+            const event=num(s.departure?.time)?s.departure:s.arrival;
+            dep.push({f:k,st,day,at,arrival:num(s.arrival?.time)||null,dir: rail ? (tu.trip?.directionId ?? null) : String(s.stopId).slice(-1),
+              r: tu.trip?.routeId || "", trip: tu.trip?.tripId || "", t, delay: event && Object.hasOwn(event,"delay") ? num(event.delay):null, to: String(last).replace(/[NS]$/, "") }); } }
       } catch (e) { errs.push(String(e).slice(0, 80)); }
     }));
     // deno-lint-ignore no-explicit-any
     dep.sort((a: any, b: any) => a.t - b.t);
-    return out({ t: Date.now(), dep: dep.slice(0, 200), errs });
+    const picked=dep.filter(d=>trips.has(d.trip)), rest=dep.filter(d=>!trips.has(d.trip));
+    return out({t:Date.now(),sources,changes:changes.slice(0,500),dep:[...picked,...rest].slice(0,trips.size?1200:200),errs});
   } catch (e) { return out({ error: String(e).slice(0, 200) }, 500); }
 });

@@ -66,7 +66,7 @@ async function test() {
   assert.equal(J[0].legs.find(l=>l.k==="ride").times.join(','),'492,505');
   ctx.trLater(0);
   assert(T.plan.opts[0].legs.find(l=>l.k==="ride").dep>492);
-  Object.assign(ctx,{$:()=>null,setPane:noop,setOpen:noop,trGoTick:noop,trPushSync:noop,toast:noop,trRideShape:()=>[[1,2],[3,4]]});
+  Object.assign(ctx,{$:()=>null,setPane:noop,setOpen:noop,trWake:noop,trGoTick:noop,trPushSync:noop,toast:noop,trRideShape:()=>[[1,2],[3,4]]});
 
   vm.runInContext(section('const trEpoch =','function trStop()')+section('function trActiveContent','function trPane(p)'),ctx);
   ctx.trStart(J[0]);
@@ -127,4 +127,22 @@ test().catch(e=>{console.error(e);process.exitCode=1});
   rail.go={snapshot:{opts:[{}]}}; c.trFold(); assert.equal(active,true);
   rail.preview=true; c.trFold(); assert.equal(active,false);
   console.log("PASS station projection, reverse shape, mismatch rejection, preview and active trip collapse");
+}
+{
+  const c=vm.createContext({Date,nyParts:t=>({d:"20261220",m:Math.round(t/60000)}),store:{set:noop},trPushSync:noop,document:{hidden:true}});
+  vm.runInContext(section('function trRelative','const TR_PREFS'),c);
+  const leg=(tid,dep,arr)=>({tid,k:"ride",serviceDay:"20261220",from:"A",to:"B",stops:["A","B"],times:[dep,arr],dep,arr,r:{n:tid}});
+  const first=leg('one',480,500),second=leg('two',510,530),j={legs:[first,{k:'walk',m:5},second]};
+  const live={dep:[{trip:"one",day:"20261220",st:"B",t:508*60,delay:null},{trip:"two",day:"20261220",st:"A",t:512*60,delay:120}]};
+  for(const l of [first,second])c.trRefreshLeg(l,live,"20261220");
+  assert.equal(first.predictions[1],508);assert.equal(second.live,2);
+  assert.equal(c.trRisk(j).margin,-1);
+  const G={legs:[{k:"ride"},{k:"walk"},{k:"ride"}],snapshot:{opts:[j]}};
+  c.trUpdateJourney(G);assert.equal(G.legs[2].depOffset,120000);
+  assert.equal(c.trChange({changes:[{kind:"cancelled",trip:"two",day:"20261221"}]},second),"");
+  c.trRefreshLeg(second,{changes:[{kind:"skipped",trip:"two",st:"B"}]},"20261220");
+  assert.equal(c.trRisk(j).block,true);
+  assert.equal(c.trRisk(j,Date.now()+100000),null);
+  assert.equal(c.trPrediction(live,'A','two','20261220',510,'20261221'),undefined);
+  console.log("PASS absolute predictions, service day, transfer slack, skipped destination, stale expiry");
 }
