@@ -54,8 +54,16 @@ async function test() {
   assert.match(ctx.trPlanPane(),/Stewart/);
   assert.match(ctx.trPlanPane(),/NHP/);
   assert.match(ctx.trPlanPane(),/Directions/);
-  assert.match(ctx.trPlanPane(),/data-ride-go="0">Go/);
+  assert.match(ctx.trPlanPane(),/data-ride-go="0">.*Go<\/button>/);
   assert.match(ctx.trPlanPane(),/By departure/);
+  T.plan.details=true;
+  const steps=ctx.trPlanPane();
+  assert.match(steps,/stationRow/);
+  assert.match(steps,/Live estimate/);
+  assert.match(steps,/Jamaica/);
+  assert.match(steps,/data-rail-map/);
+  assert.match(steps,/data-rail-save/);
+  assert.equal(J[0].legs.find(l=>l.k==="ride").times.join(','),'492,505');
   ctx.trLater(0);
   assert(T.plan.opts[0].legs.find(l=>l.k==="ride").dep>492);
   Object.assign(ctx,{$:()=>null,setPane:noop,setOpen:noop,trGoTick:noop,trPushSync:noop,toast:noop,trRideShape:()=>[[1,2],[3,4]]});
