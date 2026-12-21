@@ -1907,7 +1907,7 @@ body.m-transit:not(.sheetup) #railDock {display:block}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v275";
+const APP_VERSION = "v276";
 const NavBridge = (() => {
   const gate = window.ScoutNavigationProtocol && new ScoutNavigationProtocol.Gate();
   let mode = "legacy", applying = false, pending = 0, pendingStarts = 0, chain = Promise.resolve(), localSession = null, ownRevision = -1, latestStart, simSequence = Date.now(), connection, connectingStart;
@@ -2066,7 +2066,7 @@ const NavBridge = (() => {
 
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
-if (APP_VERSION === "v275") {
+if (APP_VERSION === "v276") {
   const label = document.createElement("div");
   label.textContent = "Web " + APP_VERSION;
   label.style.cssText = "position:absolute;top:calc(42% + 176px);width:100%;text-align:center;color:#eef3ff;font:500 13px system-ui";
@@ -12914,7 +12914,7 @@ document.addEventListener("click", async e => {
     if (f.dep+Math.min(0,Date.now()-f.liveAt<90000 ? f.live||0 : 0)<trRelative(TR.plan.D)) { trLater(i); return; }
     TR.sel=i; trStart(j); return;
   }
-  if (more) { const i=+more.dataset.trDetail; TR.plan.details=i!==TR.sel || !TR.plan.details; TR.sel=i; trPlanDraw(); if(TR.plan.details) trPlanLive(); modeUi(); return; }
+  if (more) { const i=+more.dataset.trDetail; TR.plan.details=!!dock || i!==TR.sel || !TR.plan.details; TR.sel=i; trPlanDraw(); if(TR.plan.details) trPlanLive(); modeUi(); return; }
   if (next) { trLater(+next.dataset.rideNext); return; }
   if (locate) { const tid=TR.plan.opts[+locate.dataset.locateTrain].legs.find(l=>l.k==="ride").tid; trShowTrain(TR.fleet?.find(x=>x.trip===tid)); return; }
   if (tx==="times" || tx==="best") { TR.plan.byTime=tx==="times"; modeUi(); return; }
