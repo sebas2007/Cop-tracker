@@ -3,6 +3,9 @@ name: Update transit
 # Once a night: LIRR, subway and bus schedules (MTA, NICE, Suffolk County Transit), plus other cities (transit/<city>/) → data branch.
 # Transit mode in the app reads these and plans trips on the phone itself (no limits, works with no signal).
 on:
+  push:
+    branches: [main]
+    paths: ['logger/transit_build.py']
   schedule:
     - cron: "23 8 * * *"          # ~3:23 AM New York time
   workflow_dispatch:
@@ -35,7 +38,12 @@ jobs:
           test -s pub/hotspots.json
 
       - name: Build transit files
-        run: python logger/transit_build.py pub
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            python -c "import sys; sys.path.insert(0, 'logger'); import transit_build as tb; tb.main()" pub
+          else
+            python logger/transit_build.py pub
+          fi
       - name: Publish to the data branch
         run: |
           cd pub

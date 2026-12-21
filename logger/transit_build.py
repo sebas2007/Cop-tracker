@@ -34,7 +34,8 @@ NYC_EXTRA = [
     ("path", ["https://www.panynj.gov/content/dam/path/gtfs/PATH_GTFS.zip"], {}),
     ("amtk", ["https://content.amtrak.com/content/gtfs/GTFS.zip"], {"near": True, "no_bus": True}),
 ]
-NY = dt.timezone(dt.timedelta(hours=-5))          # only used to pick "today" (an hour off at DST doesn't matter: 8 days are built)
+from zoneinfo import ZoneInfo
+NY = ZoneInfo("America/New_York")          # only used to pick "today" (an hour off at DST doesn't matter: 8 days are built)
 
 def get(url, tries=3, timeout=180):
     for i in range(tries):
@@ -164,19 +165,53 @@ def timetable(z, prefix, stop_key, keep_trip_ids):
             if seq and seq[-1][0] == s: continue                  # same station twice in a row (platform change)
             seq.append((s, m))
         if len(seq) < 2: continue
-        t = trips[tid]; key = (t["route_id"], tuple(s for s, _ in seq))
+        t = trips[tid]; key = (t["route_id"], tuple(s for s, _ in seq), t.get("trip_headsign"), t.get("shape_id") if keep_trip_ids else None)
         if key not in pats: pats[key] = {"r": ri(t["route_id"]), "h": (t.get("trip_headsign") or "")[:40], "s": [si(s) for s in key[1]], "trips": []}
         times = [m for _, m in seq]
         if any(b < a for a, b in zip(times, times[1:])): continue
-        mk = (key, tuple(times))                                # the same train on several days: one row, days in its mask
+        mk = (key, tuple(times), tid if keep_trip_ids else None)                                # the same train on several days: one row, days in its mask
         if mk in merged: merged[mk][0] |= svc_mask[t["service_id"]]; continue
         row = [svc_mask[t["service_id"]]] + ([tid] if keep_trip_ids else []) + [times[0]] + [b - a for a, b in zip(times, times[1:])]
         merged[mk] = row; pats[key]["trips"].append(row)
     P = []
     for p in pats.values():
         off = 2 if keep_trip_ids else 1
+        if keep_trip_ids and p["trips"]: p["shape"] = trips[p["trips"][0][1]].get("shape_id")
         p["trips"].sort(key=lambda r: r[off]); P.append(p)
     return {"gen": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "routes": rlist, "stops": stops, "dates": dates, "pats": P}
+
+def publish_part(name, obj):
+    path = os.path.join(OUT, "transit", name)
+    body = json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode()
+    if len(body) > 75000000: raise ValueError("oversized " + name)
+    with open(path, "wb") as f: f.write(body)
+    return len(body)
+
+def build_extras(zips, tl):
+    lines = defaultdict(list)
+    used = {p.get("shape") for p in tl["pats"]}
+    for r in stream(zips["lirr"], "shapes.txt"):
+        if r["shape_id"] in used:
+            lines[r["shape_id"]].append((int(r["shape_pt_sequence"]),round(float(r["shape_pt_lon"]),6),round(float(r["shape_pt_lat"]),6)))
+    shapes = {key: rdp([[x,y] for _,x,y in sorted(v)],3) for key,v in lines.items() if len(v)>1}
+    publish_part("tracks.json", {"gen":tl["gen"],"shapes":shapes})
+    areas = []
+    for k in BUS:
+        if k not in zips: continue
+        try:
+            z = zips[k]
+            prefix = "S:bus" + k + ":"
+            tt = timetable(z, prefix, lambda i:prefix+i, False)
+            wanted = set(tt["stops"])
+            points = [[prefix+r["stop_id"],r["stop_name"],round(float(r["stop_lat"]),5),round(float(r["stop_lon"]),5),"b",[]]
+                      for r in table(z,"stops.txt") if prefix+r["stop_id"] in wanted]
+            if not points or len(points)!=len(wanted) or not any(p["trips"] for p in tt["pats"]): continue
+            tt["points"]=points
+            size=publish_part("bus-"+k+".json",tt)
+            areas.append(dict(key=k,size=size,bounds=[fn(x[i] for x in points) for fn in (min,max) for i in (2,3)]))
+            print("bus schedule", k, len(points), size)
+        except Exception as exc: print("::warning::bus schedule skipped",k,str(exc)[:120])
+    publish_part("network.json",dict(gen=tl["gen"],dates=tl["dates"],areas=areas,shapes=len(shapes)))
 
 def main():
     t0 = time.time(); zips = {}
@@ -187,7 +222,7 @@ def main():
             except zipfile.BadZipFile: print(k, "not a zip")
         else: print(k, "download failed")
     if "lirr" not in zips or "sub" not in zips:
-        print("LIRR or subway schedule missing: keeping yesterday's files"); return
+        raise RuntimeError("Core feed missing. Keep published data.")
 
     feats, stops = [], []
     # LIRR
@@ -211,7 +246,7 @@ def main():
     for s in table(z, "stops.txt"):
         if s["stop_id"] in sub_lines and par.get(s["stop_id"]) == s["stop_id"]:
             stops.append(["S:" + s["stop_id"], s["stop_name"], round(float(s["stop_lat"]), 5), round(float(s["stop_lon"]), 5), "s", sorted(sub_lines[s["stop_id"]])])
-    # buses: map lines only (faint on the map)
+    # Keep the overview light. Regional timetables are separate downloads.
     nb = 0
     for k in BUS:
         if k not in zips: continue
@@ -234,6 +269,12 @@ def main():
 
     tl = timetable(zips["lirr"], "L:", lambda s: "L:" + s, True)
     ts = timetable(zips["sub"], "S:", lambda s: "S:" + par.get(s, s), False)
+    for name, core in (("rail",tl),("subway",ts)):
+        if len(core["stops"])<80 or sum(len(p["trips"]) for p in core["pats"])<100:
+            raise RuntimeError("Incomplete "+name+" schedule")
+        if not any(t[0]&2 for p in core["pats"] for t in p["trips"]):
+            raise RuntimeError("No service today for "+name)
+    build_extras(zips,tl)
     tl = merge_tt(tl, timetable_parts(xl, True)); ts = merge_tt(ts, timetable_parts(xs, False))
     for name, t in (("tt-lirr.json", tl), ("tt-sub.json", ts)):
         with open(os.path.join(OUT, "transit", name), "w") as f:
