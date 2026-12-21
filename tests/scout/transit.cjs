@@ -1,0 +1,84 @@
+// Synthetic times and distances. No live feeds or personal locations.
+const fs = require('node:fs'), vm=require('node:vm'), assert=require('node:assert/strict');
+const src = fs.readFileSync(process.argv[2] || 'index.html','utf8');
+function section(a,b) {
+  const i=src.indexOf(a), j=src.indexOf(b,i);
+  assert(i>=0 && j>i,a);
+  return src.slice(i,j);
+}
+const noop=()=>{}, today='20261220', clock={d:today,m:480};
+const ids=['L:Penn','L:Jamaica','L:NHP','L:Stewart','L:Floral'];
+const pats=[], sp=ids.map(()=>[]), idx=new Map(ids.map((id,i)=>[id,i]));
+function train(s,...times) {
+  const r={n:'Line '+pats.length,id:pats.length,c:'#345678'};
+  s.forEach((stop,i)=>sp[stop].push(pats.length,i));
+  pats.push({s, k:'l',r,dates:[today,'20261221'],day:{},trips:times.map((t,i)=>({times:t,tid:'T'+r.id+i,m:3}))});
+}
+train([0,2],[490,540],[494,528]); // later express passes local
+train([0,1],[492,505]);
+train([1,3],[509,523]);
+train([0,4],[500,539],[10,38]);
+const net={ids,idx,pats,sp,tf:ids.map(()=>[]),n:ids.length,xy:[[0,0],[5,0],[9,0],[11,0],[10.2,0]]};
+let alerts, matrix;
+const ctx=vm.createContext({
+  PL:()=>({home:{lat:10,lon:0}}),document:{},console,AbortSignal, Date, C:{}, S:{}, setSrc:noop,FC:noop,modeUi:noop,md:()=> 'transit',
+  trPlanDraw:noop,trPlanLive:noop, trNet:async()=>net,trInNYC:()=>true,nyParts:()=>clock,
+  meters:(a,b)=>Math.abs(a[0]-b[0])*2000,store:{get:()=>[],set:noop},
+  trWalkMins:async (a,bs,rev)=>bs.map(b=>rev?({9:7,11:10,10.2:4})[b[0]]:2),
+  trName:x=>x, osrmOnly:async()=>[],OSRM:'/route/',fetch:async()=>({json:async()=>({durations:[[300],[60],[90]]})}),
+  esc:String,ic:noop,trPill:noop,trDark:()=>false,TT_APP:'test',frOn:()=>true,
+  rpc:async(_,o)=>{alerts=o.p_alerts; return alerts.length;}
+});
+vm.runInContext([
+  section('var TR = {','const TRF ='),section('const ymdAdd =','const SUBFEED'),
+  section('function trDayTrips','/* ---------------- live times'),
+  section('function trSaved','/* ride line on the map'),
+  section('function trDayHint','const TRW ='),
+  section('function trInvalidate','async function trWalkMins'),
+  section('function trPushSync','const trDone =')
+].join('\n'),ctx);
+async function test() {
+  const T=ctx.TR;
+  Object.assign(T,{from:{name:'Penn',lat:0,lon:0},to:{name:'Floral Park',lat:10,lon:0},acc:'walk',pref:'fast'});
+  ids.forEach((id,i)=>T.sById[id]=[id,id,...net.xy[i]]);
+  assert.match(ctx.trPlanPane(),/Compare trips/); assert.match(ctx.trPlanPane(),/Home/);
+  await ctx.trPlan();
+  assert(!T.plan.err,T.plan.err);
+  const J=T.plan.opts;
+  assert.equal(J.length,3);
+  assert.equal(J[0].arr,533);
+  assert.equal(J[0].slack,4);
+  assert.equal(J[1].arr,535);
+  assert.equal(J[1].dep,488);
+  assert(!J.some(j=>j.pickup));
+  assert.match(ctx.trPlanPane(),/Stewart/);
+  assert.match(ctx.trPlanPane(),/NHP/);
+  assert.match(ctx.trPlanPane(),/Directions/);
+  T.pref='few'; await ctx.trPlan(); assert.equal(T.plan.opts[0].rides,1);
+  T.pref='walk'; await ctx.trPlan(); assert.equal(T.plan.opts[0].walkMin,4);
+  T.when='arr'; T.whenT='08:54'; await ctx.trPlan();
+  assert(T.plan.opts.length && T.plan.opts.every(j=>j.arr<=534));
+  T.pickup=true; T.when='now'; T.pref='fast'; await ctx.trPlan();
+  assert(T.plan.opts.some(j=>j.pickup)); assert(T.plan.opts.some(j=>!j.pickup));
+  clock.m=1430; T.pickup=false; T.when='arr'; T.whenT='00:45'; await ctx.trPlan();
+  assert.equal(T.plan.opts[0].arr,1482); assert.match(ctx.trPlanPane(),/Tomorrow/);
+  assert.equal(ctx.trRelative('20261221'),-10);
+  assert.equal(ctx.trCost({riders:'2',fare:'9.75',extras:'3',drive:'40'}).transit,2250);
+  assert.equal(ctx.trCost({riders:'1',fare:'',extras:'0',drive:'22'}),null);
+  assert.equal(ctx.trPrediction({dep:[{st:'A',trip:'wrong',delay:0}]},'A','other',today,1430),undefined);
+  const now=Date.now(), m=60000;
+  T.go={delay:5,leave:now+20*m,board:now+30*m,arr:now+70*m,done:{},lirr:true,mode:'l',
+    legs:[{k:'ride',dep:now+30*m,arr:now+42*m},{k:'ride',dep:now+55*m,arr:now+70*m}]};
+  ctx.trPushSync(); await T.pushQueue;
+  assert.equal(alerts.find(a=>a.k==='go').at,T.go.leave);
+  assert.equal(alerts.find(a=>a.k==='off0').at,now+45*m);
+  assert.equal(alerts.find(a=>a.k==='stop').at,T.go.arr-3*m);
+  assert(alerts.some(a=>a.k==='tix'));
+  const old=ctx.trPlan(); ctx.trInvalidate(); await old; assert.equal(T.plan,null);
+  vm.runInContext(section('async function trWalkMins','async function trWalk('),ctx);
+  ctx.fetch=async url=>{matrix=JSON.parse(decodeURIComponent(url.split('?json=')[1]));return {json:async()=>({sources_to_targets:[[{time:180}],[{time:120}]]})}};
+  assert.equal((await ctx.trWalkMins([10,0],[[9,0],[11,0]],true)).join(','),'3,2');
+  assert.equal(matrix.targets[0].lat,10);
+  console.log('PASS Transit planner, Penn alternatives, overtaking, walking, pickup, deadlines, overnight, budget, reminders and cancellation');
+}
+test().catch(e=>{console.error(e);process.exitCode=1});
