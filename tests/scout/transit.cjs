@@ -68,7 +68,7 @@ async function test() {
   assert(T.plan.opts[0].legs.find(l=>l.k==="ride").dep>492);
   Object.assign(ctx,{$:()=>null,setPane:noop,setOpen:noop,trWake:noop,trGoTick:noop,trPushSync:noop,toast:noop,trRideShape:()=>[[1,2],[3,4]]});
 
-  vm.runInContext(section('const trEpoch =','function trStop()')+section('function trActiveContent','function trPane(p)'),ctx);
+  vm.runInContext(section('const trEpoch =','function trStop()')+section('function trPending','function trNearby')+section('function trActiveContent','function trPane(p)'),ctx);
   ctx.trStart(J[0]);
   const snapshot=JSON.parse(JSON.stringify(T.go));
   ctx.trInvalidate();
@@ -96,6 +96,12 @@ async function test() {
     legs:[{k:'ride',dep:now+30*m,arr:now+42*m},{k:'ride',dep:now+55*m,arr:now+70*m}]};
   ctx.trPushSync(); await T.pushQueue;
   assert.equal(alerts.find(a=>a.k==='go').at,T.go.leave);
+  assert(!alerts.some(a=>a.k==='off0'||a.k==='stop'));
+  assert.equal(ctx.trPending(T.go,now+48*m).i,0);
+  T.go.boarded={0:true};ctx.trPushSync();await T.pushQueue;
+  assert(!alerts.some(a=>a.k==='stop'));
+  assert.equal(ctx.trPending(T.go,now+48*m).i,1);
+  T.go.boarded[1]=true;ctx.trPushSync();await T.pushQueue;
   assert.equal(alerts.find(a=>a.k==='off0').at,now+45*m);
   assert.equal(alerts.find(a=>a.k==='stop').at,T.go.arr-3*m);
   assert(alerts.some(a=>a.k==='tix'));

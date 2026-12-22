@@ -1985,7 +1985,7 @@ body.m-transit #scoutTabs button[data-trip-pane=m1]{flex:1.65}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v278";
+const APP_VERSION = "v279";
 const NavBridge = (() => {
   const gate = window.ScoutNavigationProtocol && new ScoutNavigationProtocol.Gate();
   let mode = "legacy", applying = false, pending = 0, pendingStarts = 0, chain = Promise.resolve(), localSession = null, ownRevision = -1, latestStart, simSequence = Date.now(), connection, connectingStart;
@@ -2144,7 +2144,7 @@ const NavBridge = (() => {
 
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
-if (APP_VERSION === "v278") {
+if (APP_VERSION === "v279") {
   const label = document.createElement("div");
   label.textContent = "Web " + APP_VERSION;
   label.style.cssText = "position:absolute;top:calc(42% + 176px);width:100%;text-align:center;color:#eef3ff;font:500 13px system-ui";
@@ -2997,8 +2997,8 @@ async function loadUsCams() {
 }
 function mergeCams(list, alpr = []) {
   list = list.filter(camKeep);
-  const add = (arr, l) => { const seen = new Set(arr.map(c => c.lat.toFixed(4) + c.lon.toFixed(4)));
-    for (const c of l) { const k = c.lat.toFixed(4) + c.lon.toFixed(4); if (!seen.has(k)) { seen.add(k); arr.push(c); } } };
+  const add = (arr, l) => { const seen = new Set(arr.map(c => c.kind+":"+c.lat.toFixed(4)+":"+c.lon.toFixed(4)));
+    for (const c of l) { const k = c.kind+":"+c.lat.toFixed(4)+":"+c.lon.toFixed(4); if (!seen.has(k)) { seen.add(k); arr.push(c); } } };
   add(S.cams, list); add(S.alpr, alpr);
   drawCams(); render();
 }
@@ -5133,7 +5133,7 @@ function scoutFresh(now, stamp, age) {
 function gpsHi() {
   let fol = false; try { fol = !!FOL.id; } catch {}
   const recentMotion = scoutFresh(Date.now(), S.motionAt, 30000) && S.speed > 4;
-  return !!(S.drive || N.nav || S.autoDrive || recentMotion || fol ||
+  return !!(S.drive || N.nav || S.autoDrive || (recentMotion && md()!=="transit") || fol ||
     (typeof FT !== "undefined" && FT?.on && FT.role !== "watch"));
 }
 function scoutExpireAuto(now) {
@@ -5215,7 +5215,7 @@ function scoutWatchdog() {
   const now = Date.now();
   scoutExpireAuto(now);
   // Only the native shell can continue automatic detection without this page.
-  const idle=document.hidden && typeof IS_APP!=="undefined" && IS_APP && window.Capacitor && md()==="drive" &&
+  const idle=document.hidden && (md()==="transit" || (typeof IS_APP!=="undefined" && IS_APP && window.Capacitor && md()==="drive")) &&
     !S.drive&&!S.autoDrive&&!S.sim&&!N.nav&&!FOL.id&&!FR.shareOn&&!(FR.groups?.length&&C.share)&&
     !(typeof FT!=="undefined"&&FT?.on)&&!scoutFresh(now,S.cpAt,70000)&&!scoutFresh(now,S.motionAt,30000);
   if(idle){
@@ -5933,6 +5933,7 @@ function setPane(p) {
   if (p !== "predict") stopPlay();
   if (p === "traffic") ttIncidents(true);
   if (p === "settings") renderSettings(); else if (p === "friends") { renderFriends(); loadMeetups(); pushCheck(); accLoad(true); } else if (p === "m1" || p === "m2") { renderModePane(p); modeRefresh(false); } else render();
+  if(p==="m1" && md()==="transit" && !sheetOpen) setTimeout(()=>trRefresh(false),0);
   if (p === "predict" && frOn()) { const c = S.me || ref(); loadAreaHotspots(c); }
   syncLayers(); if (!sheetOpen) setOpen(true);
 }
@@ -8695,6 +8696,7 @@ let overSince = 0, lastHard = 0;
    Stopped for 5 minutes (not just traffic or a long light) = drive over. */
 let fastSince = 0, slowSince = 0, fastAt = null;
 function autoDrive() {
+  if(md()==="transit"){fastSince=slowSince=0;fastAt=null;return;}
   if (S.drive || S.sim || !S.me || md() === "boat" || md() === "fly") { fastSince = slowSince = 0; return; }   // a boat ride or a flight isn't a drive
   if (S.acc > 40 || !Number.isFinite(S.acc) || S.acc < 0) { fastSince = 0; fastAt = null; return; }
   const v = S.speed || 0, now = Date.now();
@@ -8810,7 +8812,7 @@ async function frTick() {
 }
 async function frTick2() {
   document.body.classList.toggle("canreport", !!(frOn() && S.drive && !S.sim));     // everyone can report (before: only people in a friends group)
-  if (FOL.id && !FOL.polling) followPoll();
+  if(FR.shareOn && FR.linkUntil && Date.now()>=FR.linkUntil) FR.shareOn=false;
   if (!frOn() || ((!FR.me || !FR.groups.length) && !FR.shareOn)) { document.body.classList.remove("sharing"); return; }
   const now = Date.now(), gpsFresh = !!S.sim || scoutFresh(now,S.fixT,20000);
   // GPS gone quiet (frozen, or the phone is throttling the app): send nothing, so OwnTracks takes over within seconds instead of friends seeing an old spot
@@ -8825,8 +8827,10 @@ async function frTick2() {
     if (driving && N.dest?.meetup && now - (FR.lastMeet || 0) > 15000) { FR.lastMeet = now; rpc("meetup_status_set", { p_id: N.dest.meetup, p_state: "going", p_eta: Math.round(N.info?.left || 0) }).catch(() => {}); }
     pushArea();
     if (!FR.groups.length) return;
-    FR.live = await rpc("friends_live") || []; drawFriends();
-    if (S.pane === "friends") renderFriendsLive();
+    if(!FOL.id && !document.hidden && now-(FR.lastRead||0)>=(sheetOpen && S.pane==="friends" || driving ? 2800:14000)){
+      FR.live = await scoutOnce("friends:"+FR.sess?.uid,()=>rpc("friends_live")) || []; FR.lastRead=now; drawFriends();
+      if (S.pane === "friends") renderFriendsLive();
+    }
     if (now - (FR.lastRep || 0) > (S.drive ? 7000 : 15000)) { FR.lastRep = now; loadFriendReports(); }
     if (now - (FR.lastMt || 0) > 30000) { FR.lastMt = now; loadMeetups(); }
   } catch (e) { FR.err = e.message; }
@@ -9556,7 +9560,7 @@ async function shareETA() {
   if (!frOn()) return toast("warn", "Friends isn't set up", "See README → Friends setup", 3500);
   try {
     if (!FR.me) { const n = prompt("Your name (shown to whoever opens the link):"); if (!n) return; FR.me = { name: n.slice(0, 24), color: COLORS[1] }; store.set("fr.me", FR.me); await rpc("set_profile", { p_name: FR.me.name, p_color: FR.me.color }); }
-    const tok = await rpc("create_share", { p_hours: 4 }); FR.shareOn = true; FR.lastPush = 0; frTick();
+    const tok = await rpc("create_share", { p_hours: 4 }); FR.shareOn = true; FR.linkUntil=Date.now()+14400000; FR.lastPush = 0; frTick();
     const url = location.origin + location.pathname + "?eta=" + tok, text = N.dest ? `I'm on my way to ${N.dest.name}. Follow my drive live:` : "Follow my drive live:";
     try { if (navigator.share) { await navigator.share({ title: "My ETA", text, url }); } else throw 0; }
     catch (x) { if (x && x.name === "AbortError") return; try { await navigator.clipboard.writeText(text + " " + url); toast("info", "ETA link copied", "Paste it to anyone · stops when you end the drive", 4000); } catch { toast("info", "ETA link", url, 8000); } }
@@ -10042,8 +10046,8 @@ $("#fReload").onclick = async () => {
   } finally { b.classList.remove("spin"); }
 };
 async function followPoll() {
-  if (!FOL.id || FOL.polling) return; FOL.polling = true;
-  try { const rows = await rpc("friends_live"); FR.live = rows || []; drawFriends(); if (S.pane === "friends") renderFriendsLive();
+  if (!FOL.id || FOL.polling || document.hidden) return; const target=FOL.id; FOL.polling = true;
+  try { const rows = await scoutOnce("friends:"+FR.sess?.uid,()=>rpc("friends_live")); if(FOL.id!==target){FOL.polling=false;return;} FR.live = rows || []; drawFriends(); if (S.pane === "friends") renderFriendsLive();
     const f = FR.live.find(x => x.id === FOL.id);
     if (f) { FOL.missing = 0; feedFollow(f); }
     else if (++FOL.missing >= 6) { toast("info", (FOL.f?.name || "Your friend") + " stopped driving", "", 3500); stopFollow(); }
@@ -10532,7 +10536,8 @@ const center = () => { const c = map.getCenter(); return [c.lat, c.lng]; };
 /* ---------------- switching ---------------- */
 function applyMode(m, quiet) {
   if (!MODES[m]) m = "drive";
-  const was = md(); C.mode = m; saveC();
+  const was = md(); if(m==="transit" && S.autoDrive && !S.drive && !N.nav && !FR.shareOn){S.autoDrive=false;try{finishTrip();frTick();}catch{}}
+  C.mode = m; saveC();
   if (was==="transit" && m!=="transit" && typeof TR!=="undefined" && TR) { trClearFleet(); $("#railDock")?.remove(); }
   for (const k in MODES) document.body.classList.toggle("m-" + k, k === m);
   $("#ver").textContent = APP_VERSION + " · " + MODES[m][0];
@@ -12010,6 +12015,8 @@ async function trLoadMap() {
   const city = TR.city;
   if (!TR.stops) try { const s = await trGet("stops.json"); if (city !== TR.city) return; TR.stops = s; TR.sById = Object.fromEntries(TR.stops.map(s => [s[0], s])); } catch (e) { console.warn("transit stops", e); }
   if (!TR.lines) try { const lines = await trGet("lines.geojson"); if (city !== TR.city) return; TR.lines = lines; for (const f of TR.lines.features) if (f.properties.k !== "b") TR.lcol[f.properties.k + ":" + f.properties.n] = f.properties.c; } catch (e) { console.warn("transit lines", e); }
+  if(TR.renderLines===TR.lines && TR.renderStops===TR.stops && D["t-lines"]===TR.lines && D["t-stops"])return;
+  TR.renderLines=TR.lines;TR.renderStops=TR.stops;
   setSrc("t-lines", TR.lines || FC());
   setSrc("t-stops", FC((TR.stops || []).map(s => ({ type: "Feature", properties: { id: s[0], n: s[1], k: s[4] }, geometry: { type: "Point", coordinates: [s[3], s[2]] } }))));
 }
@@ -12145,8 +12152,8 @@ async function trLive(stops,tripIds=[]) {
   const feeds = new Set(); for (const id of stops) { const s = TR.sById[id]; if (!s) continue; const ag = trAg(id);
     if (ag) { if (ag === "mnr" || ag === "indygo") feeds.add(ag); } else if (s[4] === "l") feeds.add("lirr"); else for (const l of s[5]) if (SUBFEED[l]) feeds.add(SUBFEED[l]); }
   if (!feeds.size) return { dep: [] };
-  const r = await fetch(`${SB_URL}/functions/v1/transit?op=dep&stops=${encodeURIComponent(stops.join(","))}&trips=${encodeURIComponent(ids)}&feeds=${[...feeds].join(",")}`, { signal: AbortSignal.timeout(12000) });
-  if (!r.ok) throw new Error("Live feed unavailable"); const v = await r.json(); cache[key] = { at: Date.now(), v }; return v;
+  return scoutOnce("dep:"+TR.city+":"+key,async()=>{const r = await fetch(`${SB_URL}/functions/v1/transit?op=dep&stops=${encodeURIComponent(stops.join(","))}&trips=${encodeURIComponent(ids)}&feeds=${[...feeds].join(",")}`, { signal: AbortSignal.timeout(12000) });
+  if (!r.ok) throw new Error("Live feed unavailable"); const v = await r.json(); if(!Array.isArray(v?.dep))throw Error("Missing departures"); cache[key] = { at: Date.now(), v }; return v;});
 }
 async function trAlerts(force) {
   if (!TR.ci.live) return TR.alerts = [];
@@ -12211,7 +12218,7 @@ async function trRefresh(force) {
   if (md()==="transit" && trCurrentRide() && (TR.drawLines!==TR.lines || TR.drawStops!==TR.stops || !D["t-route-stops"]?.features?.length)) trPlanDraw(TR.go && !TR.preview);
   if (TR.refreshToken !== token || TR.city !== city) return;
   if (!TR.rName) try { const T = await trGet("tt-lirr.json"); if (TR.refreshToken !== token || TR.city !== city) return; TR.rName = {}; TR.rCol = {}; for (const r of T.routes) { TR.rName[r[0]] = (r[2] || r[1]).replace(/ Branch$/, ""); TR.rCol[r[0]] = r[3]; } } catch {} trAlerts(force).then(() => { if (md() === "transit") modeUi(); });
-  if(document.hidden || md()!=="transit" || (TR.go && (S.pane!=="m1" || !sheetOpen))) return;
+  if(document.hidden || md()!=="transit" || S.pane!=="m1" || !sheetOpen) return;
   const near = trNear(); TR.boards = TR.boards || {};
   await Promise.all(near.map(async ({ s }) => {
     let board;
@@ -13083,10 +13090,11 @@ function trPushSync() {
     if (G.lirr && G.mode==="l") add("tix", G.board + d - 6 * 60000, "Check track and ticket", "Check TrainTime or the station board for your track before boarding.");
     const rides = (G.legs || []).filter(l=>l.k==="ride");
     rides.slice(0,-1).forEach((l,i)=>{
+      if(!G.boarded?.[i])return;
       const next = rides[i+1], arrival = l.arr + (l.arrOffset??(i===0 ? d : 0));
       add("off"+i, Math.max(l.dep,arrival-120000), `Change at ${l.to}`, `${next.line} from ${next.from} at ${at(next.dep+(next.depOffset||0))}. Check the platform and connection.`);
     });
-    add("stop", G.arr + (G.finalOffset??(rides.length===1 ? d : 0)) - 180000, "Approaching your stop", `Get ready to get off at ${G.last}.`); }
+    if(G.boarded?.[rides.length-1]) add("stop", G.arr + (G.finalOffset??(rides.length===1 ? d : 0)) - 180000, "Scheduled stop soon", `Check for ${G.last} on board.`); }
   TR.pushQueue = (TR.pushQueue || Promise.resolve()).then(async () => {
     if (TR.go !== G) return;
     try {
@@ -13120,15 +13128,43 @@ function trNativeSync(G){
   const now=Date.now(),events=[];
   const add=(t,title,line)=>{if(t>now && t-now<86400000)events.push({t:Math.round(t/1000),title,line})};
   add(G.leave,"Time to leave",G.stName);
-  for(const l of G.legs.filter(l=>l.k==="ride")){
-    add(l.dep+(l.depOffset||0),"Board at "+l.from,l.line);
+  for(const [i,l] of G.legs.filter(l=>l.k==="ride").entries()){
+    if(!G.boarded?.[i]){add(l.dep+(l.depOffset||0),"Confirm boarding at "+l.from,l.line); break;}
+
     add(l.arr+(l.arrOffset||0),"Get off at "+l.to,l.line);
   }
-  if(!events.length){if(TR.nativeKey){TR.nativeKey="";plugin.end().catch(()=>{});}return;}
+  if(!events.length){if(TR.nativeKey!=="idle"){TR.nativeKey="idle";plugin.end().catch(()=>{TR.nativeKey=""});}return;}
   const key=JSON.stringify([events,!!C.push]);
   if(TR.nativeKey===key)return;
   TR.nativeKey=key;
   plugin.sync({events,local:!C.push}).catch(()=>{TR.nativeKey="";});
+}
+function trPending(G,now=Date.now()){
+  const rides=G.legs.filter(l=>l.k==="ride");
+  for(const [i,r] of rides.entries()){
+    if(i && now<rides[i-1].arr+(rides[i-1].arrOffset||0))return null;
+    if(!G.boarded?.[i])return {i,r,dep:r.dep+(r.depOffset||0),arr:r.arr+(r.arrOffset||0)};
+  }
+  return null;
+}
+function trConfirmCard(G,p){
+ const now=Date.now(),{i,r,dep,arr}=p;
+ return `<div class="trKicker">Board at ${esc(r.from)} · ${fmtM(nyParts(dep).m)}</div><strong>${now<dep?"Ready to board?":"Did you catch the "+esc(String(r.line))+"?"}</strong>
+ <small>Confirm boarding to enable stop reminders.</small>
+ <div class="rideTools">${now<arr && !G.risk?.block?'<button class="on" data-tx="aboard">I’m on board</button>':""}<button data-tx="missed">Missed it · Next train</button><button data-tx="itinerary">Steps</button><button data-tx="endRide">End</button></div>`;
+}
+async function trReplacement(G,i){
+ const P=G.snapshot,r=P?.opts[0].legs.filter(l=>l.k==="ride")[i];
+ if(!r||P.city!==TR.city)return toast("warn","Open the original transit region","",3000);
+ const ll=trLL(r.from)||r.path?.[0]?.slice().reverse();
+ if(!ll)return toast("warn","Station unavailable","Check your connection",3500);
+ const m=Math.max(r.dep+1,trRelative(P.D)+1);
+ trStop();boxClose();
+ TR.from={name:trName(r.from)||G.legs.filter(l=>l.k==="ride")[i].from,lat:ll[0],lon:ll[1],st:r.from};
+ TR.to=P.B;TR.unselected=false;TR.when="dep";TR.whenT=fmtHHMM(m);
+ setOpen(true);setPane("m2");
+ await trPlan(ymdAdd(P.D,Math.floor(m/1440)),r.from);
+ if(TR.plan?.nextView){TR.plan.byTime=true;modeUi();}
 }
 function trNearby(G){
   if(!S.me || !S.fixT || Date.now()-S.fixT>30000 || !(S.acc>0 && S.acc<=60))return "";
@@ -13157,12 +13193,15 @@ function trNearby(G){
 }
 async function trGoTick() {
   const G = TR.go; if (!G || document.hidden) return; trUpdateJourney(G);trMonitor(G);const now = Date.now(), d = G.delay * 60000, leave = G.leave, board = G.board + d, arr=G.arr+(G.finalOffset??d);
-  const egw = (G.legs || []).find(l => l.k === "egr"); if (now > arr + ((egw?.m || 0) + 5) * 60000) { trStop(); return; }
+  const egw = (G.legs || []).find(l => l.k === "egr"); if (now > arr + (trPending(G,now)?3600000:0) + ((egw?.m || 0) + 5) * 60000) { trStop(); return; }
   const mins = t => Math.round((t - now) / 60000);
-  let el = $("#trGo"); if (!el) { el = document.createElement("button"); el.id = "trGo"; document.body.appendChild(el); el.onclick = () => trGoBox(); }
+  let el = $("#trGo"); if (!el) { el = document.createElement("button"); el.id = "trGo"; document.body.appendChild(el); el.onclick = () => {if(md()==="transit"){TR.preview=false;setOpen(true);setPane("m2");}else trGoBox();}; }
   const lineTag = G.mode === "l" ? trPill(G.line, G.c) : trBullet(G.line, G.c);
   const low = typeof N !== "undefined" && !!N.nav ? " low" : "";       // navigating in Drive mode: sit low, out of the way of the turn arrows
-  if(G.risk?.block){el.className="soon";el.innerHTML=`<b>${esc(G.risk.msg)}</b><span>Open Trip details for other routes</span>`;}
+  const pending=trPending(G,now);
+  if(pending && now>=pending.dep && !G.risk?.block){
+    el.className="soon"+low;el.innerHTML="<b>Did you board "+esc(String(pending.r.line))+"?</b><span>Confirm or find the next train</span>";
+  }else if(G.risk?.block){el.className="soon";el.innerHTML=`<b>${esc(G.risk.msg)}</b><span>Open Trip details for other routes</span>`;}
   else if (now < leave) { const m = mins(leave); el.className = (m <= 5 ? "soon" : "") + low;
     el.innerHTML = `<b>${m >= 60 ? "⏳ " + durM(m) + " left" : "⏳ Leave in " + m + " min"}</b><span>${G.acc?.drive ? "drive" : "walk"} ${G.acc?.m || 0} min · ${lineTag} ${fmtM(nyParts(board).m)} at ${esc(G.stName)}</span>`;
     if (m <= 10 && m > 1 && !G.done.w10) { G.done.w10 = 1; trDone("w10"); trPop("⏳", "Leave in " + m + " min", `Start wrapping up: leave by <b>${fmtM(nyParts(leave).m)}</b> to make the ${fmtM(nyParts(board).m)} at ${esc(G.stName)} comfortably.`); } }
@@ -13187,8 +13226,8 @@ async function trGoTick() {
         el.innerHTML = `<b>${G.mode === "l" ? "🚆" : trIco("s")} On the ${pill(l)} · ${last ? "arrive" : "change at"} ${fmtM(nyParts(la).m)}</b><span>get off at ${esc(l.to)}${m > 0 ? " · " + m + " min" : ""}</span>`;
         if (G.lirr && !G.done.tixok && !G.done.tix2 && now > board + 60000) { G.done.tix2 = 1; trPop("🎫", "Ticket?", "If you haven't yet, buy your ticket in TrainTime now, before the conductor comes by.", [["Open TrainTime", () => window.open(TT_APP, "_blank")]]); }
         const k = last ? "stop" : "off" + ri;
-        if (m <= (last ? 3 : 2) && m >= 0 && !G.done[k]) { G.done[k] = 1; trDone(k); trPop("🔔", last ? "Approaching your stop" : "Transfer coming up", `Get ready to get off at <b>${esc(l.to)}</b>.`); } } } }
-  G.proximity=trNearby(G); trNativeSync(G);
+        if (m <= (last ? 3 : 2) && m >= 0 && !G.done[k]) { G.done[k] = 1; trDone(k); trPop("🔔", last ? "Scheduled stop soon" : "Transfer coming up", `Get ready to get off at <b>${esc(l.to)}</b>.`); } } } }
+  G.proximity=pending && now>=pending.dep?"":trNearby(G); trNativeSync(G);
   const card=$("#rideActive");
   if(card && md()==="transit" && sheetOpen){const html=trActiveContent(G);if(card._last!==html){card.innerHTML=html;card._last=html;}}
   const state=JSON.stringify([G.delay,G.done,G.pushN]);
@@ -13216,7 +13255,7 @@ function trWake(){
 }
 document.addEventListener("visibilitychange",()=>{trWake();if(!document.hidden && md()==="transit")trRefresh(false);});
 setTimeout(() => { const g = store.get("trGo", null); if (!TR.go && g && Date.now()<g.arr+((g.delay||0)+(g.legs?.find(l=>l.k==="egr")?.m||0)+5)*60000) {
-    TR.go=g; trWake(); if(md()==="transit" && !sheetOpen && g.snapshot) trFold();
+    TR.go=g; delete g.syncKey; trWake(); if(md()==="transit" && !sheetOpen && g.snapshot) trFold();
     if(md()==="transit") { modeUi(); if(sheetOpen && !TR.plan && g.snapshot) trPlanDraw(true); }
   } }, 1500);
 async function trPlanLive() {                                 // live delays for the LIRR legs
@@ -13233,6 +13272,8 @@ async function trPlanLive() {                                 // live delays for
     modeUi(); } catch {}
 }
 function trActiveContent(G) {
+  const pending=trPending(G);
+  if(pending && Date.now()>=pending.dep-120000 && !TR.preview)return trConfirmCard(G,pending);
   const now=Date.now(), legs=G.legs||[], rides=legs.filter(l=>l.k==="ride"), delay=(G.delay||0)*60000;
   const i=rides.findIndex((l,k)=>now<l.arr+(l.arrOffset??(k===0?delay:0))), ride=rides[i];
   const prev=ride?legs[legs.indexOf(ride)-1]:legs.find(l=>l.k==="egr");
@@ -13344,7 +13385,12 @@ document.addEventListener("click", async e => {
   if(tx==="overview") { TR.followTrain=false;TR.preview=false; setOpen(false); trFold(); return; }
   if(tx==="itinerary") { trGoBox(); return; }
   if(tx==="endRide") { trStop(); return; }
-  if(tx==="missed") { trLater(0,true); return; }
+  if(tx==="aboard" && TR.go){
+    const g=TR.go,p=trPending(g);
+    if(!p||Date.now()<p.dep-120000||Date.now()>=p.arr||g.risk?.block)return;
+    (g.boarded ||= {})[p.i]=true;store.set("trGo",g);trPushSync();trWake();modeUi();return;
+  }
+  if(tx==="missed" && TR.go) { return trReplacement(TR.go,trPending(TR.go)?.i??0); }
   if(tx==="findMine") { trShowTrain(TR.fleet?.find(x=>x.trip===TR.go?.tid)); return; }
   if(tx==="newTrip") { TR.preview=true; TR.formOpen=true; modeUi(); return; }
   if (tx === "more" && TR.plan) { TR.plan.allTrips = !TR.plan.allTrips; modeUi(); return; }
