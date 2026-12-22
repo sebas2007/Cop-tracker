@@ -31,3 +31,11 @@ for(const k of Object.keys(ctx.MODES)){
  assert.equal((view.innerHTML.match(/aria-pressed="true"/g)||[]).length,1);
 }
 console.log("PASS all mode home actions, B and D, skipped station, reverse direction, transfer and boarding");
+vm.runInContext(part("function trLocalChoices","async function trPlan("),ctx);
+const busnet={ids:["80","79","77","49"],sp:[[0,0,1,0,2,0,3,0]],pats:["M4","BxM4","restricted","M3"].map((n,i)=>({bus:true,k:"s",r:{n},s:[0,1,2,3],noBoard:i===1?[0]:[],noExit:i===2?[3]:[],day:{today:[{times:[951,952,953,980+i]}]}}))};
+const choices=ctx.trLocalChoices(busnet,"today",[{s:0,m:2}],new Map([[3,2]]),945,1200,[6,2]);
+assert.equal(choices.map(j=>j.legs[0].r.n).join(),"M4,M3");
+assert.equal(choices[0].legs[0].stops.join(),"80,79,77,49");
+assert.equal(choices[0].arr,982);
+assert.ok(ctx.trRank(choices[0],choices[1],"fast",false)<0);
+console.log("PASS local alternatives, intermediate stops, boarding and exit restrictions, arrival order");
