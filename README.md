@@ -6,6 +6,7 @@ A live map and navigation app for Long Island, NYC and Indianapolis (GitHub Page
 **Drive:** police reports from your friends and the AI camera watch, speed / red-light cameras and plate readers,
 "police likely" predictions by hour, live traffic (TomTom), 511 incidents, navigation with lanes and alerts,
 gas prices and the cheapest gas on your route, best time to leave, parking, follow a friend, drive history.
+**Dash (More → DoorDash):** delivery mileage, deliveries, earnings, IRS write-off and a CSV mileage log, kept on the phone.
 **Boat:** fast NOAA chart, depth shading + "too shallow for your boat", buoys and lights, tides, marine weather,
 anchor alarm, man-overboard, trip log. **Fly:** FAA sectional / TAC / IFR charts, METAR/TAF, TFRs, weight & balance, and a flight tracker
 (type a flight number: its airports, a predicted route plus the likely alternatives with the reason for each, from FAA preferred / CDR / TEC routes,
