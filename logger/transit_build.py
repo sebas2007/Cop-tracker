@@ -138,12 +138,15 @@ def timetable(z, prefix, stop_key, keep_trip_ids):
     days = active_days(z)
     used = set().union(*days.values())
     st = defaultdict(list)
+    bus = prefix.startswith("S:bus")
     for row in stream(z, "stop_times.txt"):
         t = trips.get(row["trip_id"])
         if not t or t["service_id"] not in used: continue
         tm = row.get("departure_time") or row.get("arrival_time")
         if not tm: continue
-        st[row["trip_id"]].append((int(row["stop_sequence"]), stop_key(row["stop_id"]), mins(tm)))
+        st[row["trip_id"]].append((int(row["stop_sequence"]), stop_key(row["stop_id"]), mins(tm),
+            bus and (row.get("pickup_type") or "0") != "0",
+            bus and (row.get("drop_off_type") or "0") != "0"))
     stops, sidx = [], {}
     def si(s):
         if s not in sidx: sidx[s] = len(stops); stops.append(s)
@@ -161,13 +164,19 @@ def timetable(z, prefix, stop_key, keep_trip_ids):
     pats = {}; merged = {}
     for tid, rows in st.items():
         rows.sort(); seq = []
-        for _, s, m in rows:
+        for _, s, m, no_in, no_out in rows:
             if seq and seq[-1][0] == s: continue                  # same station twice in a row (platform change)
-            seq.append((s, m))
+            seq.append((s, m, no_in, no_out))
         if len(seq) < 2: continue
-        t = trips[tid]; key = (t["route_id"], tuple(s for s, _ in seq), t.get("trip_headsign"), t.get("shape_id") if keep_trip_ids else None)
+        t = trips[tid]; key = (t["route_id"], tuple(x[0] for x in seq), t.get("trip_headsign"), t.get("shape_id") if keep_trip_ids else None)
+        board = tuple(i for i,x in enumerate(seq) if x[2])
+        exit_only = tuple(i for i,x in enumerate(seq) if x[3])
+        key += (board, exit_only)
         if key not in pats: pats[key] = {"r": ri(t["route_id"]), "h": (t.get("trip_headsign") or "")[:40], "s": [si(s) for s in key[1]], "trips": []}
-        times = [m for _, m in seq]
+        if bus:
+            pats[key]["noBoard"] = board
+            pats[key]["noExit"] = exit_only
+        times = [x[1] for x in seq]
         if any(b < a for a, b in zip(times, times[1:])): continue
         mk = (key, tuple(times), tid if keep_trip_ids else None)                                # the same train on several days: one row, days in its mask
         if mk in merged: merged[mk][0] |= svc_mask[t["service_id"]]; continue
@@ -206,9 +215,19 @@ def build_extras(zips, tl):
             points = [[prefix+r["stop_id"],r["stop_name"],round(float(r["stop_lat"]),5),round(float(r["stop_lon"]),5),"b",[]]
                       for r in table(z,"stops.txt") if prefix+r["stop_id"] in wanted]
             if not points or len(points)!=len(wanted) or not any(p["trips"] for p in tt["pats"]): continue
+            services = defaultdict(set)
+            for pattern in tt["pats"]:
+                route = tt["routes"][pattern["r"]]
+                for pos,stop in enumerate(pattern["s"]):
+                    if pos not in pattern["noBoard"] or pos not in pattern["noExit"]:
+                        services[tt["stops"][stop]].add(route[1] or route[0])
+            for point in points:
+                point[5] = sorted(services[point[0]])
             tt["points"]=points
             size=publish_part("bus-"+k+".json",tt)
-            areas.append(dict(key=k,size=size,bounds=[fn(x[i] for x in points) for fn in (min,max) for i in (2,3)]))
+            # Approximate stop density per 0.01 degree cell, independent of trip file size.
+            cells = Counter(f"{math.floor(x[2]*100)},{math.floor(x[3]*100)}" for x in points)
+            areas.append(dict(key=k,size=size,cells=dict(cells),bounds=[fn(x[i] for x in points) for fn in (min,max) for i in (2,3)]))
             print("bus schedule", k, len(points), size)
         except Exception as exc: print("::warning::bus schedule skipped",k,str(exc)[:120])
     publish_part("network.json",dict(gen=tl["gen"],dates=tl["dates"],areas=areas,shapes=len(shapes)))
