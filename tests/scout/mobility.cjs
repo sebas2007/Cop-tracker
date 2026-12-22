@@ -53,3 +53,16 @@ for(const [mode,main,shortcut] of [["transit","Plan a trip","Departures"],["fly"
  }
 }
 console.log("PASS Transit and Fly home labels and clicks");
+vm.runInContext(part("function trSelectRoute","function trFold"),ctx);
+const original={line:"M1"},alternate={line:"M4"};
+TR.go={snapshot:{opts:[original]}};
+TR.plan={opts:[original,alternate],details:true};
+TR.sel=0;TR.followTrain=true;
+ctx.trSelectRoute(1);
+assert.equal(ctx.trCurrentRide(),alternate);
+assert.equal(TR.plan.details,false);
+assert.equal(TR.followTrain,false);
+assert.equal(TR.go.snapshot.opts[0],original);
+TR.preview=false;
+assert.equal(ctx.trCurrentRide(),original);
+console.log("PASS selecting M4 while preserving the original active trip until Go");
