@@ -1218,7 +1218,7 @@ em.late{color:#fbbf24;font-style:normal;font-weight:700}em.ok{color:#34d399;font
 .ttime{width:100%;margin-top:8px;color-scheme:dark}
 .topt{cursor:pointer}.topt.sel{border-color:rgba(59,130,246,.6);background:rgba(59,130,246,.08)}.toh{display:flex;align-items:baseline;gap:10px}.toh b{font-size:17px}.toh span{color:var(--dim);font-size:13px;margin-left:auto}
 .tpills{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:8px}.tsep{font-style:normal;color:var(--faint);font-size:13px}.tli{font-style:normal;font-size:15px}
-.tme{width:40px;height:44px;border-radius:12px;background:var(--card3);font-size:17px;flex:none}.tme.on{background:rgba(37,99,235,.25)}
+#trLocNote:empty{display:none}.tme{width:44px;height:44px;border-radius:12px;background:var(--card3);font-size:17px;flex:none}.tme.on{background:rgba(37,99,235,.25)}
 #tFrom.isme{color:#93c5fd;font-weight:600}
 .tlab{font-size:12px;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:.05em;margin:12px 0 6px}.tnote{display:block;color:var(--faint);font-size:12px;margin-top:6px}
 #lowFuelBtn{position:fixed;right:14px;top:calc(env(safe-area-inset-top) + 132px);z-index:904;display:flex;align-items:center;gap:6px;height:40px;padding:0 12px;border-radius:20px;background:rgba(127,29,29,.92);border:1px solid #ef4444;color:#fff;font-weight:700;font-size:13px;animation:lfp 1.8s ease-in-out infinite}
@@ -2099,7 +2099,7 @@ body.drive .dashPill,body.navon .dashPill{top:auto;bottom:calc(190px + var(--sb)
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v284";
+const APP_VERSION = "v285";
 const NavBridge = (() => {
   const gate = window.ScoutNavigationProtocol && new ScoutNavigationProtocol.Gate();
   let mode = "legacy", applying = false, pending = 0, pendingStarts = 0, chain = Promise.resolve(), localSession = null, ownRevision = -1, latestStart, simSequence = Date.now(), connection, connectingStart;
@@ -12789,6 +12789,41 @@ function trSaved(k) {
 function trPenn() {
   return trNYC() && TR.stops?.find(s => s[4]==="l" && !trAg(s[0]) && /\bpenn\b/i.test(s[1]) && Math.abs(s[2]-40.75)<.03 && Math.abs(s[3]+73.99)<.03);
 }
+function trLocateStart(){
+ const field=$("#tFrom"), pin=$('[data-tx="me"]'), note=$("#trLocNote");
+ if(!field || !pin || !note || pin.disabled)return;
+ document.activeElement?.blur?.();
+ clearTimeout(TR.qT);
+ const list=$("#tSug");if(list)list.innerHTML="";
+ const id=TR.seq;
+ pin.disabled=true;pin.textContent="…";note.textContent="Finding your location…";
+ let done=false;
+ const timeout=setTimeout(()=>finish(null,3),12000);
+ function finish(point,code){
+  if(done)return;
+  done=true;clearTimeout(timeout);
+  pin.disabled=false;pin.textContent="📍";note.textContent="";
+  if(TR.seq!==id || md()!=="transit" || S.pane!=="m2")return;
+  if(!point){
+   const msg=code===1?"Allow location for Scout in Settings, then tap the pin again.":code===3?"Location timed out. Tap the pin to retry or type a start.":"Location unavailable. Enable precise location or type a starting point.";
+   const live=$("#trLocNote");if(live)live.textContent=msg;
+   return;
+  }
+  TR.unselected=false;
+  TR.from={name:"My location",lat:point[0],lon:point[1]};
+  modeUi();
+  const live=$("#trLocNote");if(live)live.textContent="Starting from your location";
+  try{map.easeTo({center:[point[1],point[0]],zoom:Math.max(15,map.getZoom()),offset:[0,-Math.min(innerHeight*.28,250)],duration:500})}catch{}
+ }
+ if(S.me && S.acc>=0 && S.acc<=65 && scoutFresh(Date.now(),S.fixT,12000))return finish(S.me);
+ try{
+  navigator.geolocation.getCurrentPosition(p=>{
+   const {latitude,longitude,accuracy}=p.coords;
+   if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||Math.abs(latitude)>90||Math.abs(longitude)>180||!(accuracy>=0&&accuracy<=100)||!scoutFresh(Date.now(),p.timestamp,20000))return finish(null,2);
+   finish([latitude,longitude]);
+  },e=>finish(null,e.code),{enableHighAccuracy:true,timeout:10000,maximumAge:5000});
+ }catch{finish(null,2)}
+}
 function trPlanPane() {
   const P = TR.plan, nm = x => x ? esc(x.name) : "";
   // after a search: a one-line summary instead of the whole form, so the trips get the room (tap it to edit)
@@ -12803,7 +12838,8 @@ function trPlanPane() {
         <path stroke="#5eead4" d="M5 31h18q5 0 10-5l13-13q4-4 10-4h24"/>
         <g fill="#122530" stroke="white" stroke-width="2"><circle cx="13" cy="31" r="4"/><circle cx="38" cy="21" r="5"/><circle cx="69" cy="9" r="4"/></g>
       </svg></div>
-    <div class="tfld"><i>A</i><input id="tFrom" class="${TR.from || TR.unselected ? "" : "isme"}" aria-label="Start" placeholder="From" value="${TR.from ? nm(TR.from) : TR.unselected ? "" : S.me ? "📍 My location" : ""}" autocomplete="off"><button class="tme${TR.from ? "" : " on"}" data-tx="me" title="Use my location">📍</button></div>
+    <div class="tfld"><i>A</i><input id="tFrom" class="${(TR.from && TR.from.name!=="My location") || TR.unselected ? "" : "isme"}" aria-label="Start" placeholder="From" value="${TR.from ? nm(TR.from) : TR.unselected ? "" : S.me ? "📍 My location" : ""}" autocomplete="off"><button class="tme${TR.from ? "" : " on"}" data-tx="me" aria-label="Use my location" title="Use my location">📍</button></div>
+    <div id="trLocNote" role="status" class="trMeta"></div>
     <div class="tfld"><i>B</i><input id="tTo" aria-label="Destination" placeholder="Station, address or place" value="${nm(TR.to)}" autocomplete="off"><button class="tme" data-tx="swap" title="Swap">⇅</button></div>
     <div id="tSug"></div>
     <div class="trQuick">
@@ -14012,19 +14048,19 @@ document.addEventListener("click", async e => {
   if (tx === "bus") { C.tBus = C.tBus === false; saveC(); modeVis(); modeUi(); return; }
   if (tx === "plan") { setPane("m2"); return; }
   if (tx === "edit") { TR.formOpen = true; modeUi(); return; }
-  if (tx === "me") { TR.unselected=false; TR.from = null; modeUi(); return; }
+  if (tx === "me") return trLocateStart();
   if (tx === "swap") { TR.unselected=false; const a = TR.from, b = TR.to; TR.to = a || (S.me && (() => { const me = S.me || center(); return { name: "My location", lat: me[0], lon: me[1] }; })()); TR.from = b?.name === "My location" ? null : b; modeUi(); return; }
   if (tx === "walkdir") { const j = TR.plan?.opts?.[TR.sel]; if (j?.acc) trWalkBox([TR.plan.A.lat, TR.plan.A.lon], j.acc.to); return; }
   if (tx === "drivedir") { const j = TR.plan?.opts?.[TR.sel]; if (j?.acc) trDriveTo(j.acc.to); return; }
 
   const ac = t.closest("[data-tacc]"); if (ac) { TR.acc = ac.dataset.tacc; modeUi(); return; }
   const bf = t.closest("[data-tbuf]"); if (bf) { C.tBuf = bf.dataset.tbuf; saveC(); modeUi(); return; }
-  if (tx === "go") { const tt = $("#tTime"); if (tt) TR.whenT = tt.value; trPlan(); return; }
+  if (tx === "go") { if($('[data-tx="me"]')?.disabled)return; const tt = $("#tTime"); if (tt) TR.whenT = tt.value; trPlan(); return; }
   const w = t.closest("[data-twhen]"); if (w) { TR.when = w.dataset.twhen; if (TR.when !== "now" && !TR.whenT) TR.whenT = fmtHHMM(nyParts().m + 30); modeUi(); return; }
   const o = t.closest("[data-topt]"); if (o && !t.closest(".tlegs")) { TR.sel = +o.dataset.topt; if (TR.sel >= 0) { trPlanDraw(); } modeUi(); return; }
   const st = t.closest("[data-tst]"); if (st) { const s = TR.sById[st.dataset.tst]; if (s) map.easeTo({ center: [s[3], s[2]], zoom: Math.max(map.getZoom(), 13), duration: 700 }); trStationBox(st.dataset.tst); return; }
   const g = t.closest("[data-tgo]"); if (g) { const [k, id] = g.dataset.tgo.split(/:(.*)/), s = TR.sById[id]; if (!s) return; if (k==="from") TR.unselected=false; TR.preview=true; TR[k] = { name: s[1], lat: s[2], lon: s[3] }; boxClose(); setPane("m2"); return; }
-  const sg = t.closest("[data-tsug]"); if (sg) { const [k, i] = sg.dataset.tsug.split(":"), x = TR.sug?.[+i]; if (x) { if (k==="from") TR.unselected=false; TR[k] = x.me ? (k === "from" ? null : { name: "My location", lat: x.lat, lon: x.lon }) : x; $("#tSug").innerHTML = ""; document.activeElement?.blur?.(); modeUi();  } return; }
+  const sg = t.closest("[data-tsug]"); if (sg) { const [k, i] = sg.dataset.tsug.split(":"), x = TR.sug?.[+i]; if (x) { if(x.me && k==="from")return trLocateStart(); if (k==="from") TR.unselected=false; TR[k] = x.me ? (k === "from" ? null : { name: "My location", lat: x.lat, lon: x.lon }) : x; $("#tSug").innerHTML = ""; document.activeElement?.blur?.(); modeUi();  } return; }
 });
 /* a suggestion row: stations get a station badge so they never look like a regular place */
 const trSugRow = (k, x, i) => { const dm = x.d != null ? (x.d < .2 ? Math.round(x.d * 5280 / 10) * 10 + " ft" : x.d.toFixed(x.d < 10 ? 1 : 0) + " mi") : "";
@@ -14038,7 +14074,7 @@ const trMeSug = k => { const me = S.me || center();
   const pick = [...near.filter(x => x.s[4] !== "l").slice(0, 2), ...near.filter(x => x.s[4] === "l").slice(0, 2)].sort((a, b) => a.d - b.d)
     .map(({ s, d }) => ({ name: s[1], addr: `${trLabS(s)} station${s[5]?.length ? " · " + s[5].slice(0, 4).join(", ") : ""}`, lat: s[2], lon: s[3], st: s[0], k: s[4], d }));
   const rec = store.get("trRecent", []).slice(0, 3).map(x => ({ ...x, rec: 1, d: miles(me, [x.lat, x.lon]) }));
-  TR.sug = [...(S.me ? [{ name: "My location", lat: me[0], lon: me[1], me: true }] : []), ...rec, ...pick];
+  TR.sug = [...(S.me || k==="from" ? [{ name: "My location", lat: me[0], lon: me[1], me: true }] : []), ...rec, ...pick];
   return trSugHTML(k, TR.sug) + (pick.length ? `<p class="mnote" style="margin:6px 2px 0">Nearest stations to you. Or type a place, an address, a kind of place ("coffee") or a store ("Target").</p>` : ""); };
 document.addEventListener("toggle", e => { if (e.target.matches?.(".topts")) TR.optOpen = e.target.open; }, true);
 document.addEventListener("focusin", e => { if (md() !== "transit" || !e.target.matches("#tFrom,#tTo")) return;
