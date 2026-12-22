@@ -1782,7 +1782,60 @@ body.m-transit #scoutTabs button[data-trip-pane=m1]{flex:1.65}
 .trHub .stationRow.past{opacity:.56}
 .trHub .stationRow.next{background:#223952;border-radius:7px}
 </style>
-</head>
+<style>
+/* Scout mobility surfaces */
+body{--hub-bg:#121922;--hub-fill:#202b39;--hub-ink:#eef5ff;--hub-sub:#adbed1;--hub-brand:#84c4ff;--hub-go:#1662cb;--hub-line:#ffffff17}
+body.light{--hub-bg:#fafcff;--hub-fill:#e9eff7;--hub-ink:#10223b;--hub-sub:#4a5c75;--hub-brand:#145abb;--hub-line:#162b481f}
+body.m-boat{--hub-go:#006c81}body.m-fish{--hub-go:#116b52}body.m-fly{--hub-go:#6344b3}
+#shome svg,#smenu svg,.hubActivity svg,.hubPrivacy svg{height:22px;width:22px;flex:none}
+#shome,#sheet,#smenu .smc,#search,.hubActivity{background:var(--hub-bg);color:var(--hub-ink);border:1px solid var(--hub-line);box-shadow:0 10px 44px #0003}
+#sbar{background:var(--hub-bg);border:1px solid var(--hub-line);border-radius:23px;color:var(--hub-sub);box-shadow:0 4px 16px #0002}
+#shome{border-radius:26px 26px 0 0;padding:9px 14px calc(5px + var(--sb))}
+#shome .shmodes{margin:0 0 7px;padding:0;background:none;gap:3px}
+#shome .shmodes button{height:44px;color:var(--hub-sub);border-radius:22px;min-width:0}
+#shome .shmodes .on{flex:1.95;background:var(--hub-fill);color:var(--hub-brand)}
+.hubPrimary,.hubQuick,.hubNav,.hubPrivacy{display:flex;gap:6px}
+#shome .shgo{background:var(--hub-go);border-radius:16px;height:51px;font-size:17px;flex:1;gap:7px;letter-spacing:-.25px}
+#shome .shgo svg{fill:#fff;stroke-width:1.1}
+.hubHint,.hubQuick button,.hubNav button,.hubPrivacy button,.hubActivity button{font:inherit;color:inherit;background:transparent;border:none;min-width:0;cursor:pointer}
+.hubHint{flex:0 0 36%;display:grid;align-content:center;text-align:left;background:var(--hub-fill);border-radius:16px;padding:0 12px;font-size:14px}
+.hubHint small,.hubHint b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hubHint small{color:var(--hub-sub);margin-top:2px}
+.hubQuick button,.hubNav button,.hubPrivacy button{display:flex;align-items:center;justify-content:center;gap:6px;flex:1;font-weight:630;font-size:13px;min-height:44px;padding:0}
+#shome .hubQuick svg{width:17px;color:var(--hub-brand)}
+.hubNav{border-top:1px solid var(--hub-line);padding-top:4px}
+.hubNav button{flex-direction:column;gap:3px;color:var(--hub-sub);font-size:11px;min-height:48px}
+.hubNav button:first-child{color:var(--hub-brand)}
+#shome button:active,.hubActivity button:active{opacity:.74}
+#friendsBody .fr-card,#sheet .mcard,#sheet .trHub,#sheet .frdrv,#smenu .smg button{background:var(--hub-fill);border:1px solid var(--hub-line);color:var(--hub-ink);border-radius:18px}
+#friendsBody .frdrv{padding:12px 5px;background:transparent;border:none;border-bottom:1px solid var(--hub-line);border-radius:0}
+#friendsBody .fr-card p,#friendsBody .frdrv .lb span,#smenu .smg small{color:var(--hub-sub)}
+.hubPrivacy{flex-wrap:wrap;padding:12px;border-radius:16px;background:var(--hub-fill);margin:10px 0;align-items:center}
+.hubPrivacy strong{width:100%;font-size:16px}.hubPrivacy small{width:100%;color:var(--hub-sub);font-size:13px}
+.hubPrivacy button{border-radius:12px;color:var(--hub-brand);background:var(--hub-bg);padding:4px 9px}
+.hubActivity{width:min(450px,96vw);max-height:77dvh;padding:0 17px 20px;border-radius:24px;overscroll-behavior:contain;margin:auto}
+.hubActivity::backdrop{background:#0207118c}
+.hubActivity form,.hubActivity button{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:650}
+.hubActivity form{position:sticky;top:0;background:var(--hub-bg);padding:10px 0;font-size:23px}
+.hubActivity form button{font-size:26px;width:44px;height:44px;justify-content:center}
+.hubActivity>button{width:100%;text-align:left;border-bottom:1px solid var(--hub-line);padding:15px 0}
+.hubActivity span{flex:1;overflow-wrap:anywhere}.hubActivity svg{color:var(--hub-brand)}
+.hubActivity small{display:block;color:var(--hub-sub);margin-top:5px;font-weight:500}
+.hubActivity h3{font-size:14px;color:var(--hub-sub);margin:20px 0 2px}
+#sheet .routeLead small,#sheet .railLabels{color:var(--hub-sub)}
+#sheet .stationRow small{display:block;font-size:12px;color:var(--hub-brand)}
+@media(max-width:365px){#shome{padding-inline:8px}#shome .shgo{font-size:15px}#shome .shmodes button b{font-size:11px}.hubHint{padding-inline:8px}}
+@media(max-height:500px){#shome .hubQuick{display:none}#shome .shmodes{margin:0}}
+@media(prefers-reduced-motion:reduce){#shome,#shome *,#sbar,#smenu *,#sheet,#sheet *,#search,#railDock{transition:none!important;animation:none!important}}
+
+.eitherLine,.nextSlot{margin:8px 0;padding:11px 13px;border-radius:13px;background:var(--hub-fill);font-size:13px;color:var(--hub-sub);line-height:1.45}
+.eitherLine{border-left:3px solid #40caaa}.eitherLine small,.nextSlot b,.servicePattern small{display:block}
+.eitherLine b,.nextSlot b{color:var(--hub-ink);font-size:15px}
+.servicePattern summary,.servicePattern button{padding:13px 4px;border-bottom:1px solid var(--hub-line);cursor:pointer}
+.servicePattern small{color:var(--hub-sub);font-size:13px;margin-top:4px}
+.servicePattern button{display:flex;text-align:left;gap:15px;width:100%;font:inherit;font-size:15px;color:var(--hub-ink);background:var(--hub-fill)}
+.servicePattern time{min-width:82px;color:var(--hub-brand)}
+</style></head>
 <body class="booting">
 <div id="splash"><div class="sp-c"><div class="sp-fl"><b></b><b></b><b></b></div><div class="sp-sh"></div></div><div class="sp-wm">SCOUT</div><div class="sp-pr"><i id="spBar" style="width:12%"></i></div></div>
 <div id="ldbar"><i></i></div>
@@ -1985,7 +2038,7 @@ body.m-transit #scoutTabs button[data-trip-pane=m1]{flex:1.65}
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v279";
+const APP_VERSION = "v280";
 const NavBridge = (() => {
   const gate = window.ScoutNavigationProtocol && new ScoutNavigationProtocol.Gate();
   let mode = "legacy", applying = false, pending = 0, pendingStarts = 0, chain = Promise.resolve(), localSession = null, ownRevision = -1, latestStart, simSequence = Date.now(), connection, connectingStart;
@@ -2144,7 +2197,7 @@ const NavBridge = (() => {
 
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 document.getElementById("ver").textContent = APP_VERSION;
-if (APP_VERSION === "v279") {
+if (APP_VERSION === "v280") {
   const label = document.createElement("div");
   label.textContent = "Web " + APP_VERSION;
   label.style.cssText = "position:absolute;top:calc(42% + 176px);width:100%;text-align:center;color:#eef3ff;font:500 13px system-ui";
@@ -5971,7 +6024,7 @@ map.on("moveend", () => { if (!S.me) render(); clearTimeout(camMoveT); camMoveT 
 /* sheet: tap or drag the handle */
 let sheetOpen = false;
 function setOpen(o) { if(o) $("#railDock")?.remove(); sheetOpen = !!o; document.body.classList.toggle("sheetup", !!o);
-  document.documentElement.style.setProperty("--h", o === "full" ? "88vh" : o ? "min(68vh, 580px)" : document.body.classList.contains("simple") && innerWidth < 860 ? "calc(204px + var(--sb))" : "208px"); }
+  document.documentElement.style.setProperty("--h", o === "full" ? "88vh" : o ? "min(68vh, 580px)" : document.body.classList.contains("simple") && innerWidth < 860 ? "calc(215px + var(--sb))" : "208px"); }
 /* drag the panel with your finger: from the top area anywhere, or swipe down when the list is at the top */
 (() => {
   const sh = $("#sheet"); let d = null;
@@ -6208,17 +6261,91 @@ const SH_MODE = {
   fish: { go: ["🎣", "Fishing spots", "m1"], quick: () => [["m2", "📓", "My log"], ["friends", "👥", "Friends"], ["settings", "⚙️", "Fishing"]], ph: "Search a spot, pier or beach" },
   transit: { go: ["🚆", "Departures", "m1"], quick: () => [["m2", "🗺️", "Plan a trip"], ["friends", "👥", "Friends"], ["settings", "⚙️", "Transit"]], ph: "Station or address" },
 };
+/* Mobility home. Keep actions in the original mode controllers. */
+function hubIcon(name) {
+  const lines={
+    drive:'M4 11l2-6h12l2 6v8h-3v-2H7v2H4zM4 11h16M7 14h1m8 0h1',
+    transit:'M5 16V6q0-3 3-3h8q3 0 3 3v10q0 2-2 2H7q-2 0-2-2zM5 11h14M8 14h1m6 0h1M9 18l-3 3m9-3 3 3',
+    boat:'M3 14l9-4 9 4-3 5M6 19l-3-5M6 12V6h12v6M12 3v3M3 21q3-3 6 0 3-3 6 0 3-3 6 0',
+    fly:'M11 9V4q1-4 2 0v5l8 5v2l-8-3v5l3 2v1l-4-1-4 1v-1l3-2v-5l-8 3v-2z',
+    fish:'M6 12q8-12 16 0-8 12-16 0l-4 4V8zM16 11h.1M10 8l3-4 3 3',
+    home:'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
+    work:'M3 7h18v13H3zM9 7V4h6v3M3 12q9 4 18 0M12 12v3',
+    gas:'M3 20h11M5 20V4h7v16M5 10h7M12 13h2q2 0 2 2v1a2 2 0 0 0 4 0V9l-3-4',
+    friends:'M12 21v-2a5 5 0 0 0-10 0v2M7 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M15 4a4 4 0 0 1 0 8m1 3q6 0 6 6',
+    menu:'M4 12h.1M12 12h.1M20 12h.1',
+    activity:'M2 12h5l3-8 4 16 3-8h5',
+    explore:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 8l-3 5-5 3 3-5z',
+    go:'M4 10l16-6-6 16-2-8z',
+    settings:'M3 8h6m4 0h8M3 16h11m4 0h3M9 6h4v4H9zM14 14h4v4h-4z',
+    m2:'M4 4l5 2 6-2 5 2v14l-5-2-6 2-5-2zM9 6v14m6-16v14',
+    next:'M9 5l7 7-7 7',park:'M7 21V4h6a5 5 0 1 1 0 10H7'
+  };
+  return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(name==="menu"?4:1.85)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+(lines[name]||lines.explore)+'"/></svg>';
+}
+function hubSuggestion(m){
+  if(m==="transit" && TR?.go)return ["resume","Resume trip",TR.go.dest||TR.go.last||"Open steps"];
+  const pair=store.get("railPair",null);
+  if(m==="transit" && pair?.city===TR.city && pair.B)return ["saved","Saved trip",pair.B.name];
+  if(m==="drive"){
+    const h=new Date().getHours(), k=h>=5&&h<12?"work":"home", v=PL()[k];
+    if(v && (k==="work"||h>=15) && (!S.me || miles(S.me,[v.lat,v.lon])>.3))
+      return [k,k==="work"?"To work":"Head home","See routes"];
+    if(S.me && S.me[0]>40.49&&S.me[0]<40.92&&S.me[1]>-74.26&&S.me[1]<-73.7)return ["park","Parking","Street rules"];
+  }
+  return null;
+}
 function shomeDraw() {
-  const m = md(), d = SH_MODE[m] || SH_MODE.drive, el = $("#shome"); if (!el) return;
-  el.innerHTML = `<div class="shmodes">${Object.entries(MODES).map(([k, [i, n]]) => `<button data-shm="${k}" class="${k === m ? "on" : ""}" aria-label="${n}">${i}<b>${n}</b></button>`).join("")}</div>
-    <button class="shgo" data-sh="go">${d.go[0]} ${d.go[1]}</button>
-    <div class="shrow">${d.quick().map(([k, i, t]) => `<button data-sh="${k}">${i}<span>${t}</span></button>`).join("")}<button data-sh="menu">☰<span>More</span></button></div>`;
-  const ph = $("#sbar span"); if (ph) ph.textContent = d.ph;
+  const m=md(), d=SH_MODE[m]||SH_MODE.drive,el=$("#shome"); if(!el)return;
+  let hint=null;try{hint=hubSuggestion(m)}catch{}
+  const modes=["drive","transit","boat","fly","fish"].filter(k=>MODES[k]);
+  const row=[["explore","Explore"],["plan","Go"],["friends","Friends"],["activity","Activity"],["menu","More"]];
+  const quick=d.quick().filter(([k])=>k!=="friends");
+  const markup='<div class="shmodes">'+modes.map(k=>`<button data-shm="${k}" aria-pressed="${k===m}" aria-label="${MODES[k][1]}" class="${k===m?"on":""}">${hubIcon(k)}<b>${MODES[k][1]}</b></button>`).join("")+'</div>'+
+    '<div class="hubPrimary"><button class="shgo" data-sh="go">'+hubIcon(m==="drive"?"go":m)+d.go[1]+'</button>'+
+    (hint?`<button class="hubHint" data-sh="${hint[0]}"><b>${esc(hint[1])}</b><small>${esc(hint[2]||"")}</small></button>`:"")+'</div>'+
+    '<div class="hubQuick">'+quick.map(([k,_,t])=>`<button data-sh="${k}">${hubIcon(k)}${t}</button>`).join("")+'</div>'+
+    '<nav aria-label="Scout" class="hubNav">'+row.map(([k,t])=>`<button data-sh="${k}">${hubIcon(k==="plan"?"go":k)}<span>${t}</span></button>`).join("")+'</nav>';
+  if(el._markup!==markup){el._markup=markup;el.innerHTML=markup}
+  const ph=$("#sbar span");if(ph)ph.textContent=d.ph;
+}
+function hubActivity(){
+  const dialog=document.createElement("dialog");dialog.className="hubActivity";dialog.setAttribute("aria-label","Activity");
+  const list=DRV.trips.slice(0,10), saved=store.get("railPair",null);
+  const item=(k,icon,title,note)=>`<button data-history="${k}">${hubIcon(icon)}<span>${esc(title)}<small>${esc(note)}</small></span>${hubIcon("next")}</button>`;
+  const time=t=>new Date(t).toLocaleString(undefined,{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+  dialog.innerHTML='<form method="dialog"><strong>Activity</strong><button aria-label="Close">×</button></form>'+
+    (TR.go?item("resume","transit","Current trip",TR.go.dest||TR.go.last||"See directions"):"")+
+    (saved?.B?item("saved","transit",saved.B.name||"Saved trip","Check departures"):"")+
+    item("friends","friends","Your groups",FR.meetups.length+" meetups · "+FR.live.length+" driving")+
+    '<h3>Recent drives</h3>'+(list.map((v,i)=>item(i,"drive",v.to||time(v.t0),(v.demo?"Demo · ":"")+time(v.t0)+" · "+v.mi+" mi · "+Math.max(1,Math.round((v.t1-v.t0)/60000))+" min")).join("")||"<p>Your completed drives will appear here.</p>");
+  dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+  dialog.onclick=e=>{
+    const k=e.target.closest("[data-history]")?.dataset.history;if(k==null)return;
+    dialog.close();
+    if(k==="friends")return setPane(k);
+    if(k==="resume"||k==="saved")return hubRail(k);
+    const i=DRV.trips.indexOf(list[+k]);
+    if(i>=0&&DRV.trips[i].path?.length>1)showTripPath(i);else toast("info","No route recorded","Trip summary only",2800);
+  };
+  document.body.append(dialog);dialog.showModal();
+}
+function hubRail(k){
+  if(md()!=="transit")applyMode("transit",true);
+  if(k==="resume"&&TR.go)return trGoBox();
+  setPane("m2");const p=store.get("railPair",null);
+  if(!p||p.city!==TR.city)return toast("info","Check transit region","Choose the region of your saved trip.",3000);
+  trInvalidate();TR.from=p.A;TR.to=p.B;TR.unselected=false;TR.when="now";trPlan();
 }
 $("#sbar").onclick = () => { unlockAudio?.(); openSearch(); };
 $("#shome").addEventListener("click", e => {
   const mb = e.target.closest("[data-shm]"); if (mb) { if (mb.dataset.shm !== md()) { applyMode(mb.dataset.shm); setOpen(false); shomeDraw(); } return; }
   const b = e.target.closest("[data-sh]"); if (!b) return; const k = b.dataset.sh, P = PL(), m = md();
+  if(k==="explore")return setPane(m==="drive"?"live":"m1");
+  if(k==="plan")return m==="drive"?openSearch():setPane("m2");
+  if(k==="activity")return hubActivity();
+  if(k==="resume"||k==="saved")return hubRail(k);
+  if(k==="park")return $("#parkBtn")?.click();
   if (k === "menu") return simpleMenu();
   if (k === "go") { const g = (SH_MODE[m] || SH_MODE.drive).go[2]; if (g === "drive") { unlockAudio?.(); setDrive(true); } else { setPane(g); setOpen(true); } return; }
   if (k === "gas") return openFuel("near", car()?.ev ? "ev" : "gas");
@@ -8903,6 +9030,14 @@ function flyFriend(id) { const f = FR.live.find(x => x.id === id); if (!f) retur
 /* ---- Friends tab ---- */
 const COLORS = ["#ff5a36", "#3d7bff", "#22c55e", "#a855f7", "#f59e0b", "#ec4899", "#14b8a6", "#ef4444"];
 const METRICS = { miles: ["Miles", v => v.toFixed(1) + " mi"], cops: ["Cops", v => v + " passed"], smooth: ["Smooth", v => v + "/100"], streak: ["Streak", v => v + (v === 1 ? " clean day" : " clean days")], top: ["Top speed", v => v ? v + " mph" : "–"] };
+document.addEventListener("click",async e=>{
+ if(e.target.closest("[data-hub-settings]"))setPane("settings");
+ if(e.target.closest("[data-hub-share]")){await shareETA();if(S.pane==="friends")renderFriends();}
+ if(e.target.closest("[data-hub-stop]")){
+   try{await rpc("stop_shares");FR.shareOn=false;frTick();if(S.pane==="friends")renderFriends();}
+   catch{toast("warn","Link could not be revoked","Reconnect and try again.",5000)}
+ }
+});
 function renderFriendsLive() {
   const el = $("#frLive"); if (!el) return;
   el.innerHTML = FR.live.length ? FR.live.map(f => `<div class="frdrv" data-f="${f.id}"><div class="lbdot" style="background:${f.color}"></div><div class="lb"><b>${esc(f.name)}${f.nav?.demo ? ' <span style="color:var(--dim);font-weight:500">· demo</span>' : ""}</b><span>${f.nav?.dest ? "→ " + esc(f.nav.dest) + " · " + fmtDur(f.nav.eta) : "Driving"} · ${Math.round((f.speed || 0) * 2.237)} mph${f.src === "ot" ? " · auto" : ""}${(f.age_s || 0) > 45 ? ` · ${Math.max(1, Math.round(f.age_s / 60))} min ago` : ""}</span></div><span style="color:var(--dim)">›</span></div>`).join("")
@@ -8964,6 +9099,8 @@ function renderFriends() {
   const nb = FR.backup ? FR.board.filter(r => !r.me && FR.backup[r.id] === false && !FR.otWarn?.[r.id]).map(r => r.name) : [];
   const ow = FR.board.filter(r => !r.me && FR.otWarn?.[r.id]).map(r => `<b>${esc(r.name)}</b>: ${esc(FR.otWarn[r.id] === "While Using" ? "OwnTracks location is set to While Using (needs Always)" : FR.otWarn[r.id] === "asleep" ? "OwnTracks hasn't checked in for 2+ days" : "OwnTracks " + FR.otWarn[r.id])}`);
   B.innerHTML = accHTML() + meetHTML() + (locNotAlways() ? `<div class="fr-card warnc"><h4>📍 Set location to Always</h4><p>Scout can't share your drive with friends while your screen is off unless location is set to Always. Right now it's <b>${LOC_NAME[locAuth.status] || locAuth.status}</b>. ${LOC_STEPS}</p><button class="btn pri" data-locset>Open Settings</button></div>` : "") + (myBackup() === false ? `<div class="fr-card warnc"><h4>🛰 Turn on your backup</h4><p>Scout can only share while it's open on screen. OwnTracks keeps sharing when your screen is off or you switch apps. It takes 2 minutes: scroll down to <b>OwnTracks</b>.</p></div>` : "") + `
+    <div class="hubPrivacy"><strong>Location sharing</strong><small>Group drives · ${C.share?"On":"Off"} · ETA link · ${FR.shareOn?"On":"Off on this device"}</small>
+    <button type="button" data-hub-settings>Privacy settings</button>${FR.shareOn?'<button data-hub-stop>End ETA link</button>':S.drive?'<button data-hub-share>Share ETA</button>':""}</div>
     <div class="fr-card"><h4>Driving now</h4><div id="frLive"></div></div>
     <div class="fr-card"><h4>This week</h4>${ow.length ? `<div class="otwarn">⚠️ Won't show when Scout is closed:<br>${ow.join("<br>")}</div>` : ""}${nb.length ? `<p style="margin:2px 0 6px;font-size:12px">🛰 = keeps sharing with the screen off (Scout app or OwnTracks). ${esc(nb.join(", "))} ${nb.length > 1 ? "aren't" : "isn't"} sharing in the background yet, so they disappear when Scout is paused.</p>` : ""}
       <div class="setchips" id="frMet" style="margin:8px 0 6px">${Object.entries(METRICS).map(([k, [l]]) => `<button class="chip${FR.metric === k ? " on" : ""}" data-m="${k}" style="font-size:12px">${l}</button>`).join("")}</div>
@@ -9563,7 +9700,7 @@ async function shareETA() {
     const tok = await rpc("create_share", { p_hours: 4 }); FR.shareOn = true; FR.linkUntil=Date.now()+14400000; FR.lastPush = 0; frTick();
     const url = location.origin + location.pathname + "?eta=" + tok, text = N.dest ? `I'm on my way to ${N.dest.name}. Follow my drive live:` : "Follow my drive live:";
     try { if (navigator.share) { await navigator.share({ title: "My ETA", text, url }); } else throw 0; }
-    catch (x) { if (x && x.name === "AbortError") return; try { await navigator.clipboard.writeText(text + " " + url); toast("info", "ETA link copied", "Paste it to anyone · stops when you end the drive", 4000); } catch { toast("info", "ETA link", url, 8000); } }
+    catch (x) { if (x && x.name === "AbortError") {await stopShare();return;} try { await navigator.clipboard.writeText(text + " " + url); toast("info", "ETA link copied", "Paste it to anyone · stops when you end the drive", 4000); } catch { toast("info", "ETA link", url, 8000); } }
   } catch (e) { toast("warn", "Couldn't share", esc(e.message), 3500); }
 }
 async function stopShare() { FR.shareOn = false; rpc("stop_shares").catch(() => {}); }
@@ -10764,11 +10901,14 @@ function modeLayers() {
     lay({ id: "t-plan", type: "line", source: "t-plan", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "c"], "line-width": ["interpolate", ["linear"], ["zoom"], 8, 3.5, 14, 7.5] } }, true);
     lay({ id:"t-walk-case", type:"line", source:"t-walk", layout:{"line-cap":"round","line-join":"round"}, paint:{"line-color":"#071828","line-width":10} },true);
     lay({ id:"t-walk", type:"line", source:"t-walk", layout:{"line-cap":"round","line-join":"round"}, paint:{"line-color":"#56e6ff","line-width":6,"line-dasharray":[.35,1.45]} },true);
+    lay({id:"t-services",type:"symbol",source:"t-lines",minzoom:10,filter:["!=",["get","k"],"b"],
+      layout:{...TF,"symbol-placement":"line","symbol-spacing":320,"text-field":["get","n"],"text-size":12,"text-padding":6},
+      paint:{"text-color":"#fff","text-halo-color":"#0a1629","text-halo-width":2}},true);
     lay({ id: "t-st", type: "circle", source: "t-stops", filter: ["any", ["==", ["get", "k"], "l"], [">=", ["zoom"], 11.5]], paint: {
       "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, ["match", ["get", "k"], "l", 2.6, 1.5], 12, ["match", ["get", "k"], "l", 5, 3], 15, ["match", ["get", "k"], "l", 7.5, 5.5]],
       "circle-color": "#ffffff", "circle-stroke-color": ["match", ["get", "k"], "l", "#0039A6", "#111827"], "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 8, 1.2, 14, 2.4] } }, true);
     lay({ id: "t-st-t", type: "symbol", source: "t-stops", filter: ["any", ["all", ["==", ["get", "k"], "l"], [">=", ["zoom"], 9.8]], [">=", ["zoom"], 13.5]],
-      layout: { ...TF, "text-field": ["get", "n"], "text-size": ["interpolate", ["linear"], ["zoom"], 10, 10.5, 15, 13], "text-offset": [0, .9], "text-anchor": "top", "text-optional": true, "text-max-width": 9 },
+      layout: { ...TF, "text-field":["step",["zoom"],["get","n"],14,["concat",["get","n"],"\n",["get","routes"]]], "text-size": ["interpolate", ["linear"], ["zoom"], 10, 10.5, 15, 13], "text-offset": [0, .9], "text-anchor": "top", "text-optional": true, "text-max-width": 9 },
       paint: { "text-color": "#e5e7eb", "text-halo-color": "#0b1220", "text-halo-width": 1.6 } }, true);
     lay({id:"t-route-dots",source:"t-route-stops",type:"circle",paint:{
       "circle-radius":["case",["get","edge"],6,3],"circle-color":"#fff","circle-stroke-width":2,"circle-stroke-color":"#2785eb"}},true);
@@ -10803,7 +10943,7 @@ function modeVis() {
   for (const id of FV_LAYERS) vis(id, fv); if (fv) setTimeout(fvLoad, 0);
   vis("m-ais", m === "boat" && C.mAis !== false); vis("m-ais-t", m === "boat" && C.mAis !== false);
   vis("m-fsp", m === "fish" || m === "boat"); vis("m-fsp-t", m === "fish" || m === "boat");
-  for (const id of ["t-sub-case", "t-sub", "t-lirr-case", "t-lirr", "t-st", "t-st-t", "t-plan-case", "t-plan", "t-walk-case", "t-walk", "t-trains","t-route-dots","t-route-names"]) vis(id, m === "transit"); vis("t-bus", m === "transit" && C.tBus !== false);
+  for (const id of ["t-sub-case", "t-sub", "t-lirr-case", "t-lirr", "t-services", "t-st", "t-st-t", "t-plan-case", "t-plan", "t-walk-case", "t-walk", "t-trains","t-route-dots","t-route-names"]) vis(id, m === "transit"); vis("t-bus", m === "transit" && C.tBus !== false);
   if (m === "transit" && typeof TR !== "undefined" && TR) trDim(!!(D["t-plan"]?.features?.length || D["t-walk"]?.features?.length));
   try { const f = m === "boat" ? ["any", ["in", "Marina", ["get", "k"]], ["in", "ramp", ["get", "k"]]] : null; for (const id of ["m-fsp", "m-fsp-t"]) if (map.getLayer(id)) map.setFilter(id, f); } catch {} vis("m-fhot", m === "fish");
   const sea = m === "boat" || m === "fish"; vis("m-sea", sea); vis("m-sea-t", sea); vis("m-sea-r", sea); vis("m-wpt", m !== "drive"); vis("m-wpt-t", m !== "drive"); for (const id of ["m-btrk", "m-anc-f", "m-anc-l"]) vis(id, m === "boat");
@@ -12018,7 +12158,7 @@ async function trLoadMap() {
   if(TR.renderLines===TR.lines && TR.renderStops===TR.stops && D["t-lines"]===TR.lines && D["t-stops"])return;
   TR.renderLines=TR.lines;TR.renderStops=TR.stops;
   setSrc("t-lines", TR.lines || FC());
-  setSrc("t-stops", FC((TR.stops || []).map(s => ({ type: "Feature", properties: { id: s[0], n: s[1], k: s[4] }, geometry: { type: "Point", coordinates: [s[3], s[2]] } }))));
+  setSrc("t-stops", FC((TR.stops || []).map(s => ({ type: "Feature", properties: { id: s[0], n: s[1], routes:(s[5]||[]).join(" · "), k: s[4] }, geometry: { type: "Point", coordinates: [s[3], s[2]] } }))));
 }
 /* ---------------- network for the planner (both timetables joined, with walking transfers) ---------------- */
 async function trNet(A,B) {
@@ -12179,11 +12319,11 @@ async function trLirrBoard(id, n = 6) {
   return L.filter(x => (x.lm ?? x.m) >= now.m).sort((a, b) => (a.lm ?? a.m) - (b.lm ?? b.m)).slice(0,n);
 
 }
-async function trSubBoard(id) {                              // subway: live predictions, grouped by line + direction
+async function trSubBoard(id,batch) {                              // subway: live predictions, grouped by line + direction
   if (!TR.ci.live || trAg(id)) return trSchedBoard(id);
-  const lv = await trLive([id]), now = Date.now() / 1000, g = new Map();
-  for (const d of lv.dep || []) { if (d.st !== id) continue; const k = d.r + "|" + d.dir; if (!g.has(k)) g.set(k, { r: d.r, dir: d.dir, to: d.to, t: [] }); g.get(k).t.push(Math.max(0, Math.round((d.t - now) / 60))); }
-  return [...g.values()].sort((a, b) => a.t[0] - b.t[0]);
+  const lv = await (batch||trLive([id])), now = Date.now() / 1000, g = new Map();
+  for (const d of lv.dep || []) { if (d.st !== id || !Number.isFinite(d.t) || d.t<now || (d.at && Math.abs(now-d.at)>150)) continue; const k = d.r + "|" + d.dir; if (!g.has(k)) g.set(k, { r: d.r, dir: d.dir, to: d.to, t: [] }); g.get(k).t.push(Math.max(0, Math.round((d.t - now) / 60))); }
+  for(const v of g.values())v.t=[...new Set(v.t)].sort((a,b)=>a-b);return [...g.values()].sort((a, b) => a.t[0] - b.t[0]);
 }
 /* other cities: the next scheduled departures from a stop, grouped by line + where it's going */
 async function trSchedBoard(id) {
@@ -12220,16 +12360,18 @@ async function trRefresh(force) {
   if (!TR.rName) try { const T = await trGet("tt-lirr.json"); if (TR.refreshToken !== token || TR.city !== city) return; TR.rName = {}; TR.rCol = {}; for (const r of T.routes) { TR.rName[r[0]] = (r[2] || r[1]).replace(/ Branch$/, ""); TR.rCol[r[0]] = r[3]; } } catch {} trAlerts(force).then(() => { if (md() === "transit") modeUi(); });
   if(document.hidden || md()!=="transit" || S.pane!=="m1" || !sheetOpen) return;
   const near = trNear(); TR.boards = TR.boards || {};
+  const sub=near.filter(x=>x.s[4]==="s"&&!trAg(x.s[0])).map(x=>x.s[0]);
+  const batch=TR.ci.live && sub.length>1 ? trLive(sub) : null;
   await Promise.all(near.map(async ({ s }) => {
     let board;
-    try { const v = s[4] === "l" ? await trLirrBoard(s[0],4) : await trSubBoard(s[0]); board = { at: Date.now(), v }; }
+    try { const v = s[4] === "l" ? await trLirrBoard(s[0],4) : await trSubBoard(s[0],sub.includes(s[0])?batch:null); board = { at: Date.now(), v }; }
     catch (e) { board = { err: String(e.message || e) }; }
     if (TR.refreshToken === token && TR.city === city) TR.boards[s[0]] = board;
   }));
-  if (md() === "transit") modeUi();
+  if (md() === "transit" && sheetOpen && S.pane==="m1" && TR.refreshToken===token) modeUi();
 }
 function trBoardHTML(s, B, more) {
-  if (!B) return `<small style="color:var(--dim)">Loading times…</small>`;
+  if (!B || (B.at && Date.now()-B.at>90000)) return `<small style="color:var(--dim)">Loading times…</small>`;
   if (B.err) return `<small style="color:var(--dim)">Couldn't get times. Check your signal.</small>`;
   const v = B.v || [];
   if (s[4] === "l") return v.length ? '<div class="railHeads"><span>Depart · destination</span><span>In</span></div>'+v.slice(0, more ? 8 : 4).map(x => { if(x.issue) return `<div class="tdep"><b>${fmtM(x.m)}</b><span>${esc(x.br)}</span><em class="trRisk">${esc(x.issue)}</em></div>`;
@@ -12258,6 +12400,7 @@ function trDim(active) {
     if (map.getLayer(id)) map.setPaintProperty(id,"line-opacity",active ? (id==="t-bus" ? .04 : .13) : opacity);
   } catch {}
   try {
+    if(map.getLayer("t-services"))map.setPaintProperty("t-services","text-opacity",active?0:1);
     if(map.getLayer("t-st-t")) map.setPaintProperty("t-st-t","text-opacity",active ? .1:1);
     if(map.getLayer("t-st")) for (const p of ["circle-opacity","circle-stroke-opacity"]) map.setPaintProperty("t-st",p,active ? .18:1);
   } catch {}
@@ -12380,7 +12523,7 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden && TR.showF
 function trDepPane() {
   if (!TR.stops) { trRefresh(); return `<div class="rload"><i></i>Loading train and bus lines…</div>`; }
   const near = trNear();
-  const s0 = near[0]?.s, B0 = s0 && TR.boards?.[s0[0]], x0 = B0?.v?.find(x=>!x.issue);
+  const s0 = near[0]?.s, B0 = s0 && TR.boards?.[s0[0]], x0 = Date.now()-B0?.at<90000 && B0?.v?.find(x=>!x.issue);
   const hero = s0 ? (() => { const mm = x0?.t?.length ? nyParts().m + x0.t[0] : x0 ? (x0.live ? x0.lm : x0.m) : null, inm = mm != null ? Math.round(mm - nyParts().m) : null;
       return heroHTML(x0 ? (inm <= 5 ? "warn" : "blue") : "", trIco(s0[4]), x0 ? `${inm <= 0 ? "Leaving now" : "Next in " + inm + " min"}` : esc(s0[1]),
         x0 ? `${esc(s0[1])} → ${esc(x0.hs || trName(x0.to) || trName("S:" + x0.to) || x0.r || "")}${x0.live && x0.delay >= 2 ? ` · ${x0.delay} min late` : x0.live || (x0.t && TR.ci.live && !trAg(s0[0])) ? " · Live" : " · Scheduled"}` : B0 ? "No upcoming departures available" : "Loading times…", [
@@ -12391,16 +12534,16 @@ function trDepPane() {
       ${s[4] === "s" ? `<div class="tlines">${s[5].map(l => trBullet(l, TR.lcol["s:" + l])).join("")}</div>` : ""}${trBoardHTML(s, TR.boards?.[s[0]])}</div>`).join("")
       : `<div class="emptyx"><div class="ei">🚉</div><b>No stations near here</b><p>${trNYC() ? "Move the map to Long Island or New York City, or plan a trip." : `Move the map closer to ${esc(TR.ci.name)}'s ${esc(trLab("s"))} lines, or plan a trip.`}</p></div>`}
     ${trAlertsHTML()}
-    <p class="mnote">${trNYC() ? "Schedules: MTA (LIRR, subway, buses), NICE and Suffolk County Transit, updated nightly. Live times: MTA real-time feeds. Bus lines are shown on the map; bus times are coming later."
+    <p class="mnote">${trNYC() ? "Schedules: MTA (LIRR, subway, buses), NICE and Suffolk County Transit, updated nightly. Live times: MTA real-time feeds. Tap a line for stops. Bus departures use schedules where available."
       : `Schedules for ${esc(TR.ci.name)} (${[TR.ci.l, TR.ci.s].filter(Boolean).map(esc).join(", ")}) from the agencies' public timetables, updated nightly. Times are scheduled, not live.`}</p>`;
 }
 async function trStationBox(id) {
   const s = TR.sById[id]; if (!s) return;
   const head = `<div class="mbh"><div class="t"><b>${trIco(s[4])} ${esc(s[1])}</b><span>${esc(trLabS(s))} · ${esc(s[5].join(s[4] === "l" ? ", " : " "))}</span></div><button class="x" onclick="boxClose()">✕</button></div>`;
-  const btns = `<div class="fabtns"><button class="ttbtn" data-tgo="from:${id}">Trip from here</button><button class="ttbtn" data-tgo="to:${id}">Trip to here</button></div>`;
-  boxOpen(head + `<div id="tsBoard"><small style="color:var(--dim)">Loading times…</small></div>` + btns);
-  try { const v = s[4] === "l" ? await trLirrBoard(id, 8) : await trSubBoard(id); const el = $("#tsBoard"); if (el) el.innerHTML = trBoardHTML(s, { v }, true); }
-  catch { const el = $("#tsBoard"); if (el) el.innerHTML = `<small style="color:var(--dim)">Couldn't get times.</small>`; }
+  const btns = `<button class="ttbtn tgo" style="width:100%;margin:12px 0" data-patterns="${esc(id)}">See trains and all stops →</button><div class="fabtns"><button class="ttbtn" data-tgo="from:${id}">Trip from here</button><button class="ttbtn" data-tgo="to:${id}">Trip to here</button></div>`;
+  const stationToken=TR.stationToken={};boxOpen(head + `<div id="tsBoard"><small style="color:var(--dim)">Loading times…</small></div>` + btns);
+  try { const v = s[4] === "l" ? await trLirrBoard(id, 8) : await trSubBoard(id); if(TR.stationToken!==stationToken)return; const el = $("#tsBoard"); if (el) el.innerHTML = trBoardHTML(s, { v }, true); }
+  catch { if(TR.stationToken!==stationToken)return; const el = $("#tsBoard"); if (el) el.innerHTML = `<small style="color:var(--dim)">Couldn't get times.</small>`; }
 }
 /* ---------------- Plan tab: trip planner, drive vs train, arrive-by ---------------- */
 function trSaved(k) {
@@ -12471,7 +12614,7 @@ function trTimeline(l) {
       const time=l.times?.[k] ?? (k===0?l.dep:k===n-1?l.arr:null);
       const prediction=fresh ? l.predictions?.[k] : null;
       return `<div class="stationRow${now===-Infinity?"":next===k?" next":next<0||k<next?" past":""}${!k||k===n-1?" edge":""}"><time>${time==null?"—":fmtM(time)}</time><i></i>
-        <span>${esc(trName(id)||l.names?.[k]||id)}</span><time>${prediction==null?"—":fmtM(prediction)}</time></div>`;
+        <span>${esc(trName(id)||l.names?.[k]||id)}<small>${esc(trConnections(id))}</small></span><time>${prediction==null?"—":fmtM(prediction)}</time></div>`;
     }).join("")}</div>`;
 }
 function trRailActions(i,missed,expanded,dock=false) {
@@ -12570,6 +12713,73 @@ function trFold(){
   } else trDock(TR.sel??0);
   trPlanDraw(j===TR.go?.snapshot?.opts?.[0]);
 }
+/* Directed timetable matches. Sharing a color, platform or one stop isn't enough. */
+function trDirect(net,l,D,from,until=Infinity){
+  if(!net||!l)return [];
+  const a=net.idx.get(l.from), b=net.idx.get(l.to), hit=net.sp[a];
+  if(!hit||b==null||a===b)return [];
+  const choices=[];
+  for(let j=0;j<hit.length;j+=2){
+    const pi=hit[j],p=net.pats[pi],x=hit[j+1],y=p.s.indexOf(b,x+1);
+    if(y<0 || p.k!==l.mode || !!p.bus!==!!l.bus)continue;
+    for(const t of trDayTrips(p,D)){
+      const dep=t.times[x],arr=t.times[y];
+      if(dep<from||dep>from+240||arr>until||arr<dep)continue;
+      if(l.issue && Date.now()-l.reportAt<90000 && t.tid && l.tid===t.tid)continue;
+      choices.push({dep,arr,pi,x,y,n:p.r.n,h:p.h||"",tid:t.tid,day:t.serviceDay});
+    }
+  }
+  return choices.sort((a,b)=>a.dep-b.dep||a.arr-b.arr);
+}
+function trChoiceInfo(j,D,i,active=false){
+  if(!TR.net || !j || !D)return "";
+  const legs=j.legs.filter(l=>l.k==="ride"),l=legs[i];if(!l)return "";
+  const now=trRelative(D), from=Math.max(now+1,l.dep);
+  const next=legs[i+1], end=next ? Math.min(l.arr,next.dep-1) : Infinity;
+  const options=trDirect(TR.net,l,D,from,end);
+  const candidates=options.filter(x=>x.dep<=l.dep+20 && x.n!==l.r.n);
+  const other=candidates[0], later=options.find(x=>x.dep>l.dep && (!l.tid||l.tid!==x.tid));
+  const clock=t=>(Math.floor(t/1440)>Math.floor(now/1440)?"Tomorrow ":"")+fmtM(t);
+  const label=x=>esc(x.n)+" · "+clock(x.dep)+(x.h?" toward "+esc(x.h):"");
+  const alt=other && l.dep>=now && !l.issue && !l.bus && l.mode==="s"?
+    `<div class="eitherLine"><b>Take ${esc(l.r.n)} or ${esc(other.n)} to ${esc(trName(l.to))}</b><small>Also scheduled · ${label(other)}. Check direction before boarding.</small></div>`:"";
+  const upcoming=later?`<div class="nextSlot">Next scheduled to ${esc(trName(l.to))}<b>${label(later)}</b></div>`:
+    active?'<div class="nextSlot">No other matching departure found in the next 4 hours. Check other routes.</div>':"";
+  return alt+upcoming;
+}
+function trConnections(id){
+  const s=TR.sById?.[id];return (s?.[5]||[]).map(String).join(" · ");
+}
+async function trServiceList(id,lines){
+  const city=TR.city;
+  const title=id?trName(id):lines.join(" · ");
+  const head=`<div class="mbh"><div class="t"><b>${esc(title)}</b><span>Scheduled service · select a train to see stops</span></div><button class="x" onclick="boxClose()">×</button></div>`;
+  boxOpen(head+'<div id="lineGuide">Loading schedules…</div>');
+  const el=$("#lineGuide");
+  try{
+    const n=TR.net||await trNet(),now=nyParts(),out=[],seen=new Set();
+    if(!el.isConnected||city!==TR.city)return;
+    for(const p of n.pats){
+      if(p.bus)continue;
+      const pos=id?p.s.indexOf(n.idx.get(id)):0;
+      if(pos<0 || pos>=p.s.length-1 || (!id&&!lines.includes(p.r.n)))continue;
+      const day=trDayTrips(p,now.d);
+      for(const t of day){
+        const m=t.times[pos];if(m<now.m||m>now.m+240)continue;
+        const key=p.r.n+"|"+p.s.slice(pos).join(",");
+        if(seen.has(key))continue;
+        seen.add(key);
+        out.push({p,t,m,pos});
+        break;
+      }
+    }
+    el.innerHTML=out.sort((a,b)=>a.m-b.m).slice(0,40).map(({p,t,m,pos})=>{
+      const end=trName(n.ids[p.s[p.s.length-1]]);
+      return `<details class="servicePattern"><summary><b>${esc(p.r.n)} → ${esc(p.h||end)}</b><small>${m>=1440?"Tomorrow ":""}${fmtM(m)} from ${esc(trName(n.ids[p.s[pos]]))} · ${p.s.length-pos-1} stops</small></summary>`+
+       Array.from(p.s.slice(pos),(stop,k)=>`<button data-line-stop="${esc(n.ids[stop])}"><time>${fmtM(t.times[pos+k])}</time><span>${esc(trName(n.ids[stop]))}<small>${esc(trConnections(n.ids[stop]))}</small></span></button>`).join("")+"</details>";
+    }).join("")||"No upcoming service patterns found. Check departures.";
+  }catch{if(el.isConnected)el.textContent="Schedule unavailable. Check your connection."}
+}
 function trDayHint() {
   const m = +TR.whenT.slice(0,2)*60 + +TR.whenT.slice(3);
   return (m < nyParts().m ? "Tomorrow" : "Today") + " · " + esc(TR.ci.tz || TR.ci.name);
@@ -12633,6 +12843,7 @@ function trResHTML() {
       </button>
       <div class="rideTimes"><span>Leave<b>${fmtM(j.dep)}</b></span><span class="board">${predicted?"Expected":"Board"}<b>${fmtM(f.dep+(predicted?f.live:0))}</b></span><span>Arrive · ${arrival!=null?"est.":"plan"}<b>${fmtM(j.arr+(arrival!=null?arrival-end.arr:0))}</b></span></div>
       <div class="trMeta">${durM(j.arr-j.dep)} · ${j.acc.drive?"Park & ride · ":""}${j.walkMin} min walking${j.pickup?" · Pickup ~"+last.m+" min":""}${P.estimated && j.walkMin?" · Estimated":""}</div>
+      ${open ? r.map((_,k)=>trChoiceInfo(j,P.D,k)).join(""):""}
       ${risk?`<div class="trMeta trRisk">${esc(risk.msg)} · Check alternatives</div>`:""}
       ${!missed && left>=0 && left<60?`<div class="railSlack">${left===0?"Leave now":left+" min before you need to leave"}${j.buf?" · "+j.buf+" min boarding buffer":""}</div>`:""}
       ${open && later?`<button class="railLater" data-tr-option="${J.indexOf(later)}">Leave ${later.dep-j.dep} min later · arrive ${fmtM(later.arr)} ›</button>`:""}
@@ -12887,7 +13098,7 @@ async function trPlan(later, boarding) {
     const acc = boarding ? [{s:N.idx.get(boarding),m:0,drive:false}] : [...accW, ...accD];
     if (!acc.length) { if (close) { const walk = (await walkP) || walkEst(); if (!current()) return; TR.plan = { opts: [], walk, when: TR.when, tm, D, A, B, at: Date.now() }; return; }
       throw new Error(trNYC() ? "No station within walking distance. Pick \"Drive & park\"." : "No stop within walking distance of the start."); }
-    const BUF = TBUF[C.tBuf || "comfy"] || TBUF.comfy;
+    const BUF = boarding?[0,0]:(TBUF[C.tBuf || "comfy"] || TBUF.comfy);
     // Route from arrival stations toward the destination.
 
     let egr = ec.map((x, k) => ({ s: x.i, m: x.d < 30 ? 0 : em?.[k] ?? Math.ceil(x.d * 1.3 / 80), ride: false })).filter((e,i) => e.m <= 32 && (!em || em[i] != null || ec[i].d < 30));
@@ -13151,6 +13362,7 @@ function trConfirmCard(G,p){
  const now=Date.now(),{i,r,dep,arr}=p;
  return `<div class="trKicker">Board at ${esc(r.from)} · ${fmtM(nyParts(dep).m)}</div><strong>${now<dep?"Ready to board?":"Did you catch the "+esc(String(r.line))+"?"}</strong>
  <small>Confirm boarding to enable stop reminders.</small>
+ ${trChoiceInfo(G.snapshot?.opts?.[0],G.D,i,true)}
  <div class="rideTools">${now<arr && !G.risk?.block?'<button class="on" data-tx="aboard">I’m on board</button>':""}<button data-tx="missed">Missed it · Next train</button><button data-tx="itinerary">Steps</button><button data-tx="endRide">End</button></div>`;
 }
 async function trReplacement(G,i){
@@ -13255,7 +13467,8 @@ function trWake(){
 }
 document.addEventListener("visibilitychange",()=>{trWake();if(!document.hidden && md()==="transit")trRefresh(false);});
 setTimeout(() => { const g = store.get("trGo", null); if (!TR.go && g && Date.now()<g.arr+((g.delay||0)+(g.legs?.find(l=>l.k==="egr")?.m||0)+5)*60000) {
-    TR.go=g; delete g.syncKey; trWake(); if(md()==="transit" && !sheetOpen && g.snapshot) trFold();
+    TR.go=g; delete g.syncKey; trWake();
+    if(g.snapshot?.city===TR.city && md()==="transit" && !TR.net)trNet(g.snapshot.A,g.snapshot.B).then(()=>{if(TR.go===g)trWake()}).catch(()=>{}); if(md()==="transit" && !sheetOpen && g.snapshot) trFold();
     if(md()==="transit") { modeUi(); if(sheetOpen && !TR.plan && g.snapshot) trPlanDraw(true); }
   } }, 1500);
 async function trPlanLive() {                                 // live delays for the LIRR legs
@@ -13299,13 +13512,14 @@ function trActiveContent(G) {
   if(G.risk?.block){headline="Check your route";hint="Guidance paused"; walk=null;}
   return `<div class="trKicker">Active trip · Arrive ${at(end)}</div><strong>${esc(headline)}</strong>
     <small>${esc(hint)}</small>
+    ${pending && pending.i===i?trChoiceInfo(G.snapshot?.opts?.[0],G.D,i,true):""}
     ${G.proximity?`<div class="railSlack">${esc(G.proximity)}</div>`:""}
     ${G.risk?`<div class="trRisk">${esc(G.risk.msg)}</div><button class="railLater" data-tx="rescue">Find a replacement ›</button>`:""}
     ${!G.risk?.block && remaining>0 && now>=dep?`<div class="railSlack">${byTrain?"Train approaching":"Next scheduled stop"} · ${esc(raw.names?.[remaining]||trName(raw.stops[remaining]))} · ${raw.stops.length-remaining} left</div>`:""}
     ${walk ? `<button class="ttbtn tgo trGoPlan" data-ride-walk="${legs.indexOf(walk)}">Walk ${walk.m} min · Directions →</button>`:""}
     ${G.lirr && ride?.mode==="l" && now<dep ? `<div class="trMeta">Track unconfirmed · <a target="_blank" rel="noopener" href="${TT_APP}">Check TrainTime</a> or station board</div>`:""}
     <div class="rideTools"><button data-tx="overview">Map</button><button data-tx="itinerary">All steps</button>
-    ${G.snapshot && i===0 && (!G.snapshot.city || G.snapshot.city===TR.city)?'<button data-tx="missed">Next departure</button>':""}
+    ${G.snapshot && pending && pending.i===i && (!G.snapshot.city || G.snapshot.city===TR.city)?'<button data-tx="missed">Next departure</button>':""}
     ${TR.fleet?.some(x=>x.trip===G.tid && x.until>now)?'<button data-tx="findMine">Locate train</button>':""}
     <button data-tx="endRide">End</button></div>`;
 }
@@ -13333,6 +13547,9 @@ document.addEventListener("toggle",e=>{ if (e.target.id==="trBudget" && TR.plan)
 document.addEventListener("click", async e => {
   if (md() !== "transit") return; const t = e.target;
   const tx = t.closest("[data-tx]")?.dataset.tx; if (tx && t.closest("a")) e.preventDefault();
+  const station=t.closest("[data-line-stop]"),patterns=t.closest("[data-patterns]");
+  if(station)return trStationBox(station.dataset.lineStop);
+  if(patterns)return trServiceList(patterns.dataset.patterns);
   const view=t.closest("[data-rail-map]"), save=t.closest("[data-rail-save]"), dock=t.closest("#railDock");
   if (tx==="savedPair") {
     const v=store.get("railPair",null); if(!v||v.city!==TR.city)return;
@@ -13472,6 +13689,15 @@ document.addEventListener("input", e => {
 });
 map.on("moveend", () => { if (md() === "transit" && !TR.manual) { clearTimeout(TR.mvT); TR.mvT = setTimeout(trAutoCity, 800); } });
 map.on("click","t-trains",e=>{if(md()==="transit") trShowTrain(TR.fleet?.find(x=>x.trip===e.features[0].properties.trip));});
+map.on("click",e=>{
+ if(md()!=="transit"||trCurrentRide()||!map.getLayer("t-sub"))return;
+ const hits=map.queryRenderedFeatures(e.point,{layers:["t-st","t-st-t","t-trains","t-sub","t-lirr","t-services"].filter(k=>map.getLayer(k))});
+ if(hits.some(f=>["t-st","t-trains"].includes(f.layer.id)))return;
+ const st=hits.find(f=>f.layer.id==="t-st-t");
+ if(st)return trStationBox(st.properties.id);
+ const lines=[...new Set(hits.map(f=>String(f.properties.n||"").replace(/ Branch$/,"")).filter(Boolean))];
+ if(lines.length)trServiceList(null,lines);
+});
 map.on("click", "t-st", e => { if(map.getLayer("t-trains") && map.queryRenderedFeatures(e.point,{layers:["t-trains"]}).length) return; const id = e.features[0].properties.id; e.originalEvent?.stopPropagation?.(); trStationBox(id); });
 function trMeter() {
   const near = TR.go || TR.plan?.opts?.length?[]:trNear(), l = near.find(x => x.s[4] === "l"), B = l && TR.boards?.[l.s[0]]?.v?.find(x=>!x.issue), ring = (n, col) => { $("#ringN").textContent = n; $("#ringC").style.strokeDashoffset = 94.2 * (1 - Math.min(1, (typeof n === "number" ? n : 0) / 60)); $("#ringC").style.stroke = col; };

@@ -33,7 +33,7 @@ vm.runInContext([
   section('var TR = {','const TRF ='),section('const ymdAdd =','const SUBFEED'),
   section('function trDayTrips','/* ---------------- live times'),
   section('function trSaved','/* ride line on the map'),
-  section('function trDayHint','const TRW ='),
+  section('function trDirect','const TRW ='),
   section('function trLater','async function trWalkMins'),
   section('function trPushSync','const trDone =')
 ].join('\n'),ctx);
