@@ -2099,7 +2099,7 @@ body.drive .dashPill,body.navon .dashPill{top:auto;bottom:calc(190px + var(--sb)
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v285";
+const APP_VERSION = "v286";
 const NavBridge = (() => {
   const gate = window.ScoutNavigationProtocol && new ScoutNavigationProtocol.Gate();
   let mode = "legacy", applying = false, pending = 0, pendingStarts = 0, chain = Promise.resolve(), localSession = null, ownRevision = -1, latestStart, simSequence = Date.now(), connection, connectingStart;
@@ -12795,16 +12795,20 @@ function trLocateStart(){
  document.activeElement?.blur?.();
  clearTimeout(TR.qT);
  const list=$("#tSug");if(list)list.innerHTML="";
- const id=TR.seq;
+ const id=TR.seq,previous=field.value;
+ field.value="My location";
+ TR.locatingStart=id;TR.locPrevious=previous;
  pin.disabled=true;pin.textContent="…";note.textContent="Finding your location…";
  let done=false;
  const timeout=setTimeout(()=>finish(null,3),12000);
  function finish(point,code){
   if(done)return;
   done=true;clearTimeout(timeout);
+  if(TR.locatingStart===id)TR.locatingStart=null;
   pin.disabled=false;pin.textContent="📍";note.textContent="";
   if(TR.seq!==id || md()!=="transit" || S.pane!=="m2")return;
   if(!point){
+   const input=$("#tFrom");if(input)input.value=previous;
    const msg=code===1?"Allow location for Scout in Settings, then tap the pin again.":code===3?"Location timed out. Tap the pin to retry or type a start.":"Location unavailable. Enable precise location or type a starting point.";
    const live=$("#trLocNote");if(live)live.textContent=msg;
    return;
@@ -12838,7 +12842,7 @@ function trPlanPane() {
         <path stroke="#5eead4" d="M5 31h18q5 0 10-5l13-13q4-4 10-4h24"/>
         <g fill="#122530" stroke="white" stroke-width="2"><circle cx="13" cy="31" r="4"/><circle cx="38" cy="21" r="5"/><circle cx="69" cy="9" r="4"/></g>
       </svg></div>
-    <div class="tfld"><i>A</i><input id="tFrom" class="${(TR.from && TR.from.name!=="My location") || TR.unselected ? "" : "isme"}" aria-label="Start" placeholder="From" value="${TR.from ? nm(TR.from) : TR.unselected ? "" : S.me ? "📍 My location" : ""}" autocomplete="off"><button class="tme${TR.from ? "" : " on"}" data-tx="me" aria-label="Use my location" title="Use my location">📍</button></div>
+    <div class="tfld"><i>A</i><input id="tFrom" class="${(TR.from && TR.from.name!=="My location") || TR.unselected ? "" : "isme"}" aria-label="Start" placeholder="From" value="${TR.locatingStart!=null && TR.locatingStart===TR.seq ? "My location" : TR.from ? nm(TR.from) : TR.unselected ? "" : S.me ? "My location" : ""}" autocomplete="off"><button class="tme${TR.from ? "" : " on"}" data-tx="me" aria-label="Use my location" title="Use my location">📍</button></div>
     <div id="trLocNote" role="status" class="trMeta"></div>
     <div class="tfld"><i>B</i><input id="tTo" aria-label="Destination" placeholder="Station, address or place" value="${nm(TR.to)}" autocomplete="off"><button class="tme" data-tx="swap" title="Swap">⇅</button></div>
     <div id="tSug"></div>
@@ -13237,6 +13241,12 @@ function trLater(i,active=false) {
 }
 function trInvalidate() {
   if(TR.walk)walkStop(false);
+  if(TR.locatingStart!=null){
+    TR.locatingStart=null;
+    const origin=$("#tFrom");if(origin && origin!==document.activeElement && origin.value==="My location")origin.value=TR.locPrevious||"";
+    const pin=$('[data-tx="me"]');if(pin){pin.disabled=false;pin.textContent="📍"}
+    const note=$("#trLocNote");if(note)note.textContent="";
+  }
   TR.gAbort?.abort(); TR.seq++; TR.planBusy = false; TR.plan = null;
   if(typeof document.getElementById==="function") document.getElementById("railDock")?.remove();
   TR.drawToken={};
@@ -14055,7 +14065,7 @@ document.addEventListener("click", async e => {
 
   const ac = t.closest("[data-tacc]"); if (ac) { TR.acc = ac.dataset.tacc; modeUi(); return; }
   const bf = t.closest("[data-tbuf]"); if (bf) { C.tBuf = bf.dataset.tbuf; saveC(); modeUi(); return; }
-  if (tx === "go") { if($('[data-tx="me"]')?.disabled)return; const tt = $("#tTime"); if (tt) TR.whenT = tt.value; trPlan(); return; }
+  if (tx === "go") { if(TR.locatingStart!=null && TR.locatingStart===TR.seq)return; const tt = $("#tTime"); if (tt) TR.whenT = tt.value; trPlan(); return; }
   const w = t.closest("[data-twhen]"); if (w) { TR.when = w.dataset.twhen; if (TR.when !== "now" && !TR.whenT) TR.whenT = fmtHHMM(nyParts().m + 30); modeUi(); return; }
   const o = t.closest("[data-topt]"); if (o && !t.closest(".tlegs")) { TR.sel = +o.dataset.topt; if (TR.sel >= 0) { trPlanDraw(); } modeUi(); return; }
   const st = t.closest("[data-tst]"); if (st) { const s = TR.sById[st.dataset.tst]; if (s) map.easeTo({ center: [s[3], s[2]], zoom: Math.max(map.getZoom(), 13), duration: 700 }); trStationBox(st.dataset.tst); return; }
@@ -14078,7 +14088,7 @@ const trMeSug = k => { const me = S.me || center();
   return trSugHTML(k, TR.sug) + (pick.length ? `<p class="mnote" style="margin:6px 2px 0">Nearest stations to you. Or type a place, an address, a kind of place ("coffee") or a store ("Target").</p>` : ""); };
 document.addEventListener("toggle", e => { if (e.target.matches?.(".topts")) TR.optOpen = e.target.open; }, true);
 document.addEventListener("focusin", e => { if (md() !== "transit" || !e.target.matches("#tFrom,#tTo")) return;
-  if (e.target.classList.contains("isme")) { e.target.value = ""; e.target.classList.remove("isme"); }
+  if (e.target.classList.contains("isme") && e.target.value) { e.target.select(); return; }
   if (!e.target.value.trim()) $("#tSug").innerHTML = trMeSug(e.target.id === "tFrom" ? "from" : "to"); });
 document.addEventListener("input", e => {
   if (md() !== "transit" || !e.target.matches("#tFrom,#tTo")) return; const k = e.target.id === "tFrom" ? "from" : "to", q = e.target.value.trim();
