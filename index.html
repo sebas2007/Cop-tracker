@@ -2083,7 +2083,7 @@ body.drive .dashPill,body.navon .dashPill{top:auto;bottom:calc(190px + var(--sb)
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v282";
+const APP_VERSION = "v283";
 const NavBridge = (() => {
   const gate = window.ScoutNavigationProtocol && new ScoutNavigationProtocol.Gate();
   let mode = "legacy", applying = false, pending = 0, pendingStarts = 0, chain = Promise.resolve(), localSession = null, ownRevision = -1, latestStart, simSequence = Date.now(), connection, connectingStart;
@@ -6442,9 +6442,9 @@ function simpleOn() { const on = C.classic !== true; document.body.classList.tog
 const SH_MODE = {
   drive: { go: ["🚗", "Start driving", "drive"], quick: () => [["home", "🏠", "Home"], ["work", "💼", "Work"], car()?.ev ? ["gas", "🔌", "Charge"] : ["gas", "⛽", "Gas"]], ph: "Where to?" },
   boat: { go: ["🌊", "Marine forecast", "m1"], quick: () => [["m2", "🧭", "Trip"], ["friends", "👥", "Friends"], ["settings", "⚙️", "Boat"]], ph: "Search a place, marina or inlet" },
-  fly: { go: ["🌤️", "Airport weather", "m1"], quick: () => [["m2", "🛫", "Flight"], ["friends", "👥", "Friends"], ["settings", "⚙️", "Plane"]], ph: "Airport or place (KFRG, JFK…)" },
+  fly: { go: ["🛫", "Plan a flight", "m2"], quick: () => [["m1", "🌤️", "Airport weather"], ["friends", "👥", "Friends"], ["settings", "⚙️", "Plane"]], ph: "Airport or place (KFRG, JFK…)" },
   fish: { go: ["🎣", "Fishing spots", "m1"], quick: () => [["m2", "📓", "My log"], ["friends", "👥", "Friends"], ["settings", "⚙️", "Fishing"]], ph: "Search a spot, pier or beach" },
-  transit: { go: ["🚆", "Departures", "m1"], quick: () => [["m2", "🗺️", "Plan a trip"], ["friends", "👥", "Friends"], ["settings", "⚙️", "Transit"]], ph: "Station or address" },
+  transit: { go: ["🗺️", "Plan a trip", "m2"], quick: () => [["m1", "🚆", "Departures"], ["friends", "👥", "Friends"], ["settings", "⚙️", "Transit"]], ph: "Station or address" },
 };
 /* Mobility home. Keep actions in the original mode controllers. */
 function hubIcon(name) {
@@ -6463,6 +6463,7 @@ function hubIcon(name) {
     explore:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 8l-3 5-5 3 3-5z',
     go:'M4 10l16-6-6 16-2-8z',
     settings:'M3 8h6m4 0h8M3 16h11m4 0h3M9 6h4v4H9zM14 14h4v4h-4z',
+    weather:'M6 19a4 4 0 0 1 0-8 6 6 0 0 1 11 1 3.5 3.5 0 1 1 1 7zM15 3v2m5 0-1 2m3 3h-2',
     m2:'M4 4l5 2 6-2 5 2v14l-5-2-6 2-5-2zM9 6v14m6-16v14',
     next:'M9 5l7 7-7 7',park:'M7 21V4h6a5 5 0 1 1 0 10H7',
     police:'M12 3l8 3v5q0 7-8 10-8-3-8-10V6zM12 8v4m0 3v.1',
@@ -6499,9 +6500,9 @@ function shomeDraw() {
   const row=[["explore","Explore"],["plan","Go"],["friends","Friends"],["activity","Activity"],["menu","More"]];
   const quick=d.quick().filter(([k])=>k!=="friends");
   const markup='<div class="shmodes">'+modes.map(k=>`<button data-shm="${k}" aria-pressed="${k===m}" aria-label="${MODES[k][1]}" class="${k===m?"on":""}">${hubIcon(k)}<b>${MODES[k][1]}</b></button>`).join("")+'</div>'+
-    '<div class="hubPrimary"><button class="shgo" data-sh="go">'+hubIcon(m==="drive"?"go":m)+d.go[1]+'</button>'+
+    '<div class="hubPrimary"><button class="shgo" data-sh="go">'+hubIcon(m==="drive"?"go":m==="transit"?"m2":m)+d.go[1]+'</button>'+
     (hint?`<button class="hubHint" data-sh="${hint[0]}"><b>${esc(hint[1])}</b><small>${esc(hint[2]||"")}</small></button>`:"")+'</div>'+
-    '<div class="hubQuick">'+quick.map(([k,_,t])=>`<button data-sh="${k}">${hubIcon(k)}${t}</button>`).join("")+'</div>'+
+    '<div class="hubQuick">'+quick.map(([k,_,t])=>`<button data-sh="${k}">${hubIcon(k==="m1"?(m==="fly"?"weather":"transit"):k)}${t}</button>`).join("")+'</div>'+
     '<nav aria-label="Scout" class="hubNav">'+row.map(([k,t])=>`<button data-sh="${k}">${hubIcon(k==="plan"?"go":k)}<span>${t}</span></button>`).join("")+'</nav>';
   if(el._markup!==markup){el._markup=markup;el.innerHTML=markup}
   const ph=$("#sbar span");if(ph)ph.textContent=d.ph;
@@ -6546,7 +6547,7 @@ $("#shome").addEventListener("click", e => {
   if (k === "menu") return simpleMenu();
   if (k === "go") { const g = (SH_MODE[m] || SH_MODE.drive).go[2]; if (g === "drive") { unlockAudio?.(); setDrive(true); } else { setPane(g); setOpen(true); } return; }
   if (k === "gas") return openFuel("near", car()?.ev ? "ev" : "gas");
-  if (k === "m2" || k === "friends" || k === "settings") { setPane(k); setOpen(true); return; }
+  if (k === "m1" || k === "m2" || k === "friends" || k === "settings") { setPane(k); setOpen(true); return; }
   const f = P[k]; if (f) { N.stops = []; N.from = null; planTo(slim(f)); } else { openSearch(); startPick(k); } });
 const SM_ITEMS = () => md() !== "drive" ? [
   [MODES[md()][1], [["m1", md(), MTABS[md()]?.[0] || "Main"], ["m2", "m2", MTABS[md()]?.[1] || "Plan"], ["friends", "friends", "Friends"], ["settings", "settings", "Settings"]]],

@@ -39,3 +39,17 @@ assert.equal(choices[0].legs[0].stops.join(),"80,79,77,49");
 assert.equal(choices[0].arr,982);
 assert.ok(ctx.trRank(choices[0],choices[1],"fast",false)<0);
 console.log("PASS local alternatives, intermediate stops, boarding and exit restrictions, arrival order");
+let tap;
+view.addEventListener=(_,fn)=>tap=fn;
+vm.runInContext(part('$("#shome").addEventListener("click"', 'const SM_ITEMS ='),ctx);
+for(const [mode,main,shortcut] of [["transit","Plan a trip","Departures"],["fly","Plan a flight","Airport weather"]]){
+ ctx.md=()=>mode;ctx.shomeDraw();
+ for(const [key,label,pane] of [["go",main,"m2"],["m1",shortcut,"m1"]]){
+  assert.ok(view.innerHTML.split('data-sh="'+key+'">')[1].split("</button>")[0].endsWith(label));
+  const events=[];
+  ctx.setPane=x=>events.push(x);ctx.setOpen=x=>events.push(x);
+  tap({target:{closest:q=>q==="[data-sh]"?{dataset:{sh:key}}:null}});
+  assert.deepEqual(events,[pane,true]);
+ }
+}
+console.log("PASS Transit and Fly home labels and clicks");
