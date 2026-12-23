@@ -24,7 +24,7 @@ FEEDS = {
     "bx": S3 + "gtfs_bx.zip", "b": S3 + "gtfs_b.zip", "m": S3 + "gtfs_m.zip", "q": S3 + "gtfs_q.zip", "si": S3 + "gtfs_si.zip",
     "busco": S3 + "gtfs_busco.zip",
     "nice": "https://www.nicebus.com/NICE/media/nicebus-gtfs/NICE_GTFS.zip",
-    "sct": "https://suffolkcountyny.gov/Portals/0/formsdocs/publicworks/Zip/google_transit.zip",
+    "sct": "https://tracksctbus.org/gtfs",     # Suffolk moved it here; the old county file expired at the end of 2025
 }
 BUS = ["bx", "b", "m", "q", "si", "busco", "nice", "sct"]
 NYC_CLIP = (40.75, -73.99, 75)
@@ -131,7 +131,7 @@ def active_days(z, ndays=6):
         out[ds] = on
     return out
 
-def timetable(z, prefix, stop_key, keep_trip_ids):
+def timetable(z, prefix, stop_key, keep_trip_ids, short_ids=False):
     """Patterns (route + exact stop order) with their trips: departure minutes at each stop."""
     routes = {r["route_id"]: r for r in table(z, "routes.txt")}
     trips = {t["trip_id"]: t for t in table(z, "trips.txt")}
@@ -161,7 +161,7 @@ def timetable(z, prefix, stop_key, keep_trip_ids):
     svc_mask = defaultdict(int)
     for i, d in enumerate(dates):
         for v in days[d]: svc_mask[v] |= 1 << i
-    pats = {}; merged = {}
+    pats = {}; merged = {}; short = {}; ids_of = {}
     for tid, rows in st.items():
         rows.sort(); seq = []
         for _, s, m, no_in, no_out in rows:
@@ -180,14 +180,27 @@ def timetable(z, prefix, stop_key, keep_trip_ids):
         if any(b < a for a, b in zip(times, times[1:])): continue
         mk = (key, tuple(times), tid if keep_trip_ids else None)                                # the same train on several days: one row, days in its mask
         if mk in merged: merged[mk][0] |= svc_mask[t["service_id"]]; continue
+        if short_ids: short[mk] = tid.split("_", 1)[-1]                 # the part the live subway feed also uses
         row = [svc_mask[t["service_id"]]] + ([tid] if keep_trip_ids else []) + [times[0]] + [b - a for a, b in zip(times, times[1:])]
         merged[mk] = row; pats[key]["trips"].append(row)
+        if short_ids: ids_of[id(row)] = short[mk]
     P = []
     for p in pats.values():
         off = 2 if keep_trip_ids else 1
         if keep_trip_ids and p["trips"]: p["shape"] = trips[p["trips"][0][1]].get("shape_id")
         p["trips"].sort(key=lambda r: r[off]); P.append(p)
+        if short_ids: p["ids"] = [ids_of[id(r)] for r in p["trips"]]      # same order as trips; older apps ignore it
     return {"gen": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "routes": rlist, "stops": stops, "dates": dates, "pats": P}
+
+def transfers(z, stop_key, wanted):
+    """The agency's own minimum change times: [from stop, to stop, minutes]."""
+    out = {}
+    for r in table(z, "transfers.txt"):
+        if (r.get("transfer_type") or "") == "3": continue
+        a, b = stop_key(r.get("from_stop_id") or ""), stop_key(r.get("to_stop_id") or "")
+        sec = r.get("min_transfer_time") or ""
+        if a in wanted and b in wanted and sec.isdigit(): out[(a, b)] = max(1, math.ceil(int(sec) / 60))
+    return [[a, b, m] for (a, b), m in sorted(out.items())]
 
 def publish_part(name, obj):
     path = os.path.join(OUT, "transit", name)
@@ -287,7 +300,7 @@ def main():
         json.dump(stops, f, separators=(",", ":"), ensure_ascii=False)
 
     tl = timetable(zips["lirr"], "L:", lambda s: "L:" + s, True)
-    ts = timetable(zips["sub"], "S:", lambda s: "S:" + par.get(s, s), False)
+    ts = timetable(zips["sub"], "S:", lambda s: "S:" + par.get(s, s), False, True)
     for name, core in (("rail",tl),("subway",ts)):
         if len(core["stops"])<80 or sum(len(p["trips"]) for p in core["pats"])<100:
             raise RuntimeError("Incomplete "+name+" schedule")
@@ -295,6 +308,8 @@ def main():
             raise RuntimeError("No service today for "+name)
     build_extras(zips,tl)
     tl = merge_tt(tl, timetable_parts(xl, True)); ts = merge_tt(ts, timetable_parts(xs, False))
+    ts["xfer"] = transfers(zips["sub"], lambda s: "S:" + par.get(s, s), set(ts["stops"]))
+    print("subway transfer times:", len(ts["xfer"]))
     for name, t in (("tt-lirr.json", tl), ("tt-sub.json", ts)):
         with open(os.path.join(OUT, "transit", name), "w") as f:
             json.dump(t, f, separators=(",", ":"), ensure_ascii=False)
