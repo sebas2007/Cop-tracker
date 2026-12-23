@@ -2129,7 +2129,7 @@ body.drive .dashPill,body.navon .dashPill{top:auto;bottom:calc(190px + var(--sb)
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v289";
+const APP_VERSION = "v290";
 const NavBridge = (() => {
   const gate = window.ScoutNavigationProtocol && new ScoutNavigationProtocol.Gate();
   let mode = "legacy", applying = false, pending = 0, pendingStarts = 0, chain = Promise.resolve(), localSession = null, ownRevision = -1, latestStart, simSequence = Date.now(), connection, connectingStart;
@@ -2729,6 +2729,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  290: ["🚶 Transit mode shows street names again, so you can follow your walk"],
   289: ["✨ Line icons on Transit, Boat and Fly", "Trip pop-ups clear when the trip ends, and weather shows Try again if it can't load"],
   288: ["🛍️ DoorDash screen is simpler: history and options are tucked away, earnings asked when you end"],
   287: ["🚆 Transit: Close route and End trip buttons right on the route card", "✨ Easier to read in light mode"],
@@ -4692,7 +4693,7 @@ function apply3D() {
    street names lighter. Turning Drive mode off puts the original colors back. */
 const RDLK = { on: null, orig: {} };
 function roadLook() {
-  const want = !!(S.drive && themeNow() === "dark"), st = map.getStyle(); if (!st) return;
+  const want = !!((S.drive || (typeof md === "function" && md() === "transit")) && themeNow() === "dark"), st = map.getStyle(); if (!st) return;
   if (RDLK.on === want && RDLK.style === st.sprite + st.layers.length) return;
   RDLK.on = want; RDLK.style = st.sprite + st.layers.length;
   const C1 = ["match", ["get", "class"], "motorway", "#8a7650", "trunk", "#7a6d52", "primary", "#5d6272", "secondary", "#535867", "tertiary", "#4a4e5b", "minor", "#3f434e", "service", "#363944", "#3f434e"];
@@ -11083,7 +11084,7 @@ function baseDetail() {
   for (const id in BASEVIS) { if (!id) continue; if (DETAIL.test(id) || DETAIL_AIR.test(id)) continue;
     const v = chartOnly ? "none" : BASEVIS[id]; try { if (map.getLayer(id) && map.getLayoutProperty(id, "visibility") !== v) map.setLayoutProperty(id, "visibility", v); } catch {} }
   for (const l of L) { if (!l.id || l.source === undefined || /^m-|^bld3d$/.test(l.id)) continue;
-    const lite = m !== "drive" && (DETAIL.test(l.id) || (m !== "fish" && DETAIL_AIR.test(l.id)));
+    const lite = m !== "drive" && m !== "transit" && (DETAIL.test(l.id) || (m !== "fish" && DETAIL_AIR.test(l.id)));
     let v = lite ? "none" : "visible";
     if (!lite && l["source-layer"] === "building") v = C.b3d ? "none" : "visible";   // drive mode: 3D buildings replace the flat ones
     if (!lite && !DETAIL.test(l.id) && !DETAIL_AIR.test(l.id) && l["source-layer"] !== "building") continue;
@@ -11219,7 +11220,7 @@ function modeVis() {
   if (m === "transit" && typeof TR !== "undefined" && TR) trDim(!!(D["t-plan"]?.features?.length || D["t-walk"]?.features?.length));
   try { const f = m === "boat" ? ["any", ["in", "Marina", ["get", "k"]], ["in", "ramp", ["get", "k"]]] : null; for (const id of ["m-fsp", "m-fsp-t"]) if (map.getLayer(id)) map.setFilter(id, f); } catch {} vis("m-fhot", m === "fish");
   const sea = m === "boat" || m === "fish"; vis("m-sea", sea); vis("m-sea-t", sea); vis("m-sea-r", sea); vis("m-wpt", m !== "drive"); vis("m-wpt-t", m !== "drive"); for (const id of ["m-btrk", "m-anc-f", "m-anc-l"]) vis(id, m === "boat");
-  vis("m-leg", !!MS.leg); vis("m-leg-case", !!MS.leg); baseDetail();
+  vis("m-leg", !!MS.leg); vis("m-leg-case", !!MS.leg); baseDetail(); try { roadLook(); } catch {}
   for (const k in MS.fishM) MS.fishM[k].getElement().style.display = m === "fish" ? "" : "none";
   try { tideMark(); } catch {}
   try { const dark = m === "fly" || m === "boat"; if (map.getLayer("bld3d")) map.setLayoutProperty("bld3d", "visibility", dark ? "none" : "visible"); } catch {}
