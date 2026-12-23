@@ -9,6 +9,6 @@
   "ios": {
     "contentInset": "never",
     "limitsNavigationsToAppBoundDomains": true,
-    "backgroundColor": "#0a0b0f"
+    "backgroundColor": "#05070f"
   }
 }
