@@ -1910,6 +1910,7 @@ body.drive .dashPill,body.navon .dashPill{top:auto;bottom:calc(190px + var(--sb)
 .dnote{font-size:12px;line-height:1.45;color:var(--hub-sub);margin:10px 2px}
 .dgoal{margin-top:14px;font-size:13px;font-weight:650}.dgoal i{display:block;height:8px;border-radius:9px;background:var(--hub-fill);margin-top:6px;overflow:hidden}.dgoal em{display:block;height:100%;background:var(--hub-go)}
 .dtabs{display:flex;gap:4px;margin:18px 0 10px}.dtabs button{flex:1;min-height:36px;font-size:13px}.dtabs button.on{background:var(--hub-go);color:#fff;border-color:transparent}
+.dsec>summary{font-size:15px;margin-top:6px}.dsec>summary::after{content:"\203A";color:var(--hub-sub)}.dsec[open]>summary::after{content:"\2304"}
 .dashDlg h3{font-size:14px;color:var(--hub-sub);margin:20px 0 2px}
 .dashDlg details{border-bottom:1px solid var(--hub-line)}.dashDlg summary{display:flex;justify-content:space-between;gap:10px;padding:13px 0;font-weight:650;cursor:pointer;list-style:none}
 .dashDlg summary b{text-align:right}.dashDlg small{display:block;font-weight:500;font-size:12px;color:var(--hub-sub);margin-top:4px}.dashDlg details .dform{margin:0 0 12px}
@@ -2126,7 +2127,7 @@ body.drive .dashPill,body.navon .dashPill{top:auto;bottom:calc(190px + var(--sb)
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v287";
+const APP_VERSION = "v288";
 const NavBridge = (() => {
   const gate = window.ScoutNavigationProtocol && new ScoutNavigationProtocol.Gate();
   let mode = "legacy", applying = false, pending = 0, pendingStarts = 0, chain = Promise.resolve(), localSession = null, ownRevision = -1, latestStart, simSequence = Date.now(), connection, connectingStart;
@@ -2726,6 +2727,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  288: ["🛍️ DoorDash screen is simpler: history and options are tucked away, earnings asked when you end"],
   287: ["🚆 Transit: Close route and End trip buttons right on the route card", "✨ Easier to read in light mode"],
   281: ["🛍️ More → DoorDash: tracks your dash miles, deliveries, earnings and tax write-off, with a mileage log you can export", "✨ Matching line icons and blue buttons across More, Settings and the welcome screen"],
   268: ["🚗 CarPlay chargers show if they fit your car, plugs free now and drivers' check-ins; gas and chargers can be ordered Best / Closest / Cheapest (/ Fastest), and Map layers → Dark map (new app build)"],
@@ -5284,7 +5286,7 @@ function dashFix(here, acc, t) {
   const d = meters(D.last, here), sec = Math.max(1, (t - D.lt) / 1000);
   if (gap > 30000 && d > 200) { if (gap < 2 * 36e5 && d / (gap / 1000) < 45) D.est += d / 1609.34; }
   else { if (d < Math.max(12, acc) || d / sec > 60) return; D.mi += d / 1609.34; }     // standing-still jitter and GPS jumps don't count
-  D.last = here; D.lt = t; saveDash(); dashPaint();
+  D.last = here; D.lt = t; D.moved = Date.now(); saveDash(); dashPaint();
 }
 function dashStart() {
   if (DASH.cur) return;
@@ -5296,7 +5298,7 @@ function dashStart() {
 }
 function dashPause() {
   const D = DASH.cur; if (!D) return;
-  if (D.paused) { D.off += Date.now() - D.paused; D.paused = 0; D.last = null; D.seen = 0; if (S.watch === null) startLocate(true); }
+  if (D.paused) { D.off += Date.now() - D.paused; D.paused = 0; D.kept = Date.now(); D.last = null; D.seen = 0; if (S.watch === null) startLocate(true); }
   else D.paused = Date.now();
   saveDash(); dashPaint();
 }
@@ -5306,6 +5308,7 @@ function dashEnd(at) {
   DASH.cur = null;
   if (dashMi(D) >= .1 || D.pay || D.orders) DASH.log.unshift({ t0: D.t0, t1, off: D.off, mi: +D.mi.toFixed(2), est: +D.est.toFixed(2), o0: D.o0, o1: D.o1, orders: D.orders, pay: D.pay });
   DASH.log.length = Math.min(DASH.log.length, 400);
+  if (DASH.log[0]?.t0 === D.t0) dashDone = D.t0;
   saveDash(); if (!S.drive) try { setWake(false); } catch {}
   dashPaint();
 }
@@ -5329,7 +5332,8 @@ async function dashExport() {
   if (!window.Capacitor) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); return; }
   navigator.clipboard?.writeText(text).then(() => alert("Copied. Paste it into Sheets, Excel or an email."), () => alert("Couldn't export on this phone."));
 }
-let dashTab = "week";
+let dashTab = "week", dashDone = 0; const dashSec = new Set();
+const dashStale = D => !D.paused && Date.now() - Math.max(D.moved || D.t0, D.kept || 0) > 18e5;
 function dashSince(k) {
   const d = new Date(); d.setHours(0, 0, 0, 0);
   if (k === "week") d.setDate(d.getDate() - (d.getDay() + 6) % 7); else if (k === "month") d.setDate(1); else if (k === "year") d.setMonth(0, 1); else if (k === "all") return 0;
@@ -5337,39 +5341,49 @@ function dashSince(k) {
 }
 function dashLive() {
   const D = DASH.cur; if (!D) return "";
-  const mi = dashMi(D), hrs = dashMs(D) / 36e5;
+  const mi = dashMi(D);
   return `<div class="dbig"><b>${mi.toFixed(1)}</b><span>miles${D.paused ? " · paused" : ""}</span></div>
-    <div class="dgrid"><div><b>${dashDur(dashMs(D))}</b><span>time</span></div><div><b>${dashMoney(mi * dashRate(D.t0))}</b><span>tax write-off</span></div>
-    <div><b>${hrs > .05 && D.pay ? dashMoney(D.pay / hrs) : "–"}</b><span>per hour</span></div><div><b>${mi > .5 && D.pay ? dashMoney(D.pay / mi) : "–"}</b><span>per mile</span></div></div>
+    <div class="dgrid"><div><b>${dashDur(dashMs(D))}</b><span>time</span></div><div><b>${dashMoney(mi * dashRate(D.t0))}</b><span>tax write-off</span></div></div>
     ${D.est >= .05 ? `<p class="dnote">${D.est.toFixed(1)} mi of this is estimated from gaps in GPS.</p>` : ""}`;
+}
+function dashResult(d) {
+  const mi = dashMi(d), hrs = dashMs(d) / 36e5, per = (ok, v) => ok && d.pay ? dashMoney(d.pay / v) : "\u2013";
+  return `<div class="dgrid"><div><b>${mi.toFixed(1)}</b><span>miles</span></div><div><b>${dashMoney(mi * dashRate(d.t0))}</b><span>tax write-off</span></div>
+    <div><b>${per(hrs > .05, hrs)}</b><span>per hour</span></div><div><b>${per(mi > .5, mi)}</b><span>per mile</span></div></div>`;
 }
 function dashBody() {
   const D = DASH.cur, num = (k, v, label, step) => `<label>${label}<input data-dk="${k}" type="number" inputmode="decimal" min="0" step="${step}" value="${v || ""}" placeholder="0"></label>`;
   const list = DASH.log.filter(d => d.t0 >= dashSince(dashTab)), T = dashSum(D && D.t0 >= dashSince(dashTab) ? [...list, D] : list), week = dashSum([...(D ? [D] : []), ...DASH.log.filter(d => d.t0 >= dashSince("week"))]);
-  const top = D ? `<div id="dashLive">${dashLive()}</div>
+  const sec = (k, title, html) => `<details class="dsec" data-sec="${k}"${dashSec.has(k) ? " open" : ""}><summary>${title}</summary>${html}</details>`;
+  const done = !D && DASH.log.find(d => d.t0 === dashDone);
+  const stale = D && dashStale(D) ? `<div class="dgoal">No movement for 30 minutes. Still dashing?<div class="dbtns"><button class="dbtn" data-d="keep">Keep going</button><button class="dbtn stop" data-d="stale">End at last movement</button></div></div>` : "";
+  const top = D ? `${stale}<div id="dashLive">${dashLive()}</div>
       <div class="dorders"><button data-d="less" aria-label="One less delivery">−</button><div><b>${D.orders}</b><span>deliveries</span></div><button data-d="more" aria-label="One more delivery">+</button></div>
-      <div class="dform">${num("pay", D.pay, "Earned so far ($)", ".01")}${num("o0", D.o0, "Odometer start", ".1")}${num("o1", D.o1, "Odometer end", ".1")}</div>
-      <p class="dnote">Keep Scout on screen for exact miles. While you're in the Dasher app the gap is estimated low. Typing both odometer readings gives the exact total.</p>
       <div class="dbtns"><button class="dbtn" data-d="pause">${D.paused ? "Resume" : "Pause"}</button><button class="dbtn stop" data-d="end">End dash</button></div>`
-    : `<button class="dbtn go" data-d="start">Start dash</button><p class="dnote">Counts every mile until you end it, in any Scout mode.</p>`;
-  const goal = DASH.goal > 0 ? `<div class="dgoal"><span>${dashMoney(week.pay)} of ${dashMoney(DASH.goal)} this week</span><i><em style="width:${Math.min(100, week.pay / DASH.goal * 100)}%"></em></i></div>` : "";
+    : done ? `<h3>Dash saved</h3><div class="dform" data-t0="${done.t0}">${num("pay", done.pay, "How much did you make? ($)", ".01")}${done.o0 ? num("o1", done.o1, "Odometer end", ".1") : ""}</div>
+      <div id="dashResult">${dashResult(done)}</div><button class="dbtn go" data-d="done">Done</button>`
+    : `<button class="dbtn go" data-d="start">Start dash</button><p class="dnote">This week: ${week.mi.toFixed(1)} mi · ${dashMoney(week.pay)} earned</p>`;
+  const goal = !D && DASH.goal > 0 ? `<div class="dgoal"><span>${dashMoney(week.pay)} of ${dashMoney(DASH.goal)} this week</span><i><em style="width:${Math.min(100, week.pay / DASH.goal * 100)}%"></em></i></div>` : "";
   return top + goal +
-    `<div class="dtabs">${[["day", "Today"], ["week", "Week"], ["month", "Month"], ["year", "Year"], ["all", "All"]].map(([k, t]) => `<button data-tab="${k}" class="${k === dashTab ? "on" : ""}">${t}</button>`).join("")}</div>
+    sec("hist", "History", `<div class="dtabs">${[["day", "Today"], ["week", "Week"], ["month", "Month"], ["year", "Year"], ["all", "All"]].map(([k, t]) => `<button data-tab="${k}" class="${k === dashTab ? "on" : ""}">${t}</button>`).join("")}</div>
     <div class="dgrid"><div><b>${T.mi.toFixed(1)}</b><span>miles</span></div><div><b>${dashMoney(T.ded)}</b><span>tax write-off</span></div>
     <div><b>${dashMoney(T.pay)}</b><span>earned</span></div><div><b>${dashMoney(T.pay - T.gas)}</b><span>after gas (est.)</span></div>
     <div><b>${T.orders}</b><span>deliveries</span></div><div><b>${T.ms > 18e4 && T.pay ? dashMoney(T.pay / (T.ms / 36e5)) : "–"}</b><span>per hour</span></div></div>
     <h3>Past dashes</h3>${list.slice(0, 40).map(d => `<details><summary><span>${new Date(d.t0).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}<small>${new Date(d.t0).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · ${dashDur(dashMs(d))} · ${d.orders} deliveries</small></span><b>${dashMi(d).toFixed(1)} mi<small>${dashMoney(d.pay || 0)}</small></b></summary>
-      <div class="dform" data-t0="${d.t0}">${num("pay", d.pay, "Earned ($)", ".01")}${num("orders", d.orders, "Deliveries", "1")}${num("o0", d.o0, "Odometer start", ".1")}${num("o1", d.o1, "Odometer end", ".1")}<button class="dbtn stop" data-del="${d.t0}">Delete</button></div></details>`).join("") || '<p class="dnote">Nothing here yet.</p>'}
+      <div class="dform" data-t0="${d.t0}">${num("pay", d.pay, "Earned ($)", ".01")}${num("orders", d.orders, "Deliveries", "1")}${num("o0", d.o0, "Odometer start", ".1")}${num("o1", d.o1, "Odometer end", ".1")}<button class="dbtn stop" data-del="${d.t0}">Delete</button></div></details>`).join("") || '<p class="dnote">Nothing here yet.</p>'}`) +
+    sec("opt", "Options", `${D ? `<div class="dform">${num("o0", D.o0, "Odometer start", ".1")}${num("o1", D.o1, "Odometer end", ".1")}</div>` : ""}
     <div class="dform">${num("goal", DASH.goal, "Weekly goal ($)", "1")}${num("rate", DASH.rate, "Rate for 2027+ ($/mi)", ".005")}</div>
-    <p class="dnote">Write-off uses the IRS business rate: 72.5¢ to June 30, 2026, then 76¢. Until you enter a 2027 rate, 76¢ is used as a placeholder. Kept only on this phone, so export now and then.</p>
-    <button class="dbtn" data-d="csv"${DASH.log.length ? "" : " disabled"}>Export mileage log (CSV)</button>`;
+    <p class="dnote">Keep Scout on screen for exact miles. In the Dasher app the gap is estimated low; both odometer readings give the exact total.</p>
+    <p class="dnote">Write-off uses the IRS business rate: 72.5¢ to June 30, 2026, then 76¢. Until you enter a 2027 rate, 76¢ is a placeholder. Kept only on this phone, so export now and then.</p>
+    <button class="dbtn" data-d="csv"${DASH.log.length ? "" : " disabled"}>Export mileage log (CSV)</button>`);
 }
 function dashOpen() {
   $(".dashDlg")?.remove();
   const el = document.createElement("dialog"); el.className = "dashDlg"; el.setAttribute("aria-label", "DoorDash miles");
   el.innerHTML = '<header><strong>DoorDash miles</strong><button data-d="close" aria-label="Close">×</button></header><div class="dbody"></div>';
   const draw = () => { const y = el.scrollTop; el.querySelector(".dbody").innerHTML = dashBody(); el.scrollTop = y; };
-  el.addEventListener("close", () => el.remove(), { once: true });
+  el.addEventListener("close", () => { dashDone = 0; el.remove(); }, { once: true });
+  el.addEventListener("toggle", e => { const k = e.target.dataset?.sec; if (k) e.target.open ? dashSec.add(k) : dashSec.delete(k); }, true);
   el.addEventListener("click", e => {
     const tab = e.target.closest("[data-tab]"), del = e.target.closest("[data-del]"), b = e.target.closest("[data-d]");
     if (tab) { dashTab = tab.dataset.tab; return draw(); }
@@ -5377,9 +5391,12 @@ function dashOpen() {
     if (!b) return; const k = b.dataset.d, D = DASH.cur;
     if (k === "close") return el.close();
     if (k === "csv") return dashExport();
-    if (k === "start") dashStart();
+    if (k === "done") dashDone = 0;
+    else if (k === "start") { dashDone = 0; dashStart(); }
     else if (!D) return;
     else if (k === "pause") dashPause();
+    else if (k === "keep") { D.kept = Date.now(); saveDash(); dashPaint(); }
+    else if (k === "stale") dashEnd(Math.max(D.moved || D.t0, D.kept || 0));
     else if (k === "end") { if (!confirm("End this dash?")) return; dashEnd(); }
     else { D.orders = Math.max(0, D.orders + (k === "more" ? 1 : -1)); saveDash(); }
     navigator.vibrate?.(10); draw();
@@ -5388,7 +5405,7 @@ function dashOpen() {
     const k = e.target.dataset.dk; if (!k) return;
     const v = Math.max(0, parseFloat(e.target.value) || 0), t0 = +e.target.closest("[data-t0]")?.dataset.t0;
     const row = t0 ? DASH.log.find(d => d.t0 === t0) : k === "goal" || k === "rate" ? DASH : DASH.cur;
-    if (row) { row[k] = v; saveDash(); dashPaint(); }
+    if (row) { row[k] = v; saveDash(); dashPaint(); if (t0 === dashDone) { const r = el.querySelector("#dashResult"); if (r) r.innerHTML = dashResult(row); } }
   });
   document.body.append(el); draw(); el.showModal();
 }
@@ -5396,10 +5413,11 @@ function dashOpen() {
 function dashPaint() {
   const live = document.getElementById("dashLive"); if (live && DASH.cur) live.innerHTML = dashLive();
   const pill = document.getElementById("dashPill"); if (!pill) return;
-  pill.hidden = !DASH.cur; if (DASH.cur) pill.textContent = (DASH.cur.paused ? "Dash paused · " : "Dash · ") + dashMi(DASH.cur).toFixed(1) + " mi";
+  pill.hidden = !DASH.cur; if (DASH.cur) pill.textContent = (DASH.cur.paused ? "Dash paused · " : dashStale(DASH.cur) ? "Still dashing? · " : "Dash · ") + dashMi(DASH.cur).toFixed(1) + " mi";
 }
 if (DASH.cur && Date.now() - (DASH.cur.seen || DASH.cur.t0) > 12 * 36e5) dashEnd(DASH.cur.seen || DASH.cur.t0);   // forgotten overnight: ends at the last GPS fix
 document.getElementById("dashPill").onclick = dashOpen;
+if (typeof setInterval === "function") setInterval(() => { if (DASH.cur) dashPaint(); }, 6e4);
 dashPaint(); setInterval(dashPaint, 15000);
 setTimeout(() => { if (DASH.cur && !DASH.cur.paused && S.watch === null) startLocate(true); }, 2500);   // reopened mid-dash: GPS straight back on
 
