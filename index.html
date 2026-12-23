@@ -63,6 +63,15 @@ body.parking .pklegend{display:grid;grid-template-columns:repeat(3,auto);gap:4px
 @media(max-width:360px){body.parking .pklegend{column-gap:6px}body.parking .pklegend i{width:9px}}.pklegend i{display:inline-block;width:16px;height:4px;border-radius:2px;margin-right:4px;vertical-align:middle}
 .ib svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ib.on{color:#fff;background:var(--accent);border-color:transparent}
+#layBtn{position:absolute;right:0;top:56px}
+body:not(.m-drive) #layBtn,body:not(.m-drive) #layMenu,body.planning #layBtn,body.planning #layMenu,body.searching #layBtn,body.searching #layMenu,.drive #layBtn,.drive #layMenu,.offpick #layBtn,.offpick #layMenu{display:none!important}
+#layBtn.low::after{content:"";position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:#34d399}
+#layMenu{position:absolute;right:0;top:112px;width:min(270px,82vw);max-height:calc(100dvh - var(--st) - 150px);overflow:auto;border-radius:18px;padding:6px 14px;background:var(--card,#151a24);border:1px solid rgba(128,140,160,.28);box-shadow:0 14px 40px rgba(0,0,0,.45)}
+#layMenu .lrow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:39px;font-weight:600;font-size:15px}
+body.light #layMenu{background:#fff}body.light #layMenu .tg:not(.on){background:#c9ced8}
+#layMenu .loff{border-top:1px solid rgba(128,140,160,.28);margin-top:4px;padding-top:6px}
+#layMenu small{display:block;color:var(--dim);font-weight:500;font-size:12.5px;line-height:1.35;padding-bottom:6px}
+#layMenu .ttbtn{width:100%;margin:2px 0 8px}
 
 /* ---------- threat meter ---------- */
 .meter{position:fixed;z-index:600;top:calc(70px + var(--st));left:12px;display:flex;align-items:center;gap:10px;
@@ -1957,6 +1966,8 @@ body.drive .dashPill,body.navon .dashPill{top:auto;bottom:calc(190px + var(--sb)
   <button class="ib glass" id="searchBtn" title="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
   <button class="ib glass" id="parkBtn" title="Parking (NYC)" aria-label="Parking"><b style="font:800 20px/1 system-ui">P</b></button>
   <button class="ib glass" id="locBtn" title="Track me"><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg></button>
+  <button class="ib glass" id="layBtn" title="Map layers" aria-label="Map layers" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></button>
+  <div id="layMenu" hidden></div>
 </div>
 
 <div class="meter glass" id="meter">
@@ -2130,7 +2141,7 @@ body.drive .dashPill,body.navon .dashPill{top:auto;bottom:calc(190px + var(--sb)
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v292";
+const APP_VERSION = "v293";
 const NavBridge = (() => {
   const gate = window.ScoutNavigationProtocol && new ScoutNavigationProtocol.Gate();
   let mode = "legacy", applying = false, pending = 0, pendingStarts = 0, chain = Promise.resolve(), localSession = null, ownRevision = -1, latestStart, simSequence = Date.now(), connection, connectingStart;
@@ -2302,7 +2313,7 @@ const GH = location.hostname.endsWith("github.io")
 const CARTO_KEY = "cb1_5mu5_1_ac224bca8f30ed6ccdca75e3";
 
 /* ---------- settings (saved on this device) ---------- */
-const DEF = { theme: "dark", cops: true, traffic: true, cams: true, alpr: true, alertAlpr: false, share: true, heatLive: false, maxAge: 120,
+const DEF = { theme: "dark", cops: true, traffic: true, offMode: false, cams: true, alpr: true, alertAlpr: false, share: true, heatLive: false, maxAge: 120,
   alertCops: true, copPush: true, air: true, radar: false, wxAlerts: true, radius: 2, alertCams: true, camDist: .3, sound: true, voice: true, navVoice: true, liveAct: true, follow: true, wake: true, b3d: true, terrain: false,
   routePref: "bal", betterRoute: "ask", mpg: 30, kwhPrice: 0.2, speedAlert: true, overBy: 10, glare: true, school: true, events: true, noHwy: false, noToll: false, hazards: true, alertHaz: true, speedLimit: true, pred: true, tcam: true, aiWatch: true, yoloRoute: true, predWarn: true, hotLvl: "hot", carStyle: "sedan", carColor: "#3f74ff", carGlow: "", carRims: "silver", ttKey: "", ttCap: 200 };
 const store = { get(k, d) { try { const v = localStorage.getItem("liheat." + k); return v ? JSON.parse(v) : d; } catch { return d; } },
@@ -2310,6 +2321,8 @@ const store = { get(k, d) { try { const v = localStorage.getItem("liheat." + k);
 const C = Object.assign({}, DEF, store.get("settings", {}));
 if (store.get("ver", 0) < 4) { C.follow = true; C.wake = true; C.terrain = false; store.set("settings", C); store.set("ver", 4); }
 const saveC = () => store.set("settings", C);
+/* "Use offline maps" (drive mode): saved map tiles, and the live extras that cost data and battery are paused */
+function lowData() { return !!C.offMode && (typeof md !== "function" || md() === "drive"); }
 try { Object.keys(localStorage).filter(k => /^liheat\.cams\d?:/.test(k)).forEach(k => localStorage.removeItem(k)); } catch {}   // old whole-area camera caches
 
 const S = { live: null, cells: [], histTotal: 0, histSince: 0, cams: [], alpr: [], demo: false, me: null, heading: null, speed: null, watch: null,
@@ -2433,7 +2446,7 @@ function ttLayer(before) {
     map.addSource("ttflow", { type: "raster", tileSize: 256, minzoom: 6, maxzoom: 14, attribution: "Traffic © TomTom",
       tiles: [C.ttKey ? `https://api.tomtom.com/traffic/map/4/tile/flow/relative0-dark/{z}/{x}/{y}.png?key=${encodeURIComponent(C.ttKey)}&thickness=6`
         : `${SB_URL}/functions/v1/tomtom?op=tile&z={z}&x={x}&y={y}`] });
-    map.addLayer({ id: "ttflow", type: "raster", source: "ttflow", minzoom: 8, paint: { "raster-opacity": ["interpolate", ["linear"], ["zoom"], 14, .85, 15.5, 0], "raster-fade-duration": 200 } }, before);
+    map.addLayer({ id: "ttflow", type: "raster", source: "ttflow", minzoom: 9.5, paint: { "raster-opacity": ["interpolate", ["linear"], ["zoom"], 14, .85, 15.5, 0], "raster-fade-duration": 200 } }, before);
     // (the traffic picture only comes sharp up to zoom 14: zoomed in closer it was stretched into blurry orange bands beside the road,
     //  so it fades out there and the sharp traffic lines drawn on the roads take over)
     syncLayers();
@@ -2451,7 +2464,7 @@ function addData() {
       "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 7, .25, 10, .6, 15, 1.6], "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 6, 4, 9, 9, 12, 22, 15, 40],
       "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 6, 0, 8, .35, 10, .7, 12, .85], "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(0,0,0,0)", .2, "#5b21b6", .45, "#db2777", .7, "#ff5a36", 1, "#ffd166"] } });
     ttLayer(before);
-    lay({ id: "jams", type: "line", source: "jams", layout: { "line-cap": "round", "line-join": "round" },
+    lay({ id: "jams", type: "line", source: "jams", minzoom: 9.5, layout: { "line-cap": "round", "line-join": "round" },
       paint: { "line-color": ["get", "c"], "line-width": ["interpolate", ["linear"], ["zoom"], 9, 2.5, 15, 7], "line-opacity": .9 } });
     lay({ id: "plan-alt", type: "line", source: "plan", filter: ["==", ["get", "k"], "alt"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#596173", "line-width": 7, "line-opacity": .85 } });
     if (!map.getSource("offer")) map.addSource("offer", { type: "geojson", data: FC() });
@@ -2730,6 +2743,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  293: ["🗂️ New layers button under the location button: turn traffic, police, cameras and more on or off", "🔋 Use offline maps (in that menu): pauses live traffic, camera feeds, radar and aircraft to save battery", "🚗 Traffic no longer loads when you zoom far out"],
   292: ["⚠️ Tap a weather warning to dismiss it"],
   291: ["🧭 Search once, then switch between Drive, Transit and Walk"],
   290: ["🚶 Transit mode shows street names again, so you can follow your walk"],
@@ -3202,7 +3216,7 @@ const TTCAT = { 1: ["ACCIDENT", "ACCIDENT_MINOR"], 2: ["HAZARD", "HAZARD_WEATHER
   8: ["ROAD_CLOSED", ""], 9: ["HAZARD", "HAZARD_ON_ROAD_CONSTRUCTION"], 11: ["HAZARD", "HAZARD_WEATHER_FLOOD"], 14: ["HAZARD", "HAZARD_ON_ROAD_CAR_STOPPED"] };
 async function ttIncidents(force) {
   // (the phone locked with CarPlay or a trip running still needs traffic: before, it stopped and the car's traffic went stale)
-  if (!ttOn() || S.tt.busy || (document.hidden && !(window.Capacitor && (N.nav || S.drive || Date.now() - (S.cpAt || 0) < 6 * 3600e3)))) return;
+  if (!ttOn() || lowData() || (!C.traffic && !C.hazards) || S.tt.busy || (document.hidden && !(window.Capacitor && (N.nav || S.drive || Date.now() - (S.cpAt || 0) < 6 * 3600e3)))) return;
   const c = S.me || (() => { const m = map.getCenter(); return [m.lat, m.lng]; })();
   const every = (S.drive || S.pane === "traffic" ? 3 : 10) * 6e4, moved = !S.tt.at || miles(S.tt.at, c) > 12;
   if (!force && !moved && Date.now() - S.tt.t < every) return;
@@ -3431,11 +3445,38 @@ function syncLayers() {
     for (const id of ["heat", "jams", "ttflow", "tcams", "tcams-cl", "cams", "cams-cl", "alpr", "alprcone"]) vis(id, false);
     vis("aircraft", md() === "fly" && true); try { modeVis(); } catch {} return; }
   vis("aircraft", true); try { modeVis(); } catch {}
-  vis("heat", pred || (C.heatLive && !S.drive && !planning)); vis("jams", C.traffic && !pred); vis("ttflow", C.traffic && !pred); vis("tcams", C.tcam && !pred && !planning); vis("tcams-cl", C.tcam && !pred && !planning); vis("cams", C.cams && !pred); vis("cams-cl", C.cams && !pred); vis("alpr", C.alpr && !pred); vis("alprcone", C.alpr && !pred);
+  vis("heat", pred || (C.heatLive && !S.drive && !planning)); const low = typeof lowData === "function" && lowData(), cam = C.tcam && !low && !pred && !planning; vis("jams", C.traffic && !low && !pred); vis("ttflow", C.traffic && !low && !pred); vis("tcams", cam); vis("tcams-cl", cam); vis("cams", C.cams && !pred); vis("cams-cl", C.cams && !pred); vis("alpr", C.alpr && !pred); vis("alprcone", C.alpr && !pred);
   for (const id in markers) markers[id].getElement().style.display = C.cops && !pred ? "" : "none";
   for (const id in hzMarkers) hzMarkers[id].getElement().style.display = C.hazards && !pred ? "" : "none";
   if (S.copFocus) copFocus(true, true);
 }
+
+/* ---------- layers menu (under the location button) ---------- */
+const LAYS = [["traffic", "Traffic"], ["cops", "Police"], ["hazards", "Hazards"], ["cams", "Speed cameras"], ["alpr", "Plate readers"], ["tcam", "Traffic cameras"], ["radar", "Weather radar"], ["air", "Aircraft"]];
+const laySw = (k, name) => `<div class="lrow"><span>${name}</span><button class="tg${C[k] && !LOCKED(k) ? " on" : ""}" data-lay="${k}" role="switch" aria-checked="${!!C[k]}" aria-label="${name}"></button></div>`;
+function layDraw() {
+  $("#layMenu").innerHTML = LAYS.map(([k, n]) => laySw(k, n)).join("") + `<div class="loff">${laySw("offMode", "Use offline maps")}
+    <small>Saved areas first. Pauses traffic, camera feeds, radar and aircraft. Police alerts stay on.${OFF.areas.length ? "" : " No area saved yet."}</small>
+    <button class="ttbtn" data-lay-get>Download an area</button></div>`;
+}
+function layShow(on) { const m = $("#layMenu"); m.hidden = !on; $("#layBtn").setAttribute("aria-expanded", on); if (on) layDraw(); }
+$("#layBtn").onclick = e => { e.stopPropagation(); layShow($("#layMenu").hidden); };
+$("#layMenu").addEventListener("click", e => {
+  e.stopPropagation();
+  if (e.target.closest("[data-lay-get]")) { layShow(false); offOpen(); return; }
+  const k = e.target.closest("[data-lay]")?.dataset.lay; if (!k) return;
+  if (LOCKED(k)) { lockTap(); return; }
+  C[k] = !C[k]; saveC();
+  if (k === "radar" || k === "offMode") addRadar();
+  if (k === "hazards") drawHaz();
+  if (k === "air" || k === "radar" || k === "offMode") syncExtras(true);
+  syncLayers(); render(); layDraw(); layMark();
+  if (C[k]) { if (k === "tcam" || k === "offMode") tcInView(); if (k === "traffic" || k === "hazards" || k === "offMode") ttIncidents(); }
+});
+function layMark() { $("#layBtn").classList.toggle("low", !!C.offMode); }
+document.addEventListener("click", e => { if (!$("#layMenu").hidden && !e.target.closest("#layMenu, #layBtn")) layShow(false); });
+map.on("dragstart", () => { if (!$("#layMenu").hidden) layShow(false); });
+setTimeout(layMark, 0);
 
 /* ---------- prediction ---------- */
 let cache = null;
@@ -3480,7 +3521,7 @@ async function tcIndex() {
   setTimeout(tcIndex, 90000);                                                       // not there yet / network blip: try again soon
 }
 async function tcInView() {
-  if (!C.tcam || !TC.index || map.getZoom() < 7.5) return;
+  if (!C.tcam || lowData() || !TC.index || map.getZoom() < 7.5) return;
   const b = map.getBounds(), T = TC.index.tile || 2, keys = [];
   for (let x = Math.floor(b.getSouth() / T); x <= Math.floor(b.getNorth() / T); x++)
     for (let y = Math.floor(b.getWest() / T); y <= Math.floor(b.getEast() / T); y++) { const k = x + "_" + y; if (TC.index.tiles[k] && !TC.tiles[k]) keys.push(k); }
@@ -3605,6 +3646,7 @@ async function yoloRun(blob) {
 }
 // stopped in traffic = slower checks, never re-check a camera within 8 min; YOLO screens every picture, Gemini only sees YOLO's matches
 async function aiWatch(force) {
+  if (lowData()) return;
   if (C.aiWatch && C.tcam && !TC.index && S.me) AIW.state = "nocams";
   if (!C.aiWatch || !C.tcam || !frOn() || !S.me || document.hidden || AIW.busy || !TC.index || !accOk()) return;
   const moving = S.drive && (S.speed || 0) > 3;
@@ -4720,7 +4762,7 @@ const RV = { t: 0, url: null, us: null };
 const inUS = c => c[0] > 18 && c[0] < 50 && c[1] > -128 && c[1] < -64, mapC = () => { const c = map.getCenter(); return [c.lat, c.lng]; };
 async function addRadar() {
   try {
-    if (!C.radar) { if (map.getLayer("radar")) map.removeLayer("radar"); if (map.getSource("radar")) map.removeSource("radar"); RV.url = null; return; }
+    if (!C.radar || lowData()) { if (map.getLayer("radar")) map.removeLayer("radar"); if (map.getSource("radar")) map.removeSource("radar"); RV.url = null; return; }
     const us = inUS(mapC()), slot = Math.floor(Date.now() / 3e5);                    // new picture every 5 min
     let url, maxzoom, attribution;
     if (us) { url = `https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913/{z}/{x}/{y}.png?_=${slot}`; maxzoom = 12; attribution = "Radar: NOAA NEXRAD via Iowa Environmental Mesonet"; }
@@ -10305,7 +10347,7 @@ const XL = { air: 0, airT: 0, radar: 0, wx: 0, wxAt: null, seenHeli: {}, alerts:
 async function loadAircraft(force) {
   const clear = () => { AIRS.list = []; AIRS.pop?.remove(); if (D.aircraft?.features?.length) setSrc("aircraft", FC()); for (const k in XL.hlab || {}) { XL.hlab[k].remove(); delete XL.hlab[k]; } };
   const fly = md() === "fly";
-  if ((!C.air && !fly) || document.hidden || !frOn() || md() === "boat" || md() === "fish") return clear();
+  if ((!C.air && !fly) || lowData() || document.hidden || !frOn() || md() === "boat" || md() === "fish") return clear();
   const z = map.getZoom(); if (z < (fly ? 7.5 : 8.5) && !S.drive) return clear();
   const c = S.drive && S.me ? S.me : [map.getCenter().lat, map.getCenter().lng];
   if (!force && Date.now() - XL.airT < (S.drive ? 10000 : 15000)) return; XL.airT = Date.now();
@@ -11002,7 +11044,7 @@ function applyMode(m, quiet) {
   if (m !== was || !quiet || !paneOk) { const wasOpen = typeof sheetOpen !== "undefined" ? sheetOpen : true; /* (was window.open: always "open") */ setPane(m === "drive" ? "live" : "m1"); if (quiet && !wasOpen) setOpen(false); }
   try { map.setMinZoom(m === "fly" ? 2.5 : 4); } catch {}
   if (m !== "fly") flyOff(); else if (typeof FT !== "undefined" && FT.on) setTimeout(() => { try { ftNavPaint(); } catch {} }, 0);
-  syncLayers(); modeLayers(); modeRefresh(true); render(); try { applyCar(); } catch {}
+  syncLayers(); if (C.radar) addRadar(); modeLayers(); modeRefresh(true); render(); try { applyCar(); } catch {}
   if(m!==was && S.pane==="friends")renderFriends();
   if (m !== was) setTimeout(mapKick, 0);
   if(m==="transit" && was!==m) requestAnimationFrame(()=>{if(md()==="transit" && !sheetOpen)trFold()});
