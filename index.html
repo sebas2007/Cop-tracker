@@ -2130,7 +2130,7 @@ body.drive .dashPill,body.navon .dashPill{top:auto;bottom:calc(190px + var(--sb)
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v291";
+const APP_VERSION = "v292";
 const NavBridge = (() => {
   const gate = window.ScoutNavigationProtocol && new ScoutNavigationProtocol.Gate();
   let mode = "legacy", applying = false, pending = 0, pendingStarts = 0, chain = Promise.resolve(), localSession = null, ownRevision = -1, latestStart, simSequence = Date.now(), connection, connectingStart;
@@ -2730,6 +2730,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  292: ["⚠️ Tap a weather warning to dismiss it"],
   291: ["🧭 Search once, then switch between Drive, Transit and Walk"],
   290: ["🚶 Transit mode shows street names again, so you can follow your walk"],
   289: ["✨ Line icons on Transit, Boat and Fly", "Trip pop-ups clear when the trip ends, and weather shows Try again if it can't load"],
@@ -10365,23 +10366,34 @@ function loadRadar() { return addRadar(); }                   // one radar for e
 const WXCOL = e => /tornado|extreme/i.test(e) ? "#a21caf" : /warning/i.test(e) ? "#ef4444" : /watch/i.test(e) ? "#f59e0b" : "#38bdf8";
 async function loadWxAlerts(force) {
   const at = S.me || ref();
-  if (!C.wxAlerts) { setSrc("wxalerts", FC()); $("#wxAlert")?.remove(); return; }
+  if (!C.wxAlerts) { setSrc("wxalerts", FC()); $("#wxAlert")?.remove(); store.set("wxHide", []); return; }
   if (!force && Date.now() - XL.wx < 10 * 6e4 && XL.wxAt && miles(XL.wxAt, at) < 10) return;
   XL.wx = Date.now(); XL.wxAt = at;
   try {
     const j = await getJ(`https://api.weather.gov/alerts/active?point=${at[0].toFixed(3)},${at[1].toFixed(3)}`, null, 9000);
     const al = (j?.features || []).filter(f => f.properties && !/test/i.test(f.properties.status || "")).sort((a, b) => ["Extreme", "Severe", "Moderate", "Minor"].indexOf(a.properties.severity) - ["Extreme", "Severe", "Moderate", "Minor"].indexOf(b.properties.severity));
-    XL.alerts = al;
+    XL.all = al; wxDraw();
+  } catch {}
+}
+/* a warning you've read can be dismissed; a new or extended one shows again */
+const wxKey = f => (f.properties.event || "") + "|" + (f.properties.ends || f.properties.expires || "");
+function wxDraw() {
+  const hid = store.get("wxHide", []), al = (XL.all || []).filter(f => !hid.includes(wxKey(f)));
+  XL.alerts = al;
     setSrc("wxalerts", FC(al.filter(f => f.geometry).map(f => ({ type: "Feature", properties: { c: WXCOL(f.properties.event) }, geometry: f.geometry }))));
     let el = $("#wxAlert");
     if (!al.length) { el?.remove(); return; }
     const top = al[0].properties, until = top.ends || top.expires;
-    if (!el) { el = document.createElement("button"); el.id = "wxAlert"; el.className = "wxal glass"; document.body.appendChild(el);
-      el.onclick = () => { const p = XL.alerts[0]?.properties; if (p) toast("warn", "⚠️ " + esc(p.event), esc((p.headline || "") + (p.instruction ? " · " + p.instruction.slice(0, 220) : "")), 12000); }; }
+    if (!el) { el = document.createElement("button"); el.id = "wxAlert"; el.className = "wxal glass"; document.body.appendChild(el); el.onclick = wxOpen; }
     el.style.setProperty("--c", WXCOL(top.event));
     el.innerHTML = `⚠️ <b>${esc(top.event)}</b>${until ? ` · until ${new Date(until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}${al.length > 1 ? ` · +${al.length - 1}` : ""}`;
     const id = al[0].id; if (XL.lastWx !== id && /warning/i.test(top.event)) { XL.lastWx = id; toast("warn", "⚠️ " + esc(top.event), esc(top.headline || top.areaDesc || ""), 7000); if (S.drive && C.voice) say(top.event); }
-  } catch {}
+}
+async function wxOpen() {
+  const f = XL.alerts?.[0]; if (!f) return; const p = f.properties;
+  const k = await askCard(p.event, (p.headline || "") + (p.instruction ? " \u00b7 " + p.instruction.slice(0, 220) : ""), [["back", "Back"], ["dismiss", "Dismiss", 1]]);
+  if (k !== "dismiss") return;
+  store.set("wxHide", [wxKey(f), ...store.get("wxHide", [])].slice(0, 30)); wxDraw(); try { nowTick(); } catch {}
 }
 function syncExtras(force) { loadAircraft(force); loadRadar(); loadWxAlerts(force); }
 setInterval(() => { if (!document.hidden) syncExtras(); }, 10000);
