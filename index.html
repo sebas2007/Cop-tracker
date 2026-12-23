@@ -1797,6 +1797,33 @@ body.m-transit #scoutTabs button[data-trip-pane=m1]{flex:1.65}
 .trHub .railHeads{font-size:11px;color:#aebccf;letter-spacing:.7px;text-transform:uppercase;display:flex;justify-content:space-between;margin-top:14px}
 .trHub .stationRow.past{opacity:.56}
 .trHub .stationRow.next{background:#223952;border-radius:7px}
+body.m-transit #railDock .dockEnd{display:block;width:100%;min-height:44px;margin-top:8px;border-radius:11px;background:#303744;color:#fff;font-weight:700;font-size:14px}
+body.m-transit #railDock .compactRide .dockStop,.compactRide .dockStop{background:#8f2730;color:#fff}
+#sheet .trHub>.trKicker{margin:8px 6px}
+#sheet .trHub>.trainStatus{margin:2px 4px 8px}
+#friendsBody .swatches{gap:6px}#friendsBody .swatches button{width:32px;height:32px}
+body.light #sheet{background:var(--hub-bg)!important}
+body.light #sheet #scoutTabs{background:var(--hub-fill)}
+body.light #sheet #scoutTabs button{color:var(--hub-brand)}
+body.light #sheet #scoutTabs button[aria-current=page]{background:var(--hub-go);color:#fff}
+body.light #sheet :is([data-more],[data-collapse],.smore){color:var(--hub-brand)!important;opacity:1}
+body.light #sheet .trHub{--rail:var(--hub-brand)}
+body.light #sheet .trHub :is(.boardRow time,.boardRow strong,.tdep,.tdep b,.rideNow strong){color:var(--hub-ink)}
+body.light #sheet .trHub :is(.boardRow small,.railHeads,.topts summary span,.trainStatus small,.tdep small,.trMeta){color:var(--hub-sub)}
+body.light #sheet .trHub :is(.boardRow em,.tdep .tin,#tFrom.isme,.trainStatus button){color:var(--hub-brand)}
+body.light #sheet .trHub :is(.trWhen,.trainStatus button){background:var(--hub-fill)}
+body.light #sheet .trHub .trWhen .chip{color:var(--hub-sub)}
+body.light #sheet .trHub .trWhen .chip.on{background:#fff;color:var(--hub-ink)}
+body.light #sheet .mchips button,body.light.m-fly #sheet .mpane.flyx .mchips button{background:var(--hub-fill);color:var(--hub-ink);border-color:var(--hub-line)}
+body.light #sheet .mchips button.on,body.light.m-fly #sheet .mpane.flyx .mchips button.on{background:var(--hub-go);color:#fff}
+body.light #sheet .mhero{background:var(--hub-fill)!important;border-color:var(--hub-line)}
+body.light #sheet .mhero :is(.mh1 b,.mh2 b,.mh3 b,b){color:var(--hub-ink)!important}
+body.light #sheet .mhero :is(.mh1 span,.mh1 small,span,small){color:var(--hub-sub)!important}
+body.light #sheet .mhero .mgrid>div{background-color:#fff}
+body.light #sheet .trHub .tgo{background:var(--hub-go);color:#fff}
+body.light #sheet .trainStatus button,body.light #sheet [data-tx=fleet]{background:var(--hub-fill)!important;color:var(--hub-brand)!important;opacity:1}
+body.light.m-fly #sheet .mpane.flyx{--fx-lab:#4a5c75}
+body.light.m-fly #sheet .mpane.flyx .mcard{background:var(--hub-fill);color:var(--hub-ink)}
 </style>
 <style>
 /* Scout mobility surfaces */
@@ -2099,7 +2126,7 @@ body.drive .dashPill,body.navon .dashPill{top:auto;bottom:calc(190px + var(--sb)
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v286";
+const APP_VERSION = "v287";
 const NavBridge = (() => {
   const gate = window.ScoutNavigationProtocol && new ScoutNavigationProtocol.Gate();
   let mode = "legacy", applying = false, pending = 0, pendingStarts = 0, chain = Promise.resolve(), localSession = null, ownRevision = -1, latestStart, simSequence = Date.now(), connection, connectingStart;
@@ -2699,6 +2726,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  287: ["🚆 Transit: Close route and End trip buttons right on the route card", "✨ Easier to read in light mode"],
   281: ["🛍️ More → DoorDash: tracks your dash miles, deliveries, earnings and tax write-off, with a mileage log you can export", "✨ Matching line icons and blue buttons across More, Settings and the welcome screen"],
   268: ["🚗 CarPlay chargers show if they fit your car, plugs free now and drivers' check-ins; gas and chargers can be ordered Best / Closest / Cheapest (/ Fastest), and Map layers → Dark map (new app build)"],
   267: ["🎣 Fish mode: a glow on the map shows where to fish (recent catches + wrecks, reefs and piers that hold fish), a Best times today chart, and spots to try"],
@@ -6460,7 +6488,7 @@ const SH_MODE = {
   boat: { go: ["🌊", "Marine forecast", "m1"], quick: () => [["m2", "🧭", "Trip"], ["friends", "👥", "Friends"], ["settings", "⚙️", "Boat"]], ph: "Search a place, marina or inlet" },
   fly: { go: ["🛫", "Plan a flight", "m2"], quick: () => [["m1", "🌤️", "Airport weather"], ["friends", "👥", "Friends"], ["settings", "⚙️", "Plane"]], ph: "Airport or place (KFRG, JFK…)" },
   fish: { go: ["🎣", "Fishing spots", "m1"], quick: () => [["m2", "📓", "My log"], ["friends", "👥", "Friends"], ["settings", "⚙️", "Fishing"]], ph: "Search a spot, pier or beach" },
-  transit: { go: ["🗺️", "Plan a trip", "m2"], quick: () => [["m1", "🚆", "Departures"], ["friends", "👥", "Friends"], ["settings", "⚙️", "Transit"]], ph: "Station or address" },
+  transit: { go: ["🗺️", "Plan a trip", "m2"], quick: () => [["m1", "🚆", "Departures"], ["friends", "👥", "Friends"], ["settings", "⚙️", "Settings"]], ph: "Station or address" },
 };
 /* Mobility home. Keep actions in the original mode controllers. */
 function hubIcon(name) {
@@ -12913,7 +12941,12 @@ function trDock(i) {
   const rides=j.legs.filter(l=>l.k==="ride"), f=rides[0], el=document.createElement("div");
   el.className="trHub"; el.id="railDock";
   el.innerHTML=`<button class="ridePick" data-rail-map="${i}"><b>${rides.map(l=>esc(l.r.n)).join(" → ")} · ${fmtM(f.dep)} to ${esc(trName(rides.at(-1).to))}</b><small>${esc(trName(f.from))} · ${durM(j.arr-j.dep)} · Arrive ${fmtM(j.arr)}</small></button>${trRailActions(i,f.dep<trRelative(TR.plan.D),false,true)}`;
+  el.insertAdjacentHTML("beforeend",'<button class="dockEnd" data-tx="closeRoute">\u2715 '+(TR.go?"Back to my trip":"Close route")+'</button>');
   document.body.appendChild(el);
+}
+function trCloseRoute(){
+  if(TR.go){ TR.preview=false; TR.to=null; TR.from=null; trInvalidate(); trFold(); modeUi(); return; }
+  TR.to=null; TR.from=null; TR.unselected=false; trInvalidate(); modeUi();
 }
 function trLegHTML(l, i) {
   const wbtn = l.walkable ? `<button class="twbtn" data-twalk="${i}">${ic("nav")} Directions</button>` : "";
@@ -12991,7 +13024,7 @@ function trFold(){
     $("#railDock")?.remove();
     const el=document.createElement("div");
     el.id="railDock"; el.className="trHub compactRide";
-    el.innerHTML='<button data-tx="openTrip">Trip details</button><button data-tx="itinerary">All steps</button><button data-tx="overview">Fit route</button>';
+    el.innerHTML='<button data-tx="openTrip">Trip details</button><button data-tx="itinerary">All steps</button><button data-tx="overview">Fit route</button><button class="dockStop" data-tx="endRide">End trip</button>';
     document.body.appendChild(el);
   } else trDock(TR.sel??0);
   trPlanDraw(j===TR.go?.snapshot?.opts?.[0]);
@@ -14016,7 +14049,8 @@ document.addEventListener("click", async e => {
   if(tx==="openTrip"){TR.preview=false;setPane("m2");setOpen(true);trPlanDraw(true);modeUi();return;}
   if(tx==="overview") { TR.followTrain=false;TR.preview=false; setOpen(false); trFold(); return; }
   if(tx==="itinerary") { trGoBox(); return; }
-  if(tx==="endRide") { trStop(); return; }
+  if(tx==="closeRoute") { trCloseRoute(); return; }
+  if(tx==="endRide") { if(confirm("End this trip?")) trStop(); return; }
   if(tx==="aboard" && TR.go){
     const g=TR.go,p=trPending(g);
     if(!p||Date.now()<p.dep-120000||Date.now()>=p.arr||g.risk?.block)return;
