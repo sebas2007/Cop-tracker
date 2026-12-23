@@ -1800,6 +1800,8 @@ body.m-transit #scoutTabs button[data-trip-pane=m1]{flex:1.65}
 body.m-transit #railDock .dockEnd{display:block;width:100%;min-height:44px;margin-top:8px;border-radius:11px;background:#303744;color:#fff;font-weight:700;font-size:14px}
 body.m-transit #railDock .compactRide .dockStop,.compactRide .dockStop{background:#8f2730;color:#fff}
 #sheet .trHub>.trKicker{margin:8px 6px}
+.lico{display:inline-block;width:15px;height:15px;margin-right:5px;vertical-align:-2px}.lico svg{display:block;width:100%;height:100%}
+.mh1>i .lico{width:32px;height:32px;margin:0}
 #sheet .trHub>.trainStatus{margin:2px 4px 8px}
 #friendsBody .swatches{gap:6px}#friendsBody .swatches button{width:32px;height:32px}
 body.light #sheet{background:var(--hub-bg)!important}
@@ -2127,7 +2129,7 @@ body.drive .dashPill,body.navon .dashPill{top:auto;bottom:calc(190px + var(--sb)
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v288";
+const APP_VERSION = "v289";
 const NavBridge = (() => {
   const gate = window.ScoutNavigationProtocol && new ScoutNavigationProtocol.Gate();
   let mode = "legacy", applying = false, pending = 0, pendingStarts = 0, chain = Promise.resolve(), localSession = null, ownRevision = -1, latestStart, simSequence = Date.now(), connection, connectingStart;
@@ -2727,6 +2729,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  289: ["✨ Line icons on Transit, Boat and Fly", "Trip pop-ups clear when the trip ends, and weather shows Try again if it can't load"],
   288: ["🛍️ DoorDash screen is simpler: history and options are tucked away, earnings asked when you end"],
   287: ["🚆 Transit: Close route and End trip buttons right on the route card", "✨ Easier to read in light mode"],
   281: ["🛍️ More → DoorDash: tracks your dash miles, deliveries, earnings and tax write-off, with a mileage log you can export", "✨ Matching line icons and blue buttons across More, Settings and the welcome screen"],
@@ -12220,9 +12223,26 @@ function modeMeter() {
 $("#meter").addEventListener("click", () => { if (md() !== "drive") { setPane("m1"); setOpen(true); } });
 
 /* ---------------- the two mode tabs ---------------- */
+/* same line icons as the menus, in place of emoji on the Transit, Boat and Fly panels */
+const EMO = { "🌊": "weather", "⛵": "boat", "🗺": "m2", "🚢": "boat", "🌧": "weather", "☀": "weather", "⛅": "weather", "🌫": "weather", "🌬": "weather", "⚠": "alerts", "✈": "fly", "⛽": "gas", "🚆": "transit", "🚇": "transit", "🚈": "transit", "🚊": "transit", "🚌": "transit", "📍": "explore", "📜": "m2", "⚡": "m2", "🔍": "explore", "📋": "recent" };
+function iconize(root) {
+  for (const el of root.querySelectorAll?.(".mh1>i,.mchips button,button.tsth,.mcard h4,.mbtn,.ttbtn") || []) {
+    const n = el.firstChild; if (!n || n.nodeType !== 3) continue;
+    const m = n.nodeValue.match(/^\s*(\p{Extended_Pictographic})\uFE0F?\s*/u); if (!m || !EMO[m[1]]) continue;
+    n.nodeValue = n.nodeValue.slice(m[0].length);
+    const i = document.createElement("span"); i.className = "lico"; i.innerHTML = hubIcon(EMO[m[1]]); el.insertBefore(i, n);
+  }
+}
+/* weather that never arrives: say so after 15 seconds instead of "Loading…" forever */
+const STUCK = {};
+function stuck(k) {
+  const now = Date.now(); let w = STUCK[k];
+  if (!w || now - w.seen > 60000) { w = STUCK[k] = { t: now }; if (typeof setTimeout === "function") setTimeout(() => modeUi(), 15500); }
+  w.seen = now; return now - w.t >= 15000;
+}
 function renderModePane(p) {
   const m = md(), el = $("#" + p + "Body"); if (!el || m === "drive" || typeof MS === "undefined") return;
-  try { renderModePaneIn(p, m, el); } catch (e) { console.warn("mode pane", e); el.innerHTML = `<div class="mpane"><p class="mnote">Couldn't draw this tab. Pull to reload or switch modes.</p></div>`; }
+  try { renderModePaneIn(p, m, el); if (typeof iconize === "function") iconize(el); } catch (e) { console.warn("mode pane", e); el.innerHTML = `<div class="mpane"><p class="mnote">Couldn't draw this tab. Pull to reload or switch modes.</p></div>`; }
 }
 function renderModePaneIn(p, m, el) {
   if (m === "transit") {                                   // the Plan tab keeps what you typed: only its results redraw
@@ -12235,6 +12255,8 @@ function renderModePaneIn(p, m, el) {
 }
 /* the big summary at the top of each mode's main panel: one answer you can read at a glance, then the details */
 function heroHTML(tone, icon, title, sub, stats) {
+  const load = /^Loading (marine|airport) weather/.exec(title);
+  if (load && typeof stuck === "function" && stuck(load[1])) return `<div class="mhero warn"><div class="mh1"><i>${icon}</i><div><b>${load[1] === "marine" ? "Couldn't load marine weather" : "No airport weather yet"}</b><span>${load[1] === "marine" ? "Check your signal and try again." : "Zoom in on an area, or try again."}</span></div></div><button class="mbtn full" data-mx="reload" data-stuck="${load[1]}">Try again</button></div>`;
   return `<div class="mhero ${tone}"><div class="mh1"><i>${icon}</i><div><b>${title}</b>${sub ? `<span>${sub}</span>` : ""}</div></div>${stats?.length ? `<div class="mhs">${stats.filter(Boolean).map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join("")}</div>` : ""}</div>`;
 }
 function modeUi() { modeMeter(); if (S.pane === "m1" || S.pane === "m2") renderModePane(S.pane); }
@@ -12251,7 +12273,7 @@ function boatPane() {
     <div class="mcard"><h4>Conditions <span class="r">${w ? "updated " + fmtClock(w.t) : ""}</span></h4>${w ? `<div class="mgrid">
       <div><b>${Math.round(w.wind || 0)} kt</b><span>wind ${cmp(w.dir)}${w.gust > w.wind + 3 ? ", gusts " + Math.round(w.gust) : ""}</span></div>
       <div><b>${w.wave != null ? w.wave.toFixed(1) + " ft" : "–"}</b><span>waves${w.wper ? " · " + Math.round(w.wper) + " s" : ""}</span></div>
-      <div><b>${w.sst != null ? Math.round(w.sst) + "°" : Math.round(w.temp ?? 0) + "°"}</b><span>${w.sst != null ? "water" : "air"} °F</span></div></div>` : `<p class="mnote">Loading…</p>`}
+      <div><b>${w.sst != null ? Math.round(w.sst) + "°" : Math.round(w.temp ?? 0) + "°"}</b><span>${w.sst != null ? "water" : "air"} °F</span></div></div>` : `<p class="mnote">${typeof STUCK !== "undefined" && Date.now() - (STUCK.marine?.t || Date.now()) >= 15000 ? "Not loaded." : "Loading…"}</p>`}
       ${z?.fc?.length ? `<p class="mnote"><b>${esc(z.name || "Marine forecast")}</b><br>${z.fc.slice(0, 2).map(x => `<b>${esc(x.name)}:</b> ${esc(x.detailedForecast)}`).join("<br>")}</p>` : ""}</div>
     <div class="mcard"><h4>Tides <span class="r">${T?.name ? esc(T.name) : ""}</span></h4>
       ${td ? `<div class="mgrid g2"><div><b>${td.rising ? "Rising ↑" : "Falling ↓"}</b><span>right now</span></div><div><b>${td.next.k === "H" ? "High" : "Low"} ${fmtClock(td.next.t)}</b><span>${td.next.v.toFixed(1)} ft · in ${hm(td.toTurn)}</span></div></div>${tideSvg()}`
@@ -13752,7 +13774,11 @@ function trStart(j) {
   else toast("warn", "▶ Trip started · turn on notifications?", "Tap here to get the reminders with your phone locked (otherwise only while Scout is open).", 9000,
     () => pushOn().then(() => trPushSync()).catch(e => toast("warn", "Couldn't turn on notifications", esc(e.message || ""), 6000)));
 }
+function trClearToasts() {
+  try { document.querySelectorAll("#toasts .toast").forEach(t => { if (/Trip started|Trip reminders|trip reminders|turn on notifications/i.test(t.textContent)) t.remove(); }); } catch {}
+}
 function trStop() {
+  if (typeof trClearToasts === "function") trClearToasts();
   trNativeSync(null);clearTimeout(TR.tickTimer);TR.followTrain=false;trClearFleet();TR.showFleet=false;TR.trainNext=null;TR.go=null; TR.preview=false; TR.popQ=[]; $("#trPop")?.remove();
   store.set("trGo",null); $("#trGo")?.remove(); trPushSync();
   trInvalidate(); if(md()==="transit") modeUi();
@@ -13783,7 +13809,7 @@ function trPushSync() {
           toast("info","Trip reminders", n>0 ? `${n} reminders scheduled. Delivery depends on notification permissions.` : "No remote reminders scheduled. Keep Scout open.",5000);
         }
       }
-    } catch { if (G && TR.go===G) { G.pushN=-1; toast("warn","Keep Scout open","Could not schedule remote trip reminders.",5000); } }
+    } catch { if (G && TR.go===G) { G.pushN=-1; if (!/turn on notifications/.test(globalThis.document?.getElementById("toasts")?.textContent || "")) toast("warn","Keep Scout open","Could not schedule remote trip reminders.",5000); } }
   });
 }
 const trDone = k => { if (frOn()) rpc("trip_alert_done", { p_k: k }).catch(() => {}); };     // shown on screen: the server skips it
@@ -14260,7 +14286,7 @@ document.addEventListener("click", e => {
   { const lp = $("#fLayPop"); if (lp && !lp.hidden && !t.closest("#fLayPop,#fLay")) lp.hidden = true; }      // tap anywhere else: close it
   if (!t.closest("#m1Body,#m2Body,#settingsBody")) return;
   const mx = t.closest("[data-mx]")?.dataset.mx;
-  if (mx === "reload") { const b = t.closest("[data-mx]"); if (b.disabled) return; b.disabled = true; b.textContent = "↻ Reloading…";
+  if (mx === "reload") { const b = t.closest("[data-mx]"); if (b.disabled) return; if (typeof STUCK !== "undefined") { delete STUCK.marine; delete STUCK.airport; } b.disabled = true; b.textContent = "↻ Reloading…";
     // forget the saved copies so everything is fetched again: weather + marine forecast, tides (all pills), boats, seamarks, depths, fish
     MS.wxAt = 0; MS.wxKey = ""; MS.tideAt = 0; MS.tx = {}; MS.aisAt = 0; MS.aisKey = "";
     modeRefresh(true); setTimeout(() => { try { tideMore(); } catch {} }, 2500);
