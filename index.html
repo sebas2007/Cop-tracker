@@ -1928,6 +1928,11 @@ body.drive .dashPill,body.navon .dashPill{top:auto;bottom:calc(190px + var(--sb)
 .dashDlg summary b{text-align:right}.dashDlg small{display:block;font-weight:500;font-size:12px;color:var(--hub-sub);margin-top:4px}.dashDlg details .dform{margin:0 0 12px}
 .trHub article.routeCompare{padding:12px 14px;color:var(--hub-ink);background:var(--hub-fill);border-radius:16px}
 .trHub article.routeCompare.sel{border:2px solid var(--hub-brand);padding:11px 13px}
+body.light #sheet .trHub :is(.rideChoice,.rideChoice.sel,.rideNow){background:#fff;border-color:#162b4833;color:var(--hub-ink)}
+body.light #sheet .trHub article.routeCompare.sel{border-color:var(--hub-brand)}
+body.light #sheet .trHub .rideNow strong{color:var(--hub-ink)}
+body.light #sheet .trHub .railActions button:not(.rideGo){background:var(--hub-fill);color:var(--hub-brand)}
+body.light #sheet .trHub :is(.nextRail,.rideTools button:not(.on)){color:var(--hub-brand)}
 .routeCompare .ridePick{display:grid;width:100%;gap:5px;padding:0;text-align:left;color:inherit;line-height:1.35}
 .routeCompare .rcTop{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .trHub .rcTop b{color:var(--hub-brand);font-size:18px;overflow-wrap:anywhere}
@@ -2143,7 +2148,7 @@ body.drive .dashPill,body.navon .dashPill{top:auto;bottom:calc(190px + var(--sb)
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v294";
+const APP_VERSION = "v295";
 const NavBridge = (() => {
   const gate = window.ScoutNavigationProtocol && new ScoutNavigationProtocol.Gate();
   let mode = "legacy", applying = false, pending = 0, pendingStarts = 0, chain = Promise.resolve(), localSession = null, ownRevision = -1, latestStart, simSequence = Date.now(), connection, connectingStart;
@@ -2745,6 +2750,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  295: ["☀️ Light mode: the selected trip is readable again"],
   294: ["🚆 Transit: each trip shows when to leave, with Fastest / Fewest changes / Least walking labels", "🧹 Far longer routes are hidden when a much better one gets you there about as soon", "⏱ More time to change to or from a bus, and live subway times on route results"],
   293: ["🗂️ New layers button under the location button: turn traffic, police, cameras and more on or off", "🔋 Use offline maps (in that menu): pauses live traffic, camera feeds, radar and aircraft to save battery", "🚗 Traffic no longer loads when you zoom far out"],
   292: ["⚠️ Tap a weather warning to dismiss it"],
