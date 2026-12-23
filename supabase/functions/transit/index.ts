@@ -1,7 +1,8 @@
 // Scout "transit" Edge Function: live LIRR, Metro-North, subway and IndyGo times and service alerts from the MTA's free real-time feeds
 // (no key needed). The feeds are protobuf; this turns them into small JSON for Transit mode. Cached ~20 s.
 //   ?op=dep&stops=L:237,S:127&feeds=lirr,ace   next departures at those stations (live predictions)
-//   ?op=alerts                                 LIRR + subway alerts (delays, suspensions, changes)
+//   ?op=alerts                                 LIRR, subway + NICE bus alerts (delays, suspensions, changes)
+//   ?op=delays                                 live stop times of every running LIRR, Metro-North and subway train, for planning
 // Deploy as  transit  (Verify JWT off: public data, no secrets).
 import GtfsRealtimeBindings from "npm:gtfs-realtime-bindings@1.1.1";
 const H = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Content-Type": "application/json" };
@@ -13,7 +14,8 @@ const FEED: Record<string, string> = {
   mnr: "mnr%2Fgtfs-mnr",
   alirr: "camsys%2Flirr-alerts", asub: "camsys%2Fsubway-alerts",
 };
-const FULL: Record<string, string> = { indygo: "https://realtime.indygo.net/infopoint/GTFS-Realtime.ashx?&Type=TripUpdate" };   // other agencies' feeds
+const FULL: Record<string, string> = { indygo: "https://realtime.indygo.net/infopoint/GTFS-Realtime.ashx?&Type=TripUpdate",   // other agencies' feeds
+  anice: "http://nicebus.com/downloads/gtfs/NYC_NICE.proto" };
 // station id prefix in the app for each feed (LIRR "L:123", Metro-North "L:mnr:123", subway "S:127", IndyGo "S:indygo:123")
 const PRE: Record<string, string> = { lirr: "L:", mnr: "L:mnr:", indygo: "S:indygo:" };
 // deno-lint-ignore no-explicit-any
@@ -44,15 +46,15 @@ Deno.serve(async (req) => {
   try {
     if (op === "alerts") {
       const now = Date.now() / 1000, list: unknown[] = [];
-      for (const k of ["alirr", "asub"]) {
+      for (const k of ["alirr", "asub", "anice"]) {
         try {
           const f = await feed(k);
           for (const e of f.entity || []) { const a = e.alert; if (!a) continue;
             const act = (a.activePeriod || []).length === 0 || a.activePeriod.some((p: { start?: unknown; end?: unknown }) => (num(p.start) || 0) <= now + 1800 && (!num(p.end) || num(p.end)! >= now));
             if (!act) continue;
             const routes = [...new Set((a.informedEntity || []).map((x: { routeId?: string }) => x.routeId).filter(Boolean))];
-            list.push({ k: k === "alirr" ? "l" : "s", routes, h: txt(a.headerText).slice(0, 220), d: txt(a.descriptionText).slice(0, 600), eff: a.effect ?? null }); }
-        } catch (e) { list.push({ k: k === "alirr" ? "l" : "s", err: String(e).slice(0, 80) }); }
+            list.push({ k: k === "alirr" ? "l" : k === "anice" ? "n" : "s", routes, h: txt(a.headerText).slice(0, 220), d: txt(a.descriptionText).slice(0, 600), eff: a.effect ?? null }); }
+        } catch (e) { list.push({ k: k === "alirr" ? "l" : k === "anice" ? "n" : "s", err: String(e).slice(0, 80) }); }
       }
       return out({ t: Date.now(), alerts: list });
     }
@@ -77,6 +79,31 @@ Deno.serve(async (req) => {
           bearing: Object.hasOwn(p,"bearing") && p.bearing>=0 && p.bearing<=360 ? p.bearing:null, stop:v.stopId || "", to:destinations.get(trip) || ""});
       }
       return out({now, trains:Array.from(trains.values()).slice(0,400)});
+    }
+    if (op === "delays") {
+      // [feed, trip, start day, cancelled, [[stop id, unix time], ...]] for trains with a fresh report
+      const now = Date.now() / 1000, trips: unknown[] = [], errs: string[] = [];
+      const fresh = (t: number | null) => !!t && t >= now - 150 && t <= now + 20;
+      await Promise.all(["lirr", "mnr", "123", "ace", "bdfm", "g", "jz", "nqrw", "l", "si"].map(async k => {
+        try {
+          const f = await feed(k), stamp = num(f.header?.timestamp);
+          if (stamp && !fresh(stamp)) throw Error(k + " stale feed");
+          for (const e of f.entity || []) {
+            const tu = e.tripUpdate, trip = tu?.trip?.tripId; if (!trip) continue;
+            const at = num(tu.timestamp) || stamp; if (at && !fresh(at)) continue;
+            const day = tu.trip.startDate || "", rail = k in PRE;
+            if ([3, 7].includes(tu.trip.scheduleRelationship)) { trips.push([k, trip, day, 1, []]); continue; }
+            const sts: unknown[] = [];
+            for (const x of tu.stopTimeUpdate || []) {
+              if (x.scheduleRelationship === 1 || x.scheduleRelationship === 2) continue;
+              const t = num(x.departure?.time) || num(x.arrival?.time); if (!t || t < now - 600 || t > now + 3 * 3600) continue;
+              sts.push([(PRE[k] || "S:") + (rail ? String(x.stopId) : String(x.stopId).replace(/[NS]$/, "")), t]);
+            }
+            if (sts.length) trips.push([k, trip, day, 0, sts]);
+          }
+        } catch (e) { errs.push(String(e).slice(0, 80)); }
+      }));
+      return out({ t: Date.now(), trips, errs });
     }
     const stops = (u.searchParams.get("stops") || "").split(",").filter(Boolean).slice(0, 96);
     const want = new Set<string>(); for (const s of stops) { const id = s.replace(/^[LS]:([a-z]+:)?/, ""); want.add(id); if (/^S:\d/.test(s) || /^S:[A-Z]/.test(s)) { want.add(id + "N"); want.add(id + "S"); } }
