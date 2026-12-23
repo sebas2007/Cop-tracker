@@ -1800,6 +1800,7 @@ body.m-transit #scoutTabs button[data-trip-pane=m1]{flex:1.65}
 body.m-transit #railDock .dockEnd{display:block;width:100%;min-height:44px;margin-top:8px;border-radius:11px;background:#303744;color:#fff;font-weight:700;font-size:14px}
 body.m-transit #railDock .compactRide .dockStop,.compactRide .dockStop{background:#8f2730;color:#fff}
 #sheet .trHub>.trKicker{margin:8px 6px}
+.travel{display:flex;gap:6px;margin:8px 0}.travel button{flex:1;height:40px;border-radius:12px;border:1px solid var(--hub-line);background:var(--hub-fill);color:var(--hub-ink);font:700 14px system-ui}.travel button.on{background:var(--hub-go);color:#fff;border-color:transparent}
 .lico{display:inline-block;width:15px;height:15px;margin-right:5px;vertical-align:-2px}.lico svg{display:block;width:100%;height:100%}
 .mh1>i .lico{width:32px;height:32px;margin:0}
 #sheet .trHub>.trainStatus{margin:2px 4px 8px}
@@ -2129,7 +2130,7 @@ body.drive .dashPill,body.navon .dashPill{top:auto;bottom:calc(190px + var(--sb)
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v290";
+const APP_VERSION = "v291";
 const NavBridge = (() => {
   const gate = window.ScoutNavigationProtocol && new ScoutNavigationProtocol.Gate();
   let mode = "legacy", applying = false, pending = 0, pendingStarts = 0, chain = Promise.resolve(), localSession = null, ownRevision = -1, latestStart, simSequence = Date.now(), connection, connectingStart;
@@ -2729,6 +2730,7 @@ function welcome() {
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
 const NEWS = {
+  291: ["🧭 Search once, then switch between Drive, Transit and Walk"],
   290: ["🚶 Transit mode shows street names again, so you can follow your walk"],
   289: ["✨ Line icons on Transit, Boat and Fly", "Trip pop-ups clear when the trip ends, and weather shows Try again if it can't load"],
   288: ["🛍️ DoorDash screen is simpler: history and options are tucked away, earnings asked when you end"],
@@ -6464,7 +6466,36 @@ function renderSaved() {
     + P.favs.map((f, i) => item("f" + i, "fav", "❤️", f.name, f)).join("")
     + (P.home || P.work || P.favs.length ? `<button class="sv ed" data-sv="edit"><i>${el.classList.contains("edit") ? "✓" : "✎"}</i><b>${el.classList.contains("edit") ? "Done" : "Edit"}</b><small>&nbsp;</small></button>` : "");
 }
-function goPlace(f) { closeSearch(); N.stops = []; N.from = null; planTo(slim(f)); }
+function goPlace(f) { const m = md(); if (m === "transit") return goBy("transit", slim(f)); closeSearch(); N.stops = []; N.from = null; planTo(slim(f)); }
+/* one search, any way of getting there: starts on the mode you're in, switch without searching again */
+const BY = { drive: "Drive", transit: "Transit", walk: "Walk", boat: "Boat", fly: "Fly" };
+const byList = () => [...(md() === "boat" || md() === "fly" ? [md()] : []), "drive", "transit", "walk"];
+const byDefault = () => md() === "fish" ? "drive" : md();
+const byButtons = on => byList().map(k => `<button data-by="${k}" class="${k === on ? "on" : ""}" aria-pressed="${k === on}">${BY[k]}</button>`).join("");
+function byMount(before, on) {
+  if (!before?.parentNode) return;
+  before.parentNode.querySelector(":scope > .travel")?.remove();
+  const el = document.createElement("div"); el.className = "travel"; el.innerHTML = byButtons(on);
+  el.onclick = e => {
+    const k = e.target.closest("[data-by]")?.dataset.by; if (!k || k === on) return;
+    const f = on === "transit" ? TR.to : N.dest, from = on === "transit" ? TR.from : N.from;
+    if (f) goBy(k, f, from);
+  };
+  before.parentNode.insertBefore(el, before);
+}
+function goBy(k, f, from = null) {
+  placeClose(); closeSearch();
+  if ((k === "walk") && !from && !S.me) { toast("warn", "Location needed", "Turn on location to get walking directions.", 4000); if (S.watch === null) startLocate(true); return; }
+  if (k === "drive" || k === "boat" || k === "fly") {
+    if (md() !== k && !(k === "drive" && md() === "fish")) applyMode(k, true);
+    N.stops = []; N.from = from; planTo(f); return;
+  }
+  const a = from ? [from.lat, from.lon] : S.me;
+  if (md() !== "transit") applyMode("transit", true);
+  if (k === "walk") { setOpen(false); trWalkBox(a, [f.lat, f.lon], f.name); return; }
+  TR.preview = !!TR.go; TR.to = { name: f.name, addr: f.addr || "", lat: f.lat, lon: f.lon }; TR.from = from; TR.unselected = false; TR.when = "now";
+  setPane("m2"); setOpen(true); trPlan();
+}
 /* ✨ smart "now" card: one card that changes with what's useful right now (low gas, a friend driving, a train nearby, a weather warning) */
 const NOW = { st: null, board: null, boardAt: 0 };
 async function nowTick() {
@@ -7303,6 +7334,8 @@ $("#sres").onclick = e => {
       .catch(e => toast("warn", "Couldn't set meetup", esc(e.message), 4000)); return; }
   if (N.pick === "stop") { N.pick = null; N.stops.push(f); if (N.nav) reroute(true); else if (N.dest) planTo(N.dest); return; }
   if (N.nav) return navChoice(f);
+  if (md() === "transit") return goBy("transit", slim(f));
+  if (md() === "boat" || md() === "fly") return showPlace(f);      // pick how to get there first
   N.stops = []; N.from = null; planTo(f); };
 /* picked a place while already navigating: add it as a stop on the way (usual), or make it the new destination */
 function askCard(title, sub, btns) { return new Promise(done => {
@@ -7350,12 +7383,14 @@ function showPlace(f) {
       if (el.classList.contains("peek") && !e.target.closest(".pbtns")) return placePeek(false);
       if (e.target.closest(".pgrab")) return placePeek(true);   // tap the small card: open it again
       if (e.target === el || e.target.closest("[data-pback]")) return placeClose();
-      if (e.target.closest("[data-pgo]")) { const g = el._f; if (N.nav) return navChoice(g); placeClose(); closeSearch(); N.stops = []; N.from = null; planTo(g); return; }
+      const by = e.target.closest("[data-by]"); if (by) { el._by = by.dataset.by; el.querySelector(".travel").innerHTML = byButtons(el._by); return; }
+      if (e.target.closest("[data-pgo]")) { const g = el._f; if (N.nav) return navChoice(g); goBy(el._by || byDefault(), g); return; }
       const rv = e.target.closest(".prv p"); if (rv) rv.classList.toggle("all");
       if (e.target.closest("[data-phours]")) el.querySelector(".phrs")?.classList.toggle("on"); }); }
   el._f = f; el.classList.remove("peek"); document.body.classList.add("placeon"); placeMark(f); const k = KIND[f.kind] || ["pin", f.catName || "Place"], me = ref(), d = miles(me, [f.lat, f.lon]), cz = (f.cuisine || "").split(";")[0].replace(/_/g, " ");
   el.innerHTML = `<div class="pcard"><div class="pgrab"></div>
     <div class="phead"><div class="pic">${ic(k[0])}</div><div><h3>${esc(f.name)}</h3><span>${esc([k[1] + (cz ? " · " + cz[0].toUpperCase() + cz.slice(1) : ""), (d < 100 ? d.toFixed(1) : Math.round(d)) + " mi away"].join(" · "))}</span></div></div>
+    ${N.nav ? "" : `<div class="travel">${byButtons(el._by = byDefault())}</div>`}
     <div id="pBody"><div class="pphotos"><i class="sk"></i><i class="sk"></i><i class="sk"></i></div><div class="prate"><i class="sk" style="width:60%;height:16px"></i></div></div>
     </div><div class="pbtns"><button class="ttbtn" data-pback>Back</button><button class="ttbtn ok" data-pgo>${ic("nav")} ${N.nav ? "Add to route" : "Directions"}</button></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
@@ -8406,6 +8441,7 @@ async function planTo(f) {
   $$("#prefs [data-x]").forEach(b => b.classList.toggle("on", !!C[b.dataset.x]));
   $("#routeList").innerHTML = `<div class="rload"><i></i>Finding the best routes…</div>`; $("#goBtn").disabled = true; $("#rCount").textContent = "";
   clearPlan();
+  if (typeof byMount === "function") byMount($("#fromRow")?.parentElement, "drive");
   try {
     const from = N.from ? [N.from.lat, N.from.lon] : S.me || ref(), hd0 = !N.from && S.speed > 4 && !S.sim ? S.heading : null;
     const [rs, tr] = await Promise.all([osrm(from, tripPts(), hd0, true), ttRoutes(from, tripPts(), hd0).catch(() => [])]);
@@ -12243,7 +12279,8 @@ function stuck(k) {
 }
 function renderModePane(p) {
   const m = md(), el = $("#" + p + "Body"); if (!el || m === "drive" || typeof MS === "undefined") return;
-  try { renderModePaneIn(p, m, el); if (typeof iconize === "function") iconize(el); } catch (e) { console.warn("mode pane", e); el.innerHTML = `<div class="mpane"><p class="mnote">Couldn't draw this tab. Pull to reload or switch modes.</p></div>`; }
+  try { renderModePaneIn(p, m, el); if (typeof iconize === "function") iconize(el);
+    if (typeof byMount === "function" && m === "transit" && p === "m2") { if (TR.to && !TR.go) byMount(el.querySelector(".mpane")?.firstElementChild, "transit"); else el.querySelector(".travel")?.remove(); } } catch (e) { console.warn("mode pane", e); el.innerHTML = `<div class="mpane"><p class="mnote">Couldn't draw this tab. Pull to reload or switch modes.</p></div>`; }
 }
 function renderModePaneIn(p, m, el) {
   if (m === "transit") {                                   // the Plan tab keeps what you typed: only its results redraw
