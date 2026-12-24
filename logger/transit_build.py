@@ -256,7 +256,7 @@ def entrances(stops):
     except (OSError, ValueError): old = {}
     out = defaultdict(set); ids = {s[0] for s in stops}
     try:
-        rows = get("https://data.ny.gov/api/views/i9wp-a4ja/rows.csv?accessType=DOWNLOAD")
+        rows = get("https://data.ny.gov/resource/i9wp-a4ja.csv?$limit=5000")
         for r in csv.DictReader(io.StringIO(rows.decode("utf-8-sig"))):
             r = {k.lower().replace(" ", "_"): v for k, v in r.items()}
             if r.get("entry_allowed", "YES").upper() == "NO": continue
@@ -275,6 +275,9 @@ def entrances(stops):
                 if not hub and n["tags"]["railway"] != "train_station_entrance": continue
                 if n["tags"].get("access") in ("no", "private") or n["tags"].get("entrance") == "exit": continue
                 d = math.hypot((n["lat"] - s[2]) * 111000, (n["lon"] - s[3]) * 111000 * math.cos(math.radians(s[2])))
+                # a subway door that belongs to some other station isn't a way into this one
+                if d > 160 and n["tags"]["railway"] == "subway_entrance" and any(
+                        q[4] == "s" and not q[1].startswith(s[1]) and abs(q[2] - n["lat"]) < .0014 and abs(q[3] - n["lon"]) < .0018 for q in stops): continue
                 if d <= (hub or 160): out[s[0]].add((round(n["lat"], 5), round(n["lon"], 5)))
     except Exception as e: print("::warning::rail entrances", repr(e)[:160])
     res = {k: v for k, v in old.items() if k in ids}
