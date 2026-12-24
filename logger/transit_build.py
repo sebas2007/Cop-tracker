@@ -245,6 +245,45 @@ def build_extras(zips, tl):
         except Exception as exc: print("::warning::bus schedule skipped",k,str(exc)[:120])
     publish_part("network.json",dict(gen=tl["gen"],dates=tl["dates"],areas=areas,shapes=len(shapes)))
 
+HUBS = {"Grand Central": 500, "Penn Station": 330, "Atlantic Terminal": 250, "Jamaica": 250}
+
+def entrances(stops):
+    """Street doors per station, so walks end at the door you use and not at the middle of the platforms.
+    Subway: MTA entrance list. Rail: OpenStreetMap. A source that fails keeps what was published before."""
+    path = os.path.join(OUT, "transit", "entrances.json")
+    try:
+        with open(path) as f: old = json.load(f)
+    except (OSError, ValueError): old = {}
+    out = defaultdict(set); ids = {s[0] for s in stops}
+    try:
+        rows = get("https://data.ny.gov/api/views/i9wp-a4ja/rows.csv?accessType=DOWNLOAD")
+        for r in csv.DictReader(io.StringIO(rows.decode("utf-8-sig"))):
+            r = {k.lower().replace(" ", "_"): v for k, v in r.items()}
+            if r.get("entry_allowed", "YES").upper() == "NO": continue
+            for g in r["gtfs_stop_id"].split(";"):
+                if "S:" + g.strip() in ids:
+                    out["S:" + g.strip()].add((round(float(r["entrance_latitude"]), 5), round(float(r["entrance_longitude"]), 5)))
+    except Exception as e: print("::warning::subway entrances", repr(e)[:160])
+    try:
+        q = '[out:json][timeout:90];node[railway~"^(subway_entrance|train_station_entrance)$"](40.49,-74.30,41.20,-71.85);out;'
+        req = urllib.request.Request("https://overpass-api.de/api/interpreter", urllib.parse.urlencode({"data": q}).encode(), {"User-Agent": "scout-transit-build"})
+        nodes = json.load(urllib.request.urlopen(req, timeout=120))["elements"]
+        for s in stops:
+            if s[4] != "l": continue
+            hub = next((r for n, r in HUBS.items() if s[1].startswith(n)), 0)
+            for n in nodes:
+                if not hub and n["tags"]["railway"] != "train_station_entrance": continue
+                if n["tags"].get("access") in ("no", "private") or n["tags"].get("entrance") == "exit": continue
+                d = math.hypot((n["lat"] - s[2]) * 111000, (n["lon"] - s[3]) * 111000 * math.cos(math.radians(s[2])))
+                if d <= (hub or 160): out[s[0]].add((round(n["lat"], 5), round(n["lon"], 5)))
+    except Exception as e: print("::warning::rail entrances", repr(e)[:160])
+    res = {k: v for k, v in old.items() if k in ids}
+    res.update({k: sorted(v) for k, v in out.items()})
+    with open(path, "w") as f: json.dump(res, f, separators=(",", ":"))
+    for s in stops:
+        if s[1].startswith("Grand Central"): print("entrances", s[0], s[1], len(res.get(s[0], [])), res.get(s[0], []) if s[4] == "l" else "")
+    print("stations with entrances:", len(res))
+
 def main():
     t0 = time.time(); zips = {}
     for k, u in FEEDS.items():
@@ -298,6 +337,8 @@ def main():
         json.dump({"type": "FeatureCollection", "features": feats}, f, separators=(",", ":"))
     with open(os.path.join(OUT, "transit", "stops.json"), "w") as f:
         json.dump(stops, f, separators=(",", ":"), ensure_ascii=False)
+    try: entrances(stops)
+    except Exception as e: print("::warning::entrances", repr(e)[:160])
 
     tl = timetable(zips["lirr"], "L:", lambda s: "L:" + s, True)
     ts = timetable(zips["sub"], "S:", lambda s: "S:" + par.get(s, s), False, True)

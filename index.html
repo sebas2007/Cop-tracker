@@ -1797,6 +1797,9 @@ body.m-transit #scoutTabs button[data-trip-pane=m1]{flex:1.65}
  body.simple.m-transit #scoutTabs button[data-more]{display:block;flex:0 0 43px}
 }
 .trainDot{display:grid;place-items:center;height:33px;width:33px;background:#1279e8;color:white;border:3px solid #fff;border-radius:50%;box-shadow:0 2px 8px #08101c88;cursor:pointer}
+.trainDot::after{content:"Train";position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:2px;padding:1px 5px;border-radius:6px;background:#0b1220cc;color:#fff;font:600 10px/1.3 system-ui;white-space:nowrap;pointer-events:none}
+.trainDot.you::after{content:"You \00b7  on train"}
+.me.approx{opacity:.6;border-color:#8b95a7;box-shadow:0 0 0 14px rgba(139,149,167,.22)}
 .trHub .trainStatus{background:#222a37;border-radius:15px;padding:8px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;margin:10px 0}
 .trHub .trainStatus small{font-size:12px;line-height:1.4;text-align:right;color:#bfccdd}
 .trHub .trainStatus button,.railLater{min-height:44px;color:#80baff;font-size:14px;font-weight:650;text-align:left}
@@ -2164,7 +2167,7 @@ body.light #sheet .trHub :is(.nextRail,.rideTools button:not(.on)){color:var(--h
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v297";
+const APP_VERSION = "v298";
 const NavBridge = (() => {
   const gate = window.ScoutNavigationProtocol && new ScoutNavigationProtocol.Gate();
   let mode = "legacy", applying = false, pending = 0, pendingStarts = 0, chain = Promise.resolve(), localSession = null, ownRevision = -1, latestStart, simSequence = Date.now(), connection, connectingStart;
@@ -2350,6 +2353,7 @@ function trQuiet() { try { return md() === "transit" && !S.drive && !S.autoDrive
 /* on the train (you confirmed boarding) with the next stop a few minutes off: GPS can sleep */
 function trAsleep(now = Date.now()) { try {
   const G = TR?.go; if (!G || TR.walk || !trQuiet()) return false;
+  if (!TR.pin && !(typeof document !== "undefined" && document.hidden)) return false;   // no train icon to show you: keep GPS on
   return G.legs.filter(l => l.k === "ride").some((r, i) => G.boarded?.[i] && now > r.dep + (r.depOffset || 0) && now < r.arr + (r.arrOffset || 0) - 4 * 60000);
 } catch { return false; } }
 function lowData() { return !!C.offMode && (typeof md !== "function" || md() === "drive"); }
@@ -2579,6 +2583,23 @@ function setMe() {
   if (!meM) { const e = document.createElement("div"); e.className = "me"; meM = new maplibregl.Marker({ element: e, subpixelPositioning: true }).setLngLat([S.me[1], S.me[0]]).addTo(map); }
   else meM.setLngLat([S.me[1], S.me[0]]);
   meM.getElement().style.display = S.drive ? "none" : "";
+  trOneDot();
+}
+/* transit shows you in one place: on board, your GPS dot if it's good, otherwise the train icon. A rough fix looks rough. */
+function trOneDot(now = Date.now()) {
+  if (!meM || typeof TR === "undefined") return;
+  const me = meM.getElement(), pin = TR.pin?.getElement(), G = TR.go, transit = md() === "transit" && !S.drive;
+  const age = now - (S.fixT || 0), poor = Number.isFinite(S.acc) && S.acc > 100;
+  const riding = !!(transit && G && !TR.preview && !TR.walk && G.legs.filter(l => l.k === "ride").some((r, i) => G.boarded?.[i] && now > r.dep + (r.depOffset || 0) && now < r.arr + (r.arrOffset || 0) + 120000));
+  const good = S.watch !== null && age < 45000 && Number.isFinite(S.acc) && S.acc <= 65;
+  const asPin = riding && pin && !good;
+  if (pin) {
+    const ll = TR.pin.getLngLat();
+    pin.style.display = riding && good && S.me && meters(S.me, [ll.lat, ll.lng]) < 3000 ? "none" : "";
+    pin.classList.toggle("you", !!asPin);
+  }
+  me.style.display = S.drive || asPin ? "none" : "";
+  me.classList.toggle("approx", transit && (poor || age > 180000));
 }
 
 /* ---------- error reports: errors on real phones are sent (a few at a time, no personal data) so bugs get found and fixed ---------- */
@@ -2772,7 +2793,7 @@ function welcome() {
 }
 setTimeout(welcome, 2500);
 /* ✨ What's new: shown once after each update (not on the very first open: that's the welcome) */
-const NEWS = {
+const NEWS = {298:["Transit map shows you in one place: your dot, or the train icon when GPS is weak on board","Sharper location during a transit trip","Walk times use station entrances (like Grand Central Madison), not the middle of the station"],
   297: ["🚏 Multiple stops in Transit: tap Add stop, drag ≡ to reorder, set how long you stay", "🗺️ Station names and bigger dots on your route", "🔋 Less battery in Transit: GPS sleeps on the train after you confirm boarding, driving-only downloads pause"],
   296: ["📡 Trips are now picked using live LIRR and subway times, so late and cancelled trains rank properly", "🚌 Suffolk County buses are back, and NICE service alerts show up", "🚶 Walking pace, Avoid a line, official subway transfer times and fare estimates"],
   295: ["☀️ Light mode: the selected trip is readable again"],
@@ -5515,7 +5536,8 @@ function scoutFresh(now, stamp, age) {
 function gpsHi() {
   let fol = false; try { fol = !!FOL.id; } catch {}
   const recentMotion = scoutFresh(Date.now(), S.motionAt, 30000) && S.speed > 4;
-  return !!((typeof TR!=="undefined" && TR?.walk?.active && !document.hidden) || S.drive || N.nav || S.autoDrive || (typeof dashOn === "function" && dashOn()) || (recentMotion && md()!=="transit") || fol ||
+  let trip = false; try { trip = md()==="transit" && !document.hidden && ((TR.go && !TR.preview) || Date.now() - (S.poorAt || 0) < 180000); } catch {}
+  return !!(trip || (typeof TR!=="undefined" && TR?.walk?.active && !document.hidden) || S.drive || N.nav || S.autoDrive || (typeof dashOn === "function" && dashOn()) || (recentMotion && md()!=="transit") || fol ||
     (typeof FT !== "undefined" && FT?.on && FT.role !== "watch"));
 }
 function scoutExpireAuto(now) {
@@ -5554,6 +5576,11 @@ function startLocate(quiet) {
     if (lease !== S.watchLease || S.watch === null) return;
     if (!scoutFresh(Date.now(), pos.timestamp, 20000) || (S.fixT && pos.timestamp <= S.fixT)) return;
     if (S.sim) return;                                   // demo drive running: it owns the car's position
+    const acc = pos.coords.accuracy;
+    if (acc > 100) S.poorAt = Date.now();
+    // indoors and underground, cell towers can throw the dot blocks away: keep the good fix for a minute
+    if (typeof md === "function" && md() === "transit" && !S.drive && acc > 150 && S.acc <= 65 && S.me && pos.timestamp - S.fixT < 60000 &&
+        meters(S.me, [pos.coords.latitude, pos.coords.longitude]) > 150) return;
     const prev = S.me, prevT = S.fixT, here = [pos.coords.latitude, pos.coords.longitude];
     S.me = here; S.fixT = pos.timestamp; if (!S.locOk) { S.locOk = 1; store.set("loc.ok", 1); }      // remembered: start GPS by itself next time the app opens
     // many Android phones (and some iPhones) report no speed: work it out from the last two fixes instead, or drives never count
@@ -5613,6 +5640,7 @@ function scoutWatchdog() {
     if(S.watch===null&&store.get("loc.ok",0))startLocate(true);
   }
   gpsRestCheck();
+  if (typeof trOneDot === "function") trOneDot(now);
   if (S.gpsRested || S.watch === null || S.sim) return;
   const high = gpsHi();
   const stale = now-Math.max(S.fixT || 0,S.watchStarted || 0) >= (high ? 30000 : 180000);
@@ -12533,7 +12561,7 @@ async function trGet(name) {                                 // one download at 
   if (TR.ttP[key]) return TR.ttP[key];
   return TR.ttP[key]=(async()=>{
     const url=TRF(name), cache=await window.caches?.open("scout-timetable-v1").catch(()=>null);
-    const valid=v=>name==="stops.json"?Array.isArray(v)&&v.length:name==="lines.geojson"?v?.features?.length:name==="tracks.json"?v?.shapes:
+    const valid=v=>name==="stops.json"?Array.isArray(v)&&v.length:name==="lines.geojson"?v?.features?.length:name==="tracks.json"?v?.shapes:name==="entrances.json"?v&&typeof v==="object":
       v?.dates?.includes(day) && (v?.pats?.length || v?.areas);
     try{
       const r=await fetch(url,{cache:"no-cache",signal:AbortSignal.timeout(15000)});
@@ -12859,6 +12887,7 @@ function trTrackedLeg(){
 function trReleaseTrain(){
   cancelAnimationFrame(TR.raf);
   TR.pin?.remove(); TR.pin=null;TR.fix=null;
+  if (typeof trOneDot==="function") trOneDot();
 }
 function trFollowPin(l,x){
   if(!x || !l || document.hidden || md()!=="transit" || !TR.showFleet){trReleaseTrain();return;}
@@ -12876,6 +12905,7 @@ function trFollowPin(l,x){
     TR.pin=new maplibregl.Marker({element:el}).setLngLat(pt).addTo(map);
   }
   TR.pin.setLngLat(pt);                    // jumps instead of animating: saves battery
+  if (typeof trOneDot==="function") trOneDot();
   if(snap && TR.go && !TR.preview){
     const stops=l.stops.map(id=>trLL(id)).filter(Boolean);
     const n=stops.findIndex(p=>trProjectStop(p,C).pos>foot.pos+.0001);
@@ -13825,9 +13855,13 @@ async function trPlan(later, boarding, leg) {       // leg: one hop of a trip wi
     const mode = TR.acc === "auto" ? (trInNYC(A) ? "walk" : "drive") : TR.acc;
     const shortStops=xs=>TR.bus ? [...xs.filter(x=>!N.ids[x.i].startsWith("S:bus")).slice(0,12),...xs.filter(x=>N.ids[x.i].startsWith("S:bus")).slice(0,16)] : xs.slice(0,12);
     const wc=shortStops(near(A,1500)), ec=shortStops(near(B,2600));
-    const [wm, em] = await Promise.all([trWalkMins([A.lat,A.lon], wc.map(x=>N.xy[x.i])), trWalkMins([B.lat,B.lon], ec.map(x=>N.xy[x.i]), true)]);
+    if (!TR.ent && typeof trGet === "function" && trNYC()) TR.ent = await trGet("entrances.json").catch(() => null);
+    const door = (x, p) => (typeof trDoor === "function" && trDoor(N.ids[x.i], [p.lat, p.lon])) || { ll: N.xy[x.i], inside: 0 };
+    const wd = wc.map(x => door(x, A)), ed = ec.map(x => door(x, B));
+    const mins = (v, p, d) => (typeof trWalkSane === "function" ? trWalkSane(v, meters([p.lat, p.lon], d.ll)) : v ?? Math.ceil(meters([p.lat, p.lon], d.ll) * 1.3 / 80)) + d.inside;
+    const [wm, em] = await Promise.all([trWalkMins([A.lat,A.lon], wd.map(d=>d.ll)), trWalkMins([B.lat,B.lon], ed.map(d=>d.ll), true)]);
     if (!current()) return;      // real walking times (sidewalks, not a straight line)
-    const accW = wc.map((x, k) => ({ s: x.i, m: x.d < 30 ? 0 : wm?.[k] ?? Math.ceil(x.d * 1.3 / 80), drive: false })).filter((_,i) => !wm || wm[i] != null || wc[i].d < 30);
+    const accW = wc.map((x, k) => ({ s: x.i, m: x.d < 30 ? 0 : mins(wm?.[k], A, wd[k]), drive: false })).filter((_,i) => !wm || wm[i] != null || wc[i].d < 30);
     const pace = typeof trPace === "function" ? trPace() : 1;
     for (const a of accW) a.m = Math.ceil(a.m * pace);
     let accD = [];
@@ -13846,7 +13880,7 @@ async function trPlan(later, boarding, leg) {       // leg: one hop of a trip wi
     const BUF = boarding?[0,0]:(TBUF[C.tBuf || "comfy"] || TBUF.comfy);
     // Route from arrival stations toward the destination.
 
-    let egr = ec.map((x, k) => ({ s: x.i, m: x.d < 30 ? 0 : em?.[k] ?? Math.ceil(x.d * 1.3 / 80), ride: false })).filter((e,i) => e.m <= 32 && (!em || em[i] != null || ec[i].d < 30));
+    let egr = ec.map((x, k) => ({ s: x.i, m: x.d < 30 ? 0 : mins(em?.[k], B, ed[k]), ride: false })).filter((e,i) => e.m <= 32 && (!em || em[i] != null || ec[i].d < 30));
     for (const e of egr) e.m = Math.ceil(e.m * pace);
     const pickups = [];
     if (TR.pickup && trNYC()) {
@@ -13946,11 +13980,11 @@ async function trPlan(later, boarding, leg) {       // leg: one hop of a trip wi
     for (const j of opts) { const endSt = j.legs.at(-1)?.to, eg = {ride:j.pickup};
       for (const l of j.legs) if (l.k === "walk") Object.assign(l, { fromLL: trLL(l.from), toLL: trLL(l.to), walkable: !!(trLL(l.from) && trLL(l.to)) });
       const fr = j.legs.find(l => l.k === "ride");
-      if (j.acc) { j.legs.unshift({ k: "acc", drive: j.acc.drive, m: j.acc.m, to: N.ids[j.acc.s], fromLL: [A.lat, A.lon], toLL: trLL(N.ids[j.acc.s]), walkable: j.acc.m > 0 && !j.acc.drive && !!trLL(N.ids[j.acc.s]) }); j.acc.to = N.ids[j.acc.s]; }
+      if (j.acc) { j.legs.unshift({ k: "acc", drive: j.acc.drive, m: j.acc.m, to: N.ids[j.acc.s], fromLL: [A.lat, A.lon], toLL: (typeof trDoor === "function" && trDoor(N.ids[j.acc.s], [A.lat, A.lon])?.ll) || trLL(N.ids[j.acc.s]), walkable: j.acc.m > 0 && !j.acc.drive && !!trLL(N.ids[j.acc.s]) }); j.acc.to = N.ids[j.acc.s]; }
       const lastPre = j.legs.indexOf(fr) - 1; if (lastPre >= 0) j.legs[lastPre].buf = j.buf;
       // walk to a stop, then walk on to another stop before riding: one walk to where you board
       while (j.legs[0]?.k === "acc" && !j.legs[0].drive && j.legs[1]?.k === "walk") { const a = j.legs[0], w = j.legs.splice(1, 1)[0]; Object.assign(a, { m: a.m + w.m, to: w.to, toLL: w.toLL, buf: w.buf ?? a.buf }); j.acc.to = w.to; j.acc.m = a.m; a.walkable=!!w.toLL; }
-      if (j.egress) j.legs.push({ k: "egr", ride: eg?.ride, m: j.egress, to: B.name.split(",")[0], fromSt: endSt, fromLL: trLL(endSt), toLL: [B.lat, B.lon], walkable: !eg?.ride && !!trLL(endSt) }); }
+      if (j.egress) j.legs.push({ k: "egr", ride: eg?.ride, m: j.egress, to: B.name.split(",")[0], fromSt: endSt, fromLL: (typeof trDoor === "function" && trDoor(endSt, [B.lat, B.lon])?.ll) || trLL(endSt), toLL: [B.lat, B.lon], walkable: !eg?.ride && !!trLL(endSt) }); }
     for (const j of opts) { const L = j.legs, e = L.at(-1), w = L.at(-2);
       if (e?.k === "egr" && !e.ride && w?.k === "walk") { L.splice(-2, 1); Object.assign(e, { m: e.m + w.m, fromSt: w.from, fromLL: w.fromLL }); } }
     if (typeof trUnlive === "function") opts.forEach(trUnlive);
@@ -14057,8 +14091,21 @@ function walkStop(restore=true){
  else trDim(false);
  if(g.active)scoutWatchdog();
 }
+/* the best street door of a station for someone at `from`, and the minutes from that door down to the platform */
+function trDoor(id, from) {
+  const q = TR.sById?.[id]; if (!q) return null;
+  const st = [q[2], q[3]]; let best = null;
+  if (from && (typeof trNYC !== "function" || trNYC())) for (const d of TR.ent?.[id] || []) {
+    const inside = meters(d, st) / 80, total = meters(from, d) * 1.3 / 80 + inside;
+    if (!best || total < best.total) best = { ll: d, total, inside: Math.ceil(inside) + (id === "L:349" ? 3 : 0) };   // Grand Central Madison is very deep
+  }
+  return best || { ll: st, inside: 0 };
+}
+/* a walking time far longer than the distance explains means the router missed a door or passage */
+function trWalkSane(min, m) { const est = Math.ceil(m * 1.3 / 80); return min == null || min > est * 1.5 + 3 ? est : min; }
 async function trWalkBox(from,to,toName){
- const s=typeof to==="string"?TR.sById[to]:null,B=s?[s[2],s[3]]:to;
+ if(!TR.ent&&typeof to==="string"&&trNYC())TR.ent=await trGet("entrances.json").catch(()=>null);
+ const s=typeof to==="string"?TR.sById[to]:null,B=s?trDoor(to,Array.isArray(from)?from:null).ll:to;
  if(![from,B].every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))return;
  const name=TR.sById[toName]?.[1]||toName||s?.[1]||"Destination";
  const open=TR.walk?.open??sheetOpen;
