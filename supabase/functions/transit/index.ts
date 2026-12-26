@@ -40,6 +40,12 @@ const num = (x: unknown) => x == null ? null : typeof x === "number" ? x : Numbe
 const txt = (t: { translation?: { text?: string; language?: string }[] } | null | undefined) =>
   (t?.translation?.find(x => !x.language || x.language === "en")?.text || t?.translation?.[0]?.text || "").replace(/\s+/g, " ").trim();
 
+// A future stop time does not establish when the prediction was observed.
+// Reuse the feed timestamp only when the individual trip has no timestamp.
+function freshObservation(t: number | null, now: number): boolean {
+  return t !== null && Number.isFinite(t) && t >= now - 150 && t <= now + 20;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: H });
   const u = new URL(req.url), op = u.searchParams.get("op") || "dep";
@@ -83,19 +89,18 @@ Deno.serve(async (req) => {
     if (op === "delays") {
       // [feed, trip, start day, cancelled, [[stop id, unix time], ...]] for trains with a fresh report
       const now = Date.now() / 1000, trips: unknown[] = [], errs: string[] = [];
-      const fresh = (t: number | null) => !!t && t >= now - 150 && t <= now + 20;
       await Promise.all(["lirr", "mnr", "123", "ace", "bdfm", "g", "jz", "nqrw", "l", "si"].map(async k => {
         try {
           const f = await feed(k), stamp = num(f.header?.timestamp);
-          if (stamp && !fresh(stamp)) throw Error(k + " stale feed");
+          if (stamp && !freshObservation(stamp,now)) throw Error(k + " stale feed");
           for (const e of f.entity || []) {
             const tu = e.tripUpdate, trip = tu?.trip?.tripId; if (!trip) continue;
-            const at = num(tu.timestamp) || stamp; if (at && !fresh(at)) continue;
+            const at = num(tu.timestamp) || stamp; if (!freshObservation(at,now)) continue;
             const day = tu.trip.startDate || "", rail = k in PRE;
             if ([3, 7].includes(tu.trip.scheduleRelationship)) { trips.push([k, trip, day, 1, []]); continue; }
             const sts: unknown[] = [];
             for (const x of tu.stopTimeUpdate || []) {
-              if (x.scheduleRelationship === 1 || x.scheduleRelationship === 2) continue;
+              if (!x.stopId || x.scheduleRelationship === 1 || x.scheduleRelationship === 2) continue;
               const t = num(x.departure?.time) || num(x.arrival?.time); if (!t || t < now - 600 || t > now + 3 * 3600) continue;
               sts.push([(PRE[k] || "S:") + (rail ? String(x.stopId) : String(x.stopId).replace(/[NS]$/, "")), t]);
             }
@@ -111,18 +116,17 @@ Deno.serve(async (req) => {
     const now = Date.now() / 1000, dep: any[] = [], errs: string[] = [];
     const trips = new Set((u.searchParams.get("trips")||"").split(",").filter(Boolean).slice(0,32));
     const changes: unknown[] = [], sources:Record<string,number>={};
-    const fresh=(t:number|null)=>!!t && t>=now-150 && t<=now+20;
     await Promise.all(feeds.map(async k => {
       try {
         const f = await feed(k);
         const stamp=num(f.header?.timestamp);
-        if(stamp && !fresh(stamp)) throw Error(k+" stale feed");
+        if(stamp && !freshObservation(stamp,now)) throw Error(k+" stale feed");
         if(stamp) sources[k]=stamp;
         for (const e of f.entity || []) {
           const tu=e.tripUpdate; if(!tu) continue;
           const trip=tu.trip?.tripId || "", day=tu.trip?.startDate || "";
           const at=num(tu.timestamp)||stamp;
-          if(at && !fresh(at)) continue;
+          if(!freshObservation(at,now)) continue;
           const sts=tu.stopTimeUpdate || [];
           if([3,7].includes(tu.trip?.scheduleRelationship)) {
             if(trips.has(trip) || sts.some((s:{stopId:string})=>want.has(s.stopId)))
@@ -130,7 +134,7 @@ Deno.serve(async (req) => {
             continue;
           }
           const last = sts.at(-1)?.stopId || "";
-          for (const s of sts) { if (!want.has(s.stopId) && !trips.has(trip)) continue;
+          for (const s of sts) { if (!s.stopId || (!want.has(s.stopId) && !trips.has(trip))) continue;
             const rail = k in PRE;
             const st=(PRE[k] || "S:")+(rail?String(s.stopId):String(s.stopId).replace(/[NS]$/,""));
             if(s.scheduleRelationship===1){changes.push({trip,day,f:k,at,st,kind:"skipped"}); continue;}
@@ -138,7 +142,7 @@ Deno.serve(async (req) => {
             const t = num(s.departure?.time) || num(s.arrival?.time); if (!t || t < now - 60 || t > now + 3 * 3600) continue;
             const event=num(s.departure?.time)?s.departure:s.arrival;
             dep.push({f:k,st,day,at,arrival:num(s.arrival?.time)||null,dir: rail ? (tu.trip?.directionId ?? null) : String(s.stopId).slice(-1),
-              r: tu.trip?.routeId || "", trip: tu.trip?.tripId || "", t, delay: event && Object.hasOwn(event,"delay") ? num(event.delay):null, to: String(last).replace(/[NS]$/, "") }); } }
+              r: tu.trip?.routeId || "", trip: tu.trip?.tripId || "", t, delay: event && Object.hasOwn(event,"delay") ? num(event.delay):null, to: rail ? String(last) : String(last).replace(/[NS]$/, "") }); } }
       } catch (e) { errs.push(String(e).slice(0, 80)); }
     }));
     // deno-lint-ignore no-explicit-any

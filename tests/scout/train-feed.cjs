@@ -24,5 +24,20 @@ vm.runInNewContext(stripTypeScriptTypes(src),{Response,URL,AbortSignal,Deno:{ser
   const updates=await get("op=dep&stops=L:237&trips=c,a");
   assert.deepEqual(updates.changes.map(x=>x.kind).sort(),['cancelled','skipped']);
   assert.equal((await get('op=alerts')).alerts.length,0);
+  // Same decoded object is returned by the mock feed cache. No header:
+  // only individually timestamped trips can make live claims.
+  feed.header={};
+  feed.entity.push({tripUpdate:{trip:{tripId:'valid'},timestamp:now-5,stopTimeUpdate:[
+    {departure:{time:now+200}},{stopId:'237',departure:{time:now+250}},
+    {stopId:'STATION',arrival:{time:now+300}}]}});
+  const noHeader=await get('op=dep&stops=L:237&feeds=lirr&trips=c,valid');
+  assert.equal(noHeader.changes.length,0);
+  assert.deepEqual(noHeader.dep.map(x=>x.st),['L:237','L:STATION']);
+  assert(noHeader.dep.every(x=>x.trip==='valid' && x.to==='STATION'));
+  const delays=await get('op=delays');
+  assert(delays.trips.length>0);
+  assert(delays.trips.every(row=>row[1]==='valid' && row[4].length===2));
+  feed.header={timestamp:now-600};
+  assert.equal((await get('op=dep&stops=L:237&feeds=lirr')).dep.length,0);
   console.log('PASS fresh LIRR positions, duplicates, invalid fixes, departure and alert compatibility');
 })().catch(e=>{console.error(e);process.exitCode=1});
