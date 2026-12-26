@@ -2167,7 +2167,7 @@ body.light #sheet .trHub :is(.nextRail,.rideTools button:not(.on)){color:var(--h
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v299";
+const APP_VERSION = "v300";
 const NavBridge = (() => {
   const gate = window.ScoutNavigationProtocol && new ScoutNavigationProtocol.Gate();
   let mode = "legacy", applying = false, pending = 0, pendingStarts = 0, chain = Promise.resolve(), localSession = null, ownRevision = -1, latestStart, simSequence = Date.now(), connection, connectingStart;
@@ -3176,7 +3176,8 @@ function scoutCameraOK(j,prior,now){
 }
 function scoutTimeLeft(nav,now=Date.now()){
  const r=nav.r,plan=routeSecondsLeft(r,nav.trav),live=r.remainingSample;
- if(!live||now<live.at||now-live.at>=600000||nav.trav<live.from-40||!(live.base>0))return plan;
+ if(!live||![live.at,live.from,live.seconds,live.base].every(Number.isFinite)||
+    now<live.at||now-live.at>=600000||nav.trav<live.from-40||live.base<=0||live.seconds<=0)return plan;
  return plan*live.seconds/live.base;
 }
 let NYC_CAMS = null, nyCamBusy = false, nyRetry=0;
@@ -3196,7 +3197,7 @@ async function loadNyCams() {
       if(!scoutCameraOK(j,doc,Date.now())) throw Error("Camera coverage check");
       { doc = { generated:j.t, at: Date.now(), to: j.data_to, c: j.c }; store.set("nycams", doc); } } catch (e) { nyRetry=Date.now()+900000; } nyCamBusy = false; }
   if (!doc?.c || NYC_CAMS?._at === doc.at) return;
-  NYC_CAMS = doc.c.map(r => ({ lat: r[0], lon: r[1], kind: r[2], dir: r[3] >= 0 ? r[3] : null, last: r[4], n: r[5], src: r[6], label: r[7], max: "" })); NYC_CAMS._at = doc.at; NYC_CAMS.generated=doc.generated; NYC_CAMS.to = doc.to;
+  NYC_CAMS = doc.c.map(r => ({ generated:doc.generated, lat: r[0], lon: r[1], kind: r[2], dir: r[3] >= 0 ? r[3] : null, last: r[4], n: r[5], src: r[6], label: r[7], max: "" })); NYC_CAMS._at = doc.at; NYC_CAMS.generated=doc.generated; NYC_CAMS.to = doc.to;
   S.cams = S.cams.filter(c => !c.src || c.src !== "nyc" && c.src !== "nassau").filter(camKeep).concat(NYC_CAMS); drawCams(); render();
 }
 /* v221: official cameras in other US cities that publish them (Chicago, Washington DC, Philadelphia, New Orleans…), built weekly
@@ -5522,8 +5523,8 @@ function dashPaint() {
 }
 if (DASH.cur && Date.now() - (DASH.cur.seen || DASH.cur.t0) > 12 * 36e5) dashEnd(DASH.cur.seen || DASH.cur.t0);   // forgotten overnight: ends at the last GPS fix
 document.getElementById("dashPill").onclick = dashOpen;
-if (typeof setInterval === "function") setInterval(() => { if (DASH.cur) dashPaint(); }, 6e4);
-dashPaint(); setInterval(dashPaint, 15000);
+dashPaint();
+setInterval(() => { if (DASH.cur && !document.hidden) dashPaint(); }, 15000);
 setTimeout(() => { if (DASH.cur && !DASH.cur.paused && S.watch === null) startLocate(true); }, 2500);   // reopened mid-dash: GPS straight back on
 
 /* ---------- location ---------- */
@@ -6859,7 +6860,10 @@ $("#qdest").onclick = e => { const b = e.target.closest("[data-qd]"); if (!b) re
   const f = k === "home" ? P.home : k === "work" ? P.work : k[0] === "f" ? P.favs[+k.slice(1)]
     : store.get("recent", []).filter(x => x?.lat != null && !(P.home && Math.abs(x.lat - P.home.lat) < 1e-4 && Math.abs(x.lon - P.home.lon) < 1e-4) && !(P.work && Math.abs(x.lat - P.work.lat) < 1e-4 && Math.abs(x.lon - P.work.lon) < 1e-4))[+k.slice(1)];
   if (f) { N.stops = []; N.from = null; planTo(slim(f)); } };
-setInterval(renderQuick, 4000); setTimeout(renderQuick, 600);
+setInterval(() => { if (!document.hidden) renderQuick(); }, 4000); setTimeout(renderQuick, 600);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) { dashPaint(); renderQuick(); }
+});
 $("#saved").onclick = e => {
   const b = e.target.closest("[data-sv]"); if (!b) return; const k = b.dataset.sv, P = PL(), el = $("#saved"), editing = el.classList.contains("edit");
   if (k === "edit") { el.classList.toggle("edit"); renderSaved(); return; }
@@ -9679,7 +9683,9 @@ function carTraffic(nav, near) {
   if (r?.jams?.length && scoutJamValid(r) && r.geom?.length > 1) {
     const cd = r._cd || (r._cd = cumDist(r.geom)), t = nav.trav || 0;
     for (const j of r.jams) { if (j.b < t) continue; const a = Math.max(j.a, t), L = [];
-      for (let i = 0; i < r.geom.length; i++) { if (cd[i] >= a && cd[i] <= j.b) L.push(r.geom[i]); if (cd[i] > j.b) { L.push(r.geom[i]); break; } }
+      let lo=0, hi=cd.length;
+      while (lo<hi) { const mid=(lo+hi)>>>1; if (cd[mid]<a) lo=mid+1; else hi=mid; }
+      for (let i=lo; i<r.geom.length; i++) { L.push(r.geom[i]); if (cd[i]>j.b) break; }
       if (L.length > 1) out.push({ m: Math.min(4, Math.max(1, j.m || 1)), r: 1, c: flat(L, 60) }); }
   }
   // Preserve route sections. Spend the remaining bridge budget on nearby closures first.
@@ -9697,6 +9703,20 @@ function carTraffic(nav, near) {
     out.push({ m: lv >= 5 ? 4 : lv >= 4 ? 3 : lv >= 3 ? 2 : 1, c: flat(j.line, 40) }); if (out.length >= 150) break; }
   return out;
 }
+// Match the existing CarPlay radius and cap. Calculate each distance once.
+function scoutNativeCameras(rows, me) {
+  const nearby = [];
+  for (const c of rows) {
+    if (!c || c.retired === true || !Number.isFinite(c.lat) || !Number.isFinite(c.lon) ||
+        Math.abs(c.lat)>90 || Math.abs(c.lon)>180 || (!c.lat && !c.lon)) continue;
+    const d = me ? meters(me,[c.lat,c.lon]) : 0;
+    if (d < 40000) nearby.push([d,c]);
+  }
+  return nearby.sort((a,b)=>a[0]-b[0]).slice(0,400).map(([,c]) => ({
+    lat:c.lat, lon:c.lon, max:c.max || "", red:c.kind === "red", dir:c.dir ?? -1, lb:c.label || "",
+    src:c.src || undefined, generated:Number.isFinite(c.generated) ? c.generated : undefined
+  }));
+}
 function nativeSync(force) {
   const P = nativeP(); if (!P?.scoutSync) return;
   try {
@@ -9711,8 +9731,7 @@ function nativeSync(force) {
       cops: livePolice().filter(p => p.lat != null && near(p.lat, p.lon, 80)).slice(0, 200)
         .map(p => ({ id: String(p.id), lat: p.lat, lon: p.lon, street: p.street || "", pub: p.pub || 0, friend: !!p.friend, rid: p.rid || null })),
       // the nearest 400 (NYC alone has 3,000 within 40 km: an unsorted cut sent the car random ones), with type and the direction each one watches
-      cams: (S.cams || []).filter(c => near(c.lat, c.lon, 40)).map(c => [me ? meters(me, [c.lat, c.lon]) : 0, c]).sort((a, b) => a[0] - b[0]).slice(0, 400)
-        .map(([, c]) => ({ lat: c.lat, lon: c.lon, max: c.max || "", red: c.kind === "red", dir: c.dir ?? -1, lb: c.label || "" })),
+      cams: scoutNativeCameras(S.cams || [], me),
       places: { home: PL0.home, work: PL0.work, favs: PL0.favs.slice(0, 12), recent: store.get("recent", []).slice(0, 6).map(slim) },
       sim: simOut(), drive: !!(S.drive || S.autoDrive) };
     { const cp = carPngOut(); if (cp && (force || NS.carSent !== cp.k)) { o.car = cp; NS.carSent = cp.k; } }
@@ -11914,7 +11933,14 @@ function tideMark() {
     MS.tideM = new maplibregl.Marker({ element: e }).setLngLat([T.lon, T.lat]).addTo(map); MS.tideM._id = T.id; }
   MS.tideM.getElement().textContent = txt;
 }
-setInterval(tideMark, 60000);
+// Redraw tidal markers together and catch up immediately after unlocking.
+function refreshTideMarkers() {
+  if (document.hidden || !["boat","fish"].includes(md())) return;
+  tideMark();
+  if (MS.tide?.curve?.length) tideMoreDraw(); // tideMark handles the empty case
+}
+setInterval(refreshTideMarkers, 60000);
+document.addEventListener("visibilitychange", refreshTideMarkers);
 /* more tide pills: other NOAA stations around you (Long Island has dozens), each with its height now + ↑/↓ */
 MS.tx = MS.tx || {}; MS.txM = MS.txM || {};
 const hiloHt = (H, t) => { const i = H.findIndex(x => x.t > t); if (i < 1) return null; const a = H[i - 1], b = H[i];
@@ -11949,7 +11975,7 @@ function tideMoreDraw() {
       mk = MS.txM[id] = new maplibregl.Marker({ element: e }).setLngLat([T.lon, T.lat]).addTo(map); }
     mk.getElement().textContent = `🌊 ${r.h.toFixed(1)} ${r.rising ? "↑" : "↓"}`; }
 }
-setInterval(tideMoreDraw, 60000);
+
 let tideMoreT = 0; map.on("moveend", () => { clearTimeout(tideMoreT); const m = md(); if (m === "boat" || m === "fish") tideMoreT = setTimeout(tideMore, 700); });
 function tideNow() {                                                     // stage right now: rising/falling, next high/low
   const T = MS.tide; if (!T?.hilo?.length) return null; const now = Date.now();
@@ -12137,7 +12163,10 @@ function mHud() {
   if (L && S.me) { setSrc("m-leg", FC([{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[S.me[1], S.me[0]], [L.to[1], L.to[0]]] } }]));
     if (!L.mob && d < (m === "fly" ? .5 : .05)) { toast("info", `Arrived: ${esc(L.name)}`, "", 3000); legEnd(true); } }
 }
-setInterval(mHud, 1000);
+// Keep leg arrival checks alive even when the HUD is hidden.
+setInterval(() => {
+  if (MS.legOn || (!document.hidden && (md() === "boat" || md() === "fly" || document.body.classList.contains("mhud")))) mHud();
+}, 1000);
 
 /* ---------------- FLY: airport weather (edge function "aviation" → aviationweather.gov), TFRs ---------------- */
 async function loadApts(force) {
