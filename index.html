@@ -2167,7 +2167,7 @@ body.light #sheet .trHub :is(.nextRail,.rideTools button:not(.on)){color:var(--h
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v298";
+const APP_VERSION = "v299";
 const NavBridge = (() => {
   const gate = window.ScoutNavigationProtocol && new ScoutNavigationProtocol.Gate();
   let mode = "legacy", applying = false, pending = 0, pendingStarts = 0, chain = Promise.resolve(), localSession = null, ownRevision = -1, latestStart, simSequence = Date.now(), connection, connectingStart;
@@ -13018,8 +13018,7 @@ function trLocateStart(){
  const field=$("#tFrom"), pin=$('[data-tx="me"]'), note=$("#trLocNote");
  if(!field || !pin || !note || pin.disabled)return;
  document.activeElement?.blur?.();
- clearTimeout(TR.qT);
- const list=$("#tSug");if(list)list.innerHTML="";
+ if(!TR.searchDraft){clearTimeout(TR.qT);const list=$("#tSug");if(list)list.innerHTML="";}
  const id=TR.seq,previous=field.value;
  field.value="My location";
  TR.locatingStart=id;TR.locPrevious=previous;
@@ -13162,12 +13161,12 @@ function trPlanPane() {
         <path stroke="#5eead4" d="M5 31h18q5 0 10-5l13-13q4-4 10-4h24"/>
         <g fill="#122530" stroke="white" stroke-width="2"><circle cx="13" cy="31" r="4"/><circle cx="38" cy="21" r="5"/><circle cx="69" cy="9" r="4"/></g>
       </svg></div>
-    <div class="tfld"${trVias().length && (TR.from || (S.me && !TR.unselected)) ? " data-drag" : ""}><i>A</i><input id="tFrom" class="${(TR.from && TR.from.name!=="My location") || TR.unselected ? "" : "isme"}" aria-label="Start" placeholder="From" value="${TR.locatingStart!=null && TR.locatingStart===TR.seq ? "My location" : TR.from ? nm(TR.from) : TR.unselected ? "" : S.me ? "My location" : ""}" autocomplete="off"><button class="tme${TR.from ? "" : " on"}" data-tx="me" aria-label="Use my location" title="Use my location">📍</button>${trVias().length && (TR.from || (S.me && !TR.unselected)) ? TRGRIP : ""}</div>
+    <div class="tfld"${trVias().length && (TR.from || (S.me && !TR.unselected)) ? " data-drag" : ""}><i>A</i><input id="tFrom" class="${(TR.from && TR.from.name!=="My location") || TR.unselected ? "" : "isme"}" aria-label="Start" placeholder="From" value="${TR.searchDraft?.k==="from"?esc(TR.searchDraft.q):TR.locatingStart!=null && TR.locatingStart===TR.seq ? "My location" : TR.from ? nm(TR.from) : TR.unselected ? "" : S.me ? "My location" : ""}" autocomplete="off"><button class="tme${TR.from ? "" : " on"}" data-tx="me" aria-label="Use my location" title="Use my location">📍</button>${trVias().length && (TR.from || (S.me && !TR.unselected)) ? TRGRIP : ""}</div>
     <div id="trLocNote" role="status" class="trMeta"></div>
     ${trVias().map((v, k) => `<div class="tfld tvia" data-drag><i></i><b>${esc(trShortName(v))}</b><select data-stay="${k}" aria-label="Time at this stop">${[0, 15, 30, 60, 120].map(m => `<option value="${m}"${(+v.stay || 0) === m ? " selected" : ""}>${m < 60 ? m + " min" : m / 60 + " h"}</option>`).join("")}</select><button class="tme" data-via-x="${k}" aria-label="Remove stop">✕</button>${TRGRIP}</div>`).join("")}
-    <div class="tfld"${trVias().length && TR.to ? " data-drag" : ""}><i>B</i><input id="tTo" aria-label="Destination" placeholder="${trVias().length ? "Next stop" : "Station, address or place"}" value="${nm(TR.to)}" autocomplete="off">${trVias().length ? (TR.to ? TRGRIP : "") : '<button class="tme" data-tx="swap" title="Swap">⇅</button>'}</div>
+    <div class="tfld"${trVias().length && TR.to ? " data-drag" : ""}><i>B</i><input id="tTo" aria-label="Destination" placeholder="${trVias().length ? "Next stop" : "Station, address or place"}" value="${TR.searchDraft?.k==="to"?esc(TR.searchDraft.q):nm(TR.to)}" autocomplete="off">${trVias().length ? (TR.to ? TRGRIP : "") : '<button class="tme" data-tx="swap" title="Swap">⇅</button>'}</div>
     ${TR.to && trVias().length < 4 ? '<button class="tadd" data-tx="addStop">＋ Add stop</button>' : ""}
-    <div id="tSug"></div>
+    <div id="tSug" aria-live="polite">${TR.searchDraft?trDraftHTML():""}</div>
     <div class="trQuick">
       ${["home","work"].map(k => trSaved(k) ? `<button data-tr-saved="${k}">${k==="home"?"⌂ Home":"Work"}</button>` : "").join("")}
       ${trPenn() ? `<button data-tx="penn">From Penn</button>` : ""}
@@ -13525,9 +13524,52 @@ async function trPlanDraw(active=false) {
 }
 /* Plan search: the same engines as the main search (Photon, map data by name/brand near you, category words like "coffee",
    Nominatim as backup), plus the stations themselves, marked as stations. "target" = the nearest Targets; "station" = nearest stations. */
+function trAddressKey(s){
+ return s.toLowerCase().replace(/[.,]/g," ").replace(/(\d+)(st|nd|rd|th)\b/g,"$1")
+  .replace(/\b(west|east|north|south|street|avenue|road|boulevard|place|drive)\b/g,w=>({west:"w",east:"e",north:"n",south:"s",street:"st",avenue:"ave",road:"rd",boulevard:"blvd",place:"pl",drive:"dr"})[w])
+  .replace(/\s+/g," ").trim();
+}
+async function trAddressSearch(q,me,sig,publish){
+ const street=trAddressKey(q.split(",")[0]),house=street.split(" ")[0];
+ const zip=q.match(/\b\d{5}(?:-\d{4})?$/)?.[0]?.slice(0,5);
+ const ny=zip?/^(10[0-4]|11[2346])/.test(zip):/\b(new york|nyc|manhattan|queens|bronx|brooklyn|staten island)\b/i.test(q)||trNYC();
+ const near=ny && zip?[40.753,-73.985]:me;
+ const rows=[],jobs=[];
+ function add(job){
+  jobs.push(job.then(list=>{
+   if(sig.aborted)return;
+   for(const p of list){
+    if(!p?.name||!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||Math.abs(p.lat)>90||Math.abs(p.lon)>180)continue;
+    const label=" "+trAddressKey(p.name+" "+(p.addr||""))+" ";
+    if(!label.includes(" "+house+" "))continue;
+    if(zip && /\b\d{5}\b/.test(p.addr||"") && !p.addr.includes(zip))continue;
+    const exact=label.includes(" "+street+" ");
+    if(!exact && /^(?:\d+ )?[we] \d+ st$/.test(street))continue;
+    const old=rows.find(x=>meters([x.lat,x.lon],[p.lat,p.lon])<28);
+    if(old && (old.exactAddress||!exact))continue;
+    if(old)rows.splice(rows.indexOf(old),1);
+    rows.push({...p,d:miles(me,[p.lat,p.lon]),exactAddress:exact && (!zip || p.addr?.includes(zip))});
+   }
+   rows.sort((a,b)=>Number(b.exactAddress)-Number(a.exactAddress)||a.d-b.d);
+   if(rows.length)publish?.(rows.slice(0,6));
+  }));
+ }
+ if(typeof natSearch==="function")add(natSearch(q,near,100));
+ const qq=encodeURIComponent(q);
+ const endpoint=zip || q.includes(",") || /\b(st|street|avenue|ave|blvd|road|rd)\.?$/i.test(q)?"search":"autocomplete";
+ if(ny)add(getJ("https://geosearch.planninglabs.nyc/v2/"+endpoint+"?text="+qq,sig,4500).then(j=>(j.features||[]).map(f=>{
+  const p=f.properties||{},[lon,lat]=f.geometry?.coordinates||[];
+  const addr=p.label?.replace((p.name||"")+", ","")||p.borough||"";
+  return {lat,lon,name:p.name||p.label,addr:[addr,p.postalcode && !addr.includes(p.postalcode)?p.postalcode:""].filter(Boolean).join(" "),nyc:true};
+ })));
+ add(getJ(`${PHOTON}?q=${qq}&limit=8&lat=${near[0]}&lon=${near[1]}&lang=en`,sig,4500).then(j=>fromPhoton(j)));
+ await Promise.allSettled(jobs);
+ return sig.aborted?[]:rows.slice(0,6);
+}
 async function trGeo(q, publish) {
   TR.gAbort?.abort(); const ac = TR.gAbort = new AbortController(), sig = ac.signal;
   const me = S.me || center(), ql = q.toLowerCase().trim(), dist = p => miles(me, [p.lat, p.lon]);
+  if(/^\d+[a-z]?(?:-\d+)?\s+.{3,}/i.test(q) && !/^\d+(?:st|nd|rd|th)?\s+(?:st|street|av|ave)\b/i.test(q))return trAddressSearch(q,me,sig,publish);
   const stWord = /\b(stations?|stops?|train|trains|subway|metro|lirr|rail|bus stops?|transit|nearest station)\b/.test(ql);
   const stQ = ({nhp:"new hyde park", "penn":"penn", "penn station":"penn", "ny penn":"penn", "ny penn station":"penn"})[ql] || ql.replace(/\b(nearest|closest|near me|nearby|station|stations|stop|stops|train|subway)\b/g, " ").replace(/\s+/g, " ").trim();
   const stAll = (TR.stops || []).map(s => ({ s, d: miles(me, [s[2], s[3]]) }));
@@ -13577,6 +13619,7 @@ function trLater(i,active=false) {
   setOpen(true); setPane("m2"); trPlan(ymdAdd(P.D,Math.floor(m/1440)),first.from);
 }
 function trInvalidate() {
+  TR.searchDraft=null;if(TR.qT)clearTimeout(TR.qT);
   if(TR.walk)walkStop(false);
   if(TR.locatingStart!=null){
     TR.locatingStart=null;
@@ -14569,6 +14612,9 @@ document.addEventListener("click", async e => {
     if (avoid) { toast("info", "Avoiding " + esc(avoid.dataset.trAvoid.split("|")[1]), "Undo it under Trip options.", 3500); trVias().length ? trPlanStops() : trPlan(); } else { trInvalidate(); modeUi(); }
     return;
   }
+  if(tx==="me" && TR.searchDraft?.k==="to"){
+    trLocateStart();return;
+  }
   if (["me","swap"].includes(tx) || t.closest("[data-twhen],[data-tbuf],[data-tacc],[data-tgo],[data-tsug]")) trInvalidate();
   const option = t.closest("[data-tr-option]");
   if (option && TR.plan?.opts?.[+option.dataset.trOption]) {
@@ -14606,6 +14652,16 @@ document.addEventListener("click", async e => {
 
   const ac = t.closest("[data-tacc]"); if (ac) { TR.acc = ac.dataset.tacc; modeUi(); return; }
   const bf = t.closest("[data-tbuf]"); if (bf) { C.tBuf = bf.dataset.tbuf; saveC(); modeUi(); return; }
+  if(tx==="retryAddress" && TR.searchDraft)return trRunSearch(TR.searchDraft.k,TR.searchDraft.q);
+  if(tx==="go" && TR.searchDraft){
+    const d=TR.searchDraft;
+    if(d.busy && !d.rows.length)d.compare=true;
+    if(d.rows.length!==1||!d.rows[0].exactAddress){
+      document.activeElement?.blur?.();$("#tSug")?.scrollIntoView({block:"nearest"});return;
+    }
+    TR[d.k]=d.rows[0];if(d.k==="from")TR.unselected=false;
+    TR.searchDraft=null;
+  }
   if (tx === "go") { if(TR.locatingStart!=null && TR.locatingStart===TR.seq)return; const tt = $("#tTime"); if (tt) TR.whenT = tt.value; trVias().length ? trPlanStops() : trPlan(); return; }
   const w = t.closest("[data-twhen]"); if (w) { TR.when = w.dataset.twhen; if (TR.when !== "now" && !TR.whenT) TR.whenT = fmtHHMM(nyParts().m + 30); modeUi(); return; }
   const o = t.closest("[data-topt]"); if (o && !t.closest(".tlegs")) { TR.sel = +o.dataset.topt; if (TR.sel >= 0) { trPlanDraw(); } modeUi(); return; }
@@ -14630,21 +14686,35 @@ const trMeSug = k => { const me = S.me || center();
 document.addEventListener("toggle", e => { if (e.target.matches?.(".topts")) TR.optOpen = e.target.open; }, true);
 document.addEventListener("focusin", e => { if (md() !== "transit" || !e.target.matches("#tFrom,#tTo")) return;
   if (e.target.classList.contains("isme") && e.target.value) { e.target.select(); return; }
-  if (!e.target.value.trim()) $("#tSug").innerHTML = trMeSug(e.target.id === "tFrom" ? "from" : "to"); });
+  if (!e.target.value.trim() && !TR.searchDraft) $("#tSug").innerHTML = trMeSug(e.target.id === "tFrom" ? "from" : "to"); });
+function trRunSearch(k,q){
+ clearTimeout(TR.qT);TR.gAbort?.abort();
+ const draft=TR.searchDraft={k,q,rows:[],busy:true};
+ TR.sug=[];
+ const host=$("#tSug");if(host)host.innerHTML=trDraftHTML();
+ const paint=(rows,done=false)=>{
+  if(TR.searchDraft!==draft)return;
+  draft.rows=TR.sug=rows;draft.busy=!done;
+  const el=$("#tSug");if(md()!=="transit")return;if(el)el.innerHTML=trDraftHTML();
+  if(done && draft.compare && rows.length===1 && rows[0].exactAddress && sheetOpen && S.pane==="m2")$('[data-tx="go"]')?.click();
+ };
+ TR.qT=setTimeout(async()=>{
+  if(TR.searchDraft!==draft)return;
+  try{paint(await trGeo(q,rows=>paint(rows)),true)}catch{paint(draft.rows,true)}
+ },240);
+}
+function trDraftHTML(){
+ const d=TR.searchDraft;
+ if(!d)return "";
+ if(d.rows.length)return '<div class="trMeta">Choose a result</div>'+trSugHTML(d.k,d.rows)+(d.rows.some(x=>x.nyc)?'<small class="trMeta">NYC Planning · GeoSearch</small>':"");
+ return d.busy?'<div class="rload sm"><i></i>Searching places and stations…</div>':'<p class="mnote">No match found. Check the address or your connection.</p><button class="ttbtn sec" data-tx="retryAddress">Try again</button>';
+}
 document.addEventListener("input", e => {
-  if (md() !== "transit" || !e.target.matches("#tFrom,#tTo")) return; const k = e.target.id === "tFrom" ? "from" : "to", q = e.target.value.trim();
-  trInvalidate(); TR[k] = null; if (k==="from") TR.unselected=!!q;
-  TR.gAbort?.abort(); clearTimeout(TR.qT); if (!q) { $("#tSug").innerHTML = trMeSug(k); return; }
-  const el0 = $("#tSug"); if (el0 && !el0.querySelector(".rload")) el0.innerHTML = `<div class="rload sm"><i></i>Searching places and stations…</div>`;
-  const id=TR.seq, input=e.target;
-  const paint = rows=>{
-    if (TR.seq!==id || !input.isConnected || input.value.trim()!==q || document.activeElement!==input) return;
-    TR.sug=rows;
-    const el=$("#tSug"); if(el) el.innerHTML=trSugHTML(k,rows) || '<p class="mnote">No matching places. Try a station name.</p>';
-  };
-  TR.qT=setTimeout(async()=>{
-    try { paint(await trGeo(q,paint)); } catch { if(!TR.sug?.length) paint([]); }
-  },180);
+ if(md()!=="transit"||!e.target.matches("#tFrom,#tTo"))return;
+ const k=e.target.id==="tFrom"?"from":"to",q=e.target.value.trim();
+ trInvalidate();TR[k]=null;if(k==="from")TR.unselected=!!q;
+ if(!q){$("#tSug").innerHTML=trMeSug(k);return}
+ trRunSearch(k,q);
 });
 map.on("moveend", () => { if (md() === "transit" && !TR.manual) { clearTimeout(TR.mvT); TR.mvT = setTimeout(trAutoCity, 800); } });
 map.on("click","t-trains",e=>{if(md()==="transit") trShowTrain(TR.fleet?.find(x=>x.trip===e.features[0].properties.trip));});
