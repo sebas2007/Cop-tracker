@@ -97,14 +97,14 @@ Deno.serve(async (req) => {
             const tu = e.tripUpdate, trip = tu?.trip?.tripId; if (!trip) continue;
             const at = num(tu.timestamp) || stamp; if (!freshObservation(at,now)) continue;
             const day = tu.trip.startDate || "", rail = k in PRE;
-            if ([3, 7].includes(tu.trip.scheduleRelationship)) { trips.push([k, trip, day, 1, []]); continue; }
+            if ([3, 7].includes(tu.trip.scheduleRelationship)) { trips.push([k, trip, day, 1, [], at]); continue; }
             const sts: unknown[] = [];
             for (const x of tu.stopTimeUpdate || []) {
               if (!x.stopId || x.scheduleRelationship === 1 || x.scheduleRelationship === 2) continue;
               const t = num(x.departure?.time) || num(x.arrival?.time); if (!t || t < now - 600 || t > now + 3 * 3600) continue;
-              sts.push([(PRE[k] || "S:") + (rail ? String(x.stopId) : String(x.stopId).replace(/[NS]$/, "")), t]);
+              sts.push([(PRE[k] || "S:") + (rail ? String(x.stopId) : String(x.stopId).replace(/[NS]$/, "")), t, !!num(x.departure?.time)]);
             }
-            if (sts.length) trips.push([k, trip, day, 0, sts]);
+            if (sts.length) trips.push([k, trip, day, 0, sts, at]);
           }
         } catch (e) { errs.push(String(e).slice(0, 80)); }
       }));
@@ -141,7 +141,7 @@ Deno.serve(async (req) => {
             if(s.scheduleRelationship===2) continue;
             const t = num(s.departure?.time) || num(s.arrival?.time); if (!t || t < now - 60 || t > now + 3 * 3600) continue;
             const event=num(s.departure?.time)?s.departure:s.arrival;
-            dep.push({f:k,st,day,at,arrival:num(s.arrival?.time)||null,dir: rail ? (tu.trip?.directionId ?? null) : String(s.stopId).slice(-1),
+            dep.push({f:k,st,day,at,departure:num(s.departure?.time)||null,arrival:num(s.arrival?.time)||null,dir: rail ? (tu.trip?.directionId ?? null) : String(s.stopId).slice(-1),
               r: tu.trip?.routeId || "", trip: tu.trip?.tripId || "", t, delay: event && Object.hasOwn(event,"delay") ? num(event.delay):null, to: rail ? String(last) : String(last).replace(/[NS]$/, "") }); } }
       } catch (e) { errs.push(String(e).slice(0, 80)); }
     }));
