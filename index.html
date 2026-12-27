@@ -2167,7 +2167,7 @@ body.light #sheet .trHub :is(.nextRail,.rideTools button:not(.on)){color:var(--h
   <div class="cvres" id="cvRes"></div>
 </div></div>
 <script>
-const APP_VERSION = "v300";
+const APP_VERSION = "v301";
 const NavBridge = (() => {
   const gate = window.ScoutNavigationProtocol && new ScoutNavigationProtocol.Gate();
   let mode = "legacy", applying = false, pending = 0, pendingStarts = 0, chain = Promise.resolve(), localSession = null, ownRevision = -1, latestStart, simSequence = Date.now(), connection, connectingStart;
@@ -12779,7 +12779,7 @@ function trJourney(N, lab, k, s, egress, arr) {
   for (let guard = 0; guard < 40; guard++) { const L = lab[k][s]; if (!L) break;
     if (L.k === "acc") { acc = L.acc; break; }
     if (L.k === "walk") { legs.unshift({ k: "walk", from: N.ids[L.from], to: N.ids[s], m: L.m }); s = L.from; continue; }
-    const P = N.pats[L.p]; legs.unshift({ k: "ride", mode: P.k, bus:P.bus, shape:P.shape, serviceDay:L.tr.serviceDay, r: P.r, h: P.h, tid: L.tr.tid, rt: L.tr.rt, sched: L.tr.sched && Array.from(L.tr.sched.slice(L.b, L.a + 1)), from: N.ids[P.s[L.b]], to: N.ids[s], dep: L.tr.times[L.b], arr: L.tr.times[L.a],
+    const P = N.pats[L.p]; legs.unshift({ k: "ride", mode: P.k, bus:P.bus, shape:P.shape, serviceDay:L.tr.serviceDay, r: P.r, h: P.h, tid: L.tr.tid, rt: L.tr.rt, inferredBoard:!!L.tr.observed && !L.tr.observed[L.b], sched: L.tr.sched && Array.from(L.tr.sched.slice(L.b, L.a + 1)), from: N.ids[P.s[L.b]], to: N.ids[s], dep: L.tr.times[L.b], arr: L.tr.times[L.a],
       times:Array.from(L.tr.times.slice(L.b,L.a+1)), stops: Array.from(P.s.slice(L.b, L.a + 1), i => N.ids[i]) }); s = P.s[L.b]; k--; }
   const first = legs.find(l => l.k === "ride");
   return { legs, acc, egress, arr, dep: first ? first.dep - (acc?.m || 0) - legs.slice(0, legs.indexOf(first)).reduce((a, l) => a + (l.m || 0), 0) : arr, rides: legs.filter(l => l.k === "ride").length };
@@ -13230,20 +13230,35 @@ const trLegAg = l => l.bus ? "Bus" : TR_AG[trAg(l.from)] || (trNYC() ? (l.mode =
 const trLL = id => { const s = TR.sById[id]; return s ? [s[2], s[3]] : null; };
 const trShort = id => trName(id).replace(/ Station$/, "");
 /* one step of a trip. Every walk (to the first station, between stations, and to where you're going) has walking directions */
+function trBoardLive(l,now=Date.now()){
+  return !!l && !l.issue && now>=l.reportAt && now-l.reportAt<90000 && Number.isFinite(l.predictions?.[0]) && !l.inferredBoard;
+}
+function trTransferSummary(j){
+ const rides=j?.legs?.filter(l=>l.k==="ride")||[];
+ return rides.slice(1).map((r,i)=>{
+   const a=rides[i],name=trName(a.to)||a.names?.at(-1)||a.to;
+   const arr=Date.now()-a.reportAt<90000?a.predictions?.at(-1)??a.arr:a.arr;
+   const dep=trBoardLive(r)?r.predictions[0]:r.dep;
+   const mins=dep-arr;
+   return `<div class="trMeta ${mins<5?"trRisk":""}"><b>Change at ${esc(name)}</b> · ${mins<0?"Connection at risk":mins+" min"+(mins<5?" · Tight connection":"")}<br>${esc(r.r.n)}${r.h?" toward "+esc(r.h):""} · ${fmtM(dep)} ${trBoardLive(r)?"expected":"scheduled"}</div>`;
+ }).join("");
+}
 function trTimeline(l) {
   const n=l.stops.length, fresh=Date.now()-l.reportAt<90000;
   const now=TR.go && !TR.preview?trRelative(TR.go.D):-Infinity;
+  const hasTimes=fresh && l.predictions?.some(Number.isFinite);
   const next=l.times?.findIndex((m,k)=>(fresh?l.predictions?.[k]??m:m)>=now);
   const color=/^#[0-9a-f]{6}$/i.test(l.r.c) && l.r.c.toLowerCase()!=="#0039a6" ? l.r.c : "#348fee";
   return `<div class="trainSteps" style="--railColor:${color}">
     <div class="routeLead">${esc(trLegAg(l))} <i class="railAccent"></i>${esc(l.r.n)}
       <small>${l.h?"Toward "+esc(l.h)+" · ":""}${n-1} stop${n===2?"":"s"} · ${durM(l.arr-l.dep)}</small></div>
-    <div class="railLabels"><span>Schedule</span><span>Live estimate</span></div>
+    ${l.mode==="l"?`<div class="trMeta">${fresh && l.issue?esc(l.issue):trBoardLive(l)?"Boarding estimate available":"Scheduled only · Departure unconfirmed"}</div>`:""}
+    <div class="railLabels"><span>Schedule</span><span>${hasTimes?"Live estimate":"Live estimate unavailable"}</span></div>
     ${l.stops.map((id,k)=>{
       const time=l.times?.[k] ?? (k===0?l.dep:k===n-1?l.arr:null);
-      const prediction=fresh ? l.predictions?.[k] : null;
+      const prediction=fresh && (k || !l.inferredBoard) ? l.predictions?.[k] : null;
       return `<div class="stationRow${now===-Infinity?"":next===k?" next":next<0||k<next?" past":""}${!k||k===n-1?" edge":""}"><time>${time==null?"—":fmtM(time)}</time><i></i>
-        <span>${esc(trName(id)||l.names?.[k]||id)}<small>${esc(trConnections(id))}</small></span><time>${prediction==null?"—":fmtM(prediction)}</time></div>`;
+        <span>${esc(trName(id)||l.names?.[k]||id)}</span><time>${prediction==null?"":fmtM(prediction)}</time></div>`;
     }).join("")}</div>`;
 }
 function trRailActions(i,missed,expanded,dock=false) {
@@ -13465,7 +13480,10 @@ function trResHTML() {
   const order = J.map((j,i)=>({j,i}));
   if (P.byTime) order.sort((a,b)=>first(a.j).dep-first(b.j).dep || a.j.arr-b.j.arr);
   if (J.length > 1) h += `<div class="rideTools"><button data-tx="best" class="${P.byTime?"":"on"}">Best routes</button><button data-tx="times" class="${P.byTime?"on":""}">By departure</button></div>`;
-  if(!P.byTime)order.sort((a,b)=>Number(!!trRisk(a.j)?.block)-Number(!!trRisk(b.j)?.block));
+  if(!P.byTime){
+    const priority=j=>trRisk(j)?.block?2:trRisk(j)?.margin<1?1:0;
+    order.sort((a,b)=>priority(a.j)-priority(b.j));
+  }
   const shown=new Set(), unique=[], repeats=[];
   for(const x of order){
    const key=x.j.legs.filter(l=>l.k==="ride").map(l=>l.r.n).join("/")+"|"+x.j.pickup+"|"+x.j.acc.drive;
@@ -13477,7 +13495,7 @@ function trResHTML() {
   h += visible.map(({j,i})=>{
     const r=j.legs.filter(l=>l.k==="ride"), f=r[0], end=r.at(-1), open=i===TR.sel;
     const left = j.dep-nowM, tomorrow = Math.floor(f.dep/1440)>Math.floor(nowM/1440);
-    const predicted = !f.issue && f.live!=null && Date.now()-f.liveAt<90000;
+    const predicted = !f.inferredBoard && !f.issue && f.live!=null && Date.now()-f.liveAt<90000;
     const risk=trRisk(j),missed=!!risk?.block || f.dep+(predicted?f.live:0)<nowM;
     const later=J.find(x=>x.dep>=j.dep+5 && x.arr<=j.arr+3 && !trRisk(x)?.block);
     const line = r.map(l=>(l.bus?"Bus ":l.mode==="l"?"Rail ":"Subway ")+esc(l.r.n)).join(" → ");
@@ -13495,6 +13513,8 @@ function trResHTML() {
         <span class="rcInfo">${typeof trFare==="function" && trFare(j,P.D)!=null?"About $"+trFare(j,P.D).toFixed(2)+" · ":""}${j.acc.drive?"Park & ride · ":""}${j.walkMin} min walk · ${r.length===1?"Direct":(r.length-1)+" transfer"+(r.length===2?"":"s")}${j.pickup?" · Pickup":""}</span>
       </button>
       ${open?`<div class="rcBoard">Leave ${fmtM(j.dep)} · Board ${esc(f.r.n)}${f.h?" toward "+esc(f.h):""}${P.estimated?" · Walk estimated":""}</div>`:""}
+      ${f.mode==="l" && !trBoardLive(f) && !missed?'<div class="trMeta">Departure unconfirmed · Check the station board</div>':""}
+      ${open && r.length>1?trTransferSummary(j):""}
       ${open ? r.map((_,k)=>trChoiceInfo(j,P.D,k)).join(""):""}
       ${risk?`<div class="trMeta trRisk">${esc(risk.msg)} · Check alternatives</div>`:""}
       ${left<0 && !missed?'<div class="trMeta trRisk">Tight timing · check the stop before boarding</div>':""}
@@ -13684,7 +13704,7 @@ function trPrediction(lv,st,tid,D,m,day,arrival=false){
   }
 }
 function trRefreshLeg(l,lv,D){
-  l.issue=trChange(lv,l);
+  l.inferredBoard=false; l.issue=trChange(lv,l);
   l.predictions=l.stops.map((id,i)=>{
     const t=l.times?.[i]; if(t==null) return null;
     const v=trPrediction(lv,id,l.tid,D,t,l.serviceDay,i===l.stops.length-1);
@@ -13715,7 +13735,7 @@ function trUpdateJourney(G){
     const p=now-l.reportAt<90000?l.predictions:null;
     r.depOffset=p?.[0]!=null?(p[0]-l.dep)*60000:0;
     r.arrOffset=p?.at(-1)!=null?(p.at(-1)-l.arr)*60000:r.depOffset;
-    r.live=!!p?.some(Number.isFinite);
+    r.live=Number.isFinite(p?.[0]) && !l.inferredBoard && !l.issue;
   }
   G.delay=(rides[0]?.depOffset||0)/60000;
   G.finalOffset=rides.at(-1)?.arrOffset||0;
@@ -13731,7 +13751,7 @@ async function trMonitor(G){
   if(document.hidden || md()!=="transit" || TR.go!==G || TR.monitoring || G.snapshot?.city!==TR.city) return;
   const rides=G.snapshot.opts[0].legs.filter(l=>l.k==="ride" && l.tid);
   if(!rides.length || !TR.stops) return;
-  const now=Date.now(), gap=G.board-now>1800000?180000:G.board-now>600000?90000:30000;
+  const now=Date.now(), gap=G.board-now>1800000?180000:G.board-now>600000?60000:30000;
   if(now-(G.lv||0)<gap) return;
   TR.monitoring=true;G.lv=now;
   try{
@@ -13739,6 +13759,10 @@ async function trMonitor(G){
     if(TR.go!==G || document.hidden || G.snapshot.city!==TR.city || md()!=="transit") return;
     for(const l of rides) trRefreshLeg(l,lv,G.D);
     trUpdateJourney(G);trGoTick();
+    const list=document.querySelector?.("#mBox.on .tlegs.trHub");
+    if(list && G===TR.go && list.closest("#mBox")?.querySelector('[onclick*="trStop"]')){
+      const y=list.scrollTop;trGoBox();const current=document.querySelector("#mBox .tlegs.trHub");if(current)current.scrollTop=y;
+    }
   }catch{}finally{TR.monitoring=false;}
 }
 const TR_PREFS = { smart: "Balanced", fast: "Earliest arrival", few: "Fewer transfers", walk: "Less walking" };
@@ -13788,7 +13812,7 @@ function trMeasure(j, pickup, buf) {
   return j;
 }
 function trRank(a, b, pref, arrive) {
-  const penalty = j => 5 * (j.rides - 1) + .45 * j.walkMin + 2 * Math.max(0, 6 - j.slack) + (j.pickup ? 10 : 0);
+  const penalty = j => (j.slack<4 && j.legs?.some(l=>l.mode==="l") ? 10 : 0) + 5 * (j.rides - 1) + .45 * j.walkMin + 2 * Math.max(0, 6 - j.slack) + (j.pickup ? 10 : 0);
   const value = j => (arrive ? -j.dep : j.arr) + penalty(j);
   const primary = pref === "fast" ? a.arr - b.arr : pref === "few" ? a.rides - b.rides : pref === "walk" ? a.walkMin - b.walkMin : 0;
   return primary || value(a) - value(b) || b.dep - a.dep || a.arr - b.arr;
@@ -13814,7 +13838,7 @@ function trOverlay(p, t, D) {
   const first = d.find(x => x != null); if (first == null) return t;
   let last = first, prev = -Infinity;
   const times = Array.from(t.times, (x, i) => { if (d[i] != null) last = d[i]; return prev = Math.max(prev, x + last); });
-  return { ...t, times, sched: t.times };
+  return { ...t, times, sched: t.times, observed:d.map(x=>x!=null) };
 }
 async function trApplyLive(N, today) {
   let map = null;
@@ -14327,7 +14351,7 @@ function trPending(G,now=Date.now()){
 function trConfirmCard(G,p){
  const now=Date.now(),{i,r,dep,arr}=p;
  return `<div class="trKicker">Board at ${esc(r.from)} · ${fmtM(nyParts(dep).m)}</div><strong>${now<dep?"Ready to board?":"Did you catch the "+esc(String(r.line))+"?"}</strong>
- <small>Confirm boarding to enable stop reminders.</small>
+ <small>${r.mode==="l" && !trBoardLive(G.snapshot?.opts?.[0]?.legs.filter(l=>l.k==="ride")[i])?"Departure unconfirmed · Check the station board. ":""}Confirm boarding to enable stop reminders.</small>
  ${trChoiceInfo(G.snapshot?.opts?.[0],G.D,i,true)}
  <div class="rideTools">${now<arr && !G.risk?.block?'<button class="on" data-tx="aboard">I’m on board</button>':""}<button data-tx="missed">Missed it · Next departure</button><button data-tx="itinerary">Steps</button><button data-tx="endRide">End</button></div>`;
 }
@@ -14379,9 +14403,13 @@ async function trGoTick() {
   const lineTag = G.mode === "l" ? trPill(G.line, G.c) : trBullet(G.line, G.c);
   const low = typeof N !== "undefined" && !!N.nav ? " low" : "";       // navigating in Drive mode: sit low, out of the way of the turn arrows
   const pending=trPending(G,now);
+  const firstRaw=G.snapshot?.opts?.[0]?.legs.find(l=>l.k==="ride");
   if(pending && now>=pending.dep && !G.risk?.block){
     el.className="soon"+low;el.innerHTML="<b>Did you board "+esc(String(pending.r.line))+"?</b><span>Confirm or find the next train</span>";
   }else if(G.risk?.block){el.className="soon";el.innerHTML=`<b>${esc(G.risk.msg)}</b><span>Open Trip details for other routes</span>`;}
+  else if(G.lirr && G.mode==="l" && now<board && !trBoardLive(firstRaw)){
+    el.className="soon"+low;el.innerHTML=`<b>${fmtM(nyParts(board).m)} scheduled · Unconfirmed</b><span>${esc(G.stName)} · Check TrainTime</span>`;
+  }
   else if (now < leave) { const m = mins(leave); el.className = (m <= 5 ? "soon" : "") + low;
     el.innerHTML = `<b>${m >= 60 ? "⏳ " + durM(m) + " left" : "⏳ Leave in " + m + " min"}</b><span>${G.acc?.drive ? "drive" : "walk"} ${G.acc?.m || 0} min · ${lineTag} ${fmtM(nyParts(board).m)} at ${esc(G.stName)}</span>`;
     if (m <= 10 && m > 1 && !G.done.w10) { G.done.w10 = 1; trDone("w10"); trPop("⏳", "Leave in " + m + " min", `Start wrapping up: leave by <b>${fmtM(nyParts(leave).m)}</b> to make the ${fmtM(nyParts(board).m)} at ${esc(G.stName)} comfortably.`); } }
@@ -14421,7 +14449,7 @@ function trGoBox() {
     const ico = l.k === "acc" && l.drive ? "🚗" : l.k === "egr" && l.ride ? "🚕" : "🚶";
     return `<div class="tleg walk"><i class="tli">${ico}</i><span><b>${l.k === "acc" ? (l.drive ? "Drive" : "Walk") : l.ride ? "By car" : "Walk"} ${l.m} min</b> to ${esc(l.to)}<small>${l.k === "acc" ? "Leave by " + fmtM(nyParts(G.leave).m) : l.k === "walk" ? "Change here" : ""}</small></span>${btn}</div>`; }).join("");
   boxOpen(`<div class="mbh"><div class="t"><b>Your trip</b><span>to ${esc(G.dest || G.last)} · arrive ${fmtM(nyParts(G.arr + (G.finalOffset??(G.legs.filter(l=>l.k==="ride").length===1 ? d : 0)) + (G.legs.find(l=>l.k==="egr")?.m || 0)*60000).m)}</span></div><button class="x" onclick="boxClose()">✕</button></div>
-    <div class="tlegs trHub" style="border:0;margin:0;padding:0;max-height:52vh;overflow:auto">${rows}</div>
+    <div class="tlegs trHub" style="border:0;margin:0;padding:0;max-height:52vh;overflow:auto">${trTransferSummary(G.snapshot?.opts?.[0])}${rows}</div>
     <div class="fabtns">${G.acc?.drive ? `<button class="ttbtn sec" onclick="trDriveTo('${G.st}')">🚗 Navigate</button>` : ""}
       ${G.lirr ? `<button class="ttbtn sec" onclick="window.open('${TT_APP}','_blank')">🎫 TrainTime</button>` : ""}<button class="ttbtn bad" onclick="trStop();boxClose()">End trip</button></div>`);
 }
@@ -14502,7 +14530,7 @@ function trActiveContent(G) {
     walk=prev?.walkable ? prev : null;
     headline=i===0 && now<G.leave ? "Leave at "+at(G.leave) :
       walk ? "Walk to "+ride.from : prev?.drive ? "Drive to "+ride.from : "Board at "+ride.from;
-    hint=`${ride.line} · ${ride.from} → ${ride.to} · ${at(dep)}${ride.live?" expected":" scheduled"} · ${Math.ceil((dep-now)/60000)} min`;
+    hint=`${ride.line} · ${ride.from} → ${ride.to} · ${at(dep)}${(ride.mode==="l"?trBoardLive(G.snapshot?.opts?.[0]?.legs.filter(l=>l.k==="ride")[i]):ride.live)?" expected":" scheduled"} · ${Math.ceil((dep-now)/60000)} min`;
   } else if (ride) {
     headline="Get off at "+ride.to;
     hint=`${ride.line} · ${ride.bus?"Scheduled ":""}${at(ride.arr+(ride.arrOffset??(i===0?delay:0)))}${rides[i+1]?" · Change to "+rides[i+1].line+" at "+at(rides[i+1].dep+(rides[i+1].depOffset||0)):""}`;
@@ -14515,14 +14543,14 @@ function trActiveContent(G) {
   const byTrain=TR.trainNext?.until>now && raw?.tid && TR.trainNext.tid===raw.tid;
   const remaining=byTrain?TR.trainNext.n:raw?.times?.findIndex((m,k)=>k>0 && (Date.now()-raw.reportAt<90000?raw.predictions?.[k]??m:m)>trRelative(G.D));
   if(G.risk?.block){headline="Check your route";hint="Guidance paused"; walk=null;}
-  return `<div class="trKicker">Active trip · Arrive ${at(end)}</div><strong>${esc(headline)}</strong>
+  return `<div class="trKicker">Active trip · ${G.lirr?"Est. arrival":"Arrive"} ${at(end)}</div><strong>${esc(headline)}</strong>
     <small>${esc(hint)}</small>
     ${pending && pending.i===i?trChoiceInfo(G.snapshot?.opts?.[0],G.D,i,true):""}
     ${G.proximity?`<div class="railSlack">${esc(G.proximity)}</div>`:""}
     ${G.risk?`<div class="trRisk">${esc(G.risk.msg)}</div><button class="railLater" data-tx="rescue">Find a replacement ›</button>`:""}
     ${!G.risk?.block && remaining>0 && now>=dep?`<div class="railSlack">${byTrain?"Train approaching":"Next scheduled stop"} · ${esc(raw.names?.[remaining]||trName(raw.stops[remaining]))} · ${raw.stops.length-remaining} left</div>`:""}
     ${walk ? `<button class="ttbtn tgo trGoPlan" data-ride-walk="${legs.indexOf(walk)}">Walk ${walk.m} min · Directions →</button>`:""}
-    ${G.lirr && ride?.mode==="l" && now<dep ? `<div class="trMeta">Track unconfirmed · <a target="_blank" rel="noopener" href="${TT_APP}">Check TrainTime</a> or station board</div>`:""}
+    ${G.lirr && ride?.mode==="l" && now<dep ? `<div class="trMeta">${trBoardLive(raw)?"Check track":"Departure unconfirmed"} · <a target="_blank" rel="noopener" href="${TT_APP}">Check TrainTime</a> or station board</div>`:""}
     ${G.multi?.rest.length ? `<button class="ttbtn sec trGoPlan" data-tx="nextLeg">Next leg: ${esc(trShortName(G.multi.rest[0]))} →</button>` : ""}
     <div class="rideTools"><button data-tx="overview">Map</button><button data-tx="itinerary">All steps</button>
     ${G.snapshot && pending && pending.i===i && (!G.snapshot.city || G.snapshot.city===TR.city)?'<button data-tx="missed">Next departure</button>':""}
